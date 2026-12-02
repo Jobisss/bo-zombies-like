@@ -44,6 +44,13 @@ func _initialize() -> void:
 	_confere(c.pecas.size() == 1, "sobrou 1 peça")
 
 	main.salvar("teste_automatico")
+	_confere(main.listar_mapas().has("teste_automatico") and main.listar_mapas().has("estande"), "lista de mapas salvos mostra o mapa novo e o estande")
+	var lm: OptionButton = main.painel._lista_mapas
+	var na_lista := -1
+	for k in lm.item_count:
+		if lm.get_item_metadata(k) == "teste_automatico":
+			na_lista = k
+	_confere(na_lista > 0, "mapa salvo aparece na lista do painel")
 	c.limpar()
 	main.carregar("teste_automatico")
 	_confere(c.pecas.size() == 1, "salvar e abrir mantém as peças")

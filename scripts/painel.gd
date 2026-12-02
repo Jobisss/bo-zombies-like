@@ -81,6 +81,9 @@ var _linha_carimbo: HBoxContainer
 var _linha_cor: HBoxContainer
 var _opt_passo_giro: OptionButton
 var _edit_nome: LineEdit
+var _lista_mapas: OptionButton
+## Preenchido pelo main: devolve os nomes dos mapas salvos (sem .json).
+var listar_mapas: Callable = func() -> Array: return []
 var _rotulo_andar: Label
 var _botao_vista: Button
 var _aviso: Label
@@ -272,6 +275,14 @@ func _ready() -> void:
 	_edit_nome.text = "mapa_01"
 	_edit_nome.text_submitted.connect(func(_t: String) -> void: _edit_nome.release_focus())
 	col.add_child(_linha("Mapa", _edit_nome))
+	_lista_mapas = OptionButton.new()
+	_lista_mapas.focus_mode = Control.FOCUS_NONE
+	_lista_mapas.tooltip_text = "Escolha um mapa salvo para abrir"
+	_lista_mapas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# atualiza a lista na hora de abrir (pega mapas salvos agora há pouco)
+	_lista_mapas.button_down.connect(atualizar_lista_mapas)
+	_lista_mapas.item_selected.connect(_escolheu_mapa)
+	col.add_child(_linha("Abrir", _lista_mapas))
 
 	var linha1 := HBoxContainer.new()
 	linha1.add_child(_botao("Salvar", func() -> void: pediu_salvar.emit(nome_mapa())))
@@ -488,6 +499,32 @@ func mostrar_aviso(texto: String) -> void:
 	get_tree().create_timer(5.0).timeout.connect(func() -> void:
 		if _aviso and _aviso.text == texto:
 			_aviso.text = "")
+
+
+func atualizar_lista_mapas() -> void:
+	if _lista_mapas == null:
+		return
+	_lista_mapas.clear()
+	var nomes: Array = listar_mapas.call()
+	_lista_mapas.add_item("Mapas salvos (%d)..." % nomes.size())
+	for n in nomes:
+		var txt: String = n
+		if txt == "_autosave":
+			txt = "_autosave (cópia automática)"
+		elif txt.begins_with("_antes"):
+			txt = "%s (cópia de segurança)" % txt
+		_lista_mapas.add_item(txt)
+		_lista_mapas.set_item_metadata(_lista_mapas.item_count - 1, n)
+	_lista_mapas.select(0)
+
+
+func _escolheu_mapa(i: int) -> void:
+	if i <= 0:
+		return
+	var n: String = _lista_mapas.get_item_metadata(i)
+	_lista_mapas.select(0)
+	definir_nome(n)
+	pediu_carregar.emit(n)
 
 
 func definir_nome(n: String) -> void:

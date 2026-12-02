@@ -34,6 +34,7 @@ func _ready() -> void:
 	painel = Painel.new()
 	painel.name = "Painel"
 	painel.construtor = construtor
+	painel.listar_mapas = listar_mapas
 	add_child(painel)
 	construtor.mouse_sobre_ui = painel.mouse_sobre
 
@@ -85,6 +86,7 @@ func _ready() -> void:
 	construtor.estado_mudou.connect(_atualizar_painel)
 
 	_atualizar_painel()
+	painel.atualizar_lista_mapas()
 	if FileAccess.file_exists(_caminho("mapa_01")):
 		carregar("mapa_01")
 
@@ -312,6 +314,25 @@ func _caminho(nome: String) -> String:
 	return proprio
 
 
+## Nomes dos mapas salvos (sem .json): os do jogador primeiro, cópias automáticas (_...) no fim.
+func listar_mapas() -> Array:
+	var nomes: Array = []
+	for pasta in [_pasta(), "res://mapas"]:
+		var dir := DirAccess.open(pasta)
+		if dir == null:
+			continue
+		for arq in dir.get_files():
+			if arq.get_extension() == "json":
+				var n := arq.get_basename()
+				if not nomes.has(n):
+					nomes.append(n)
+	var normais := nomes.filter(func(n: String) -> bool: return not n.begins_with("_"))
+	var copias := nomes.filter(func(n: String) -> bool: return n.begins_with("_"))
+	normais.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	copias.sort()
+	return normais + copias
+
+
 func salvar(nome: String) -> void:
 	var caminho := _pasta().path_join(nome + ".json")
 	if not _gravar(caminho):
@@ -319,6 +340,7 @@ func salvar(nome: String) -> void:
 		return
 	construtor.sujo = false
 	_atualizar_painel()
+	painel.atualizar_lista_mapas()
 	painel.mostrar_aviso("Salvo: %s (%d peças)" % [caminho, construtor.pecas.size()])
 
 
