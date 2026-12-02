@@ -436,7 +436,6 @@ func _initialize() -> void:
 
 	# ---------------------------------------------------- textura e grafite
 	c.limpar()
-	_confere(Catalogo.listar_imagens(Catalogo.PASTA_TEXTURAS).has("tijolo"), "textura tijolo existe")
 	_confere(Catalogo.listar_imagens(Catalogo.PASTA_TEXTURAS)[0] == "01_tijolo_cinza", "tijolo cinza é a primeira textura")
 	_confere(Painel._nome_bonito("01_tijolo_cinza") == "Tijolo Cinza", "número do começo some do nome")
 	_confere(Catalogo.listar_imagens(Catalogo.PASTA_GRAFITES).has("estase"), "grafite estase existe")
@@ -445,7 +444,7 @@ func _initialize() -> void:
 		c.colocar(Vector3(x, 0, 0))
 	c.colocar(Vector3(10, 0, 0))
 	c.selecionar([0, 1, 2])
-	c.aplicar_prop("textura", "tijolo")
+	c.aplicar_prop("textura", "01_tijolo_cinza")
 	var mi_t: MeshInstance3D = c._nos[0].find_children("*", "MeshInstance3D", true, false)[0]
 	_confere(mi_t.material_override.albedo_texture != null, "parede com textura de tijolo")
 	_confere(c.pecas[3]["textura"] == "", "parede fora da seleção continua lisa")
@@ -474,7 +473,7 @@ func _initialize() -> void:
 	var dados: Dictionary = c.exportar()
 	var copia: Dictionary = JSON.parse_string(JSON.stringify(dados))
 	c.importar(copia)
-	_confere(c.pecas[0]["textura"] == "tijolo" and c.pecas[0]["grafite"] == "estase" and c.pecas[3].get("grafite", "") == "",
+	_confere(c.pecas[0]["textura"] == "01_tijolo_cinza" and c.pecas[0]["grafite"] == "estase" and c.pecas[3].get("grafite", "") == "",
 		"textura e grafite salvam e abrem")
 	c.selecionar([0, 1, 2])
 	c.aplicar_grafite("")

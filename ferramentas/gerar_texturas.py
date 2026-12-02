@@ -1,6 +1,7 @@
 """Gera as texturas de parede (dados/texturas) e os grafites (dados/grafites).
 
-Rodar da pasta do projeto:  python ferramentas/gerar_texturas.py
+Rodar da pasta do projeto:  python ferramentas/gerar_texturas.py  (só grafites)
+                            python ferramentas/gerar_texturas.py --texturas  (também as texturas de exemplo)
 Precisa do Pillow (pip install pillow). Tudo é pequeno (256 px / 512 px) para rodar leve.
 Você também pode jogar seus próprios .png nessas pastas: eles aparecem no painel.
 """
@@ -189,6 +190,8 @@ def main():
     os.makedirs(PASTA_TEX, exist_ok=True)
     os.makedirs(PASTA_GRA, exist_ok=True)
     texturas = {"tijolo": tijolo, "azulejo": azulejo, "concreto": concreto, "madeira": madeira, "listras": listras}
+    if "--texturas" not in sys.argv:
+        texturas = {}  # as texturas de exemplo saíram (2026-12-02); use --texturas para gerar de novo
     for nome, f in texturas.items():
         f().save(os.path.join(PASTA_TEX, nome + ".png"), optimize=True)
     grafites = {

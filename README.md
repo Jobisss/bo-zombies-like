@@ -135,9 +135,9 @@ Num andar de baixo, o andar de cima some para você ver por dentro. Com **U** (o
 
 ### Textura e grafite
 
-- **Textura**: selecione uma ou várias paredes (ou pisos, lajes, escadas) e escolha a **Textura** no painel: tijolo cinza, tijolo, azulejo, concreto, madeira ou listras. Ela cobre a peça inteira e se repete a cada 2 m, sem esticar. Também dá para escolher a textura antes de colocar a peça.
+- **Textura**: selecione uma ou várias paredes (ou pisos, lajes, escadas) e escolha a **Textura** no painel (por enquanto: tijolo cinza). Ela cobre a peça inteira e se repete a cada 2 m, sem esticar. Também dá para escolher a textura antes de colocar a peça.
 - **Grafite**: selecione uma ou várias paredes e escolha o **Grafite**. Paredes em fila dividem um grafite só. Tamanhos: 1 m, 2 m ou **Preencher** (estica por todas as paredes selecionadas). Ele vai na face virada para a câmera; **Virar lado** passa para o outro lado.
-- **Suas imagens**: ponha qualquer `.png` em `dados/texturas` ou `dados/grafites` (grafite com fundo transparente) e ele aparece na lista. A lista segue a ordem alfabética: um número no começo do nome (`01_tijolo_cinza.png`) põe a imagem no topo, e o número não aparece no nome. As que vieram foram feitas por `ferramentas/gerar_texturas.py`.
+- **Suas imagens**: ponha qualquer `.png` em `dados/texturas` ou `dados/grafites` (grafite com fundo transparente) e ele aparece na lista. A lista segue a ordem alfabética: um número no começo do nome (`01_tijolo_cinza.png`) põe a imagem no topo, e o número não aparece no nome. Os grafites que vieram foram feitos por `ferramentas/gerar_texturas.py`.
 - Custo: cada textura ou grafite diferente é mais 1 material. Imagens pequenas (256 px textura, 512 px grafite).
 
 ### Sombras
