@@ -341,14 +341,18 @@ static func material(cor: Color, emissivo: bool = false) -> StandardMaterial3D:
 static func _malha_escada(tam: Vector3, degraus: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# normais "retas" por face (sem isto as laterais ficavam pretas)
+	st.set_smooth_group(-1)
 	var hx := tam.x * 0.5
 	var passo := tam.z / degraus
 	var alto := tam.y / degraus
+	# centrada na altura, como as outras partes (a peça põe a parte em pos.y = metade da altura)
+	var base := -tam.y * 0.5
 	for i in degraus:
 		var z0 := tam.z * 0.5 - i * passo
 		var z1 := z0 - passo
-		var y1 := (i + 1) * alto
-		_caixa_st(st, Vector3(-hx, 0, z1), Vector3(hx, y1, z0))
+		var y1 := base + (i + 1) * alto
+		_caixa_st(st, Vector3(-hx, base, z1), Vector3(hx, y1, z0))
 	st.generate_normals()
 	return st.commit()
 

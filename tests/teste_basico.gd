@@ -304,5 +304,42 @@ func _initialize() -> void:
 	if FileAccess.file_exists(bkp):
 		DirAccess.remove_absolute(bkp)
 
+	# ---- sombras leves
+	c.limpar()
+	c.ir_para_andar(0)
+	c.escolher_peca("chao")
+	c.colocar(Vector3(0, 0, 0))
+	c.escolher_peca("marcador_zona")
+	c.colocar(Vector3(6, 0, 6))
+	c.escolher_peca("mesa_grande")
+	c.colocar(Vector3(0, 0, 0))
+	c.escolher_peca("teclado")
+	c.colocar(Vector3(0, 0.75, 0))
+	c.escolher_peca("parede")
+	c.colocar(Vector3(10, 0, 0))
+	var sb: Sombras = main.sombras
+	main.aplicar_sombras(true, false)
+	sb.reconstruir()
+	_confere(sb.multimesh.instance_count == 3, "sombra de contato só para mesa, teclado e parede (%d)" % sb.multimesh.instance_count)
+	main.aplicar_sombras(true, true)
+	sb.reconstruir()
+	_confere(sb.multimesh.instance_count == 5, "sombra do sol para mesa e parede, teclado é baixo demais (%d)" % sb.multimesh.instance_count)
+	main.aplicar_sombras(false, true)
+	sb.reconstruir()
+	_confere(sb.multimesh.instance_count == 2 and sb.visible, "só a sombra do sol (%d)" % sb.multimesh.instance_count)
+	main.aplicar_sombras(false, false)
+	_confere(not sb.visible, "sombras desligadas")
+	# (o renderizador "headless" não guarda as transformações do MultiMesh; confere a regra da altura)
+	var alturas := [sb._altura_sombra(0.0), sb._altura_sombra(0.05), sb._altura_sombra(0.75), sb._altura_sombra(3.0)]
+	alturas = alturas.map(func(a: float) -> float: return snappedf(a, 0.001))
+	_confere(alturas == [0.056, 0.056, 0.756, 3.056], "sombra em cima do piso, do tampo e do 1º andar %s" % [alturas])
+	var v0 := c.versao
+	c.escolher_peca("cadeira")
+	c.colocar(Vector3(4, 0, 4))
+	_confere(c.versao > v0, "mapa mudou: sombras vão se refazer")
+	main.aplicar_sombras(true, true)
+	_confere(sb.visible and not main.sol.shadow_enabled, "padrão: as duas sombras falsas, sem sombra de luz pesada")
+	c.limpar()
+
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

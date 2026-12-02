@@ -1,6 +1,10 @@
 extends Node3D
-## Cena principal: monta o ambiente leve (sem sombras), o Montador de Mapa e o modo de teste
+## Cena principal: monta o ambiente leve, o Montador de Mapa e o modo de teste
 ## (andar pelo mapa, atirar nos bonecos, ajustar armas com F2, voo livre com N).
+## Sombras falsas e leves (sem sombra de luz de verdade): "contato" (mancha embaixo das peças) e
+## "sol" (sombra esticada na direção do sol). As duas juntas custam 1 draw call (ver sombras.gd).
+
+const OPCOES := "user://opcoes.cfg"
 
 var construtor: Construtor
 var painel: Painel
@@ -11,6 +15,8 @@ var _dica: Label
 var _aviso_hud: Label
 var _hud_tiro: HudTiro
 var _ajuste: AjusteArmas
+var sol: DirectionalLight3D
+var sombras: Sombras
 
 
 func _ready() -> void:
@@ -19,6 +25,11 @@ func _ready() -> void:
 	construtor = Construtor.new()
 	construtor.name = "Construtor"
 	add_child(construtor)
+
+	sombras = Sombras.new()
+	sombras.construtor = construtor
+	sombras.direcao_sol = -sol.basis.z
+	add_child(sombras)
 
 	painel = Painel.new()
 	painel.name = "Painel"
@@ -65,6 +76,12 @@ func _ready() -> void:
 	painel.pediu_estande.connect(abrir_estande)
 	painel.pediu_andar.connect(func(d: int) -> void: construtor.ir_para_andar(construtor.andar() + d))
 	painel.pediu_vista.connect(construtor.alternar_vista)
+	painel.pediu_sombras.connect(func(c: bool, s: bool) -> void:
+		aplicar_sombras(c, s)
+		_salvar_opcoes())
+	var cfg := ConfigFile.new()
+	cfg.load(OPCOES)
+	aplicar_sombras(cfg.get_value("sombras", "contato", true), cfg.get_value("sombras", "sol", true))
 	construtor.estado_mudou.connect(_atualizar_painel)
 
 	_atualizar_painel()
@@ -83,9 +100,11 @@ func _criar_ambiente() -> void:
 	we.environment = env
 	add_child(we)
 
-	var sol := DirectionalLight3D.new()
+	sol = DirectionalLight3D.new()
+	sol.name = "Sol"
 	sol.rotation_degrees = Vector3(-55, -30, 0)
 	sol.light_energy = 0.9
+	# sem sombra de luz de verdade (pesada): as sombras são falsas, feitas em sombras.gd
 	sol.shadow_enabled = false
 	add_child(sol)
 
@@ -93,6 +112,7 @@ func _criar_ambiente() -> void:
 	var plano := PlaneMesh.new()
 	plano.size = Vector2(160, 160)
 	chao.mesh = plano
+	chao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chao.material_override = Catalogo.material(Color("#E9E4D8"))
 	add_child(chao)
 	var corpo := StaticBody3D.new()
@@ -103,6 +123,21 @@ func _criar_ambiente() -> void:
 	forma.position.y = -0.5
 	corpo.add_child(forma)
 	add_child(corpo)
+
+
+## Liga/desliga cada tipo de sombra.
+func aplicar_sombras(contato: bool, com_sol: bool) -> void:
+	sombras.contato = contato
+	sombras.do_sol = com_sol
+	painel.definir_sombras(contato, com_sol)
+
+
+func _salvar_opcoes() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(OPCOES)
+	cfg.set_value("sombras", "contato", sombras.contato)
+	cfg.set_value("sombras", "sol", sombras.do_sol)
+	cfg.save(OPCOES)
 
 
 ## Salvamento automático a cada 2 minutos em mapas/_autosave.json (só se mudou algo).

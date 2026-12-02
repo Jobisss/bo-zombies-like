@@ -65,6 +65,8 @@ var selecao: Array[int] = []
 var sujo := false
 ## true quando há mudança desde o último salvamento automático.
 var sujo_auto := false
+## Aumenta a cada mudança no mapa ou na visibilidade (as sombras se refazem quando muda).
+var versao := 0
 
 ## true = vista 3D em perspectiva; false = vista de cima.
 var vista_3d := true
@@ -318,6 +320,7 @@ func _visivel_no_editor(d: Dictionary) -> bool:
 
 
 func _atualizar_visibilidade() -> void:
+	versao += 1
 	for i in _nos.size():
 		_nos[i].visible = (not ativo) or _visivel_no_editor(pecas[i])
 	var nova: Array[int] = []
@@ -740,6 +743,7 @@ func pode_refazer() -> bool:
 
 
 func _sujar() -> void:
+	versao += 1
 	sujo = true
 	sujo_auto = true
 
@@ -1383,6 +1387,7 @@ func importar(dados: Dictionary) -> int:
 	_refazer.clear()
 	sujo = false
 	sujo_auto = false
+	versao += 1
 	estado_mudou.emit()
 	return pecas.size()
 

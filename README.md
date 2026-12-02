@@ -120,17 +120,29 @@ Peças novas na aba Estrutura:
 
 Exemplo pronto: abra o mapa **dois_andares** (escreva o nome no campo Mapa e clique em Abrir). Tem uma sala com escada, o 1º andar e bonecos lá em cima.
 
+### Sombras
+
+Duas caixinhas no painel (embaixo de "Estande de tiro"), as duas ligadas por padrão:
+- **Sombra embaixo das peças**: mancha suave embaixo de cada peça, para nada parecer flutuando.
+- **Sombra do sol**: sombra esticada no chão, na direção do sol, do tamanho da altura da peça.
+
+As duas são falsas, sem sombra de luz de verdade (que pesa muito numa GT 710). O mapa inteiro, com as duas, custa 1 draw call a mais.
+A sombra aparece onde a peça está apoiada: no chão, no tampo da mesa (teclado em cima da mesa) ou no piso do andar. Peças penduradas (mapa-múndi) e pisos não têm sombra.
+A escolha fica guardada em `user://opcoes.cfg` e vale também no modo de teste (F1).
+
 ## Onde as coisas ficam salvas
 
 - Mapas: `mapas/NOME.json`. O estande é `mapas/estande.json` e dá para editar como qualquer mapa.
 - Ao clicar em Estande de tiro, o mapa aberto é salvo antes em `mapas/_antes_do_estande.json`, para não perder nada.
 - Armas: `dados/armas.json`.
 - Mapa de exemplo com dois andares: `mapas/dois_andares.json`.
+- Opções (sombras ligadas ou não): `user://opcoes.cfg`.
 
 ## Orçamento de desempenho
 
 O canto superior direito mostra FPS, triângulos e draw calls. Fica vermelho acima de 120 mil triângulos, 250 draw calls ou abaixo de 55 FPS.
 O estande atirando usa cerca de 5 mil triângulos e 170 draw calls.
+As sombras somam só 1 draw call para o mapa todo. Medido numa sala de dois andares com escritório: 203 draw calls sem sombra, 204 com as duas.
 
 ## Teste automático
 

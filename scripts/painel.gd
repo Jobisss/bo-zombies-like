@@ -12,6 +12,8 @@ signal pediu_tela_cheia
 signal pediu_estande
 signal pediu_andar(delta: int)
 signal pediu_vista
+## Liga/desliga as sombras falsas: contato = mancha embaixo das peças, sol = sombra esticada na direção do sol.
+signal pediu_sombras(contato: bool, sol: bool)
 
 const LARGURA := 300.0
 const AJUDA := """FERRAMENTAS
@@ -58,6 +60,8 @@ var _busca: LineEdit
 var _botoes_ferramenta: Array[Button] = []
 var _opt_grade: OptionButton
 var _empilhar: CheckBox
+var _sombra_contato: CheckBox
+var _sombra_sol: CheckBox
 var _desfazer: Button
 var _refazer: Button
 var _titulo_props: Label
@@ -292,6 +296,19 @@ func _ready() -> void:
 	linha3.add_child(_botao("Estande de tiro", func() -> void: pediu_estande.emit()))
 	linha3.add_child(_botao("Tela cheia (F11)", func() -> void: pediu_tela_cheia.emit()))
 	col.add_child(linha3)
+	_sombra_contato = CheckBox.new()
+	_sombra_contato.text = "Sombra embaixo das peças"
+	_sombra_contato.tooltip_text = "Mancha suave embaixo de cada peça (as duas sombras juntas custam 1 draw call)"
+	_sombra_contato.focus_mode = Control.FOCUS_NONE
+	_sombra_contato.button_pressed = true
+	_sombra_contato.toggled.connect(func(_v: bool) -> void: _emitir_sombras())
+	col.add_child(_sombra_contato)
+	_sombra_sol = CheckBox.new()
+	_sombra_sol.text = "Sombra do sol"
+	_sombra_sol.tooltip_text = "Sombra falsa esticada na direção do sol, no chão embaixo de cada peça (leve, 1 draw call)"
+	_sombra_sol.focus_mode = Control.FOCUS_NONE
+	_sombra_sol.toggled.connect(func(_v: bool) -> void: _emitir_sombras())
+	col.add_child(_sombra_sol)
 
 	_aviso = Label.new()
 	_aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -390,6 +407,16 @@ func _mudou_tamanho() -> void:
 
 
 ## Lê do Montador o que está sendo editado e atualiza o painel.
+func _emitir_sombras() -> void:
+	pediu_sombras.emit(_sombra_contato.button_pressed, _sombra_sol.button_pressed)
+
+
+## Mostra o estado das sombras sem disparar o sinal (usado ao abrir o jogo).
+func definir_sombras(contato: bool, sol: bool) -> void:
+	_sombra_contato.set_pressed_no_signal(contato)
+	_sombra_sol.set_pressed_no_signal(sol)
+
+
 func atualizar() -> void:
 	if construtor == null:
 		return
