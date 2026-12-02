@@ -365,6 +365,7 @@ func abrir_estande() -> void:
 func _entrar_no_teste() -> void:
 	em_teste = true
 	construtor.set_ativo(false)
+	construtor.agrupar_malhas(true)
 	painel.visible = false
 	_dica.visible = false
 	Boneco.ativos = true
@@ -419,6 +420,7 @@ func _sair_do_teste() -> void:
 		jogador.queue_free()
 		jogador = null
 		atirador = null
+	construtor.agrupar_malhas(false)
 	construtor.set_ativo(true)
 	painel.visible = true
 

@@ -140,6 +140,10 @@ Num andar de baixo, o andar de cima some para você ver por dentro. Com **U** (o
 - **Suas imagens**: ponha qualquer `.png` em `dados/texturas` ou `dados/grafites` (grafite com fundo transparente) e ele aparece na lista. A lista segue a ordem alfabética: um número no começo do nome (`01_tijolo_cinza.png`) põe a imagem no topo, e o número não aparece no nome. Os grafites que vieram foram feitos por `ferramentas/gerar_texturas.py`.
 - Custo: cada textura ou grafite diferente é mais 1 material. Imagens pequenas (256 px textura, 512 px grafite).
 
+### Draw calls (peças iguais juntas)
+
+Ao entrar no teste (F1), as peças paradas que usam o mesmo material viram uma malha só a cada quadrado de 16 m. Por exemplo, todos os monitores perto uns dos outros viram poucos desenhos em vez de um por monitor. A colisão e os tiros continuam iguais, e ao voltar para o Montador as peças ficam separadas de novo. No mapa sala1_referencia, olhando para os monitores, caiu de 345 para 32 draw calls.
+
 ### Sombras
 
 Duas caixinhas no painel (embaixo de "Estande de tiro"), as duas ligadas por padrão:

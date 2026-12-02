@@ -558,5 +558,27 @@ func _initialize() -> void:
 	await process_frame
 	c.limpar()
 
+	# ---------------------------------------------------- agrupar malhas no teste
+	c.limpar()
+	c.escolher_peca("monitor")
+	for k in 20:
+		c.colocar(Vector3(k * 0.6, 0, 3))
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 8))
+	c.colocar(Vector3(40, 0, 8))
+	var partes_monitor: int = c._nos[0].find_children("*", "MeshInstance3D", true, false).size()
+	main.alternar_teste()
+	await process_frame
+	var lotes: int = c.qtd_lotes()
+	_confere(lotes > 0 and lotes <= partes_monitor + 2,
+		"20 monitores + 2 paredes viram %d lotes (cada monitor tem %d partes)" % [lotes, partes_monitor])
+	_confere(not c._nos[0].find_children("*", "MeshInstance3D", true, false)[0].visible, "peças originais escondidas no teste")
+	var bala := PhysicsRayQueryParameters3D.create(Vector3(0, 2, 12), Vector3(0, 2, 0))
+	_confere(not main.get_world_3d().direct_space_state.intersect_ray(bala).is_empty(), "colisão da parede continua no teste")
+	main.alternar_teste()
+	await process_frame
+	_confere(c.qtd_lotes() == 0 and c._nos[0].find_children("*", "MeshInstance3D", true, false)[0].visible, "voltando ao Montador, peças separadas de novo")
+	c.limpar()
+
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

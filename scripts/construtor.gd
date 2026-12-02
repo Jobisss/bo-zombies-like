@@ -1086,6 +1086,61 @@ func _criar_no_de(d: Dictionary) -> Node3D:
 	return no
 
 
+# ================================================================ agrupar (menos draw calls)
+## Tamanho do quadrado (m) de cada lote: lotes menores deixam o Godot cortar o que está fora da tela.
+const TAM_LOTE := 16.0
+var _lotes: Node3D
+
+
+## No teste, junta as peças paradas que usam o mesmo material numa malha só por quadrado de 16 m.
+## Ex.: 28 monitores iguais viram 1 desenho por material em vez de 28. A colisão continua por peça.
+## Desligar volta tudo ao normal (o Montador precisa das peças separadas para selecionar).
+func agrupar_malhas(ligar: bool) -> void:
+	if _lotes:
+		_lotes.queue_free()
+		_lotes = null
+		for no in _nos:
+			for mi in no.find_children("*", "MeshInstance3D", true, false):
+				if mi.has_meta("agrupada"):
+					mi.visible = true
+					mi.remove_meta("agrupada")
+	if not ligar:
+		return
+	_lotes = Node3D.new()
+	_lotes.name = "Lotes"
+	add_child(_lotes)
+	var grupos := {}  # chave -> [SurfaceTool, Material]
+	for i in _nos.size():
+		var no := _nos[i]
+		if not no.visible or Catalogo.pecas()[pecas[i]["id"]].get("especial", "") != "":
+			continue  # bonecos se mexem: ficam de fora
+		for filho in no.find_children("*", "MeshInstance3D", true, false):
+			var mi := filho as MeshInstance3D
+			if mi.mesh == null or not mi.visible or mi.material_override == null:
+				continue
+			var mat := mi.material_override
+			var p := mi.global_position
+			var chave := "%d_%d_%d" % [mat.get_instance_id(), floori(p.x / TAM_LOTE), floori(p.z / TAM_LOTE)]
+			if not grupos.has(chave):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				grupos[chave] = [st, mat]
+			for s in mi.mesh.get_surface_count():
+				(grupos[chave][0] as SurfaceTool).append_from(mi.mesh, s, mi.global_transform)
+			mi.visible = false
+			mi.set_meta("agrupada", true)
+	for chave in grupos:
+		var lote := MeshInstance3D.new()
+		lote.mesh = (grupos[chave][0] as SurfaceTool).commit()
+		lote.material_override = grupos[chave][1]
+		lote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_lotes.add_child(lote)
+
+
+func qtd_lotes() -> int:
+	return _lotes.get_child_count() if _lotes else 0
+
+
 # ================================================================ grafite
 ## Põe o grafite na face da parede: um quadrado de imagem (g_w × g_h, centro em g_off / g_y),
 ## cortado no pedaço que cai nesta parede. Assim um grafite grande atravessa várias paredes.
