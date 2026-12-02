@@ -437,6 +437,8 @@ func _initialize() -> void:
 	# ---------------------------------------------------- textura e grafite
 	c.limpar()
 	_confere(Catalogo.listar_imagens(Catalogo.PASTA_TEXTURAS).has("tijolo"), "textura tijolo existe")
+	_confere(Catalogo.listar_imagens(Catalogo.PASTA_TEXTURAS)[0] == "01_tijolo_cinza", "tijolo cinza é a primeira textura")
+	_confere(Painel._nome_bonito("01_tijolo_cinza") == "Tijolo Cinza", "número do começo some do nome")
 	_confere(Catalogo.listar_imagens(Catalogo.PASTA_GRAFITES).has("estase"), "grafite estase existe")
 	c.escolher_peca("parede")
 	for x in [-2.0, 0.0, 2.0]:

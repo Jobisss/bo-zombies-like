@@ -478,12 +478,18 @@ func _encher_imagens(opt: OptionButton, pasta: String, vazio: String, atual: Str
 	opt.add_item(vazio)
 	opt.set_item_metadata(0, "")
 	for nome in nomes:
-		opt.add_item(nome.replace("_", " ").capitalize())
+		opt.add_item(_nome_bonito(nome))
 		opt.set_item_metadata(opt.item_count - 1, nome)
 	opt.select(0)
 	for i in opt.item_count:
 		if opt.get_item_metadata(i) == atual:
 			opt.select(i)
+
+
+## "01_tijolo_cinza" vira "Tijolo Cinza" (o número no começo só serve para pôr em ordem).
+static func _nome_bonito(nome: String) -> String:
+	var re := RegEx.create_from_string("^[0-9]+[_ -]*")
+	return re.sub(nome, "").replace("_", " ").capitalize()
 
 
 func _mudou_grafite() -> void:
