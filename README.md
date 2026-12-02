@@ -139,6 +139,13 @@ O **Piso 2×2** é sólido: dá para fazer degraus com ele (suba cada um com E).
 
 Num andar de baixo, o andar de cima some para você ver por dentro. Com **U** (ou "Andar de cima" no painel) ele aparece como um **fantasma azul translúcido**: escondido, fantasma fraco ou fantasma forte. O fantasma não pode ser clicado, e no teste (F1) tudo aparece normal.
 
+### Balcão com frigobar
+
+Peça nova em **Escritório**: balcão de 2,26 × 0,92 m com tampo de pedra, ponta direita arredondada,
+frigobar preto à esquerda, 3 gavetas no meio e uma porta à direita. A frente é o lado das gavetas.
+Cores: bege acinzentado, cinza claro e branco gelo (a textura do painel também funciona nele).
+As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedra e metal escovado).
+
 ### Textura e grafite
 
 - **Textura**: selecione uma ou várias paredes (ou pisos, lajes, escadas) e escolha a **Textura** no painel (por enquanto: tijolo cinza). Ela cobre a peça inteira e se repete a cada 2 m, sem esticar. Também dá para escolher a textura antes de colocar a peça.

@@ -613,5 +613,22 @@ func _initialize() -> void:
 	_confere(not c.camera_livre, "M volta à câmera que gira")
 	c.limpar()
 
+	# --- balcão com frigobar
+	var balcao := Catalogo.criar_no("balcao", 0, true)
+	var caixa_b := Catalogo.aabb("balcao")
+	_confere(absf(caixa_b.size.x - 2.26) < 0.01 and absf(caixa_b.end.y - 0.92) < 0.01, "balcão tem 2,26 m e 0,92 m de altura")
+	var tem_corpo := false
+	var tem_tex := false
+	for filho in balcao.get_children():
+		if filho is StaticBody3D:
+			tem_corpo = true
+		if filho is MeshInstance3D and filho.material_override.albedo_texture != null:
+			tem_tex = true
+	_confere(tem_corpo and tem_tex, "balcão é sólido e tem textura")
+	var balcao_tex := Catalogo.criar_no("balcao", 1, false, Vector3.ONE, null, "01_tijolo_cinza")
+	_confere(Catalogo.aceita_textura("balcao") and balcao_tex.get_child_count() == balcao.get_child_count() - 1, "balcão aceita textura do painel")
+	balcao.free()
+	balcao_tex.free()
+
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

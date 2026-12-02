@@ -186,7 +186,57 @@ def seta_saida():
     return img
 
 
+# ------------------------------------------------------------------ texturas das peças (cinza neutro: a cor vem da peça)
+PASTA_PECAS = os.path.join(RAIZ, "dados", "texturas_pecas")
+
+
+def laminado():
+    """Laminado com veio bem leve na horizontal (móveis)."""
+    img = Image.new("RGB", (T, T))
+    px = img.load()
+    rnd = random.Random(21)
+    faixas = [rnd.uniform(-1, 1) for _ in range(T)]
+    for y in range(T):
+        for x in range(T):
+            veio = math.sin(x / T * math.tau * 2 + faixas[y] * 0.8 + math.sin(y * 0.15) * 0.6) * 5
+            v = 226 + faixas[y] * 6 + veio
+            px[x, y] = (int(v), int(v), int(v))
+    return img.filter(ImageFilter.GaussianBlur(0.6))
+
+
+def pedra():
+    """Tampo de pedra clara com pintinhas."""
+    img = Image.new("RGB", (T, T), (236, 236, 236))
+    ruido(img, 6, 22)
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(23)
+    for _ in range(900):
+        x, y = rnd.randrange(T), rnd.randrange(T)
+        t = rnd.choice([150, 175, 200, 250])
+        r = rnd.choice([0, 0, 1])
+        for dx in (0, T, -T):
+            for dy in (0, T, -T):
+                d.ellipse([x + dx, y + dy, x + dx + r, y + dy + r], fill=(t, t, t))
+    return img.filter(ImageFilter.GaussianBlur(0.4))
+
+
+def escovado():
+    """Metal escovado (puxadores)."""
+    img = Image.new("RGB", (T, T))
+    px = img.load()
+    rnd = random.Random(24)
+    linhas = [rnd.randint(-14, 14) for _ in range(T)]
+    for y in range(T):
+        for x in range(T):
+            v = 215 + linhas[y]
+            px[x, y] = (v, v, v)
+    return img
+
+
 def main():
+    os.makedirs(PASTA_PECAS, exist_ok=True)
+    for nome, f in {"laminado": laminado, "pedra": pedra, "escovado": escovado}.items():
+        f().save(os.path.join(PASTA_PECAS, nome + ".png"), optimize=True)
     os.makedirs(PASTA_TEX, exist_ok=True)
     os.makedirs(PASTA_GRA, exist_ok=True)
     texturas = {"tijolo": tijolo, "azulejo": azulejo, "concreto": concreto, "madeira": madeira, "listras": listras}

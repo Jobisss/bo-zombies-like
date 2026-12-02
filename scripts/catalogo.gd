@@ -14,6 +14,8 @@ static var _imagens: Dictionary = {}
 ## Texturas de parede/piso e grafites. Qualquer .png que você puser nessas pastas aparece no painel.
 const PASTA_TEXTURAS := "res://dados/texturas"
 const PASTA_GRAFITES := "res://dados/grafites"
+## Texturas fixas usadas pelas próprias peças (laminado, pedra, metal...). Cinza neutro: a cor vem da peça.
+const PASTA_TEXTURAS_PECAS := "res://dados/texturas_pecas"
 ## Peças que aceitam grafite por cima.
 const ACEITA_GRAFITE: Array[String] = ["parede", "janela_emparedada"]
 const EXTENSOES_IMAGEM: Array[String] = ["png", "jpg", "jpeg", "webp"]
@@ -25,7 +27,9 @@ static func pecas() -> Dictionary:
 	return _pecas
 
 
-## Uma parte visual da peça. forma: "caixa", "cilindro" ou "esfera".
+## Uma parte visual da peça. forma: "caixa", "cilindro", "esfera", "escada" ou "planta"
+## (caixa vista de cima com o canto da frente-direita arredondado; extra "raio").
+## extra "tex": textura fixa da pasta texturas_pecas (ex.: "laminado"), pintada com a cor da parte.
 ## tam = tamanho (para cilindro/esfera: diâmetro, altura, diâmetro). pos = centro da parte.
 static func _p(tam: Vector3, pos: Vector3, cor: Color, extra: Dictionary = {}) -> Dictionary:
 	var d := {"forma": "caixa", "tam": tam, "pos": pos, "cor": cor}
@@ -152,6 +156,15 @@ static func _montar() -> void:
 	_pecas["bancada"] = {
 		"nome": "Bancada 3×0,6 m", "cat": "Escritório", "solido": true,
 		"partes": [_p(Vector3(3, 0.9, 0.6), Vector3(0, 0.45, 0), cinza)],
+	}
+	_pecas["balcao"] = {
+		"nome": "Balcão com frigobar", "cat": "Escritório", "solido": true,
+		"variantes": [
+			{"nome": "Bege acinzentado", "cor": Color("#C6BCAC")},
+			{"nome": "Cinza claro", "cor": Color("#C9CBCD")},
+			{"nome": "Branco gelo", "cor": Color("#ECE8E1")},
+		],
+		"partes": _partes_balcao(),
 	}
 	_pecas["monitor"] = {
 		"nome": "Monitor", "cat": "Escritório", "solido": false,
@@ -301,6 +314,41 @@ static func _montar() -> void:
 	}
 
 
+## Balcão 2,2 × 0,92 × 0,62 m: frigobar preto à esquerda, 3 gavetas no meio, porta à direita
+## e a ponta direita arredondada. A frente da peça é +Z.
+static func _partes_balcao() -> Array:
+	var bege := Color("#C6BCAC")
+	var tampo := Color("#E9E3DA")
+	var rodape := Color("#5F5A54")
+	var fresta := Color("#6B645C")
+	var preto := Color("#1F2023")
+	var preto_brilho := Color("#34363B")
+	var metal := Color("#C4C8CE")
+	var lam := {"var": true, "tex": "laminado"}
+	var met := {"tex": "escovado"}
+	var p: Array = []
+	# corpo, rodapé recuado e tampo de pedra que sobra um pouco
+	p.append(_p(Vector3(2.2, 0.8, 0.6), Vector3(0, 0.48, 0), bege, {"forma": "planta", "raio": 0.32, "var": true, "tex": "laminado"}))
+	p.append(_p(Vector3(2.12, 0.08, 0.54), Vector3(-0.02, 0.04, -0.02), rodape, {"forma": "planta", "raio": 0.28}))
+	p.append(_p(Vector3(2.26, 0.04, 0.66), Vector3(0, 0.9, 0), tampo, {"forma": "planta", "raio": 0.35, "tex": "pedra"}))
+	# frestas escuras atrás das frentes (aparecem entre gavetas e portas)
+	p.append(_p(Vector3(1.82, 0.74, 0.01), Vector3(-0.16, 0.48, 0.302), fresta))
+	# frigobar
+	p.append(_p(Vector3(0.56, 0.72, 0.03), Vector3(-0.78, 0.48, 0.315), preto))
+	p.append(_p(Vector3(0.5, 0.06, 0.005), Vector3(-0.78, 0.17, 0.333), preto_brilho))
+	p.append(_p(Vector3(0.025, 0.3, 0.03), Vector3(-0.54, 0.62, 0.345), metal, met))
+	p.append(_p(Vector3(0.06, 0.02, 0.005), Vector3(-0.97, 0.79, 0.333), Color("#7FD1E8"), {"emissivo": true}))
+	# 3 gavetas
+	for i in 3:
+		var y := 0.235 + i * 0.245
+		p.append(_p(Vector3(0.6, 0.23, 0.025), Vector3(-0.16, y, 0.3125), bege, lam))
+		p.append(_p(Vector3(0.22, 0.02, 0.025), Vector3(-0.16, y + 0.07, 0.338), metal, met))
+	# porta da direita
+	p.append(_p(Vector3(0.56, 0.72, 0.025), Vector3(0.46, 0.48, 0.3125), bege, lam))
+	p.append(_p(Vector3(0.02, 0.26, 0.025), Vector3(0.22, 0.6, 0.338), metal, met))
+	return p
+
+
 ## Caixa envolvente (no espaço local da peça, sem rotação), já com a escala da peça.
 static func aabb(id: String, escala: Vector3 = Vector3.ONE) -> AABB:
 	var b := _aabb_base(id)
@@ -408,6 +456,26 @@ static func material_textura(nome: String, tinta: Color = Color.WHITE) -> Standa
 	return m
 
 
+## Material com uma textura fixa de peça (repete a cada 1 m, preso à peça).
+static func material_peca(nome: String, cor: Color) -> StandardMaterial3D:
+	var chave := "peca_%s_%s" % [nome, cor.to_html(true)]
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var tex := imagem(PASTA_TEXTURAS_PECAS, nome)
+	if tex == null:
+		return material(cor)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	# as texturas são cinza claro (~226): clareia a cor para o tom final bater com a cor escolhida
+	m.albedo_color = Color(minf(cor.r * 1.06, 1.0), minf(cor.g * 1.06, 1.0), minf(cor.b * 1.06, 1.0), cor.a)
+	m.roughness = 1.0
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.uv1_triplanar = true
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_materiais[chave] = m
+	return m
+
+
 static func material_grafite(nome: String) -> StandardMaterial3D:
 	var chave := "grafite_" + nome
 	if _materiais.has(chave):
@@ -441,6 +509,74 @@ static func _malha_escada(tam: Vector3, degraus: int) -> ArrayMesh:
 		_caixa_st(st, Vector3(-hx, base, z1), Vector3(hx, y1, z0))
 	st.generate_normals()
 	return st.commit()
+
+
+## Caixa vista de cima com o canto da frente-direita (+X, +Z) arredondado. Centrada na parte.
+static func _malha_planta(tam: Vector3, raio: float) -> ArrayMesh:
+	var hx := tam.x * 0.5
+	var hy := tam.y * 0.5
+	var hz := tam.z * 0.5
+	var r := clampf(raio, 0.0, minf(hx, hz))
+	# contorno em XZ (sentido anti-horário visto de cima) e normal de cada ponto
+	var pts: Array[Vector2] = [Vector2(-hx, -hz), Vector2(hx, -hz)]
+	var nrm: Array[Vector2] = [Vector2(-1, -1).normalized(), Vector2(1, -1).normalized()]
+	var seg := 8
+	var c := Vector2(hx - r, hz - r)
+	for i in seg + 1:
+		var a := float(i) / seg * PI * 0.5
+		var d := Vector2(cos(a), sin(a))
+		pts.append(c + d * r)
+		nrm.append(d)
+	pts.append(Vector2(-hx, hz))
+	nrm.append(Vector2(-1, 1).normalized())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var meio := Vector3(0, 0, 0)
+	for q in pts:
+		meio += Vector3(q.x, 0, q.y)
+	meio /= pts.size()
+	var n := pts.size()
+	for i in n:
+		var a2: Vector2 = pts[i]
+		var b2: Vector2 = pts[(i + 1) % n]
+		# tampa de cima e de baixo (leque a partir do centro)
+		_tri(st, Vector3(meio.x, hy, meio.z), Vector3(a2.x, hy, a2.y), Vector3(b2.x, hy, b2.y), Vector3.UP, Vector3.UP, Vector3.UP)
+		_tri(st, Vector3(meio.x, -hy, meio.z), Vector3(b2.x, -hy, b2.y), Vector3(a2.x, -hy, a2.y), Vector3.DOWN, Vector3.DOWN, Vector3.DOWN)
+		# lateral: na curva a normal é suave; nas retas é a da própria face
+		var na: Vector2 = nrm[i]
+		var nb: Vector2 = nrm[(i + 1) % n]
+		var curva := i >= 2 and i < 2 + seg
+		if not curva:
+			var f := (b2 - a2).normalized()
+			na = Vector2(f.y, -f.x)
+			nb = na
+		var va := Vector3(na.x, 0, na.y)
+		var vb := Vector3(nb.x, 0, nb.y)
+		var A := Vector3(a2.x, -hy, a2.y)
+		var B := Vector3(b2.x, -hy, b2.y)
+		var At := Vector3(a2.x, hy, a2.y)
+		var Bt := Vector3(b2.x, hy, b2.y)
+		_tri(st, A, B, Bt, va, vb, vb)
+		_tri(st, A, Bt, At, va, vb, va)
+	return st.commit()
+
+
+## Triângulo com normais por vértice; acerta o sentido para a face ficar virada para fora.
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
+	# no Godot a face da frente é a de sentido horário: o produto vetorial aponta para dentro
+	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
+		var t := b
+		b = c
+		c = t
+		var tn := nb
+		nb = nc
+		nc = tn
+	st.set_normal(na)
+	st.add_vertex(a)
+	st.set_normal(nb)
+	st.add_vertex(b)
+	st.set_normal(nc)
+	st.add_vertex(c)
 
 
 static func _caixa_st(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
@@ -495,6 +631,9 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				mi.mesh = m
 			"escada":
 				mi.mesh = _malha_escada(tam, clampi(degraus, 1, 60))
+			"planta":
+				var e := minf(escala.x, escala.z)
+				mi.mesh = _malha_planta(tam, parte.get("raio", 0.3) * e)
 			"esfera":
 				var m := SphereMesh.new()
 				m.radius = tam.x * 0.5
@@ -509,6 +648,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 		mi.position = parte["pos"] * escala
 		if textura != "" and parte.get("var", false):
 			mi.material_override = material_textura(textura, cor if cor_livre != null else Color.WHITE)
+		elif parte.has("tex"):
+			mi.material_override = material_peca(parte["tex"], cor)
 		else:
 			mi.material_override = material(cor, parte.get("emissivo", false))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
