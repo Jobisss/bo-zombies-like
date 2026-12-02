@@ -361,6 +361,18 @@ func _initialize() -> void:
 	var buracos := c.buracos_no_terreno()
 	_confere(buracos.size() == 1 and (buracos[0]["r"] as Rect2).is_equal_approx(Rect2(-1, -3, 2, 6)) and buracos[0]["fundo"] == 0.0,
 		"buraco no terreno em cima da escada, sem barranco (subsolo de verdade) %s" % [buracos])
+	var escada_funda: Dictionary = c.pecas[c.pecas.size() - 1].duplicate()
+	escada_funda["x"] = 20.0
+	escada_funda["y"] = -6.0
+	c.pecas.append(escada_funda)
+	_confere(c.buracos_no_terreno().size() == 1, "escada entre dois subsolos (-6 a -3 m) não fura o terreno")
+	var escada_meia: Dictionary = escada_funda.duplicate()
+	escada_meia["y"] = -3.35
+	escada_meia["sy"] = 0.7867  # sobe de -3,35 até -1 m: a cabeça bateria no terreno
+	c.pecas[c.pecas.size() - 1] = escada_meia
+	var bm := c.buracos_no_terreno()
+	_confere(bm.size() == 2 and bm[1]["fundo"] == 0.0, "escada que chega a -1 m também abre o terreno %s" % [bm])
+	c.pecas.pop_back()
 	var sala_sub := c._lista_sala(Vector3(4, -3, 0), Vector3(8, -3, 4))
 	_confere(sala_sub.size() > 0 and sala_sub[0]["id"] == "laje", "sala no subsolo usa laje (piso sólido)")
 	c.ir_para_andar(0)

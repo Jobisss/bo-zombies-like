@@ -23,6 +23,7 @@ const TAM_GRADE := 40
 ## Altura de um andar (parede 3 m). Andar 0 = térreo, andar 1 começa em 3 m...
 ## Andares negativos são subsolos: -1 começa em -3 m, -2 em -6 m.
 const ALTURA_ANDAR := 3.0
+const FOLGA_CABECA := 2.3  # m: escada com topo acima disso (abaixo do terreno) abre o terreno
 const MAX_ANDARES := 5
 const MIN_ANDAR := -2
 const MAX_HISTORICO := 120
@@ -480,8 +481,10 @@ func buracos_no_terreno() -> Array:
 			continue
 		var caixa := Catalogo.aabb(d["id"], _esc(d))
 		if d["id"] == "escada":
-			if d["y"] + caixa.end.y < -0.3:
-				continue  # escada entre dois subsolos: não fura o terreno
+			# fura quando quem está no topo da escada bateria a cabeça no terreno (topo a menos de
+			# FOLGA_CABECA abaixo do 0). Escada inteira lá embaixo, entre dois subsolos: não fura.
+			if d["y"] + caixa.end.y < -FOLGA_CABECA:
+				continue
 		elif d["id"] in ["chao", "laje"]:
 			if d["y"] <= -ALTURA_ANDAR + 0.01:
 				continue
