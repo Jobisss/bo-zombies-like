@@ -637,7 +637,7 @@ func _initialize() -> void:
 	_confere(Catalogo.material(Color.RED).shading_mode == BaseMaterial3D.SHADING_MODE_PER_VERTEX, "luz por vértice (leve)")
 	Catalogo.definir_por_pixel(true)
 	_confere(Catalogo.material(Color.RED).shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL, "luz por pixel (melhor)")
-	main.iluminacao.definir(8, true)
+	main.iluminacao.definir(0, true)
 	c.limpar()
 	# luminária gruda embaixo da laje do andar de cima, mesmo com ela escondida no Montador
 	c.ir_para_andar(1)

@@ -165,10 +165,10 @@ Sem teto em cima, ela gruda num teto imaginário a 2,8 m do andar.
 Selecionada, **Q / E** sobe ou desce.
 
 Como a luz funciona (leve para a GT 710):
-- **Luz melhor (por pixel)**: a luz é calculada em cada pixel, então aparecem os círculos de luz nas paredes e no chão.
-  Desligue se pesar (volta à luz por vértice).
-- **Luzes acesas**: só as luminárias mais perto da câmera acendem luz de verdade (sem sombra): 4, 8 ou 16.
-  As outras continuam acesas (a lente brilha e tem o brilho no chão), mas não pesam.
+- **Padrão = modo leve**: nenhuma luz de verdade e luz por vértice. A luminária brilha (lente acesa) e deixa um
+  brilho suave no chão, que é falso e custa 1 draw call para todas.
+- **Luz melhor (por pixel)** e **Luzes acesas** (2, 4 ou 8 mais perto da câmera com luz de verdade) ficam no painel
+  para quem tiver placa mais forte. Na GT 710, deixe desligado.
 - **Brilho no chão das luminárias**: um círculo de luz suave embaixo de cada uma, todas juntas em 1 draw call.
 - **Dentro de casa**: no teste (F1), quando tem teto em cima de você, o sol e o céu quase não entram e quem ilumina
   são as luminárias. Fora, volta a luz do dia.

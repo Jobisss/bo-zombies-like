@@ -10,7 +10,7 @@ const INTERVALO := 0.15  # segundos entre as trocas de qual luminária ganha luz
 const MAX_CIRCULOS := 2000
 
 var construtor: Construtor
-var reais := 8
+var reais := 0
 var circulos := true
 
 var _pontos: Array = []  # [{t: Transform3D, tipo, alcance, energia, cor, angulo, chao}]
@@ -102,13 +102,13 @@ func _montar_circulos() -> void:
 				continue
 			var centro := Vector3(origem.x, chao, origem.z)
 			var raio: float = p["alcance"] * 0.45
-			var forca := 0.22
+			var forca := 0.32
 			if p["tipo"] == "spot" and dir.y < -0.15:
 				var dist := altura / -dir.y
 				centro = origem + dir * dist
 				centro.y = chao
 				raio = dist * tan(deg_to_rad(p["angulo"])) * 1.15
-				forca = 0.3
+				forca = 0.42
 			lista.append([centro, raio, (p["cor"] as Color) * forca])
 			if lista.size() >= MAX_CIRCULOS:
 				break

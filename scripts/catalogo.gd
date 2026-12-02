@@ -11,7 +11,7 @@ static var _pecas: Dictionary = {}
 static var _materiais: Dictionary = {}
 static var _imagens: Dictionary = {}
 ## Luz calculada por pixel (mais bonita, mostra o círculo de luz das luminárias) ou por vértice (mais leve).
-static var por_pixel := true
+static var por_pixel := false
 
 ## Texturas de parede/piso e grafites. Qualquer .png que você puser nessas pastas aparece no painel.
 const PASTA_TEXTURAS := "res://dados/texturas"

@@ -98,7 +98,8 @@ func _ready() -> void:
 	painel.pediu_luz.connect(func(px: bool, n: int, circ: bool) -> void:
 		aplicar_luz(px, n, circ)
 		_salvar_opcoes())
-	aplicar_luz(cfg.get_value("luz", "por_pixel", true), cfg.get_value("luz", "reais", 8), cfg.get_value("luz", "circulos", true))
+	# "luz2": o padrão mudou para o modo leve (sem luz de verdade, luz por vértice)
+	aplicar_luz(cfg.get_value("luz2", "por_pixel", false), cfg.get_value("luz2", "reais", 0), cfg.get_value("luz2", "circulos", true))
 	construtor.estado_mudou.connect(_atualizar_painel)
 
 	_atualizar_painel()
@@ -110,9 +111,9 @@ func _ready() -> void:
 ## Dentro de casa (tem teto em cima da câmera) o sol e o céu quase não entram: as luminárias mandam.
 ## Truque barato no lugar de sombra de verdade: um raio para cima a cada poucos quadros.
 const SOL_FORA := 0.7
-const SOL_DENTRO := 0.12
+const SOL_DENTRO := 0.25
 const AMBIENTE_FORA := 0.6
-const AMBIENTE_DENTRO := 0.42
+const AMBIENTE_DENTRO := 0.55
 var _env: Environment
 var _dentro := 0.0
 var _tempo_dentro := 0.0
@@ -308,9 +309,9 @@ func aplicar_luz(por_pixel: bool, reais: int, circulos: bool) -> void:
 func _salvar_opcoes() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
-	cfg.set_value("luz", "por_pixel", Catalogo.por_pixel)
-	cfg.set_value("luz", "reais", iluminacao.reais)
-	cfg.set_value("luz", "circulos", iluminacao.circulos)
+	cfg.set_value("luz2", "por_pixel", Catalogo.por_pixel)
+	cfg.set_value("luz2", "reais", iluminacao.reais)
+	cfg.set_value("luz2", "circulos", iluminacao.circulos)
 	cfg.set_value("sombras", "contato", sombras.contato)
 	cfg.set_value("sombras", "sol", sombras.do_sol)
 	cfg.save(OPCOES)

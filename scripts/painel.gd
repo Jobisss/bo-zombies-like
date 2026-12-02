@@ -87,7 +87,7 @@ var _sombra_contato: CheckBox
 var _luz_pixel: CheckBox
 var _luz_circulos: CheckBox
 var _opt_luz_reais: OptionButton
-const OPCOES_LUZ_REAIS: Array[int] = [0, 4, 8, 16]
+const OPCOES_LUZ_REAIS: Array[int] = [0, 2, 4, 8]
 var _sombra_sol: CheckBox
 var _desfazer: Button
 var _refazer: Button
@@ -474,7 +474,7 @@ func _ready() -> void:
 	_luz_pixel.text = "Luz melhor (por pixel)"
 	_luz_pixel.tooltip_text = "Luz calculada em cada pixel: aparecem os círculos de luz das luminárias nas paredes e no chão. Desligado: mais leve"
 	_luz_pixel.focus_mode = Control.FOCUS_NONE
-	_luz_pixel.button_pressed = true
+	_luz_pixel.button_pressed = false
 	_luz_pixel.toggled.connect(func(_v: bool) -> void: _emitir_luz())
 	col.add_child(_luz_pixel)
 	_luz_circulos = CheckBox.new()
@@ -487,7 +487,7 @@ func _ready() -> void:
 	_opt_luz_reais = OptionButton.new()
 	for n in OPCOES_LUZ_REAIS:
 		_opt_luz_reais.add_item("%d mais perto" % n if n > 0 else "nenhuma")
-	_opt_luz_reais.select(2)
+	_opt_luz_reais.select(0)
 	_opt_luz_reais.tooltip_text = "Quantas luminárias perto da câmera acendem luz de verdade (sem sombra). Mais = mais bonito e mais pesado"
 	_opt_luz_reais.focus_mode = Control.FOCUS_NONE
 	_opt_luz_reais.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -644,7 +644,7 @@ func definir_luz(por_pixel: bool, reais: int, circulos: bool) -> void:
 	_luz_pixel.set_pressed_no_signal(por_pixel)
 	_luz_circulos.set_pressed_no_signal(circulos)
 	var k := OPCOES_LUZ_REAIS.find(reais)
-	_opt_luz_reais.select(k if k >= 0 else 2)
+	_opt_luz_reais.select(k if k >= 0 else 0)
 
 
 ## Mostra o estado das sombras sem disparar o sinal (usado ao abrir o jogo).
