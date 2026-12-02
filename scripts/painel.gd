@@ -43,6 +43,8 @@ o Grafite; o tamanho Preencher estica por todas elas.
 Depois, Mover (Shift = 50 cm) e Largura ajustam o grafite livre.
 Imagens novas: ponha .png em dados/texturas ou dados/grafites.
 
+TETO: a laje tem "Cor do teto" (a parte de baixo dela).
+
 PEÇAS DE PAREDE (ar-condicionado, cortina, mapa...)
 Passe o mouse na parede: aparece uma grade nela e a peça
 gruda na face, virada para fora. Grade de até 25 cm.
@@ -85,6 +87,9 @@ var _linha_variante: HBoxContainer
 var _opt_variante: OptionButton
 var _cor: ColorPickerButton
 var _cor_normal: Button
+var _linha_teto: HBoxContainer
+var _cor_teto: ColorPickerButton
+var _teto_igual: Button
 var _spins_tam: Array[SpinBox] = []
 var _linha_tam: VBoxContainer
 var _spin_giro: SpinBox
@@ -224,6 +229,24 @@ func _ready() -> void:
 	_linha_cor = _linha("Cor", _cor)
 	_linha_cor.add_child(_cor_normal)
 	col.add_child(_linha_cor)
+
+	_cor_teto = ColorPickerButton.new()
+	_cor_teto.edit_alpha = false
+	_cor_teto.custom_minimum_size = Vector2(0, 26)
+	_cor_teto.tooltip_text = "Cor da parte de baixo da laje: o teto de quem está no andar de baixo"
+	_cor_teto.get_picker().add_preset(Color("#A8E6C3"))
+	_cor_teto.get_picker().add_preset(Color("#7CCB7A"))
+	_cor_teto.get_picker().add_preset(Color("#F4F4F4"))
+	_cor_teto.get_picker().add_preset(Color("#2B2D31"))
+	_cor_teto.color_changed.connect(func(c: Color) -> void: _mudou("cor_teto", c.to_html(false)))
+	_teto_igual = Button.new()
+	_teto_igual.text = "Igual"
+	_teto_igual.tooltip_text = "O teto volta a ter a mesma cor da laje"
+	_teto_igual.focus_mode = Control.FOCUS_NONE
+	_teto_igual.pressed.connect(func() -> void: _mudou("cor_teto", ""))
+	_linha_teto = _linha("Cor do teto", _cor_teto)
+	_linha_teto.add_child(_teto_igual)
+	col.add_child(_linha_teto)
 
 	_opt_textura = OptionButton.new()
 	_opt_textura.tooltip_text = "Textura que cobre a peça inteira (some .png em dados/texturas para ter mais)"
@@ -517,7 +540,7 @@ func _mudou(chave: String, valor: Variant) -> void:
 	if _atualizando or construtor == null:
 		return
 	construtor.aplicar_prop(chave, valor)
-	if chave in ["escala", "cor", "variante", "degraus"]:
+	if chave in ["escala", "cor", "variante", "degraus", "cor_teto"]:
 		atualizar()
 
 
@@ -624,6 +647,14 @@ func atualizar() -> void:
 		var c: String = p["cor"]
 		_cor.color = Color(c) if c != "" else Catalogo.cor_principal(id, p["variante"])
 	_cor_normal.disabled = p["cor"] == ""
+	_linha_teto.visible = bool(p.get("pode_teto", false))
+	if _linha_teto.visible:
+		var ct := String(p.get("cor_teto", ""))
+		if ct != "":
+			_cor_teto.color = Color(ct)
+		elif Catalogo.pecas().has(id):
+			_cor_teto.color = Catalogo.cor_principal(id, p["variante"])
+		_teto_igual.disabled = ct == ""
 
 	_linha_tam.visible = id != "" and def.get("especial", "") == ""
 	if _linha_tam.visible:
@@ -659,7 +690,7 @@ func atualizar() -> void:
 	if _edit_rotulo.text != p["rotulo"] and not _edit_rotulo.has_focus():
 		_edit_rotulo.text = p["rotulo"]
 	if p["tipo"] == "grupo":
-		for linha in [_linha_variante, _linha_cor, _linha_tam, _linha_preco, _linha_rotulo, _linha_textura, _caixa_grafite, _linha_degraus]:
+		for linha in [_linha_variante, _linha_cor, _linha_teto, _linha_tam, _linha_preco, _linha_rotulo, _linha_textura, _caixa_grafite, _linha_degraus]:
 			linha.visible = false
 	_atualizando = false
 

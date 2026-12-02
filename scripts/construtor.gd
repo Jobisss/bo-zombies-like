@@ -51,6 +51,8 @@ var elevacao := 0.0
 var textura := ""
 ## Quantos degraus a escada do pincel tem (vale para o tamanho que ela tiver).
 var degraus := 12
+## Cor da parte de baixo da laje (o teto de quem está embaixo). "" = igual ao resto da laje.
+var cor_teto := ""
 ## Andar de cima no Montador: 0 = escondido, 1 = fantasma fraco, 2 = fantasma forte (tecla U).
 var ver_andar_cima := 0
 const OPACIDADE_ANDAR_CIMA: Array[float] = [0.0, 0.15, 0.4]
@@ -219,6 +221,7 @@ func escolher_peca(id: String) -> void:
 	cor = ""
 	textura = ""
 	degraus = 12
+	cor_teto = ""
 	var def: Dictionary = Catalogo.pecas()[id]
 	preco = int(def.get("preco_padrao", 0))
 	rotulo = String(def.get("rotulo_padrao", ""))
@@ -246,12 +249,28 @@ func _refazer_fantasma() -> void:
 	if _fantasma:
 		_fantasma.queue_free()
 	_fantasma = Catalogo.criar_no(peca_atual, variante, false, escala, _cor_ou_null(cor), textura, degraus)
+	if cor_teto != "" and Catalogo.pecas()[peca_atual].get("teto", false):
+		_por_teto(_fantasma, peca_atual, escala, cor_teto)
 	for filho in _fantasma.find_children("*", "MeshInstance3D", true, false):
 		(filho as MeshInstance3D).material_override = _mat_fantasma
 	for filho in _fantasma.find_children("*", "Label3D", true, false):
 		(filho as Label3D).visible = false
 	_fantasma.visible = false
 	add_child(_fantasma)
+
+
+## Pinta a parte de baixo da laje (o teto visto do andar de baixo) com outra cor.
+static func _por_teto(no: Node3D, id: String, esc: Vector3, cor_hex: String) -> void:
+	var caixa := Catalogo.aabb(id, esc)
+	var mi := MeshInstance3D.new()
+	mi.name = "Teto"
+	var m := BoxMesh.new()
+	m.size = Vector3(caixa.size.x, 0.01, caixa.size.z)
+	mi.mesh = m
+	mi.position = Vector3(caixa.get_center().x, caixa.position.y - 0.004, caixa.get_center().z)
+	mi.material_override = Catalogo.material(Color(cor_hex))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.add_child(mi)
 
 
 static func _cor_ou_null(c: String) -> Variant:
@@ -1059,6 +1078,7 @@ func _pincel(pos: Vector3) -> Dictionary:
 		"sx": escala.x, "sy": escala.y, "sz": escala.z, "cor": cor,
 		"textura": textura if Catalogo.aceita_textura(peca_atual) else "",
 		"degraus": degraus,
+		"cor_teto": cor_teto if Catalogo.pecas()[peca_atual].get("teto", false) else "",
 	})
 
 
@@ -1361,6 +1381,9 @@ static func _normalizar(d: Dictionary) -> Dictionary:
 		n["g_y"] = float(d.get("g_y", 1.5))
 		n["g_w"] = clampf(float(d.get("g_w", 2.0)), 0.1, 100.0)
 		n["g_h"] = clampf(float(d.get("g_h", 2.0)), 0.1, 100.0)
+	var ct := String(d.get("cor_teto", ""))
+	if ct != "" and Color.html_is_valid(ct):
+		n["cor_teto"] = ct
 	if absf(float(d.get("alt", 0.0))) > 0.0001:
 		n["alt"] = clampf(float(d["alt"]), -10.0, 10.0)
 	return n
@@ -1370,6 +1393,8 @@ func _criar_no_de(d: Dictionary) -> Node3D:
 	var no := Catalogo.criar_no(d["id"], d["variante"], true, _esc(d), _cor_ou_null(d["cor"]), d["textura"], d["degraus"])
 	if d.has("grafite"):
 		_por_grafite(no, d)
+	if d.has("cor_teto"):
+		_por_teto(no, d["id"], _esc(d), d["cor_teto"])
 	no.position = _pos(d)
 	no.rotation.y = deg_to_rad(d["giro"])
 	if d["rotulo"] != "" or d["preco"] > 0:
@@ -1882,17 +1907,20 @@ func props_alvo() -> Dictionary:
 		return {"tipo": "pincel", "id": peca_atual, "qtd": 1, "variante": variante, "escala": escala,
 			"cor": cor, "preco": preco, "rotulo": rotulo, "giro": giro,
 			"textura": textura, "pode_textura": Catalogo.aceita_textura(peca_atual), "grafite": "", "pode_grafite": false,
-			"degraus": degraus}
+			"degraus": degraus, "cor_teto": cor_teto, "pode_teto": Catalogo.pecas()[peca_atual].get("teto", false)}
 	var d := pecas[selecao[0]]
 	var pode_textura := true
 	var pode_grafite := false
+	var pode_teto := false
 	for i in selecao:
+		pode_teto = pode_teto or Catalogo.pecas()[pecas[i]["id"]].get("teto", false)
 		pode_textura = pode_textura and Catalogo.aceita_textura(pecas[i]["id"])
 		pode_grafite = pode_grafite or pecas[i]["id"] in Catalogo.ACEITA_GRAFITE
 	return {"tipo": "selecao", "id": _id_alvo(), "qtd": selecao.size(), "variante": d["variante"],
 		"escala": _esc(d), "cor": d["cor"], "preco": d["preco"], "rotulo": d["rotulo"], "giro": d["giro"],
 		"textura": d["textura"], "pode_textura": pode_textura, "degraus": d["degraus"],
-		"grafite": String(d.get("grafite", "")), "pode_grafite": pode_grafite, "g_w": float(d.get("g_w", 0.0))}
+		"grafite": String(d.get("grafite", "")), "pode_grafite": pode_grafite, "g_w": float(d.get("g_w", 0.0)),
+		"cor_teto": String(d.get("cor_teto", "")), "pode_teto": pode_teto}
 
 
 ## Muda uma propriedade do pincel ou de todas as peças selecionadas.
@@ -1921,6 +1949,8 @@ func aplicar_prop(chave: String, valor: Variant) -> void:
 				textura = String(valor)
 			"degraus":
 				degraus = clampi(int(valor), 1, 60)
+			"cor_teto":
+				cor_teto = String(valor)
 		_refazer_fantasma()
 		estado_mudou.emit()
 		return
@@ -1951,6 +1981,12 @@ func aplicar_prop(chave: String, valor: Variant) -> void:
 					d["textura"] = String(valor)
 			"degraus":
 				d["degraus"] = clampi(int(valor), 1, 60)
+			"cor_teto":
+				if Catalogo.pecas()[d["id"]].get("teto", false):
+					if String(valor) == "":
+						d.erase("cor_teto")
+					else:
+						d["cor_teto"] = String(valor)
 		_refazer_no(i)
 	_atualizar_destaques()
 	_sujar()

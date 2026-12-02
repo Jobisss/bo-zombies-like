@@ -129,7 +129,7 @@ static func _montar() -> void:
 		"variantes": cores_cortina, "partes": _partes_cortina(0.0),
 	}
 	_pecas["laje"] = {
-		"nome": "Laje 2×2 (piso de andar)", "cat": "Estrutura", "solido": true,
+		"nome": "Laje 2×2 (piso de andar)", "cat": "Estrutura", "solido": true, "teto": true,
 		"variantes": [
 			{"nome": "Cinza claro", "cor": Color("#D9D7D2")},
 			{"nome": "Creme", "cor": creme},

@@ -154,6 +154,12 @@ que dá para ver através.
 
 As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedra, metal escovado e couro).
 
+### Teto de outra cor
+
+A laje tem **Cor do teto**: a cor da parte de baixo dela, que é o teto de quem está no andar de baixo
+(ex.: teto verde e piso cinza em cima). Vá para o andar da laje, selecione as lajes (ou escolha a laje no pincel)
+e mude **Cor do teto** no painel. **Igual** volta para a cor da laje.
+
 ### Peças de parede
 
 Ar-condicionado, cortinas, mapa-múndi, arma na parede e interfone grudam na parede: com a peça no pincel,
