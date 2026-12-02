@@ -1253,12 +1253,17 @@ func agrupar_malhas(ligar: bool) -> void:
 				continue
 			var mat := mi.material_override
 			var p := mi.global_position
-			var chave := "%d_%d_%d" % [mat.get_instance_id(), floori(p.x / TAM_LOTE), floori(p.z / TAM_LOTE)]
-			if not grupos.has(chave):
-				var st := SurfaceTool.new()
-				st.begin(Mesh.PRIMITIVE_TRIANGLES)
-				grupos[chave] = [st, mat]
 			for s in mi.mesh.get_surface_count():
+				# só junta malhas do mesmo formato (normal/UV/tangente/índice): misturar faz partes sumirem
+				var arr := mi.mesh.surface_get_arrays(s)
+				var formato := ""
+				for k in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
+					formato += "1" if arr[k] != null and arr[k].size() > 0 else "0"
+				var chave := "%d_%d_%d_%s" % [mat.get_instance_id(), floori(p.x / TAM_LOTE), floori(p.z / TAM_LOTE), formato]
+				if not grupos.has(chave):
+					var st := SurfaceTool.new()
+					st.begin(Mesh.PRIMITIVE_TRIANGLES)
+					grupos[chave] = [st, mat]
 				(grupos[chave][0] as SurfaceTool).append_from(mi.mesh, s, mi.global_transform)
 			mi.visible = false
 			mi.set_meta("agrupada", true)

@@ -579,6 +579,21 @@ func _initialize() -> void:
 	await process_frame
 	_confere(c.qtd_lotes() == 0 and c._nos[0].find_children("*", "MeshInstance3D", true, false)[0].visible, "voltando ao Montador, peças separadas de novo")
 	c.limpar()
+	# balcão (partes de formatos diferentes) não pode perder nada ao agrupar
+	c.escolher_peca("balcao")
+	c.colocar(Vector3(0, 0, 0))
+	var tri_antes := 0
+	for parte_b in c._nos[0].find_children("*", "MeshInstance3D", true, false):
+		tri_antes += parte_b.mesh.get_faces().size() / 3
+	main.alternar_teste()
+	await process_frame
+	var tri_lotes := 0
+	for lote in c._lotes.get_children():
+		tri_lotes += lote.mesh.get_faces().size() / 3
+	_confere(tri_lotes == tri_antes, "balcão agrupado mantém todos os triângulos (%d de %d)" % [tri_lotes, tri_antes])
+	main.alternar_teste()
+	await process_frame
+	c.limpar()
 
 	# ---------------------------------------------------- câmera dentro das salas
 	c.limpar()

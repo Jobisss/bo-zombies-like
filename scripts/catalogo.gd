@@ -558,6 +558,8 @@ static func _malha_planta(tam: Vector3, raio: float) -> ArrayMesh:
 		var Bt := Vector3(b2.x, hy, b2.y)
 		_tri(st, A, B, Bt, va, vb, vb)
 		_tri(st, A, Bt, At, va, vb, va)
+	st.generate_tangents()
+	st.index()
 	return st.commit()
 
 
@@ -571,11 +573,15 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, na: Vector
 		var tn := nb
 		nb = nc
 		nc = tn
+	# UV simples (x + z, y): o mesmo formato das caixas, para o agrupamento juntar tudo
 	st.set_normal(na)
+	st.set_uv(Vector2(a.x + a.z, a.y))
 	st.add_vertex(a)
 	st.set_normal(nb)
+	st.set_uv(Vector2(b.x + b.z, b.y))
 	st.add_vertex(b)
 	st.set_normal(nc)
+	st.set_uv(Vector2(c.x + c.z, c.y))
 	st.add_vertex(c)
 
 
