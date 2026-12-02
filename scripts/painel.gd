@@ -36,6 +36,12 @@ Ctrl+C ou Ctrl+D: copia e vira CARIMBO (cada clique
 coloca o grupo de novo; R e Shift+roda giram; Esc sai)
 Ctrl+V: carimba uma vez onde está o mouse
 
+TEXTURA E GRAFITE
+Selecione paredes (ou pisos) e escolha a Textura no painel.
+Grafite: selecione uma ou várias paredes em fila e escolha
+o Grafite; o tamanho Preencher estica por todas elas.
+Imagens novas: ponha .png em dados/texturas ou dados/grafites.
+
 SALA
 Arraste um retângulo: piso + paredes em volta
 
@@ -45,6 +51,7 @@ Shift+Q / Shift+E: desce / sobe de andar
 Q / E: ajuste fino da altura (0,25 m)
 G: grade (1 m · 50 · 25 · 10 · 5 cm · livre · 2 m)
 H: liga/desliga pousar em cima de outras peças
+U: andar de cima escondido / fantasma fraco / forte
 V: vista 3D / de cima · F: centralizar
 Botão do meio ou Alt+Esq: gira a câmera
 Shift+meio: arrasta · Z / C: gira 45° · roda: zoom
@@ -79,6 +86,13 @@ var _edit_rotulo: LineEdit
 var _linha_selecao: HBoxContainer
 var _linha_carimbo: HBoxContainer
 var _linha_cor: HBoxContainer
+var _linha_textura: HBoxContainer
+var _opt_textura: OptionButton
+var _caixa_grafite: VBoxContainer
+var _opt_grafite: OptionButton
+var _opt_tam_grafite: OptionButton
+var _opt_andar_cima: OptionButton
+var _cache_imagens: Dictionary = {}
 var _opt_passo_giro: OptionButton
 var _edit_nome: LineEdit
 var _lista_mapas: OptionButton
@@ -195,6 +209,37 @@ func _ready() -> void:
 	_linha_cor.add_child(_cor_normal)
 	col.add_child(_linha_cor)
 
+	_opt_textura = OptionButton.new()
+	_opt_textura.tooltip_text = "Textura que cobre a peça inteira (some .png em dados/texturas para ter mais)"
+	_opt_textura.focus_mode = Control.FOCUS_NONE
+	_opt_textura.button_down.connect(func() -> void: _encher_imagens(_opt_textura, Catalogo.PASTA_TEXTURAS, "Lisa (sem textura)"))
+	_opt_textura.item_selected.connect(func(i: int) -> void: _mudou("textura", _opt_textura.get_item_metadata(i)))
+	_linha_textura = _linha("Textura", _opt_textura)
+	col.add_child(_linha_textura)
+
+	_caixa_grafite = VBoxContainer.new()
+	_opt_grafite = OptionButton.new()
+	_opt_grafite.tooltip_text = "Grafite por cima das paredes selecionadas. Paredes em fila dividem um grafite só."
+	_opt_grafite.focus_mode = Control.FOCUS_NONE
+	_opt_grafite.button_down.connect(func() -> void: _encher_imagens(_opt_grafite, Catalogo.PASTA_GRAFITES, "Nenhum"))
+	_opt_grafite.item_selected.connect(func(_i: int) -> void: _mudou_grafite())
+	_caixa_grafite.add_child(_linha("Grafite", _opt_grafite))
+	var linha_gr := HBoxContainer.new()
+	_opt_tam_grafite = OptionButton.new()
+	for t in Construtor.TAMANHOS_GRAFITE:
+		_opt_tam_grafite.add_item(t)
+	_opt_tam_grafite.select(1)
+	_opt_tam_grafite.tooltip_text = "Preencher: estica o grafite em todas as paredes selecionadas"
+	_opt_tam_grafite.focus_mode = Control.FOCUS_NONE
+	_opt_tam_grafite.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opt_tam_grafite.item_selected.connect(func(_i: int) -> void: _mudou_grafite())
+	linha_gr.add_child(_opt_tam_grafite)
+	var b_virar := _botao("Virar lado", func() -> void: construtor.virar_grafite())
+	b_virar.tooltip_text = "Passa o grafite para o outro lado da parede"
+	linha_gr.add_child(b_virar)
+	_caixa_grafite.add_child(linha_gr)
+	col.add_child(_caixa_grafite)
+
 	_linha_tam = VBoxContainer.new()
 	var rot_tam := HBoxContainer.new()
 	var lt := Label.new()
@@ -301,6 +346,15 @@ func _ready() -> void:
 	linha_andar.add_child(_rotulo_andar)
 	linha_andar.add_child(_botao("▲ Andar", func() -> void: pediu_andar.emit(1)))
 	col.add_child(linha_andar)
+	_opt_andar_cima = OptionButton.new()
+	for t in ["Escondido", "Fantasma fraco", "Fantasma forte"]:
+		_opt_andar_cima.add_item(t)
+	_opt_andar_cima.tooltip_text = "Como o andar de cima aparece quando você está num andar de baixo (tecla U)"
+	_opt_andar_cima.focus_mode = Control.FOCUS_NONE
+	_opt_andar_cima.item_selected.connect(func(i: int) -> void:
+		if not _atualizando:
+			construtor.definir_andar_cima(i))
+	col.add_child(_linha("Andar de cima", _opt_andar_cima))
 	_botao_vista = _botao("Vista de cima (V)", func() -> void: pediu_vista.emit())
 	col.add_child(_botao_vista)
 	var linha3 := HBoxContainer.new()
@@ -403,6 +457,41 @@ func _mudou(chave: String, valor: Variant) -> void:
 		atualizar()
 
 
+## Enche a lista com as imagens da pasta (lida na hora: pega .png que você acabou de pôr lá).
+func _encher_imagens(opt: OptionButton, pasta: String, vazio: String, atual: String = "\n") -> void:
+	var ler_disco := atual == "\n"
+	if ler_disco or not _cache_imagens.has(pasta):
+		_cache_imagens[pasta] = Catalogo.listar_imagens(pasta)
+	if ler_disco:
+		atual = String(opt.get_item_metadata(opt.selected)) if opt.selected >= 0 else ""
+	var nomes: Array = _cache_imagens[pasta]
+	if not ler_disco and opt.item_count == nomes.size() + 1 and opt.has_meta("pasta"):
+		# a lista já está certa: só marca o atual (o painel atualiza muitas vezes)
+		for i in opt.item_count:
+			if opt.get_item_metadata(i) == atual:
+				opt.select(i)
+				return
+		opt.select(0)
+		return
+	opt.set_meta("pasta", pasta)
+	opt.clear()
+	opt.add_item(vazio)
+	opt.set_item_metadata(0, "")
+	for nome in nomes:
+		opt.add_item(nome.replace("_", " ").capitalize())
+		opt.set_item_metadata(opt.item_count - 1, nome)
+	opt.select(0)
+	for i in opt.item_count:
+		if opt.get_item_metadata(i) == atual:
+			opt.select(i)
+
+
+func _mudou_grafite() -> void:
+	if _atualizando or construtor == null or _opt_grafite.selected < 0:
+		return
+	construtor.aplicar_grafite(String(_opt_grafite.get_item_metadata(_opt_grafite.selected)), _opt_tam_grafite.selected)
+
+
 func _mudou_tamanho() -> void:
 	if _atualizando or construtor == null:
 		return
@@ -473,6 +562,14 @@ func atualizar() -> void:
 		for k in 3:
 			_spins_tam[k].value = snappedf(base[k] * e[k], 0.01)
 
+	_linha_textura.visible = bool(p.get("pode_textura", false))
+	if _linha_textura.visible:
+		_encher_imagens(_opt_textura, Catalogo.PASTA_TEXTURAS, "Lisa (sem textura)", String(p.get("textura", "")))
+	_caixa_grafite.visible = bool(p.get("pode_grafite", false))
+	if _caixa_grafite.visible:
+		_encher_imagens(_opt_grafite, Catalogo.PASTA_GRAFITES, "Nenhum", String(p.get("grafite", "")))
+	_opt_andar_cima.select(construtor.ver_andar_cima)
+
 	_spin_giro.value = p["giro"]
 	_linha_preco.visible = def.has("preco_padrao") or (id == "" and p["preco"] > 0)
 	_spin_preco.value = p["preco"]
@@ -480,7 +577,7 @@ func atualizar() -> void:
 	if _edit_rotulo.text != p["rotulo"] and not _edit_rotulo.has_focus():
 		_edit_rotulo.text = p["rotulo"]
 	if p["tipo"] == "grupo":
-		for linha in [_linha_variante, _linha_cor, _linha_tam, _linha_preco, _linha_rotulo]:
+		for linha in [_linha_variante, _linha_cor, _linha_tam, _linha_preco, _linha_rotulo, _linha_textura, _caixa_grafite]:
 			linha.visible = false
 	_atualizando = false
 

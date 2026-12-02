@@ -47,6 +47,12 @@ var preco := 0
 var rotulo := ""
 
 var elevacao := 0.0
+## Textura do pincel ("" = cor lisa).
+var textura := ""
+## Andar de cima no Montador: 0 = escondido, 1 = fantasma fraco, 2 = fantasma forte (tecla U).
+var ver_andar_cima := 0
+const OPACIDADE_ANDAR_CIMA: Array[float] = [0.0, 0.15, 0.4]
+var _mat_andar_cima: StandardMaterial3D
 var passo := 1.0
 ## Quando ligado, a peça pousa em cima da peça que está sob o mouse (teclado na mesa, monitor na bancada...).
 var empilhar := true
@@ -122,6 +128,8 @@ func _ready() -> void:
 	_mat_selecao = _mat_translucido(COR_SELECAO)
 	_mat_sobre = _mat_translucido(COR_SOBRE)
 	_mat_apagar = _mat_translucido(COR_APAGAR)
+	_mat_andar_cima = _mat_translucido(Color(0.55, 0.75, 1.0, 0.15))
+	_mat_andar_cima.no_depth_test = false
 
 	_caixa_previa = MeshInstance3D.new()
 	_caixa_previa.mesh = BoxMesh.new()
@@ -181,6 +189,7 @@ func escolher_peca(id: String) -> void:
 	variante = 0
 	escala = Vector3.ONE
 	cor = ""
+	textura = ""
 	var def: Dictionary = Catalogo.pecas()[id]
 	preco = int(def.get("preco_padrao", 0))
 	rotulo = String(def.get("rotulo_padrao", ""))
@@ -207,7 +216,7 @@ func ciclar_variante() -> void:
 func _refazer_fantasma() -> void:
 	if _fantasma:
 		_fantasma.queue_free()
-	_fantasma = Catalogo.criar_no(peca_atual, variante, false, escala, _cor_ou_null(cor))
+	_fantasma = Catalogo.criar_no(peca_atual, variante, false, escala, _cor_ou_null(cor), textura)
 	for filho in _fantasma.find_children("*", "MeshInstance3D", true, false):
 		(filho as MeshInstance3D).material_override = _mat_fantasma
 	for filho in _fantasma.find_children("*", "Label3D", true, false):
@@ -343,10 +352,50 @@ func _visivel_no_editor(d: Dictionary) -> bool:
 	return d["y"] < _limite_visivel()
 
 
+## Peça do andar logo acima do atual (aparece como fantasma quando ver_andar_cima > 0).
+func _no_andar_de_cima(d: Dictionary) -> bool:
+	return d["y"] >= _limite_visivel() and d["y"] < _limite_visivel() + ALTURA_ANDAR
+
+
+func _fantasma_de_cima(d: Dictionary) -> bool:
+	return ativo and ver_andar_cima > 0 and _no_andar_de_cima(d)
+
+
+## Mostra a peça normal ou como fantasma azul translúcido (só no Montador).
+func _aplicar_vis(no: Node3D, d: Dictionary) -> void:
+	var normal := (not ativo) or _visivel_no_editor(d)
+	var fantasma := not normal and _fantasma_de_cima(d)
+	no.visible = normal or fantasma
+	if bool(no.get_meta("fantasma", false)) == fantasma:
+		return
+	no.set_meta("fantasma", fantasma)
+	for mi in no.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if fantasma:
+			m.set_meta("mat", m.material_override)
+			m.material_override = _mat_andar_cima
+		elif m.has_meta("mat"):
+			m.material_override = m.get_meta("mat")
+	for l in no.find_children("*", "Label3D", true, false):
+		(l as Label3D).visible = not fantasma
+
+
+func ciclar_andar_cima() -> void:
+	definir_andar_cima((ver_andar_cima + 1) % OPACIDADE_ANDAR_CIMA.size())
+	aviso.emit("Andar de cima: %s" % ["escondido", "fantasma fraco", "fantasma forte"][ver_andar_cima])
+
+
+func definir_andar_cima(n: int) -> void:
+	ver_andar_cima = clampi(n, 0, OPACIDADE_ANDAR_CIMA.size() - 1)
+	_mat_andar_cima.albedo_color.a = OPACIDADE_ANDAR_CIMA[ver_andar_cima]
+	_atualizar_visibilidade()
+	estado_mudou.emit()
+
+
 func _atualizar_visibilidade() -> void:
 	versao += 1
 	for i in _nos.size():
-		_nos[i].visible = (not ativo) or _visivel_no_editor(pecas[i])
+		_aplicar_vis(_nos[i], pecas[i])
 	var nova: Array[int] = []
 	for i in selecao:
 		if _visivel_no_editor(pecas[i]):
@@ -692,6 +741,8 @@ func _tecla(event: InputEventKey) -> void:
 			_posicionar_camera()
 		KEY_F:
 			focar()
+		KEY_U:
+			ciclar_andar_cima()
 		KEY_H:
 			empilhar = not empilhar
 			aviso.emit("Empilhar em cima de outras peças: %s" % ("ligado" if empilhar else "desligado"))
@@ -790,6 +841,7 @@ func _pincel(pos: Vector3) -> Dictionary:
 		"id": peca_atual, "x": pos.x, "y": pos.y, "z": pos.z, "giro": giro,
 		"variante": variante, "preco": preco, "rotulo": rotulo,
 		"sx": escala.x, "sy": escala.y, "sz": escala.z, "cor": cor,
+		"textura": textura if Catalogo.aceita_textura(peca_atual) else "",
 	})
 
 
@@ -933,7 +985,7 @@ static func _normalizar(d: Dictionary) -> Dictionary:
 	var c := String(d.get("cor", ""))
 	if c != "" and not Color.html_is_valid(c):
 		c = ""
-	return {
+	var n := {
 		"id": String(d.get("id", "")),
 		"x": float(d.get("x", 0.0)), "y": float(d.get("y", 0.0)), "z": float(d.get("z", 0.0)),
 		"giro": g,
@@ -945,11 +997,22 @@ static func _normalizar(d: Dictionary) -> Dictionary:
 		"sy": clampf(float(d.get("sy", 1.0)), 0.05, 50.0),
 		"sz": clampf(float(d.get("sz", 1.0)), 0.05, 50.0),
 		"cor": c,
+		"textura": String(d.get("textura", "")),
 	}
+	if String(d.get("grafite", "")) != "":
+		n["grafite"] = String(d["grafite"])
+		n["g_lado"] = 1 if int(d.get("g_lado", 1)) >= 0 else -1
+		n["g_off"] = float(d.get("g_off", 0.0))
+		n["g_y"] = float(d.get("g_y", 1.5))
+		n["g_w"] = clampf(float(d.get("g_w", 2.0)), 0.1, 100.0)
+		n["g_h"] = clampf(float(d.get("g_h", 2.0)), 0.1, 100.0)
+	return n
 
 
 func _criar_no_de(d: Dictionary) -> Node3D:
-	var no := Catalogo.criar_no(d["id"], d["variante"], true, _esc(d), _cor_ou_null(d["cor"]))
+	var no := Catalogo.criar_no(d["id"], d["variante"], true, _esc(d), _cor_ou_null(d["cor"]), d["textura"])
+	if d.has("grafite"):
+		_por_grafite(no, d)
 	no.position = _pos(d)
 	no.rotation.y = deg_to_rad(d["giro"])
 	if d["rotulo"] != "" or d["preco"] > 0:
@@ -961,8 +1024,153 @@ func _criar_no_de(d: Dictionary) -> Node3D:
 		etiqueta.outline_size = 10
 		etiqueta.position = Vector3(0, Catalogo.aabb(d["id"], _esc(d)).end.y + 0.4, 0)
 		no.add_child(etiqueta)
-	no.visible = (not ativo) or _visivel_no_editor(d)
+	_aplicar_vis(no, d)
 	return no
+
+
+# ================================================================ grafite
+## Põe o grafite na face da parede: um quadrado de imagem (g_w × g_h, centro em g_off / g_y),
+## cortado no pedaço que cai nesta parede. Assim um grafite grande atravessa várias paredes.
+## g_off é medido no eixo "direita de quem olha" (lado × X local da parede).
+func _por_grafite(no: Node3D, d: Dictionary) -> void:
+	var caixa := Catalogo.aabb(d["id"], _esc(d))
+	var lado: int = d["g_lado"]
+	var w: float = d["g_w"]
+	var h: float = d["g_h"]
+	# faixa da parede no eixo "direita de quem olha"
+	var r0 := caixa.position.x if lado > 0 else -caixa.end.x
+	var r1 := caixa.end.x if lado > 0 else -caixa.position.x
+	var a0 := maxf(r0, d["g_off"] - w * 0.5)
+	var a1 := minf(r1, d["g_off"] + w * 0.5)
+	var y0 := maxf(caixa.position.y, d["g_y"] - h * 0.5)
+	var y1 := minf(caixa.end.y, d["g_y"] + h * 0.5)
+	if a1 - a0 < 0.001 or y1 - y0 < 0.001:
+		return
+	var z := (caixa.end.z + 0.006) if lado > 0 else (caixa.position.z - 0.006)
+	var esq: float = d["g_off"] - w * 0.5
+	var baixo: float = d["g_y"] - h * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3(0, 0, lado))
+	var cantos := [Vector2(a0, y0), Vector2(a1, y0), Vector2(a1, y1), Vector2(a0, y0), Vector2(a1, y1), Vector2(a0, y1)]
+	for c in cantos:
+		st.set_uv(Vector2((c.x - esq) / w, 1.0 - (c.y - baixo) / h))
+		st.add_vertex(Vector3(c.x * lado, c.y, z))
+	var mi := MeshInstance3D.new()
+	mi.name = "Grafite"
+	mi.mesh = st.commit()
+	mi.material_override = Catalogo.material_grafite(d["grafite"])
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.add_child(mi)
+
+
+## Tamanhos do grafite: 1 m, 2 m ou "preencher" (estica em todas as paredes selecionadas).
+const TAMANHOS_GRAFITE: Array[String] = ["1 m", "2 m", "Preencher"]
+
+
+## Põe o grafite nas paredes selecionadas. Paredes em fila (paralelas) dividem um grafite só.
+## nome "" tira o grafite. O lado é o que está virado para a câmera.
+func aplicar_grafite(nome: String, tamanho: int = 1) -> void:
+	var paredes: Array[int] = []
+	for i in selecao:
+		if pecas[i]["id"] in Catalogo.ACEITA_GRAFITE:
+			paredes.append(i)
+	if paredes.is_empty():
+		aviso.emit("Selecione uma ou mais paredes para pôr grafite.")
+		return
+	_marcar()
+	if nome == "":
+		for i in paredes:
+			for k in ["grafite", "g_lado", "g_off", "g_y", "g_w", "g_h"]:
+				pecas[i].erase(k)
+			_refazer_no(i)
+		_atualizar_destaques()
+		_sujar()
+		estado_mudou.emit()
+		return
+	var feitas: Array[int] = []
+	for i in paredes:
+		if i in feitas:
+			continue
+		# junta as paredes paralelas a esta (a fila)
+		var ref := pecas[i]
+		var eixo := Basis(Vector3.UP, deg_to_rad(ref["giro"])) * Vector3.RIGHT
+		var normal := Basis(Vector3.UP, deg_to_rad(ref["giro"])) * Vector3.BACK
+		var centro_ref := _transform(ref) * Catalogo.aabb(ref["id"], _esc(ref)).get_center()
+		if normal.dot(camera.global_position - centro_ref) < 0.0:
+			normal = -normal
+		var direita := eixo if normal.dot(Basis(Vector3.UP, deg_to_rad(ref["giro"])) * Vector3.BACK) > 0 else -eixo
+		var fila: Array[int] = []
+		var t0 := INF
+		var t1 := -INF
+		var altura := 0.0
+		var base_y := INF
+		for j in paredes:
+			if j in feitas:
+				continue
+			var dj := pecas[j]
+			var ej := Basis(Vector3.UP, deg_to_rad(dj["giro"])) * Vector3.RIGHT
+			if absf(ej.dot(eixo)) < 0.99:
+				continue
+			var cx := Catalogo.aabb(dj["id"], _esc(dj))
+			var cj := _transform(dj) * cx.get_center()
+			# só entra na fila se estiver na mesma linha (até 30 cm de distância do plano)
+			if absf(normal.dot(cj - centro_ref)) > 0.3:
+				continue
+			var t := direita.dot(cj)
+			t0 = minf(t0, t - cx.size.x * 0.5)
+			t1 = maxf(t1, t + cx.size.x * 0.5)
+			altura = maxf(altura, cx.end.y)
+			base_y = minf(base_y, dj["y"])
+			fila.append(j)
+		var largura := t1 - t0
+		var w: float
+		var h: float
+		match tamanho:
+			0:
+				w = minf(1.0, largura)
+			1:
+				w = minf(2.0, largura)
+			_:
+				w = largura
+		h = altura * 0.85 if tamanho == 2 else minf(w, altura * 0.9)
+		var meio := (t0 + t1) * 0.5
+		for j in fila:
+			var dj := pecas[j]
+			var nj := Basis(Vector3.UP, deg_to_rad(dj["giro"])) * Vector3.BACK
+			var lado := 1 if nj.dot(normal) > 0 else -1
+			var cj := _transform(dj) * Catalogo.aabb(dj["id"], _esc(dj)).get_center()
+			var ex := Basis(Vector3.UP, deg_to_rad(dj["giro"])) * Vector3.RIGHT
+			# posição do centro do grafite medida a partir da origem da parede, no eixo "direita"
+			var origem := _pos(dj)
+			dj["grafite"] = nome
+			dj["g_lado"] = lado
+			dj["g_off"] = meio - direita.dot(origem) if (ex * lado).dot(direita) > 0 else direita.dot(origem) - meio
+			dj["g_y"] = base_y + altura * 0.5 - dj["y"]
+			dj["g_w"] = w
+			dj["g_h"] = h
+			_refazer_no(j)
+			feitas.append(j)
+	_atualizar_destaques()
+	_sujar()
+	estado_mudou.emit()
+
+
+## Passa o grafite para o outro lado das paredes selecionadas.
+func virar_grafite() -> void:
+	var mudou := false
+	for i in selecao:
+		if pecas[i].has("grafite"):
+			if not mudou:
+				_marcar()
+			mudou = true
+			pecas[i]["g_lado"] = -pecas[i]["g_lado"]
+			pecas[i]["g_off"] = -pecas[i]["g_off"]
+			_refazer_no(i)
+	if mudou:
+		_atualizar_destaques()
+		_sujar()
+		estado_mudou.emit()
 
 
 func _adicionar(d: Dictionary) -> void:
@@ -1185,6 +1393,7 @@ func conta_gotas() -> void:
 	cor = d["cor"]
 	preco = d["preco"]
 	rotulo = d["rotulo"]
+	textura = d["textura"]
 	_refazer_fantasma()
 	aviso.emit("Pincel copiado de: %s" % Catalogo.pecas()[peca_atual]["nome"])
 	estado_mudou.emit()
@@ -1209,10 +1418,18 @@ func props_alvo() -> Dictionary:
 			"cor": "", "preco": 0, "rotulo": "", "giro": grupo_giro}
 	if selecao.is_empty():
 		return {"tipo": "pincel", "id": peca_atual, "qtd": 1, "variante": variante, "escala": escala,
-			"cor": cor, "preco": preco, "rotulo": rotulo, "giro": giro}
+			"cor": cor, "preco": preco, "rotulo": rotulo, "giro": giro,
+			"textura": textura, "pode_textura": Catalogo.aceita_textura(peca_atual), "grafite": "", "pode_grafite": false}
 	var d := pecas[selecao[0]]
+	var pode_textura := true
+	var pode_grafite := false
+	for i in selecao:
+		pode_textura = pode_textura and Catalogo.aceita_textura(pecas[i]["id"])
+		pode_grafite = pode_grafite or pecas[i]["id"] in Catalogo.ACEITA_GRAFITE
 	return {"tipo": "selecao", "id": _id_alvo(), "qtd": selecao.size(), "variante": d["variante"],
-		"escala": _esc(d), "cor": d["cor"], "preco": d["preco"], "rotulo": d["rotulo"], "giro": d["giro"]}
+		"escala": _esc(d), "cor": d["cor"], "preco": d["preco"], "rotulo": d["rotulo"], "giro": d["giro"],
+		"textura": d["textura"], "pode_textura": pode_textura,
+		"grafite": String(d.get("grafite", "")), "pode_grafite": pode_grafite}
 
 
 ## Muda uma propriedade do pincel ou de todas as peças selecionadas.
@@ -1237,6 +1454,8 @@ func aplicar_prop(chave: String, valor: Variant) -> void:
 				rotulo = String(valor)
 			"giro":
 				giro = fposmod(float(valor), 360.0)
+			"textura":
+				textura = String(valor)
 		_refazer_fantasma()
 		estado_mudou.emit()
 		return
@@ -1262,6 +1481,9 @@ func aplicar_prop(chave: String, valor: Variant) -> void:
 			"giro":
 				d["giro"] = fposmod(float(valor), 360.0)
 				d["rot"] = posmod(roundi(d["giro"] / 90.0), 4)
+			"textura":
+				if Catalogo.aceita_textura(d["id"]):
+					d["textura"] = String(valor)
 		_refazer_no(i)
 	_atualizar_destaques()
 	_sujar()

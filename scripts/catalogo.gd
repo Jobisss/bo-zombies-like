@@ -9,6 +9,14 @@ const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Jogabilidade"]
 
 static var _pecas: Dictionary = {}
 static var _materiais: Dictionary = {}
+static var _imagens: Dictionary = {}
+
+## Texturas de parede/piso e grafites. Qualquer .png que você puser nessas pastas aparece no painel.
+const PASTA_TEXTURAS := "res://dados/texturas"
+const PASTA_GRAFITES := "res://dados/grafites"
+## Peças que aceitam grafite por cima.
+const ACEITA_GRAFITE: Array[String] = ["parede", "janela_emparedada"]
+const EXTENSOES_IMAGEM: Array[String] = ["png", "jpg", "jpeg", "webp"]
 
 
 static func pecas() -> Dictionary:
@@ -337,6 +345,84 @@ static func material(cor: Color, emissivo: bool = false) -> StandardMaterial3D:
 	return m
 
 
+## A peça tem partes "principais" (as que trocam de cor) que podem receber textura.
+static func aceita_textura(id: String) -> bool:
+	if not pecas().has(id):
+		return false
+	for parte in pecas()[id]["partes"]:
+		if parte.get("var", false):
+			return true
+	return false
+
+
+## Nomes (sem extensão) das imagens de uma pasta, em ordem alfabética.
+static func listar_imagens(pasta: String) -> Array[String]:
+	var nomes: Array[String] = []
+	for arquivo in DirAccess.get_files_at(pasta):
+		var n := arquivo.trim_suffix(".import").trim_suffix(".remap")
+		if n.get_extension().to_lower() in EXTENSOES_IMAGEM and not nomes.has(n.get_basename()):
+			nomes.append(n.get_basename())
+	nomes.sort()
+	return nomes
+
+
+static func imagem(pasta: String, nome: String) -> Texture2D:
+	var chave := pasta + "/" + nome
+	if _imagens.has(chave):
+		return _imagens[chave]
+	var tex: Texture2D = null
+	for ext in EXTENSOES_IMAGEM:
+		var caminho := "%s/%s.%s" % [pasta, nome, ext]
+		if ResourceLoader.exists(caminho):
+			tex = load(caminho)
+			break
+		if FileAccess.file_exists(caminho):
+			# imagem nova que o Godot ainda não importou: lê direto do arquivo
+			var img := Image.load_from_file(ProjectSettings.globalize_path(caminho))
+			if img:
+				img.generate_mipmaps()
+				tex = ImageTexture.create_from_image(img)
+			break
+	_imagens[chave] = tex
+	return tex
+
+
+## Material com textura que se repete a cada 2 m no mundo (não estica quando a parede cresce).
+static func material_textura(nome: String, tinta: Color = Color.WHITE) -> StandardMaterial3D:
+	var chave := "tex_%s_%s" % [nome, tinta.to_html(true)]
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var tex := imagem(PASTA_TEXTURAS, nome)
+	if tex == null:
+		return material(tinta)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.albedo_color = tinta
+	m.roughness = 1.0
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_materiais[chave] = m
+	return m
+
+
+static func material_grafite(nome: String) -> StandardMaterial3D:
+	var chave := "grafite_" + nome
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = imagem(PASTA_GRAFITES, nome)
+	m.roughness = 1.0
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_materiais[chave] = m
+	return m
+
+
 ## Degraus num único mesh (1 draw call). Sobe em direção a -Z.
 static func _malha_escada(tam: Vector3, degraus: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -373,7 +459,7 @@ static func _caixa_st(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
 ## escala: multiplica o tamanho (ex.: parede de 4 m = escala x 2).
 ## cor_livre: se não for null, pinta as partes principais com essa cor.
 static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
-		escala: Vector3 = Vector3.ONE, cor_livre: Variant = null) -> Node3D:
+		escala: Vector3 = Vector3.ONE, cor_livre: Variant = null, textura: String = "") -> Node3D:
 	var def: Dictionary = pecas()[id]
 	if def.get("especial", "") == "boneco":
 		return Boneco.new(def.get("movel", false), com_colisao)
@@ -420,7 +506,10 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				m.size = tam
 				mi.mesh = m
 		mi.position = parte["pos"] * escala
-		mi.material_override = material(cor, parte.get("emissivo", false))
+		if textura != "" and parte.get("var", false):
+			mi.material_override = material_textura(textura, cor if cor_livre != null else Color.WHITE)
+		else:
+			mi.material_override = material(cor, parte.get("emissivo", false))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(mi)
 	if com_colisao and def.get("colisao", "") == "rampa":

@@ -411,5 +411,75 @@ func _initialize() -> void:
 	await process_frame
 	c.limpar()
 
+	# ---------------------------------------------------- andar de cima como fantasma
+	c.limpar()
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 0))
+	c.colocar(Vector3(0, 3, 0))
+	c.colocar(Vector3(4, 6, 0))
+	c.ir_para_andar(0)
+	c.definir_andar_cima(0)
+	_confere(not c._nos[1].visible, "andar de cima escondido")
+	c.definir_andar_cima(2)
+	var mi_f: MeshInstance3D = c._nos[1].find_children("*", "MeshInstance3D", true, false)[0]
+	_confere(c._nos[1].visible and mi_f.material_override == c._mat_andar_cima and not c._nos[2].visible,
+		"andar de cima aparece como fantasma (só o logo acima)")
+	c.ir_para_andar(1)
+	_confere(mi_f.material_override != c._mat_andar_cima, "subindo, a peça volta ao normal")
+	c.ir_para_andar(0)
+	main.alternar_teste()
+	await process_frame
+	_confere(mi_f.material_override != c._mat_andar_cima, "no teste não tem fantasma")
+	main.alternar_teste()
+	await process_frame
+	c.definir_andar_cima(0)
+
+	# ---------------------------------------------------- textura e grafite
+	c.limpar()
+	_confere(Catalogo.listar_imagens(Catalogo.PASTA_TEXTURAS).has("tijolo"), "textura tijolo existe")
+	_confere(Catalogo.listar_imagens(Catalogo.PASTA_GRAFITES).has("estase"), "grafite estase existe")
+	c.escolher_peca("parede")
+	for x in [-2.0, 0.0, 2.0]:
+		c.colocar(Vector3(x, 0, 0))
+	c.colocar(Vector3(10, 0, 0))
+	c.selecionar([0, 1, 2])
+	c.aplicar_prop("textura", "tijolo")
+	var mi_t: MeshInstance3D = c._nos[0].find_children("*", "MeshInstance3D", true, false)[0]
+	_confere(mi_t.material_override.albedo_texture != null, "parede com textura de tijolo")
+	_confere(c.pecas[3]["textura"] == "", "parede fora da seleção continua lisa")
+	c.camera.global_position = Vector3(0, 1.5, 10)
+	c.aplicar_grafite("estase", 2)
+	var us: Array = []
+	for i in 3:
+		var gs: Array = c._nos[i].find_children("Grafite", "MeshInstance3D", true, false)
+		_confere(gs.size() == 1, "parede %d tem um pedaço do grafite" % i)
+		if gs.size() == 1:
+			var arr: Array = (gs[0] as MeshInstance3D).mesh.surface_get_arrays(0)
+			var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var umin := 9.0
+			var umax := -9.0
+			for k in uv.size():
+				umin = minf(umin, uv[k].x)
+				umax = maxf(umax, uv[k].x)
+			us.append([snappedf(umin, 0.01), snappedf(umax, 0.01), verts[0].z > 0])
+	_confere(us == [[0.0, 0.33, true], [0.33, 0.67, true], [0.67, 1.0, true]],
+		"grafite Preencher dividido nas 3 paredes, na face virada para a câmera %s" % [us])
+	c.selecionar([1])
+	c.virar_grafite()
+	var g1: MeshInstance3D = c._nos[1].find_children("Grafite", "MeshInstance3D", true, false)[0]
+	_confere(g1.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX][0].z < 0, "virar lado passa o grafite para trás")
+	var dados: Dictionary = c.exportar()
+	var copia: Dictionary = JSON.parse_string(JSON.stringify(dados))
+	c.importar(copia)
+	_confere(c.pecas[0]["textura"] == "tijolo" and c.pecas[0]["grafite"] == "estase" and c.pecas[3].get("grafite", "") == "",
+		"textura e grafite salvam e abrem")
+	c.selecionar([0, 1, 2])
+	c.aplicar_grafite("")
+	_confere(not c.pecas[0].has("grafite") and c._nos[0].find_children("Grafite", "MeshInstance3D", true, false).is_empty(), "tirar grafite")
+	c.desfazer()
+	_confere(c.pecas[0].has("grafite"), "desfazer devolve o grafite")
+	c.limpar()
+
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

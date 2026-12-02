@@ -1,0 +1,208 @@
+"""Gera as texturas de parede (dados/texturas) e os grafites (dados/grafites).
+
+Rodar da pasta do projeto:  python ferramentas/gerar_texturas.py
+Precisa do Pillow (pip install pillow). Tudo é pequeno (256 px / 512 px) para rodar leve.
+Você também pode jogar seus próprios .png nessas pastas: eles aparecem no painel.
+"""
+import math
+import os
+import random
+import sys
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PASTA_TEX = os.path.join(RAIZ, "dados", "texturas")
+PASTA_GRA = os.path.join(RAIZ, "dados", "grafites")
+T = 256
+
+
+def fonte(tam):
+    for nome in ["DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                 "C:/Windows/Fonts/arialbd.ttf", "Arial Bold.ttf"]:
+        try:
+            return ImageFont.truetype(nome, tam)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+def ruido(img, forca, semente):
+    rnd = random.Random(semente)
+    px = img.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            d = rnd.randint(-forca, forca)
+            r, g, b = px[x, y][:3]
+            px[x, y] = (max(0, min(255, r + d)), max(0, min(255, g + d)), max(0, min(255, b + d)))
+    return img
+
+
+def tijolo():
+    img = Image.new("RGB", (T, T), (226, 214, 200))  # argamassa
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(1)
+    alt, larg = 32, 64
+    for linha in range(T // alt):
+        desloc = (larg // 2) * (linha % 2)
+        for col in range(-1, T // larg + 1):
+            x0 = col * larg + desloc
+            base = (214, 140, 120)
+            v = rnd.randint(-14, 14)
+            cor = (base[0] + v, base[1] + v, base[2] + v)
+            # desenha também a cópia do outro lado para emendar sem costura
+            for dx in (0, T, -T):
+                d.rectangle([x0 + 3 + dx, linha * alt + 3, x0 + larg - 3 + dx, linha * alt + alt - 3], fill=cor)
+    return ruido(img, 8, 2)
+
+
+def azulejo():
+    img = Image.new("RGB", (T, T), (200, 210, 206))
+    d = ImageDraw.Draw(img)
+    lado = 64
+    for i in range(T // lado):
+        for j in range(T // lado):
+            cor = (232, 246, 240) if (i + j) % 2 == 0 else (214, 238, 230)
+            d.rectangle([i * lado + 2, j * lado + 2, i * lado + lado - 2, j * lado + lado - 2], fill=cor)
+    return ruido(img, 4, 3)
+
+
+def concreto():
+    img = Image.new("RGB", (T, T), (196, 196, 192))
+    ruido(img, 18, 4)
+    img = img.filter(ImageFilter.GaussianBlur(1.2))
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(5)
+    for _ in range(40):  # furinhos
+        x, y = rnd.randrange(T), rnd.randrange(T)
+        d.ellipse([x, y, x + 2, y + 2], fill=(160, 160, 156))
+    return img
+
+
+def madeira():
+    img = Image.new("RGB", (T, T))
+    px = img.load()
+    rnd = random.Random(6)
+    tabua = 32
+    tons = [rnd.randint(-12, 12) for _ in range(T // tabua)]
+    for y in range(T):
+        for x in range(T):
+            t = x // tabua
+            veio = math.sin((y / T) * math.pi * 2 * 3 + t * 1.7 + math.sin(x * 0.3) * 0.4) * 10
+            base = 196 + tons[t] + veio
+            if x % tabua < 2:
+                base -= 40
+            px[x, y] = (int(base), int(base * 0.78), int(base * 0.58))
+    return img
+
+
+def listras():
+    img = Image.new("RGB", (T, T), (250, 232, 236))
+    d = ImageDraw.Draw(img)
+    for i in range(0, T, 32):
+        d.rectangle([i, 0, i + 12, T], fill=(236, 206, 216))
+        d.rectangle([i + 20, 0, i + 22, T], fill=(255, 246, 248))
+    return ruido(img, 3, 7)
+
+
+# ------------------------------------------------------------------ grafites (512, com transparência)
+G = 512
+
+
+def texto_spray(texto, cor, contorno, semente):
+    img = Image.new("RGBA", (G, G), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    tam = 160
+    while True:  # diminui a letra até caber com folga
+        f = fonte(tam)
+        caixa = d.textbbox((0, 0), texto, font=f, stroke_width=14)
+        if caixa[2] - caixa[0] <= G - 50 or tam <= 20:
+            break
+        tam -= 6
+    w, h = caixa[2] - caixa[0], caixa[3] - caixa[1]
+    x, y = (G - w) // 2 - caixa[0], (G - h) // 2 - caixa[1] - 20
+    # sombra/contorno grosso + escorridos
+    rnd = random.Random(semente)
+    for _ in range(9):
+        dx = rnd.randint(x + 10, x + w - 10)
+        comp = rnd.randint(30, 110)
+        d.rounded_rectangle([dx, y + h - 40, dx + 10, y + h + comp], radius=5, fill=cor)
+    d.text((x, y), texto, font=f, fill=cor, stroke_width=14, stroke_fill=contorno)
+    d.text((x - 6, y - 6), texto, font=f, fill=tuple(min(255, c + 40) for c in cor[:3]) + (255,))
+    # leve borrado de spray nas bordas
+    borrado = img.filter(ImageFilter.GaussianBlur(2))
+    return Image.alpha_composite(borrado, img)
+
+
+def respingo(cor, semente):
+    img = Image.new("RGBA", (G, G), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(semente)
+    c = G // 2
+    d.ellipse([c - 120, c - 110, c + 120, c + 110], fill=cor)
+    for _ in range(14):
+        a = rnd.uniform(0, math.tau)
+        dist = rnd.uniform(110, 210)
+        r = rnd.uniform(10, 34)
+        px, py = c + math.cos(a) * dist, c + math.sin(a) * dist
+        d.ellipse([px - r, py - r, px + r, py + r], fill=cor)
+        d.line([c, c, px, py], fill=cor, width=int(r))
+    for _ in range(5):
+        dx = rnd.randint(c - 100, c + 100)
+        d.rounded_rectangle([dx, c, dx + 14, c + rnd.randint(150, 230)], radius=7, fill=cor)
+    return img.filter(ImageFilter.GaussianBlur(1.5))
+
+
+def gato():
+    img = Image.new("RGBA", (G, G), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    preto = (40, 40, 52, 255)
+    rosa = (255, 170, 200, 255)
+    c = G // 2
+    d.polygon([(c - 150, c - 40), (c - 130, c - 200), (c - 40, c - 110)], fill=preto)
+    d.polygon([(c + 150, c - 40), (c + 130, c - 200), (c + 40, c - 110)], fill=preto)
+    d.ellipse([c - 170, c - 130, c + 170, c + 170], fill=preto)
+    d.ellipse([c - 95, c - 30, c - 35, c + 40], fill=(250, 250, 250, 255))
+    d.ellipse([c + 35, c - 30, c + 95, c + 40], fill=(250, 250, 250, 255))
+    d.ellipse([c - 75, c - 10, c - 50, c + 25], fill=preto)
+    d.ellipse([c + 55, c - 10, c + 80, c + 25], fill=preto)
+    d.polygon([(c - 16, c + 60), (c + 16, c + 60), (c, c + 80)], fill=rosa)
+    for lado in (-1, 1):
+        for k in (-1, 0, 1):
+            d.line([c + lado * 60, c + 85 + k * 14, c + lado * 210, c + 70 + k * 34], fill=(250, 250, 250, 255), width=6)
+    return img
+
+
+def seta_saida():
+    img = Image.new("RGBA", (G, G), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    amarelo = (255, 214, 90, 255)
+    contorno = (60, 50, 40, 255)
+    pts = [(60, 300), (300, 300), (300, 380), (460, 250), (300, 120), (300, 200), (60, 200)]
+    d.polygon(pts, fill=amarelo, outline=contorno, width=10)
+    f = fonte(70)
+    d.text((70, 400), "SAÍDA", font=f, fill=amarelo, stroke_width=8, stroke_fill=contorno)
+    return img
+
+
+def main():
+    os.makedirs(PASTA_TEX, exist_ok=True)
+    os.makedirs(PASTA_GRA, exist_ok=True)
+    texturas = {"tijolo": tijolo, "azulejo": azulejo, "concreto": concreto, "madeira": madeira, "listras": listras}
+    for nome, f in texturas.items():
+        f().save(os.path.join(PASTA_TEX, nome + ".png"), optimize=True)
+    grafites = {
+        "estase": lambda: texto_spray("ESTASE", (150, 220, 140, 255), (40, 70, 40, 255), 11),
+        "bitonet": lambda: texto_spray("BITONET", (130, 190, 255, 255), (30, 50, 90, 255), 12),
+        "respingo_rosa": lambda: respingo((255, 140, 190, 235), 13),
+        "respingo_verde": lambda: respingo((140, 220, 150, 235), 14),
+        "gato": gato,
+        "seta_saida": seta_saida,
+    }
+    for nome, f in grafites.items():
+        f().save(os.path.join(PASTA_GRA, nome + ".png"), optimize=True)
+    print("ok:", len(texturas), "texturas e", len(grafites), "grafites")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
