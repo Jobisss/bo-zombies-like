@@ -383,5 +383,33 @@ func _initialize() -> void:
 	await process_frame
 	_confere(main._terreno_forma.get_child_count() == 1, "sem escada, o terreno volta inteiro")
 
+	# ---------------------------------------------------- degraus feitos de piso
+	c.limpar()
+	c.escolher_peca("chao")
+	var degraus := [[0.25, -3.0], [0.5, -5.0], [0.75, -7.0], [0.75, -9.0]]
+	for dg in degraus:
+		c.colocar(Vector3(0, dg[0], dg[1]))
+	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(0, 0, 0))
+	main.alternar_teste()
+	await process_frame
+	for i in 20:
+		await physics_frame
+	var tecla := InputEventKey.new()
+	tecla.physical_keycode = KEY_W
+	tecla.keycode = KEY_W
+	tecla.pressed = true
+	Input.parse_input_event(tecla)
+	for i in 100:
+		await physics_frame
+	tecla = tecla.duplicate()
+	tecla.pressed = false
+	Input.parse_input_event(tecla)
+	var jd: Jogador = main.jogador
+	_confere(jd.global_position.y > 0.7 and jd.global_position.z < -6.0, "jogador sobe degraus de piso andando (y = %.2f, z = %.2f)" % [jd.global_position.y, jd.global_position.z])
+	main.alternar_teste()
+	await process_frame
+	c.limpar()
+
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

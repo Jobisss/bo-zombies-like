@@ -11,6 +11,8 @@ const PULO := 4.5
 const GRAVIDADE := 14.0
 const SENSIBILIDADE := 0.0025
 const VEL_VOO := 6.0
+## Degrau mais alto que o jogador sobe andando, sem pular (piso empilhado, calçada...).
+const DEGRAU := 0.4
 
 var camera: Camera3D
 ## Recuo da arma (pitch, yaw) em radianos, somado à mira. O Atirador empurra e ele volta sozinho.
@@ -43,6 +45,7 @@ func _ready() -> void:
 	camera.far = 120.0
 	add_child(camera)
 	camera.make_current()
+	floor_snap_length = DEGRAU  # desce degraus sem "voar"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -104,7 +107,37 @@ func _physics_process(delta: float) -> void:
 		velocity.y = PULO if Input.is_physical_key_pressed(KEY_SPACE) and not travado else 0.0
 	else:
 		velocity.y -= GRAVIDADE * delta
+	if is_on_floor() and velocity.y <= 0.0:
+		_subir_degrau(Vector3(velocity.x, 0, velocity.z) * delta)
 	move_and_slide()
+
+
+## Se tem um degrau baixo (até DEGRAU) logo à frente, sobe o jogador para cima dele.
+func _subir_degrau(passo: Vector3) -> void:
+	if passo.length() < 0.0001:
+		return
+	# vai um pouco mais longe que o passo, para achar o degrau antes de encostar nele
+	passo = passo.normalized() * maxf(passo.length(), 0.1)
+	var batida := KinematicCollision3D.new()
+	if not test_move(global_transform, passo, batida):
+		return
+	if absf(batida.get_normal().y) > 0.3:
+		return  # rampa ou chão: o move_and_slide já resolve
+	var alto := global_transform.translated(Vector3(0, DEGRAU, 0))
+	if test_move(global_transform, Vector3(0, DEGRAU, 0)) or test_move(alto, passo):
+		return  # teto baixo, ou é parede de verdade
+	# procura o topo do degrau um pouco mais à frente (a ponta redonda da cápsula pega na quina)
+	var frente := passo.normalized() * 0.3
+	if test_move(alto, frente):
+		return
+	var pouso := KinematicCollision3D.new()
+	if not test_move(alto.translated(frente), Vector3(0, -DEGRAU, 0), pouso):
+		return
+	if pouso.get_normal().y < 0.3:
+		return
+	var subida := DEGRAU - pouso.get_travel().length()
+	if subida > 0.01:
+		global_position.y += subida + 0.005
 
 
 func movendo() -> float:

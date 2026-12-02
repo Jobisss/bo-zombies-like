@@ -125,7 +125,9 @@ Exemplo pronto: abra o mapa **dois_andares** (escreva o nome no campo Mapa e cli
 Do térreo, Shift+Q desce para o **Subsolo 1** (-3 m) e de novo para o **Subsolo 2** (-6 m). Assim o mesmo térreo pode ter uma escada que sobe e outra que desce.
 - No subsolo, o chão de fora some no Montador para dar para ver lá embaixo.
 - Para descer: vá ao Subsolo 1 e coloque a **Escada** lá. Ela sobe até o térreo, e o chão de fora ganha um buraco sozinho em cima dela.
-- O piso do subsolo precisa ser **Laje** (sólida). A ferramenta Sala já usa laje fora do térreo.
+- O piso do subsolo pode ser **Laje** ou **Piso**: os dois são sólidos.
+
+O **Piso 2×2** é sólido: dá para fazer degraus com ele (suba cada um com E). O jogador sobe sozinho degraus de até 40 cm, sem pular.
 
 ### Sombras
 

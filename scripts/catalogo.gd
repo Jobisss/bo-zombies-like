@@ -56,7 +56,7 @@ static func _montar() -> void:
 
 	# ---------------------------------------------------------------- Estrutura
 	_pecas["chao"] = {
-		"nome": "Piso 2×2", "cat": "Estrutura", "solido": false,
+		"nome": "Piso 2×2", "cat": "Estrutura", "solido": true,
 		"variantes": [
 			{"nome": "Cinza claro", "cor": Color("#D9D7D2")},
 			{"nome": "Creme", "cor": creme},
