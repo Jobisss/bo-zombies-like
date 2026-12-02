@@ -150,6 +150,9 @@ Outros móveis em Escritório: **Mesa de vidro com cavaletes** (1,4 × 0,7 m, ca
 **Cadeira alta cromada** (encosto alto de gomos, base cromada de 5 rodinhas) e **Cadeira de couro com costura**
 (concha de couro gasto, base de trenó preta). **Ar-condicionado split**: coloque no mesmo lugar da parede,
 ele já fica preso na face dela a 2,2 m do chão (gire para escolher o lado).
+**Cortina rolô** (fechada, meio aberta ou aberta; cinza, preta, bege ou branca): também vai no mesmo lugar da parede
+ou do vidro, presa em cima. Em Estrutura tem a **Parede perfurada 2×3**, com furos redondos de 4 cm a cada 6 cm
+que dá para ver através.
 
 As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedra, metal escovado e couro).
 

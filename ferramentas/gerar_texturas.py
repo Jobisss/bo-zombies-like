@@ -249,9 +249,44 @@ def couro():
     return img.filter(ImageFilter.GaussianBlur(0.5))
 
 
+def tela():
+    """Tecido de cortina rolô (tela solar): trama fina em grade."""
+    img = Image.new("RGB", (T, T))
+    px = img.load()
+    rnd = random.Random(26)
+    for y in range(T):
+        for x in range(T):
+            v = 222 + (8 if (x // 2 + y // 2) % 2 == 0 else -8) + rnd.randint(-4, 4)
+            if x % 4 == 0 or y % 4 == 0:
+                v -= 10
+            px[x, y] = (v, v, v)
+    return img
+
+
+def perfurado():
+    """Chapa com furos redondos de 4 cm a cada 6 cm (a imagem cobre 48 cm: 8 × 8 furos).
+    Os furos são transparentes de verdade (dá para ver através)."""
+    S = T * 4  # desenha grande e reduz: borda do furo lisa
+    img = Image.new("RGBA", (S, S), (226, 226, 226, 255))
+    ruido_rgb = Image.new("RGB", (T, T), (226, 226, 226))
+    ruido(ruido_rgb, 5, 27)
+    img.paste(ruido_rgb.resize((S, S)).convert("RGBA"))
+    d = ImageDraw.Draw(img)
+    passo = S / 8
+    r = passo * (4 / 6) / 2
+    for i in range(8):
+        for j in range(8):
+            cx, cy = (i + 0.5) * passo, (j + 0.5) * passo
+            # sombrinha na borda do furo dá profundidade
+            d.ellipse([cx - r - 6, cy - r - 6, cx + r + 6, cy + r + 6], fill=(150, 150, 150, 255))
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(20, 20, 20, 0))
+    return img.resize((T, T), Image.LANCZOS)
+
+
 def main():
     os.makedirs(PASTA_PECAS, exist_ok=True)
-    for nome, f in {"laminado": laminado, "pedra": pedra, "escovado": escovado, "couro": couro}.items():
+    for nome, f in {"laminado": laminado, "pedra": pedra, "escovado": escovado, "couro": couro,
+                    "tela": tela, "perfurado": perfurado}.items():
         f().save(os.path.join(PASTA_PECAS, nome + ".png"), optimize=True)
     os.makedirs(PASTA_TEX, exist_ok=True)
     os.makedirs(PASTA_GRA, exist_ok=True)

@@ -92,6 +92,40 @@ static func _montar() -> void:
 			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 1.9, 0.13), madeira),
 		],
 	}
+	_pecas["parede_perfurada"] = {
+		"nome": "Parede perfurada 2×3", "cat": "Estrutura", "solido": true,
+		"variantes": [
+			{"nome": "Preta", "cor": Color("#3A3D42")},
+			{"nome": "Cinza", "cor": Color("#9EA3A8")},
+			{"nome": "Branca", "cor": Color("#E8E8E6")},
+		],
+		"partes": [
+			# furos de 4 cm a cada 6 cm (a imagem cobre 48 cm)
+			_p(Vector3(1.96, 2.96, 0.04), Vector3(0, 1.5, 0), perfurado, {"var": true, "tex": "perfurado", "tex_escala": 1.0 / 0.48, "recorte": true}),
+			_p(Vector3(2, 0.04, 0.06), Vector3(0, 2.98, 0), preto),
+			_p(Vector3(2, 0.04, 0.06), Vector3(0, 0.02, 0), preto),
+			_p(Vector3(0.04, 3, 0.06), Vector3(-0.98, 1.5, 0), preto),
+			_p(Vector3(0.04, 3, 0.06), Vector3(0.98, 1.5, 0), preto),
+		],
+	}
+	var cores_cortina: Array = [
+		{"nome": "Cinza", "cor": Color("#8C9096")},
+		{"nome": "Preta", "cor": Color("#33363B")},
+		{"nome": "Bege", "cor": Color("#D8CDBB")},
+		{"nome": "Branca", "cor": Color("#EEEDEA")},
+	]
+	_pecas["cortina_fechada"] = {
+		"nome": "Cortina rolô fechada", "cat": "Escritório", "solido": false,
+		"variantes": cores_cortina, "partes": _partes_cortina(1.0),
+	}
+	_pecas["cortina_meia"] = {
+		"nome": "Cortina rolô meio aberta", "cat": "Escritório", "solido": false,
+		"variantes": cores_cortina, "partes": _partes_cortina(0.5),
+	}
+	_pecas["cortina_aberta"] = {
+		"nome": "Cortina rolô aberta", "cat": "Escritório", "solido": false,
+		"variantes": cores_cortina, "partes": _partes_cortina(0.0),
+	}
 	_pecas["laje"] = {
 		"nome": "Laje 2×2 (piso de andar)", "cat": "Estrutura", "solido": true,
 		"variantes": [
@@ -436,6 +470,34 @@ static func _partes_cadeira_couro() -> Array:
 	return p
 
 
+## Cortina rolô de 2 m para pôr no mesmo lugar da parede/vidro: fica na face da frente (+Z),
+## presa a 2,9 m. descida: 1 = fechada até o chão, 0 = toda enrolada.
+static func _partes_cortina(descida: float) -> Array:
+	var tecido := Color("#8C9096")
+	var branco := Color("#E9EAEA")
+	var metal := Color("#B9BDC2")
+	var z := 0.16
+	var topo := 2.86
+	var p: Array = []
+	# caixa do rolo e tampas dos lados
+	p.append(_p(Vector3(1.96, 0.1, 0.1), Vector3(0, topo + 0.05, z), branco))
+	for lado in [-1, 1]:
+		p.append(_p(Vector3(0.02, 0.11, 0.11), Vector3(lado * 0.985, topo + 0.05, z), metal))
+	# rolo enrolado (fica mais grosso quanto mais aberta)
+	var grosso := 0.045 + (1.0 - descida) * 0.03
+	p.append(_p(Vector3(grosso, 1.9, grosso), Vector3(0, topo - grosso * 0.5 + 0.005, z + 0.01), tecido,
+		{"forma": "cilindro", "giro": Vector3(0, 0, 90), "var": true, "tex": "tela", "tex_escala": 4.0}))
+	var fim := topo - 0.02 - descida * (topo - 0.06)
+	var altura := topo - 0.02 - fim
+	if altura > 0.01:
+		p.append(_p(Vector3(1.9, altura, 0.006), Vector3(0, fim + altura * 0.5, z + 0.03), tecido,
+			{"var": true, "tex": "tela", "tex_escala": 4.0}))
+	# barra de peso embaixo e a correntinha do lado direito
+	p.append(_p(Vector3(1.9, 0.025, 0.02), Vector3(0, fim - 0.0125, z + 0.03), metal, {"tex": "escovado"}))
+	p.append(_p(Vector3(0.008, 1.3, 0.008), Vector3(0.97, topo - 0.65, z + 0.035), branco))
+	return p
+
+
 ## Split de parede, 0,9 m de largura, preso a 2,2 m do chão. Ponha no mesmo lugar da parede:
 ## as costas (-Z) já ficam encostadas na face da parede (20 cm de espessura).
 static func _partes_ar_condicionado() -> Array:
@@ -614,8 +676,9 @@ static func material_textura(nome: String, tinta: Color = Color.WHITE) -> Standa
 
 
 ## Material com uma textura fixa de peça (repete a cada 1 m, preso à peça).
-static func material_peca(nome: String, cor: Color) -> StandardMaterial3D:
-	var chave := "peca_%s_%s" % [nome, cor.to_html(true)]
+## escala: quantas vezes a imagem se repete por metro. recorte: partes transparentes da imagem viram buraco.
+static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte: bool = false) -> StandardMaterial3D:
+	var chave := "peca_%s_%s_%s_%s" % [nome, cor.to_html(true), escala, recorte]
 	if _materiais.has(chave):
 		return _materiais[chave]
 	var tex := imagem(PASTA_TEXTURAS_PECAS, nome)
@@ -628,7 +691,13 @@ static func material_peca(nome: String, cor: Color) -> StandardMaterial3D:
 	m.roughness = 1.0
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(escala, escala, escala)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if recorte:
+		# furo de verdade, sem custo de transparência (bom para placa de vídeo fraca)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.5
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_materiais[chave] = m
 	return m
 
@@ -814,7 +883,7 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 		if textura != "" and parte.get("var", false):
 			mi.material_override = material_textura(textura, cor if cor_livre != null else Color.WHITE)
 		elif parte.has("tex"):
-			mi.material_override = material_peca(parte["tex"], cor)
+			mi.material_override = material_peca(parte["tex"], cor, parte.get("tex_escala", 1.0), parte.get("recorte", false))
 		else:
 			mi.material_override = material(cor, parte.get("emissivo", false))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
