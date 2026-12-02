@@ -17,6 +17,7 @@ var _hud_tiro: HudTiro
 var _ajuste: AjusteArmas
 var sol: DirectionalLight3D
 var sombras: Sombras
+var iluminacao: Iluminacao
 ## Terreno em 0 m (o "chão de fora"). Ganha buracos em cima das escadas que descem para o subsolo.
 var _terreno: MeshInstance3D
 var _terreno_forma: StaticBody3D
@@ -36,6 +37,11 @@ func _ready() -> void:
 	sombras.construtor = construtor
 	sombras.direcao_sol = -sol.basis.z
 	add_child(sombras)
+
+	iluminacao = Iluminacao.new()
+	iluminacao.name = "Iluminacao"
+	iluminacao.construtor = construtor
+	add_child(iluminacao)
 
 	painel = Painel.new()
 	painel.name = "Painel"
@@ -89,6 +95,10 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
 	aplicar_sombras(cfg.get_value("sombras", "contato", true), cfg.get_value("sombras", "sol", true))
+	painel.pediu_luz.connect(func(px: bool, n: int, circ: bool) -> void:
+		aplicar_luz(px, n, circ)
+		_salvar_opcoes())
+	aplicar_luz(cfg.get_value("luz", "por_pixel", true), cfg.get_value("luz", "reais", 8), cfg.get_value("luz", "circulos", true))
 	construtor.estado_mudou.connect(_atualizar_painel)
 
 	_atualizar_painel()
@@ -97,13 +107,43 @@ func _ready() -> void:
 		carregar("mapa_01")
 
 
+## Dentro de casa (tem teto em cima da câmera) o sol e o céu quase não entram: as luminárias mandam.
+## Truque barato no lugar de sombra de verdade: um raio para cima a cada poucos quadros.
+const SOL_FORA := 0.7
+const SOL_DENTRO := 0.12
+const AMBIENTE_FORA := 0.6
+const AMBIENTE_DENTRO := 0.42
+var _env: Environment
+var _dentro := 0.0
+var _tempo_dentro := 0.0
+var _alvo_dentro := 0.0
+
+
+func _atualizar_dentro(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	_tempo_dentro -= delta
+	if _tempo_dentro <= 0.0 and cam:
+		_tempo_dentro = 0.1
+		_alvo_dentro = 0.0
+		if em_teste:
+			var raio := PhysicsRayQueryParameters3D.create(cam.global_position + Vector3.UP * 0.3, cam.global_position + Vector3.UP * 40.0)
+			_alvo_dentro = 1.0 if not get_world_3d().direct_space_state.intersect_ray(raio).is_empty() else 0.0
+	_dentro = move_toward(_dentro, _alvo_dentro, delta * 2.0)
+	sol.light_energy = lerpf(SOL_FORA, SOL_DENTRO, _dentro)
+	_env.ambient_light_energy = lerpf(AMBIENTE_FORA, AMBIENTE_DENTRO, _dentro)
+
+
 func _criar_ambiente() -> void:
 	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#CFE8F5")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.86, 0.86, 0.92)
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 0.6
+	# tonemap suaviza o estouro de branco quando várias luzes somam (custo quase zero)
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.15
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -111,7 +151,7 @@ func _criar_ambiente() -> void:
 	sol = DirectionalLight3D.new()
 	sol.name = "Sol"
 	sol.rotation_degrees = Vector3(-55, -30, 0)
-	sol.light_energy = 0.9
+	sol.light_energy = 0.7
 	# sem sombra de luz de verdade (pesada): as sombras são falsas, feitas em sombras.gd
 	sol.shadow_enabled = false
 	add_child(sol)
@@ -258,9 +298,19 @@ func aplicar_sombras(contato: bool, com_sol: bool) -> void:
 	painel.definir_sombras(contato, com_sol)
 
 
+## Qualidade da luz: por pixel ou por vértice, quantas luminárias acendem luz de verdade, brilho no chão.
+func aplicar_luz(por_pixel: bool, reais: int, circulos: bool) -> void:
+	Catalogo.definir_por_pixel(por_pixel)
+	iluminacao.definir(reais, circulos)
+	painel.definir_luz(por_pixel, reais, circulos)
+
+
 func _salvar_opcoes() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
+	cfg.set_value("luz", "por_pixel", Catalogo.por_pixel)
+	cfg.set_value("luz", "reais", iluminacao.reais)
+	cfg.set_value("luz", "circulos", iluminacao.circulos)
 	cfg.set_value("sombras", "contato", sombras.contato)
 	cfg.set_value("sombras", "sol", sombras.do_sol)
 	cfg.save(OPCOES)
@@ -272,6 +322,7 @@ var _tempo_autosave := 0.0
 
 func _process(delta: float) -> void:
 	_atualizar_terreno()
+	_atualizar_dentro(delta)
 	_tempo_autosave += delta
 	if _tempo_autosave >= 120.0:
 		_tempo_autosave = 0.0
@@ -366,6 +417,7 @@ func _entrar_no_teste() -> void:
 	em_teste = true
 	construtor.set_ativo(false)
 	construtor.agrupar_malhas(true)
+	iluminacao._versao = -1
 	painel.visible = false
 	_dica.visible = false
 	Boneco.ativos = true
@@ -421,6 +473,7 @@ func _sair_do_teste() -> void:
 		jogador = null
 		atirador = null
 	construtor.agrupar_malhas(false)
+	iluminacao._versao = -1
 	construtor.set_ativo(true)
 	painel.visible = true
 

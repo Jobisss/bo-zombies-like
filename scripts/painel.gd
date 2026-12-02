@@ -14,6 +14,7 @@ signal pediu_andar(delta: int)
 signal pediu_vista
 ## Liga/desliga as sombras falsas: contato = mancha embaixo das peças, sol = sombra esticada na direção do sol.
 signal pediu_sombras(contato: bool, sol: bool)
+signal pediu_luz(por_pixel: bool, reais: int, circulos: bool)
 
 const LARGURA := 300.0
 const AJUDA := """FERRAMENTAS
@@ -44,6 +45,9 @@ Depois, Mover (Shift = 50 cm) e Largura ajustam o grafite livre.
 Imagens novas: ponha .png em dados/texturas ou dados/grafites.
 
 TETO: a laje tem "Cor do teto" (a parte de baixo dela).
+
+LUZ: aba Iluminação. Trilho: campo Spots = quantos spots.
+Luminária selecionada: Q / E sobe e desce.
 
 PEÇAS DE PAREDE (ar-condicionado, cortina, mapa...)
 Passe o mouse na parede: aparece uma grade nela e a peça
@@ -79,6 +83,10 @@ var _botoes_ferramenta: Array[Button] = []
 var _opt_grade: OptionButton
 var _empilhar: CheckBox
 var _sombra_contato: CheckBox
+var _luz_pixel: CheckBox
+var _luz_circulos: CheckBox
+var _opt_luz_reais: OptionButton
+const OPCOES_LUZ_REAIS: Array[int] = [0, 4, 8, 16]
 var _sombra_sol: CheckBox
 var _desfazer: Button
 var _refazer: Button
@@ -461,6 +469,29 @@ func _ready() -> void:
 	_sombra_sol.focus_mode = Control.FOCUS_NONE
 	_sombra_sol.toggled.connect(func(_v: bool) -> void: _emitir_sombras())
 	col.add_child(_sombra_sol)
+	_luz_pixel = CheckBox.new()
+	_luz_pixel.text = "Luz melhor (por pixel)"
+	_luz_pixel.tooltip_text = "Luz calculada em cada pixel: aparecem os círculos de luz das luminárias nas paredes e no chão. Desligado: mais leve"
+	_luz_pixel.focus_mode = Control.FOCUS_NONE
+	_luz_pixel.button_pressed = true
+	_luz_pixel.toggled.connect(func(_v: bool) -> void: _emitir_luz())
+	col.add_child(_luz_pixel)
+	_luz_circulos = CheckBox.new()
+	_luz_circulos.text = "Brilho no chão das luminárias"
+	_luz_circulos.tooltip_text = "Círculo de luz suave no chão embaixo de cada luminária (todas juntas: 1 draw call)"
+	_luz_circulos.focus_mode = Control.FOCUS_NONE
+	_luz_circulos.button_pressed = true
+	_luz_circulos.toggled.connect(func(_v: bool) -> void: _emitir_luz())
+	col.add_child(_luz_circulos)
+	_opt_luz_reais = OptionButton.new()
+	for n in OPCOES_LUZ_REAIS:
+		_opt_luz_reais.add_item("%d mais perto" % n if n > 0 else "nenhuma")
+	_opt_luz_reais.select(2)
+	_opt_luz_reais.tooltip_text = "Quantas luminárias perto da câmera acendem luz de verdade (sem sombra). Mais = mais bonito e mais pesado"
+	_opt_luz_reais.focus_mode = Control.FOCUS_NONE
+	_opt_luz_reais.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opt_luz_reais.item_selected.connect(func(_i: int) -> void: _emitir_luz())
+	col.add_child(_linha("Luzes acesas", _opt_luz_reais))
 
 	_aviso = Label.new()
 	_aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -604,6 +635,17 @@ func _emitir_sombras() -> void:
 	pediu_sombras.emit(_sombra_contato.button_pressed, _sombra_sol.button_pressed)
 
 
+func _emitir_luz() -> void:
+	pediu_luz.emit(_luz_pixel.button_pressed, OPCOES_LUZ_REAIS[maxi(_opt_luz_reais.selected, 0)], _luz_circulos.button_pressed)
+
+
+func definir_luz(por_pixel: bool, reais: int, circulos: bool) -> void:
+	_luz_pixel.set_pressed_no_signal(por_pixel)
+	_luz_circulos.set_pressed_no_signal(circulos)
+	var k := OPCOES_LUZ_REAIS.find(reais)
+	_opt_luz_reais.select(k if k >= 0 else 2)
+
+
 ## Mostra o estado das sombras sem disparar o sinal (usado ao abrir o jogo).
 func definir_sombras(contato: bool, sol: bool) -> void:
 	_sombra_contato.set_pressed_no_signal(contato)
@@ -676,12 +718,20 @@ func atualizar() -> void:
 	_botao_livre.text = "Sair da câmera livre (M)" if construtor.camera_livre else "Câmera livre (M)"
 	_corte.set_pressed_no_signal(construtor.cortar_paredes)
 
-	_linha_degraus.visible = id == "escada"
+	var qtd: Dictionary = def.get("qtd", {})
+	_linha_degraus.visible = id == "escada" or not qtd.is_empty()
 	if _linha_degraus.visible:
 		var n: int = p.get("degraus", 12)
+		(_linha_degraus.get_child(0) as Label).text = String(qtd.get("rotulo", "Degraus"))
+		_spin_degraus.max_value = int(qtd.get("max", 60))
+		_spin_degraus.tooltip_text = "Quantos spots no trilho (ele fica mais comprido com a largura)" if not qtd.is_empty() \
+				else "Quantos degraus a escada tem, no tamanho que ela estiver"
 		_spin_degraus.value = n
-		var alt: float = Catalogo.aabb("escada").size.y * (p["escala"] as Vector3).y
-		_txt_degrau.text = "%d cm cada" % roundi(alt / n * 100.0)
+		if qtd.is_empty():
+			var alt: float = Catalogo.aabb("escada").size.y * (p["escala"] as Vector3).y
+			_txt_degrau.text = "%d cm cada" % roundi(alt / n * 100.0)
+		else:
+			_txt_degrau.text = "em %.1f m" % (Catalogo.aabb(id).size.x * (p["escala"] as Vector3).x)
 
 	_spin_giro.value = p["giro"]
 	_linha_preco.visible = def.has("preco_padrao") or (id == "" and p["preco"] > 0)

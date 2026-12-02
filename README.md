@@ -154,6 +154,22 @@ que dá para ver através.
 
 As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedra, metal escovado e couro).
 
+### Iluminação
+
+Aba **Iluminação** do catálogo: **Luminária quadrada 60×60**, **Luminária redonda** (spot de teto) e
+**Trilho de spots**. No trilho, o campo **Spots** escolhe quantos spots tem na fila (1 a 12); para o trilho ficar
+mais comprido, aumente a largura (os spots se espalham, não esticam). Os spots apontam para a frente da peça
+(gire com R). As luminárias já nascem no teto (2,8 m, embaixo da laje); selecionada, **Q / E** sobe ou desce.
+
+Como a luz funciona (leve para a GT 710):
+- **Luz melhor (por pixel)**: a luz é calculada em cada pixel, então aparecem os círculos de luz nas paredes e no chão.
+  Desligue se pesar (volta à luz por vértice).
+- **Luzes acesas**: só as luminárias mais perto da câmera acendem luz de verdade (sem sombra): 4, 8 ou 16.
+  As outras continuam acesas (a lente brilha e tem o brilho no chão), mas não pesam.
+- **Brilho no chão das luminárias**: um círculo de luz suave embaixo de cada uma, todas juntas em 1 draw call.
+- **Dentro de casa**: no teste (F1), quando tem teto em cima de você, o sol e o céu quase não entram e quem ilumina
+  são as luminárias. Fora, volta a luz do dia.
+
 ### Teto de outra cor
 
 A laje tem **Cor do teto**: a cor da parte de baixo dela, que é o teto de quem está no andar de baixo

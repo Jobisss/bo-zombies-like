@@ -610,6 +610,36 @@ func _initialize() -> void:
 	await process_frame
 	c.limpar()
 
+	# ---------------------------------------------------- luminárias e trilho de spots
+	c.limpar()
+	c.ir_para_andar(0)
+	c.escolher_peca("trilho_spots")
+	_confere(c.degraus == 4, "trilho começa com 4 spots")
+	c.aplicar_prop("degraus", 6)
+	c.colocar(Vector3(0, 0, 0))
+	var marcas := c._nos[0].get_children().filter(func(n: Node) -> bool: return n.has_meta("tipo"))
+	_confere(marcas.size() == 6, "trilho com 6 spots tem 6 pontos de luz (%d)" % marcas.size())
+	c.escolher_peca("luz_quadrada")
+	c.colocar(Vector3(4, 0, 0))
+	c.escolher_peca("luz_redonda")
+	c.colocar(Vector3(8, 0, 0))
+	main.iluminacao.definir(4, true)
+	await process_frame
+	await process_frame
+	_confere(main.iluminacao.qtd_pontos() == 8, "iluminação acha os 8 pontos de luz (%d)" % main.iluminacao.qtd_pontos())
+	_confere(main.iluminacao.qtd_reais_acesas() == 4, "só as 4 mais perto acendem luz de verdade (%d)" % main.iluminacao.qtd_reais_acesas())
+	_confere(main.iluminacao._mm.multimesh.instance_count == 8, "um círculo de luz no chão para cada ponto")
+	c.selecionar([1])
+	c.mover_selecao(Vector3(0, -0.2, 0))
+	_confere(is_equal_approx(c.pecas[1]["y"], 0.0) and is_equal_approx(c.pecas[1]["alt"], -0.2), "Q/E abaixa a luminária sem mudar de andar")
+	c.selecionar([])
+	Catalogo.definir_por_pixel(false)
+	_confere(Catalogo.material(Color.RED).shading_mode == BaseMaterial3D.SHADING_MODE_PER_VERTEX, "luz por vértice (leve)")
+	Catalogo.definir_por_pixel(true)
+	_confere(Catalogo.material(Color.RED).shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL, "luz por pixel (melhor)")
+	main.iluminacao.definir(8, true)
+	c.limpar()
+
 	# ---------------------------------------------------- cor do teto (parte de baixo da laje)
 	c.limpar()
 	c.ir_para_andar(1)

@@ -5,11 +5,13 @@ extends RefCounted
 ## Quando os assets finais ficarem prontos, só é preciso trocar as "partes" de uma peça
 ## por um modelo .glb: o resto do Montador continua igual.
 
-const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Jogabilidade"]
+const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Iluminação", "Jogabilidade"]
 
 static var _pecas: Dictionary = {}
 static var _materiais: Dictionary = {}
 static var _imagens: Dictionary = {}
+## Luz calculada por pixel (mais bonita, mostra o círculo de luz das luminárias) ou por vértice (mais leve).
+static var por_pixel := true
 
 ## Texturas de parede/piso e grafites. Qualquer .png que você puser nessas pastas aparece no painel.
 const PASTA_TEXTURAS := "res://dados/texturas"
@@ -283,6 +285,37 @@ static func _montar() -> void:
 		],
 	}
 
+	# --------------------------------------------------------------- Iluminação
+	# Luminárias ficam no teto (2,8 m = embaixo da laje). "luzes": de onde sai a luz (ver iluminacao.gd).
+	# Selecionada, Q / E sobe e desce a luminária (pé-direito diferente).
+	var luz_quente := Color("#FFE2B8")
+	_pecas["luz_quadrada"] = {
+		"nome": "Luminária quadrada 60×60 (teto)", "cat": "Iluminação", "solido": false, "no_teto": true,
+		"variantes": [{"nome": "Moldura branca", "cor": branco}, {"nome": "Moldura preta", "cor": preto}],
+		"partes": [
+			_p(Vector3(0.62, 0.03, 0.62), Vector3(0, 2.785, 0), branco, {"var": true}),
+			_p(Vector3(0.56, 0.01, 0.56), Vector3(0, 2.766, 0), Color("#FFF6E8"), {"emissivo": true}),
+		],
+		"luzes": [{"pos": Vector3(0, 2.7, 0), "tipo": "omni", "alcance": 5.5, "energia": 1.6, "cor": luz_quente}],
+	}
+	_pecas["luz_redonda"] = {
+		"nome": "Luminária redonda (spot de teto)", "cat": "Iluminação", "solido": false, "no_teto": true,
+		"variantes": [{"nome": "Branca", "cor": branco}, {"nome": "Preta", "cor": preto}],
+		"partes": [
+			_p(Vector3(0.2, 0.025, 0.2), Vector3(0, 2.7875, 0), branco, {"forma": "cilindro", "var": true}),
+			_p(Vector3(0.14, 0.01, 0.14), Vector3(0, 2.77, 0), Color("#FFF1DC"), {"forma": "cilindro", "emissivo": true}),
+		],
+		"luzes": [{"pos": Vector3(0, 2.72, 0), "tipo": "spot", "alcance": 4.5, "energia": 2.4, "angulo": 38.0,
+			"cor": luz_quente}],
+	}
+	var trilho := _gerar_trilho(4, 2.0)
+	_pecas["trilho_spots"] = {
+		"nome": "Trilho de spots (escolha quantos)", "cat": "Iluminação", "solido": false, "no_teto": true,
+		"gerar": "trilho", "qtd": {"rotulo": "Spots", "min": 1, "max": 12, "padrao": 4},
+		"variantes": [{"nome": "Preto", "cor": preto}, {"nome": "Branco", "cor": branco}],
+		"partes": trilho["partes"], "luzes": trilho["luzes"],
+	}
+
 	# ------------------------------------------------------------- Jogabilidade
 	_pecas["spawn_jogador"] = {
 		"nome": "Início do jogador", "cat": "Jogabilidade", "solido": false, "unica": true,
@@ -500,6 +533,36 @@ static func _partes_cortina(descida: float) -> Array:
 	return p
 
 
+## Trilho preso no teto com n spots iguais espalhados (como o da foto: corpo cilíndrico preto
+## inclinado para a frente). comprimento = tamanho do trilho em metros (largura da peça).
+static func _gerar_trilho(n: int, comprimento: float) -> Dictionary:
+	var preto := Color("#1C1D20")
+	var luz := Color("#FFF1DC")
+	var teto := 2.8
+	var p: Array = []
+	var luzes: Array = []
+	p.append(_p(Vector3(comprimento, 0.035, 0.04), Vector3(0, teto - 0.0175, 0), preto, {"var": true}))
+	# tampas das pontas
+	for lado in [-1, 1]:
+		p.append(_p(Vector3(0.02, 0.04, 0.045), Vector3(lado * (comprimento * 0.5 + 0.01), teto - 0.02, 0), preto, {"var": true}))
+	var inclina := 30.0  # graus para a frente (+Z)
+	var dir := Vector3(0, -cos(deg_to_rad(inclina)), sin(deg_to_rad(inclina)))
+	var eixo_giro := Vector3(-inclina, 0, 0)
+	for k in n:
+		var x := (k + 0.5) / n * comprimento - comprimento * 0.5
+		# adaptador no trilho + haste
+		p.append(_p(Vector3(0.035, 0.03, 0.035), Vector3(x, teto - 0.05, 0), preto, {"var": true}))
+		p.append(_p(Vector3(0.012, 0.08, 0.012), Vector3(x, teto - 0.1, 0), preto, {"var": true, "forma": "cilindro"}))
+		# corpo do spot (cilindro inclinado) com a lente acesa na ponta
+		var junta := Vector3(x, teto - 0.15, 0.0)
+		var corpo := junta + dir * 0.08
+		p.append(_p(Vector3(0.075, 0.17, 0.075), corpo, preto, {"var": true, "forma": "cilindro", "giro": eixo_giro}))
+		p.append(_p(Vector3(0.06, 0.006, 0.06), junta + dir * 0.166, luz, {"forma": "cilindro", "giro": eixo_giro, "emissivo": true}))
+		luzes.append({"pos": junta + dir * 0.18, "tipo": "spot", "alcance": 5.5, "energia": 2.4, "angulo": 26.0,
+			"cor": Color("#FFE2B8"), "dir": dir})
+	return {"partes": p, "luzes": luzes}
+
+
 ## Split de parede, 0,9 m de largura, preso a 2,2 m do chão. Ponha no mesmo lugar da parede:
 ## as costas (-Z) já ficam encostadas na face da parede (20 cm de espessura).
 static func _partes_ar_condicionado() -> Array:
@@ -603,7 +666,7 @@ static func material(cor: Color, emissivo: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = cor
 	m.roughness = 1.0
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.shading_mode = _sombreamento()
 	if cor.a < 1.0:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if emissivo:
@@ -612,6 +675,18 @@ static func material(cor: Color, emissivo: bool = false) -> StandardMaterial3D:
 		m.emission_energy_multiplier = 0.8
 	_materiais[chave] = m
 	return m
+
+
+static func _sombreamento() -> BaseMaterial3D.ShadingMode:
+	return BaseMaterial3D.SHADING_MODE_PER_PIXEL if por_pixel else BaseMaterial3D.SHADING_MODE_PER_VERTEX
+
+
+## Troca a qualidade da luz de todos os materiais já criados (na hora, sem recriar o mapa).
+static func definir_por_pixel(v: bool) -> void:
+	por_pixel = v
+	for m in _materiais.values():
+		if m is StandardMaterial3D and (m as StandardMaterial3D).shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+			(m as StandardMaterial3D).shading_mode = _sombreamento()
 
 
 ## A peça tem partes "principais" (as que trocam de cor) que podem receber textura.
@@ -668,7 +743,7 @@ static func material_textura(nome: String, tinta: Color = Color.WHITE) -> Standa
 	m.albedo_texture = tex
 	m.albedo_color = tinta
 	m.roughness = 1.0
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.shading_mode = _sombreamento()
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3(0.5, 0.5, 0.5)
@@ -691,7 +766,7 @@ static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte
 	# as texturas são cinza claro (~226): clareia a cor para o tom final bater com a cor escolhida
 	m.albedo_color = Color(minf(cor.r * 1.06, 1.0), minf(cor.g * 1.06, 1.0), minf(cor.b * 1.06, 1.0), cor.a)
 	m.roughness = 1.0
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.shading_mode = _sombreamento()
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3(escala, escala, escala)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -711,7 +786,7 @@ static func material_grafite(nome: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = imagem(PASTA_GRAFITES, nome)
 	m.roughness = 1.0
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.shading_mode = _sombreamento()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -840,11 +915,20 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 	if def.has("variantes"):
 		var lista: Array = def["variantes"]
 		cor_variante = lista[clampi(variante, 0, lista.size() - 1)]["cor"]
+	var partes: Array = def["partes"]
+	var luzes: Array = def.get("luzes", [])
+	var esc_partes := escala
+	if def.get("gerar", "") == "trilho":
+		# o trilho cresce com a largura; os spots não esticam, só se espalham
+		var g := _gerar_trilho(clampi(degraus, 1, 12), 2.0 * escala.x)
+		partes = g["partes"]
+		luzes = g["luzes"]
+		esc_partes = Vector3.ONE
 	var tem_var := false
-	for parte in def["partes"]:
+	for parte in partes:
 		tem_var = tem_var or parte.get("var", false)
-	var cor_base: Color = def["partes"][0]["cor"]
-	for parte in def["partes"]:
+	var cor_base: Color = partes[0]["cor"]
+	for parte in partes:
 		var cor: Color = parte["cor"]
 		var principal: bool = parte.get("var", false) if tem_var else cor == cor_base
 		if parte.get("var", false) and cor_variante != null:
@@ -852,7 +936,7 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 		if principal and cor_livre != null:
 			var c: Color = cor_livre
 			cor = Color(c.r, c.g, c.b, cor.a)
-		var tam: Vector3 = parte["tam"] * escala
+		var tam: Vector3 = parte["tam"] * esc_partes
 		var mi := MeshInstance3D.new()
 		match parte.get("forma", "caixa"):
 			"cilindro":
@@ -866,7 +950,7 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			"escada":
 				mi.mesh = _malha_escada(tam, clampi(degraus, 1, 60))
 			"planta":
-				var e := minf(escala.x, escala.z)
+				var e := minf(esc_partes.x, esc_partes.z)
 				mi.mesh = _malha_planta(tam, parte.get("raio", 0.3) * e)
 			"esfera":
 				var m := SphereMesh.new()
@@ -879,7 +963,7 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				var m := BoxMesh.new()
 				m.size = tam
 				mi.mesh = m
-		mi.position = parte["pos"] * escala
+		mi.position = parte["pos"] * esc_partes
 		if parte.has("giro"):
 			mi.rotation_degrees = parte["giro"]
 		if textura != "" and parte.get("var", false):
@@ -890,6 +974,18 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			mi.material_override = material(cor, parte.get("emissivo", false))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(mi)
+	# pontos de luz: quem acende é a Iluminacao (luz de verdade nas mais perto + círculo no chão)
+	for l in luzes:
+		var marca := Node3D.new()
+		marca.name = "Luz%d" % raiz.get_child_count()
+		marca.position = (l["pos"] as Vector3) * esc_partes
+		var dir: Vector3 = l.get("dir", Vector3.DOWN)
+		# a luz aponta para -Z do nó
+		marca.basis = Basis.looking_at(dir.normalized(), Vector3.FORWARD if absf(dir.y) > 0.99 else Vector3.UP)
+		for k in ["tipo", "alcance", "energia", "cor", "angulo"]:
+			if l.has(k):
+				marca.set_meta(k, l[k])
+		raiz.add_child(marca)
 	if com_colisao and def.get("colisao", "") == "rampa":
 		# rampa lisa por baixo dos degraus: o jogador sobe sem tropeçar
 		var t: Vector3 = def["partes"][0]["tam"] * escala

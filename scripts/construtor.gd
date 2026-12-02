@@ -220,9 +220,10 @@ func escolher_peca(id: String) -> void:
 	escala = Vector3.ONE
 	cor = ""
 	textura = ""
-	degraus = 12
-	cor_teto = ""
 	var def: Dictionary = Catalogo.pecas()[id]
+	# "degraus" também guarda a quantidade das peças com "qtd" (ex.: spots no trilho)
+	degraus = int(def["qtd"]["padrao"]) if def.has("qtd") else 12
+	cor_teto = ""
 	preco = int(def.get("preco_padrao", 0))
 	rotulo = String(def.get("rotulo_padrao", ""))
 	if ferramenta != Ferramenta.COLOCAR and ferramenta != Ferramenta.SALA:
@@ -1734,7 +1735,8 @@ func mover_selecao(desl: Vector3) -> void:
 	_marcar("mover_teclado")
 	for i in selecao:
 		pecas[i]["x"] += desl.x
-		if Catalogo.pecas()[pecas[i]["id"]].has("parede") and absf(desl.y) < ALTURA_ANDAR:
+		var def_m: Dictionary = Catalogo.pecas()[pecas[i]["id"]]
+		if (def_m.has("parede") or def_m.get("no_teto", false)) and absf(desl.y) < ALTURA_ANDAR:
 			# peça de parede sobe/desce na parede, sem mudar de andar
 			pecas[i]["alt"] = snappedf(float(pecas[i].get("alt", 0.0)) + desl.y, 0.001)
 		else:
