@@ -359,7 +359,8 @@ func _initialize() -> void:
 	c.escolher_peca("escada")
 	c.colocar(Vector3(0, -3, 0))
 	var buracos := c.buracos_no_terreno()
-	_confere(buracos.size() == 1 and buracos[0].is_equal_approx(Rect2(-1, -3, 2, 6)), "buraco no terreno em cima da escada %s" % [buracos])
+	_confere(buracos.size() == 1 and (buracos[0]["r"] as Rect2).is_equal_approx(Rect2(-1, -3, 2, 6)) and buracos[0]["fundo"] == 0.0,
+		"buraco no terreno em cima da escada, sem barranco (subsolo de verdade) %s" % [buracos])
 	var sala_sub := c._lista_sala(Vector3(4, -3, 0), Vector3(8, -3, 4))
 	_confere(sala_sub.size() > 0 and sala_sub[0]["id"] == "laje", "sala no subsolo usa laje (piso sólido)")
 	c.ir_para_andar(0)
@@ -499,6 +500,48 @@ func _initialize() -> void:
 	var dados_e: Dictionary = JSON.parse_string(JSON.stringify(c.exportar()))
 	c.importar(dados_e)
 	_confere(c.pecas[0]["degraus"] == 4, "degraus salvam e abrem")
+	c.limpar()
+
+	# ---------------------------------------------------- fosso (piso rebaixado 1 m)
+	c.limpar()
+	c.escolher_peca("escada")
+	c.aplicar_prop("escala", Vector3(1, 1.0 / 3.0, 1.0 / 6.0))
+	c.aplicar_prop("degraus", 4)
+	c.giro = 90.0
+	c.colocar(Vector3(0.5, -1, 0))
+	c.giro = 0.0
+	c.escolher_peca("chao")
+	for x in [2.0, 4.0, 6.0]:
+		c.colocar(Vector3(x, -1, 0))
+	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(-3, 0, 0))
+	var bf := c.buracos_no_terreno()
+	var rs: Array = bf.map(func(b: Dictionary) -> Rect2: return b["r"])
+	_confere(bf.size() == 1 and bf[0]["fundo"] == 1.0 and rs[0].is_equal_approx(Rect2(0, -1, 7, 2)),
+		"fosso: escada e piso rebaixado viram um buraco só, com barranco de 1 m %s" % [bf])
+	await process_frame
+	var vfosso: int = main._terreno.mesh.surface_get_array_len(0)
+	_confere(vfosso > 6 * 4, "terreno com paredes de terra em volta do fosso (%d vértices)" % vfosso)
+	main.alternar_teste()
+	await process_frame
+	var jf: Jogador = main.jogador
+	jf.rotation.y = -PI / 2.0  # olha para +X
+	for i in 20:
+		await physics_frame
+	var tw := InputEventKey.new()
+	tw.physical_keycode = KEY_W
+	tw.keycode = KEY_W
+	tw.pressed = true
+	Input.parse_input_event(tw)
+	for i in 90:
+		await physics_frame
+	tw = tw.duplicate()
+	tw.pressed = false
+	Input.parse_input_event(tw)
+	_confere(jf.global_position.y < -0.85 and jf.global_position.x > 3.0,
+		"jogador desce a escada e anda no fosso sem bater no terreno (x = %.2f, y = %.2f)" % [jf.global_position.x, jf.global_position.y])
+	main.alternar_teste()
+	await process_frame
 	c.limpar()
 
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)

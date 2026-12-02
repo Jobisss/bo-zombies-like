@@ -331,24 +331,77 @@ func _limite_visivel() -> float:
 
 ## Buracos no terreno (o chão de grama em 0 m): em cima de cada escada que vem do subsolo
 ## e chega no térreo. Retângulos no plano XZ (x, z, largura, profundidade).
-func buracos_no_terreno() -> Array[Rect2]:
-	var lista: Array[Rect2] = []
+## Também fura em cima de piso rebaixado: piso ou laje entre 0 e -3 m (um "fosso" no térreo).
+## Um subsolo inteiro (piso em -3 m) não fura: o terreno vira o teto dele.
+## Cada buraco: {"r": Rect2 no plano XZ, "fundo": profundidade da parede de terra em volta
+## (0 = sem parede, quando embaixo é um subsolo de verdade)}.
+func buracos_no_terreno() -> Array:
+	var por_fundo := {}
 	for d in pecas:
-		if d["id"] != "escada" or d["y"] > -0.01:
+		if d["y"] > -0.01:
 			continue
-		var caixa := Catalogo.aabb("escada", _esc(d))
-		if d["y"] + caixa.end.y < -0.3:
-			continue  # escada entre dois subsolos: não fura o terreno
-		var t := _transform(d)
-		var menor := Vector2(INF, INF)
-		var maior := Vector2(-INF, -INF)
-		for cx in [caixa.position.x, caixa.end.x]:
-			for cz in [caixa.position.z, caixa.end.z]:
-				var p := t * Vector3(cx, 0, cz)
-				menor = menor.min(Vector2(p.x, p.z))
-				maior = maior.max(Vector2(p.x, p.z))
-		lista.append(Rect2(menor, maior - menor))
+		var caixa := Catalogo.aabb(d["id"], _esc(d))
+		if d["id"] == "escada":
+			if d["y"] + caixa.end.y < -0.3:
+				continue  # escada entre dois subsolos: não fura o terreno
+		elif d["id"] in ["chao", "laje"]:
+			if d["y"] <= -ALTURA_ANDAR + 0.01:
+				continue
+		else:
+			continue
+		var fundo := 0.0 if d["y"] <= -ALTURA_ANDAR + 0.01 else snappedf(-d["y"], 0.01)
+		if not por_fundo.has(fundo):
+			por_fundo[fundo] = [] as Array[Rect2]
+		por_fundo[fundo].append(_pegada(d, caixa))
+	var lista: Array = []
+	var fundos := por_fundo.keys()
+	fundos.sort()
+	for fundo in fundos:
+		for r in _juntar_retangulos(por_fundo[fundo]):
+			lista.append({"r": r, "fundo": fundo})
 	return lista
+
+
+## Retângulo que a peça ocupa no chão (plano XZ), já girada.
+func _pegada(d: Dictionary, caixa: AABB) -> Rect2:
+	var t := _transform(d)
+	var menor := Vector2(INF, INF)
+	var maior := Vector2(-INF, -INF)
+	for cx in [caixa.position.x, caixa.end.x]:
+		for cz in [caixa.position.z, caixa.end.z]:
+			var p := t * Vector3(cx, 0, cz)
+			menor = menor.min(Vector2(p.x, p.z))
+			maior = maior.max(Vector2(p.x, p.z))
+	return Rect2(menor, maior - menor)
+
+
+## Junta retângulos vizinhos que formam um retângulo maior (menos pedaços de terreno).
+static func _juntar_retangulos(lista: Array[Rect2]) -> Array[Rect2]:
+	var r: Array[Rect2] = []
+	for b in lista:
+		var nova := Rect2(snappedf(b.position.x, 0.01), snappedf(b.position.y, 0.01),
+			snappedf(b.size.x, 0.01), snappedf(b.size.y, 0.01))
+		if not r.has(nova):
+			r.append(nova)
+	var mudou := true
+	while mudou:
+		mudou = false
+		for i in r.size():
+			for j in range(i + 1, r.size()):
+				var a := r[i]
+				var b := r[j]
+				var lado_x := is_equal_approx(a.position.y, b.position.y) and is_equal_approx(a.end.y, b.end.y) \
+					and (is_equal_approx(a.end.x, b.position.x) or is_equal_approx(b.end.x, a.position.x))
+				var lado_z := is_equal_approx(a.position.x, b.position.x) and is_equal_approx(a.end.x, b.end.x) \
+					and (is_equal_approx(a.end.y, b.position.y) or is_equal_approx(b.end.y, a.position.y))
+				if lado_x or lado_z or a.encloses(b) or b.encloses(a):
+					r[i] = a.merge(b)
+					r.remove_at(j)
+					mudou = true
+					break
+			if mudou:
+				break
+	return r
 
 
 func _visivel_no_editor(d: Dictionary) -> bool:

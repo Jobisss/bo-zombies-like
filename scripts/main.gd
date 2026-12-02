@@ -21,7 +21,7 @@ var sombras: Sombras
 var _terreno: MeshInstance3D
 var _terreno_forma: StaticBody3D
 var _versao_terreno := -1
-var _buracos_feitos: Array[Rect2] = []
+var _buracos_feitos: Array = []
 const TAM_TERRENO := 160.0
 
 
@@ -131,39 +131,59 @@ func _criar_ambiente() -> void:
 
 ## Monta o terreno em 0 m: um plano de 160 × 160 m, com buracos nos retângulos dados.
 ## Corta em faixas (poucas caixas) e junta tudo numa malha só (1 draw call).
-func _montar_terreno(buracos: Array[Rect2]) -> void:
+func _montar_terreno(buracos: Array) -> void:
 	_buracos_feitos = buracos
 	var m := TAM_TERRENO * 0.5
 	var xs: Array[float] = [-m, m]
 	var zs: Array[float] = [-m, m]
-	for b in buracos:
+	for bur in buracos:
+		var b: Rect2 = bur["r"]
 		for v in [b.position.x, b.end.x]:
 			xs.append(clampf(v, -m, m))
 		for v in [b.position.y, b.end.y]:
 			zs.append(clampf(v, -m, m))
-	xs.sort()
-	zs.sort()
+	xs = _unicos(xs)
+	zs = _unicos(zs)
+	# grade de células: true = buraco
+	var nx := xs.size() - 1
+	var nz := zs.size() - 1
+	var buraco: Array[bool] = []
+	buraco.resize(nx * nz)
+	var fundo: Array[float] = []
+	fundo.resize(nx * nz)
+	for j in nz:
+		for i in nx:
+			var c := Vector2((xs[i] + xs[i + 1]) * 0.5, (zs[j] + zs[j + 1]) * 0.5)
+			for bur in buracos:
+				if (bur["r"] as Rect2).has_point(c):
+					buraco[j * nx + i] = true
+					fundo[j * nx + i] = maxf(fundo[j * nx + i], bur["fundo"])
 	var retangulos: Array[Rect2] = []
-	for j in zs.size() - 1:
-		if zs[j + 1] - zs[j] < 0.001:
-			continue
-		var inicio := NAN
-		for i in xs.size():
-			var cheio := false
-			if i < xs.size() - 1 and xs[i + 1] - xs[i] > 0.001:
-				var c := Vector2((xs[i] + xs[i + 1]) * 0.5, (zs[j] + zs[j + 1]) * 0.5)
-				cheio = true
-				for b in buracos:
-					if b.has_point(c):
-						cheio = false
-						break
-			elif i < xs.size() - 1:
-				continue  # faixa de largura zero: não corta a sequência
-			if cheio and is_nan(inicio):
-				inicio = xs[i]
-			elif not cheio and not is_nan(inicio):
-				retangulos.append(Rect2(inicio, zs[j], xs[i] - inicio, zs[j + 1] - zs[j]))
-				inicio = NAN
+	for j in nz:
+		var inicio := -1
+		for i in nx + 1:
+			var cheio := i < nx and not buraco[j * nx + i]
+			if cheio and inicio < 0:
+				inicio = i
+			elif not cheio and inicio >= 0:
+				retangulos.append(Rect2(xs[inicio], zs[j], xs[i] - xs[inicio], zs[j + 1] - zs[j]))
+				inicio = -1
+	# barranco: parede de terra na beira de cada buraco (sem isto dava para ver o vazio embaixo)
+	# (só em buraco raso, "fosso": em cima de subsolo de verdade, as paredes são as que você fez)
+	var barrancos: Array = []  # [ponto_a, ponto_b, fundo] no plano XZ
+	for j in nz:
+		for i in nx:
+			var f := fundo[j * nx + i]
+			if not buraco[j * nx + i] or f <= 0.0:
+				continue
+			if i == 0 or not buraco[j * nx + i - 1]:
+				barrancos.append([Vector2(xs[i], zs[j]), Vector2(xs[i], zs[j + 1]), f])
+			if i == nx - 1 or not buraco[j * nx + i + 1]:
+				barrancos.append([Vector2(xs[i + 1], zs[j]), Vector2(xs[i + 1], zs[j + 1]), f])
+			if j == 0 or not buraco[(j - 1) * nx + i]:
+				barrancos.append([Vector2(xs[i], zs[j]), Vector2(xs[i + 1], zs[j]), f])
+			if j == nz - 1 or not buraco[(j + 1) * nx + i]:
+				barrancos.append([Vector2(xs[i], zs[j + 1]), Vector2(xs[i + 1], zs[j + 1]), f])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
@@ -172,6 +192,17 @@ func _montar_terreno(buracos: Array[Rect2]) -> void:
 		var b := Vector3(r.end.x, 0, r.position.y)
 		var c := Vector3(r.end.x, 0, r.end.y)
 		var d := Vector3(r.position.x, 0, r.end.y)
+		for v in [a, b, c, a, c, d]:
+			st.add_vertex(v)
+	for par in barrancos:
+		var p: Vector2 = par[0]
+		var q: Vector2 = par[1]
+		var n := Vector3(q.y - p.y, 0, p.x - q.x).normalized()
+		st.set_normal(n)
+		var a := Vector3(p.x, 0, p.y)
+		var b := Vector3(q.x, 0, q.y)
+		var c := Vector3(q.x, -float(par[2]), q.y)
+		var d := Vector3(p.x, -float(par[2]), p.y)
 		for v in [a, b, c, a, c, d]:
 			st.add_vertex(v)
 	_terreno.mesh = st.commit()
@@ -185,6 +216,25 @@ func _montar_terreno(buracos: Array[Rect2]) -> void:
 		forma.shape = caixa
 		forma.position = Vector3(r.get_center().x, -0.1, r.get_center().y)
 		_terreno_forma.add_child(forma)
+	for par in barrancos:
+		var p: Vector2 = par[0]
+		var q: Vector2 = par[1]
+		var forma := CollisionShape3D.new()
+		var caixa := BoxShape3D.new()
+		var f: float = par[2]
+		caixa.size = Vector3(maxf(absf(q.x - p.x), 0.1), f, maxf(absf(q.y - p.y), 0.1))
+		forma.shape = caixa
+		forma.position = Vector3((p.x + q.x) * 0.5, -f * 0.5, (p.y + q.y) * 0.5)
+		_terreno_forma.add_child(forma)
+
+
+static func _unicos(v: Array[float]) -> Array[float]:
+	v.sort()
+	var r: Array[float] = []
+	for x in v:
+		if r.is_empty() or x - r[-1] > 0.001:
+			r.append(x)
+	return r
 
 
 func _atualizar_terreno() -> void:
