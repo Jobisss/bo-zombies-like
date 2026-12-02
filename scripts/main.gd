@@ -221,10 +221,13 @@ func _montar_terreno(buracos: Array) -> void:
 		var q: Vector2 = par[1]
 		var forma := CollisionShape3D.new()
 		var caixa := BoxShape3D.new()
-		var f: float = par[2]
+		# começa embaixo da placa do terreno (-0,2 m): não faz quina na boca do buraco
+		var f: float = par[2] - 0.2
+		if f <= 0.01:
+			continue
 		caixa.size = Vector3(maxf(absf(q.x - p.x), 0.1), f, maxf(absf(q.y - p.y), 0.1))
 		forma.shape = caixa
-		forma.position = Vector3((p.x + q.x) * 0.5, -f * 0.5, (p.y + q.y) * 0.5)
+		forma.position = Vector3((p.x + q.x) * 0.5, -0.2 - f * 0.5, (p.y + q.y) * 0.5)
 		_terreno_forma.add_child(forma)
 
 

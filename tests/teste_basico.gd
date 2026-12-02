@@ -513,8 +513,10 @@ func _initialize() -> void:
 	c.escolher_peca("chao")
 	for x in [2.0, 4.0, 6.0]:
 		c.colocar(Vector3(x, -1, 0))
-	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(-1, 0, 0))
 	c.colocar(Vector3(-3, 0, 0))
+	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(-3, 0.05, 0))
 	var bf := c.buracos_no_terreno()
 	var rs: Array = bf.map(func(b: Dictionary) -> Rect2: return b["r"])
 	_confere(bf.size() == 1 and bf[0]["fundo"] == 1.0 and rs[0].is_equal_approx(Rect2(0, -1, 7, 2)),
@@ -540,6 +542,18 @@ func _initialize() -> void:
 	Input.parse_input_event(tw)
 	_confere(jf.global_position.y < -0.85 and jf.global_position.x > 3.0,
 		"jogador desce a escada e anda no fosso sem bater no terreno (x = %.2f, y = %.2f)" % [jf.global_position.x, jf.global_position.y])
+	# volta: sobe a escada e o degrau de 5 cm do piso lá em cima
+	jf.rotation.y = PI / 2.0  # olha para -X
+	tw = tw.duplicate()
+	tw.pressed = true
+	Input.parse_input_event(tw)
+	for i in 120:
+		await physics_frame
+	tw = tw.duplicate()
+	tw.pressed = false
+	Input.parse_input_event(tw)
+	_confere(jf.global_position.y > -0.02 and jf.global_position.x < -4.0,
+		"jogador sobe a escada do fosso e o piso de cima (x = %.2f, y = %.2f)" % [jf.global_position.x, jf.global_position.y])
 	main.alternar_teste()
 	await process_frame
 	c.limpar()

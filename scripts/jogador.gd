@@ -46,6 +46,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	floor_snap_length = DEGRAU  # desce degraus sem "voar"
+	floor_max_angle = deg_to_rad(55.0)  # escada curta e inclinada também conta como chão
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -107,33 +108,35 @@ func _physics_process(delta: float) -> void:
 		velocity.y = PULO if Input.is_physical_key_pressed(KEY_SPACE) and not travado else 0.0
 	else:
 		velocity.y -= GRAVIDADE * delta
-	if is_on_floor() and velocity.y <= 0.0:
-		_subir_degrau(Vector3(velocity.x, 0, velocity.z) * delta)
+	var no_chao := is_on_floor() and velocity.y <= 0.0
+	var antes := global_position
 	move_and_slide()
+	# andou bem menos do que queria (bateu num degrau): tenta subir
+	if no_chao and dir.length() > 0.1:
+		var andou := Vector2(global_position.x - antes.x, global_position.z - antes.z).length()
+		if andou < vel * delta * 0.5:
+			_subir_degrau(Vector3(dir.x, 0, dir.z) * vel * delta)
 
 
 ## Se tem um degrau baixo (até DEGRAU) logo à frente, sobe o jogador para cima dele.
+## Funciona também no meio de uma rampa ou escada (o teste olha só para a frente, a partir de cima).
 func _subir_degrau(passo: Vector3) -> void:
 	if passo.length() < 0.0001:
 		return
-	# vai um pouco mais longe que o passo, para achar o degrau antes de encostar nele
-	passo = passo.normalized() * maxf(passo.length(), 0.1)
+	var frente := passo.normalized() * maxf(passo.length(), 0.3)
+	# 1) tem algo na frente na altura dos pés? (de pé no lugar, empurrando para a frente)
 	var batida := KinematicCollision3D.new()
-	if not test_move(global_transform, passo, batida):
+	if not test_move(global_transform, frente, batida):
 		return
-	if absf(batida.get_normal().y) > 0.3:
-		return  # rampa ou chão: o move_and_slide já resolve
 	var alto := global_transform.translated(Vector3(0, DEGRAU, 0))
-	if test_move(global_transform, Vector3(0, DEGRAU, 0)) or test_move(alto, passo):
+	# 2) lá em cima tem espaço para subir e para andar para a frente?
+	if test_move(global_transform, Vector3(0, DEGRAU, 0)) or test_move(alto, frente):
 		return  # teto baixo, ou é parede de verdade
-	# procura o topo do degrau um pouco mais à frente (a ponta redonda da cápsula pega na quina)
-	var frente := passo.normalized() * 0.3
-	if test_move(alto, frente):
-		return
+	# 3) onde o pé pousa lá na frente
 	var pouso := KinematicCollision3D.new()
-	if not test_move(alto.translated(frente), Vector3(0, -DEGRAU, 0), pouso):
+	if not test_move(alto.translated(frente), Vector3(0, -DEGRAU - 0.05, 0), pouso):
 		return
-	if pouso.get_normal().y < 0.3:
+	if pouso.get_normal().y < 0.5:
 		return
 	var subida := DEGRAU - pouso.get_travel().length()
 	if subida > 0.01:
