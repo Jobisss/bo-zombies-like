@@ -2,3 +2,5 @@
 *.tmp
 mapas/_autosave.json
 mapas/_antes_*.json
+# gerados pelo Godot em cada PC (evita conflito no git pull)
+*.import
