@@ -629,6 +629,21 @@ func _initialize() -> void:
 	_confere(main.iluminacao.qtd_pontos() == 8, "iluminação acha os 8 pontos de luz (%d)" % main.iluminacao.qtd_pontos())
 	_confere(main.iluminacao.qtd_reais_acesas() == 4, "só as 4 mais perto acendem luz de verdade (%d)" % main.iluminacao.qtd_reais_acesas())
 	_confere(main.iluminacao._mm.multimesh.instance_count == 8, "um círculo de luz no chão para cada ponto")
+	var y_antes := -1.0
+	for circ in main.iluminacao._circulos:
+		if absf(circ[0].x - 4.0) < 0.5 and absf(circ[0].z) < 0.5:
+			y_antes = circ[0].y
+	c.escolher_peca("mesa_grande")
+	c.colocar(Vector3(4, 0, 0))
+	await process_frame
+	await process_frame
+	var y_mesa := -1.0
+	for circ in main.iluminacao._circulos:
+		if absf(circ[0].x - 4.0) < 0.5 and absf(circ[0].z) < 0.5:
+			y_mesa = circ[0].y
+	_confere(y_antes >= 0.0 and y_antes < 0.1 and absf(y_mesa - 0.762) < 0.02, "brilho da luz cai em cima da mesa, não embaixo (%.2f -> %.2f)" % [y_antes, y_mesa])
+	c.desfazer()
+	await process_frame
 	c.selecionar([1])
 	c.mover_selecao(Vector3(0, -0.2, 0))
 	_confere(is_equal_approx(c.pecas[1]["y"], 0.0) and is_equal_approx(c.pecas[1]["alt"], -0.2), "Q/E abaixa a luminária sem mudar de andar")

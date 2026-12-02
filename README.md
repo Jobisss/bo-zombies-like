@@ -166,10 +166,10 @@ Selecionada, **Q / E** sobe ou desce.
 
 Como a luz funciona (leve para a GT 710):
 - **Padrão = modo leve**: nenhuma luz de verdade e luz por vértice. A luminária brilha (lente acesa) e deixa um
-  brilho suave no chão, que é falso e custa 1 draw call para todas.
+  brilho suave onde a luz bate, que é falso e custa 1 draw call para todas.
 - **Luz melhor (por pixel)** e **Luzes acesas** (2, 4 ou 8 mais perto da câmera com luz de verdade) ficam no painel
   para quem tiver placa mais forte. Na GT 710, deixe desligado.
-- **Brilho no chão das luminárias**: um círculo de luz suave embaixo de cada uma, todas juntas em 1 draw call.
+- **Brilho no chão das luminárias**: um círculo de luz suave no primeiro lugar que a luz acerta (chão, mesa, balcão ou parede), todas juntas em 1 draw call. Onde bate é calculado só quando o mapa muda.
 - **Dentro de casa**: no teste (F1), quando tem teto em cima de você, o sol e o céu quase não entram e quem ilumina
   são as luminárias. Fora, volta a luz do dia.
 
