@@ -16,6 +16,8 @@ const PASTA_TEXTURAS := "res://dados/texturas"
 const PASTA_GRAFITES := "res://dados/grafites"
 ## Texturas fixas usadas pelas próprias peças (laminado, pedra, metal...). Cinza neutro: a cor vem da peça.
 const PASTA_TEXTURAS_PECAS := "res://dados/texturas_pecas"
+## Peças de parede ("parede": {fundo, ancora}): no Montador elas grudam na face da parede sob o mouse.
+## fundo = distância da origem até as costas da peça (eixo Z); ancora = altura que segue a grade vertical.
 ## Peças que aceitam grafite por cima.
 const ACEITA_GRAFITE: Array[String] = ["parede", "janela_emparedada"]
 const EXTENSOES_IMAGEM: Array[String] = ["png", "jpg", "jpeg", "webp"]
@@ -115,15 +117,15 @@ static func _montar() -> void:
 		{"nome": "Branca", "cor": Color("#EEEDEA")},
 	]
 	_pecas["cortina_fechada"] = {
-		"nome": "Cortina rolô fechada", "cat": "Escritório", "solido": false,
+		"nome": "Cortina rolô fechada", "cat": "Escritório", "solido": false, "parede": {"fundo": 0.11, "ancora": 2.96},
 		"variantes": cores_cortina, "partes": _partes_cortina(1.0),
 	}
 	_pecas["cortina_meia"] = {
-		"nome": "Cortina rolô meio aberta", "cat": "Escritório", "solido": false,
+		"nome": "Cortina rolô meio aberta", "cat": "Escritório", "solido": false, "parede": {"fundo": 0.11, "ancora": 2.96},
 		"variantes": cores_cortina, "partes": _partes_cortina(0.5),
 	}
 	_pecas["cortina_aberta"] = {
-		"nome": "Cortina rolô aberta", "cat": "Escritório", "solido": false,
+		"nome": "Cortina rolô aberta", "cat": "Escritório", "solido": false, "parede": {"fundo": 0.11, "ancora": 2.96},
 		"variantes": cores_cortina, "partes": _partes_cortina(0.0),
 	}
 	_pecas["laje"] = {
@@ -248,7 +250,7 @@ static func _montar() -> void:
 		"partes": _partes_mesa_vidro(),
 	}
 	_pecas["ar_condicionado"] = {
-		"nome": "Ar-condicionado split", "cat": "Escritório", "solido": false,
+		"nome": "Ar-condicionado split", "cat": "Escritório", "solido": false, "parede": {"fundo": 0.1, "ancora": 2.36},
 		"partes": _partes_ar_condicionado(),
 	}
 	_pecas["samambaia"] = {
@@ -274,7 +276,7 @@ static func _montar() -> void:
 		],
 	}
 	_pecas["mapa_mundi"] = {
-		"nome": "Mapa-múndi com luz verde", "cat": "Escritório", "solido": false,
+		"nome": "Mapa-múndi com luz verde", "cat": "Escritório", "solido": false, "parede": {"fundo": -0.03, "ancora": 1.8},
 		"partes": [
 			_p(Vector3(3.1, 1.6, 0.02), Vector3(0, 1.8, -0.02), menta, {"emissivo": true}),
 			_p(Vector3(3, 1.5, 0.04), Vector3(0, 1.8, 0.01), perfurado),
@@ -310,7 +312,7 @@ static func _montar() -> void:
 		],
 	}
 	_pecas["arma_parede"] = {
-		"nome": "Arma na parede", "cat": "Jogabilidade", "solido": false,
+		"nome": "Arma na parede", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": -0.025, "ancora": 1.3},
 		"preco_padrao": 1000, "rotulo_padrao": "Fura-Fila",
 		"partes": [
 			_p(Vector3(1.1, 1.0, 0.05), Vector3(0, 1.3, 0), azul),
@@ -342,7 +344,7 @@ static func _montar() -> void:
 		],
 	}
 	_pecas["interfone"] = {
-		"nome": "Interfone do Fabiano", "cat": "Jogabilidade", "solido": false,
+		"nome": "Interfone do Fabiano", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": -0.03, "ancora": 1.5},
 		"partes": [
 			_p(Vector3(0.25, 0.35, 0.06), Vector3(0, 1.5, 0), lilas),
 			_p(Vector3(0.04, 0.04, 0.01), Vector3(0, 1.4, 0.035), verde, {"emissivo": true}),

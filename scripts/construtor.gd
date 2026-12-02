@@ -102,6 +102,9 @@ var mouse_sobre_ui: Callable = func() -> bool: return false
 var _nos: Array[Node3D] = []
 var _fantasma: Node3D
 var _grade: MeshInstance3D
+## Grade vertical desenhada na face da parede quando a peça é de parede (ar-condicionado, cortina...).
+var _grade_parede: MeshInstance3D
+var _grade_parede_chave := ""
 var _mat_fantasma: StandardMaterial3D
 var _mat_selecao: StandardMaterial3D
 var _mat_sobre: StandardMaterial3D
@@ -162,6 +165,16 @@ func _ready() -> void:
 	camada.add_child(_overlay)
 
 	_criar_grade()
+	_grade_parede = MeshInstance3D.new()
+	_grade_parede.name = "GradeParede"
+	var mat_gp := StandardMaterial3D.new()
+	mat_gp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_gp.albedo_color = Color(0.3, 0.85, 1.0, 0.75)
+	mat_gp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_gp.no_depth_test = true
+	_grade_parede.material_override = mat_gp
+	_grade_parede.visible = false
+	add_child(_grade_parede)
 	_posicionar_camera()
 	escolher_peca(peca_atual)
 
@@ -617,8 +630,13 @@ func _process(delta: float) -> void:
 			novo_sobre = pegar_na_tela(get_viewport().get_mouse_position())
 	if ferramenta == Ferramenta.COLOCAR and not sobre_ui \
 			and _arrasto in [Arrasto.NADA, Arrasto.PINTAR]:
-		var pouso: Variant = _ponto_colocar()
-		if pouso != null and _fantasma_grupo != null:
+		var encaixe := _encaixe_parede(get_viewport().get_mouse_position()) if grupo.is_empty() else {}
+		var pouso: Variant = null if not encaixe.is_empty() else _ponto_colocar()
+		if not encaixe.is_empty():
+			_fantasma.visible = true
+			_fantasma.position = encaixe["pos"] + Vector3(0, encaixe["alt"], 0)
+			_fantasma.rotation.y = deg_to_rad(encaixe["giro"])
+		elif pouso != null and _fantasma_grupo != null:
 			_fantasma_grupo.visible = true
 			_fantasma_grupo.position = pouso
 			_fantasma_grupo.rotation.y = deg_to_rad(grupo_giro)
@@ -632,6 +650,9 @@ func _process(delta: float) -> void:
 			if not is_equal_approx(altura_pouso, (pouso as Vector3).y):
 				altura_pouso = (pouso as Vector3).y
 				estado_mudou.emit()
+	_grade_parede.visible = ferramenta == Ferramenta.COLOCAR and not sobre_ui and _fantasma.visible \
+			and _grade_parede_chave != "" and _peca_de_parede() and grupo.is_empty() \
+			and not _encaixe_parede(get_viewport().get_mouse_position()).is_empty()
 	if novo_sobre != _sobre:
 		_sobre = novo_sobre
 		_atualizar_destaques()
@@ -690,7 +711,7 @@ func _raio_pecas(mp: Vector2, sem_pisos: bool = false) -> Dictionary:
 		if dist < melhor_d:
 			melhor_d = dist
 			res = {"i": i, "ponto": mundo, "topo": (hit as Vector3).y >= caixa.end.y - 0.02,
-				"y_topo": snappedf(d["y"] + caixa.end.y, 0.001)}
+				"y_topo": snappedf(d["y"] + float(d.get("alt", 0.0)) + caixa.end.y, 0.001)}
 	return res
 
 ## Índice da peça sob o ponto da tela (a mais próxima da câmera), ou -1.
@@ -751,6 +772,11 @@ func _inicio_esquerdo(event: InputEventMouseButton) -> void:
 	var ponto: Variant = _ponto_no_plano()
 	match ferramenta:
 		Ferramenta.COLOCAR:
+			if grupo.is_empty():
+				var encaixe := _encaixe_parede(event.position)
+				if not encaixe.is_empty():
+					colocar_na_parede(encaixe)
+					return
 			var pouso: Variant = _ponto_colocar()
 			if pouso == null:
 				return
@@ -1014,7 +1040,8 @@ func _sujar() -> void:
 
 # ================================================================ editar o mapa
 func _pos(d: Dictionary) -> Vector3:
-	return Vector3(d["x"], d["y"], d["z"])
+	# "alt": altura extra de peça de parede (o "y" continua sendo o chão do andar dela)
+	return Vector3(d["x"], d["y"] + float(d.get("alt", 0.0)), d["z"])
 
 
 func _esc(d: Dictionary) -> Vector3:
@@ -1039,9 +1066,146 @@ func _existe_igual(d: Dictionary) -> bool:
 	for outro in pecas:
 		if outro["id"] == d["id"] and is_equal_approx(outro["x"], d["x"]) \
 				and is_equal_approx(outro["y"], d["y"]) and is_equal_approx(outro["z"], d["z"]) \
+				and is_equal_approx(float(outro.get("alt", 0.0)), float(d.get("alt", 0.0))) \
 				and is_equal_approx(fposmod(outro["giro"] - d["giro"], 360.0), 0.0):
 			return true
 	return false
+
+
+# ================================================================ peças de parede
+func _peca_de_parede() -> bool:
+	return Catalogo.pecas()[peca_atual].has("parede")
+
+
+## Passo da grade na parede: o passo do Montador, mas no máximo 25 cm (livre se o passo for 0).
+func _passo_parede() -> float:
+	return minf(passo, 0.25) if passo > 0.0 else 0.0
+
+
+## Se a peça do pincel é de parede e o mouse está sobre a lateral de uma peça (parede, vidro...),
+## devolve onde ela gruda: {pos (chão do andar), alt, giro, parede (índice)}. Senão, {}.
+## A peça fica com as costas na face, virada para fora, presa na grade vertical da face.
+func _encaixe_parede(mp: Vector2) -> Dictionary:
+	if not _peca_de_parede():
+		return {}
+	var info: Dictionary = Catalogo.pecas()[peca_atual]["parede"]
+	var origem := camera.project_ray_origin(mp)
+	var dir := camera.project_ray_normal(mp)
+	var melhor := INF
+	var achou := {}
+	for i in pecas.size():
+		var d := pecas[i]
+		if not _visivel_no_editor(d) or _cortadas.has(i):
+			continue
+		var def: Dictionary = Catalogo.pecas()[d["id"]]
+		if def.has("parede") or def.get("especial", "") != "" \
+				or d["id"] in ["chao", "laje", "marcador_zona", "spawn_jogador", "ponto_nascimento"]:
+			continue
+		var t := _transform(d)
+		var inv := t.affine_inverse()
+		var caixa := Catalogo.aabb(d["id"], _esc(d))
+		if caixa.size.y < 1.0:
+			continue  # móvel baixo não é parede
+		var hit: Variant = caixa.intersects_ray(inv * origem, inv.basis * dir)
+		if hit == null:
+			continue
+		var h: Vector3 = hit
+		var dist := (t * h).distance_to(origem)
+		if dist >= melhor:
+			continue
+		# qual face lateral foi atingida (a de cima/baixo não serve)
+		var faces := [
+			[absf(h.z - caixa.end.z), Vector3.BACK], [absf(h.z - caixa.position.z), Vector3.FORWARD],
+			[absf(h.x - caixa.end.x), Vector3.RIGHT], [absf(h.x - caixa.position.x), Vector3.LEFT],
+			[absf(h.y - caixa.end.y), Vector3.UP], [absf(h.y - caixa.position.y), Vector3.DOWN],
+		]
+		faces.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		var n_local: Vector3 = faces[0][1]
+		melhor = dist
+		if absf(n_local.y) > 0.5:
+			achou = {}
+			continue
+		achou = {"i": i, "h": h, "n": n_local, "caixa": caixa}
+	if achou.is_empty():
+		return {}
+	var d := pecas[achou["i"]]
+	var caixa: AABB = achou["caixa"]
+	var n_local: Vector3 = achou["n"]
+	var h: Vector3 = achou["h"]
+	# eixo ao longo da face (no espaço da parede) e encaixe na grade dela
+	var tan_local := Vector3.UP.cross(n_local)
+	var meio := caixa.get_center()
+	var passo_p := _passo_parede()
+	var u := (h - meio).dot(tan_local)
+	var v := h.y - caixa.position.y
+	if passo_p > 0.0:
+		u = snappedf(u, passo_p)
+		v = snappedf(v, passo_p)
+	var face := meio + n_local * (absf(n_local.x) * caixa.size.x * 0.5 + absf(n_local.z) * caixa.size.z * 0.5)
+	var ponto_local := Vector3(face.x, caixa.position.y, face.z) + tan_local * u
+	var t := _transform(d)
+	var n := (t.basis * n_local).normalized()
+	var ponto := t * ponto_local
+	var giro_novo := fposmod(rad_to_deg(atan2(n.x, n.z)), 360.0)
+	var fundo: float = float(info["fundo"]) * escala.z
+	var ancora: float = float(info["ancora"]) * escala.y
+	var base_y: float = d["y"]
+	var pos := Vector3(ponto.x, 0.0, ponto.z) - n * fundo
+	pos.y = base_y
+	# altura da âncora = pé da parede + v (na grade); a peça guarda só a diferença em "alt"
+	var alt := snappedf(float(d.get("alt", 0.0)) + caixa.position.y + v - ancora, 0.001)
+	_desenhar_grade_parede(d, caixa, n_local, passo_p)
+	return {"pos": Vector3(snappedf(pos.x, 0.001), base_y, snappedf(pos.z, 0.001)), "alt": alt,
+		"giro": giro_novo, "parede": achou["i"]}
+
+
+## Linhas da grade na face da parede (refeita só quando muda a face ou o passo).
+func _desenhar_grade_parede(d: Dictionary, caixa: AABB, n_local: Vector3, passo_p: float) -> void:
+	var chave := "%s_%s_%s_%s_%s_%s" % [d["x"], d["y"], d["z"], d["giro"], n_local, passo_p]
+	if chave == _grade_parede_chave:
+		return
+	_grade_parede_chave = chave
+	var p := passo_p if passo_p > 0.0 else 0.25
+	var tan_local := Vector3.UP.cross(n_local)
+	var largura := absf(tan_local.x) * caixa.size.x + absf(tan_local.z) * caixa.size.z
+	var meio := caixa.get_center()
+	var face := meio + n_local * (absf(n_local.x) * caixa.size.x * 0.5 + absf(n_local.z) * caixa.size.z * 0.5 + 0.01)
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	var y0 := caixa.position.y
+	var y1 := caixa.end.y
+	var k := 0
+	var u := -largura * 0.5
+	while u <= largura * 0.5 + 0.001 and k < 400:
+		im.surface_add_vertex(Vector3(face.x, y0, face.z) + tan_local * u)
+		im.surface_add_vertex(Vector3(face.x, y1, face.z) + tan_local * u)
+		u += p
+		k += 1
+	var y := y0
+	while y <= y1 + 0.001 and k < 800:
+		im.surface_add_vertex(Vector3(face.x, y, face.z) - tan_local * largura * 0.5)
+		im.surface_add_vertex(Vector3(face.x, y, face.z) + tan_local * largura * 0.5)
+		y += p
+		k += 1
+	im.surface_end()
+	_grade_parede.mesh = im
+	_grade_parede.transform = _transform(d)
+
+
+## Coloca a peça de parede no encaixe calculado por _encaixe_parede.
+func colocar_na_parede(encaixe: Dictionary, marcar: bool = true) -> bool:
+	var d := _pincel(encaixe["pos"])
+	d["giro"] = encaixe["giro"]
+	d["alt"] = encaixe["alt"]
+	d = _normalizar(d)
+	if _existe_igual(d):
+		return false
+	if marcar:
+		_marcar()
+	_adicionar(d)
+	_sujar()
+	estado_mudou.emit()
+	return true
 
 
 ## Coloca a peça do pincel. marcar=false quando faz parte de um arrasto (um passo só no desfazer).
@@ -1197,6 +1361,8 @@ static func _normalizar(d: Dictionary) -> Dictionary:
 		n["g_y"] = float(d.get("g_y", 1.5))
 		n["g_w"] = clampf(float(d.get("g_w", 2.0)), 0.1, 100.0)
 		n["g_h"] = clampf(float(d.get("g_h", 2.0)), 0.1, 100.0)
+	if absf(float(d.get("alt", 0.0))) > 0.0001:
+		n["alt"] = clampf(float(d["alt"]), -10.0, 10.0)
 	return n
 
 
@@ -1543,7 +1709,11 @@ func mover_selecao(desl: Vector3) -> void:
 	_marcar("mover_teclado")
 	for i in selecao:
 		pecas[i]["x"] += desl.x
-		pecas[i]["y"] = maxf(pecas[i]["y"] + desl.y, MIN_ANDAR * ALTURA_ANDAR)
+		if Catalogo.pecas()[pecas[i]["id"]].has("parede") and absf(desl.y) < ALTURA_ANDAR:
+			# peça de parede sobe/desce na parede, sem mudar de andar
+			pecas[i]["alt"] = snappedf(float(pecas[i].get("alt", 0.0)) + desl.y, 0.001)
+		else:
+			pecas[i]["y"] = maxf(pecas[i]["y"] + desl.y, MIN_ANDAR * ALTURA_ANDAR)
 		pecas[i]["z"] += desl.z
 		_nos[i].position = _pos(pecas[i])
 	_sujar()
@@ -1613,7 +1783,7 @@ func usar_carimbo() -> void:
 	_fantasma_grupo = Node3D.new()
 	for d in grupo:
 		var no := Catalogo.criar_no(d["id"], d["variante"], false, _esc(d), _cor_ou_null(d["cor"]))
-		no.position = Vector3(d["x"], d["y"], d["z"])
+		no.position = Vector3(d["x"], d["y"] + float(d.get("alt", 0.0)), d["z"])
 		no.rotation.y = deg_to_rad(d["giro"])
 		for mi in no.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).material_override = _mat_fantasma
@@ -1954,6 +2124,7 @@ func giro_inicio() -> float:
 func set_ativo(valor: bool) -> void:
 	ativo = valor
 	_grade.visible = valor
+	_grade_parede.visible = false
 	_fantasma.visible = false
 	if _fantasma_grupo:
 		_fantasma_grupo.visible = false

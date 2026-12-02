@@ -610,6 +610,38 @@ func _initialize() -> void:
 	await process_frame
 	c.limpar()
 
+	# ---------------------------------------------------- peça de parede (grade vertical)
+	c.limpar()
+	c.ir_para_andar(0)
+	c.cortar_paredes = false
+	c.set_passo(0.25)
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 0))
+	c.escolher_peca("ar_condicionado")
+	c.camera.look_at_from_position(Vector3(0.3, 1.9, 4), Vector3(0.3, 1.9, 0))
+	var enc: Dictionary = c._encaixe_parede(c.camera.unproject_position(Vector3(0.3, 1.9, 0.1)))
+	_confere(not enc.is_empty() and is_equal_approx(enc["giro"], 0.0), "ar-condicionado gruda na face da frente da parede")
+	if not enc.is_empty():
+		_confere(enc["pos"].is_equal_approx(Vector3(0.25, 0, 0)) and is_equal_approx(enc["alt"], 2.0 - 2.36),
+			"encaixe na grade da parede: x 0,25 e âncora a 2 m (%s, alt %.2f)" % [enc["pos"], enc["alt"]])
+		c.colocar_na_parede(enc)
+		var ac_d: Dictionary = c.pecas[1]
+		_confere(is_equal_approx(ac_d["y"], 0.0) and is_equal_approx(c._nos[1].position.y, 2.0 - 2.36), "peça de parede fica no andar, com altura extra")
+		var volta := Construtor._normalizar(JSON.parse_string(JSON.stringify(ac_d)))
+		_confere(is_equal_approx(volta.get("alt", 0.0), 2.0 - 2.36), "altura na parede salva e abre")
+		c.selecionar([1])
+		c.mover_selecao(Vector3(0, 0.25, 0))
+		_confere(is_equal_approx(c.pecas[1]["y"], 0.0) and is_equal_approx(c.pecas[1]["alt"], 2.25 - 2.36), "Q/E sobe a peça na parede sem mudar de andar")
+		c.selecionar([])
+	c.camera.look_at_from_position(Vector3(-0.4, 1.0, -4), Vector3(-0.4, 1.0, 0))
+	var enc2: Dictionary = c._encaixe_parede(c.camera.unproject_position(Vector3(-0.4, 1.0, -0.1)))
+	_confere(not enc2.is_empty() and is_equal_approx(enc2["giro"], 180.0), "do outro lado, vira para trás")
+	c.camera.look_at_from_position(Vector3(5, 1.0, 4), Vector3(5, 0, 0))
+	_confere(c._encaixe_parede(c.camera.unproject_position(Vector3(5, 0, 0))).is_empty(), "fora da parede, coloca no chão normal")
+	c.set_passo(1.0)
+	c.cortar_paredes = true
+	c.limpar()
+
 	# ---------------------------------------------------- câmera dentro das salas
 	c.limpar()
 	c.ir_para_andar(0)

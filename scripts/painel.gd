@@ -43,6 +43,11 @@ o Grafite; o tamanho Preencher estica por todas elas.
 Depois, Mover (Shift = 50 cm) e Largura ajustam o grafite livre.
 Imagens novas: ponha .png em dados/texturas ou dados/grafites.
 
+PEÇAS DE PAREDE (ar-condicionado, cortina, mapa...)
+Passe o mouse na parede: aparece uma grade nela e a peça
+gruda na face, virada para fora. Grade de até 25 cm.
+Selecionada, Q / E sobe e desce na parede.
+
 SALA
 Arraste um retângulo: piso + paredes em volta
 

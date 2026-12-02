@@ -148,13 +148,19 @@ Também tem o **Balcão com armário**: igual, mas com uma porta no lugar do fri
 
 Outros móveis em Escritório: **Mesa de vidro com cavaletes** (1,4 × 0,7 m, cavaletes pretos com 2 prateleiras),
 **Cadeira alta cromada** (encosto alto de gomos, base cromada de 5 rodinhas) e **Cadeira de couro com costura**
-(concha de couro gasto, base de trenó preta). **Ar-condicionado split**: coloque no mesmo lugar da parede,
-ele já fica preso na face dela a 2,2 m do chão (gire para escolher o lado).
-**Cortina rolô** (fechada, meio aberta ou aberta; cinza, preta, bege ou branca): também vai no mesmo lugar da parede
-ou do vidro, presa em cima. Em Estrutura tem a **Parede perfurada 2×3**, com furos redondos de 8 cm a cada 10 cm
+(concha de couro gasto, base de trenó preta). **Ar-condicionado split**: passe o mouse na parede e ele gruda na face dela (veja "Peças de parede").
+**Cortina rolô** (fechada, meio aberta ou aberta; cinza, preta, bege ou branca): também gruda na parede ou no vidro. Em Estrutura tem a **Parede perfurada 2×3**, com furos redondos de 8 cm a cada 10 cm
 que dá para ver através.
 
 As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedra, metal escovado e couro).
+
+### Peças de parede
+
+Ar-condicionado, cortinas, mapa-múndi, arma na parede e interfone grudam na parede: com a peça no pincel,
+passe o mouse sobre uma parede (ou vidro, porta...) e aparece uma **grade vertical azul** naquela face.
+A peça fica com as costas na face, virada para fora, e anda na grade (de até 25 cm; no passo 5 ou 10 cm
+fica mais fina, no "livre" sem grade). Fora de uma parede, ela vai no chão como antes.
+Depois de colocada, selecione e use **Q / E** para subir ou descer na parede (sem mudar de andar).
 
 ### Textura e grafite
 
