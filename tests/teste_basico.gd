@@ -486,6 +486,17 @@ func _initialize() -> void:
 	c.aplicar_grafite("03_referencia_digital", 1)
 	_confere(is_equal_approx(c.pecas[3]["g_w"], 2.0) and c.pecas[3]["g_h"] < 0.4,
 		"letreiro largo mantém a proporção (%.2f × %.2f m)" % [c.pecas[3]["g_w"], c.pecas[3]["g_h"]])
+	var off0: float = c.pecas[3]["g_off"]
+	var gy0: float = c.pecas[3]["g_y"]
+	var h0: float = c.pecas[3]["g_h"]
+	c.ajustar_grafite(0.3, -0.2)
+	_confere(is_equal_approx(c.pecas[3]["g_off"], off0 + 0.3) and is_equal_approx(c.pecas[3]["g_y"], gy0 - 0.2), "mover grafite")
+	c.definir_largura_grafite(1.0)
+	_confere(is_equal_approx(c.pecas[3]["g_w"], 1.0) and is_equal_approx(c.pecas[3]["g_h"], h0 * 0.5), "largura exata do grafite, altura acompanha")
+	_confere(not c._nos[3].find_children("Grafite", "MeshInstance3D", true, false).is_empty(), "grafite ajustado continua na parede")
+	_confere(is_equal_approx(c.props_alvo()["g_w"], 1.0), "painel recebe a largura do grafite")
+	c.desfazer()
+	_confere(is_equal_approx(c.pecas[3]["g_w"], 2.0), "desfazer volta a largura")
 	c.limpar()
 
 	# ---------------------------------------------------- quantidade de degraus

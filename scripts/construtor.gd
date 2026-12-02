@@ -1416,6 +1416,38 @@ func aplicar_grafite(nome: String, tamanho: int = 1) -> void:
 
 
 ## Passa o grafite para o outro lado das paredes selecionadas.
+## Ajuste fino do grafite das paredes selecionadas: move (m, para a direita/cima de quem olha)
+## e muda o tamanho (fator), mantendo o centro. Paredes em fila andam juntas.
+func ajustar_grafite(dx: float, dy: float, fator: float = 1.0) -> void:
+	var mudou := false
+	for i in selecao:
+		var d := pecas[i]
+		if not d.has("grafite"):
+			continue
+		if not mudou:
+			_marcar()
+		mudou = true
+		d["g_off"] = float(d["g_off"]) + dx
+		d["g_y"] = float(d["g_y"]) + dy
+		d["g_w"] = clampf(float(d["g_w"]) * fator, 0.1, 100.0)
+		d["g_h"] = clampf(float(d["g_h"]) * fator, 0.1, 100.0)
+		_refazer_no(i)
+	if mudou:
+		_atualizar_destaques()
+		_sujar()
+		estado_mudou.emit()
+
+
+## Largura exata do grafite (a altura acompanha, sem esticar).
+func definir_largura_grafite(largura: float) -> void:
+	for i in selecao:
+		if pecas[i].has("grafite"):
+			var atual := float(pecas[i]["g_w"])
+			if absf(atual - largura) > 0.001:
+				ajustar_grafite(0.0, 0.0, largura / atual)
+			return
+
+
 func virar_grafite() -> void:
 	var mudou := false
 	for i in selecao:
@@ -1690,7 +1722,7 @@ func props_alvo() -> Dictionary:
 	return {"tipo": "selecao", "id": _id_alvo(), "qtd": selecao.size(), "variante": d["variante"],
 		"escala": _esc(d), "cor": d["cor"], "preco": d["preco"], "rotulo": d["rotulo"], "giro": d["giro"],
 		"textura": d["textura"], "pode_textura": pode_textura, "degraus": d["degraus"],
-		"grafite": String(d.get("grafite", "")), "pode_grafite": pode_grafite}
+		"grafite": String(d.get("grafite", "")), "pode_grafite": pode_grafite, "g_w": float(d.get("g_w", 0.0))}
 
 
 ## Muda uma propriedade do pincel ou de todas as peças selecionadas.

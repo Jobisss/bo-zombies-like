@@ -157,6 +157,7 @@ As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedr
 
 - **Textura**: selecione uma ou várias paredes (ou pisos, lajes, escadas) e escolha a **Textura** no painel (por enquanto: tijolo cinza). Ela cobre a peça inteira e se repete a cada 2 m, sem esticar. Também dá para escolher a textura antes de colocar a peça.
 - **Grafite**: selecione uma ou várias paredes e escolha o **Grafite**. Paredes em fila dividem um grafite só. Tamanhos: 1 m, 2 m ou **Preencher** (estica por todas as paredes selecionadas). Ele vai na face virada para a câmera; **Virar lado** passa para o outro lado.
+- **Ajuste livre do grafite**: com a parede (ou a fila) que tem grafite selecionada, use **Mover** (Esq, Dir, Sobe, Desce: 10 cm, ou 50 cm segurando Shift) e **Largura** (em metros, a altura acompanha sem esticar). Ctrl+Z desfaz.
 - **Suas imagens**: ponha qualquer `.png` em `dados/texturas` ou `dados/grafites` (grafite com fundo transparente) e ele aparece na lista. A lista segue a ordem alfabética: um número no começo do nome (`01_tijolo_cinza.png`) põe a imagem no topo, e o número não aparece no nome. Os grafites que vieram foram feitos por `ferramentas/gerar_texturas.py`.
 - Custo: cada textura ou grafite diferente é mais 1 material. Imagens pequenas (256 px textura, 512 px grafite).
 

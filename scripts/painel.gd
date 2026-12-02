@@ -40,6 +40,7 @@ TEXTURA E GRAFITE
 Selecione paredes (ou pisos) e escolha a Textura no painel.
 Grafite: selecione uma ou várias paredes em fila e escolha
 o Grafite; o tamanho Preencher estica por todas elas.
+Depois, Mover (Shift = 50 cm) e Largura ajustam o grafite livre.
 Imagens novas: ponha .png em dados/texturas ou dados/grafites.
 
 SALA
@@ -94,6 +95,8 @@ var _opt_textura: OptionButton
 var _caixa_grafite: VBoxContainer
 var _opt_grafite: OptionButton
 var _opt_tam_grafite: OptionButton
+var _caixa_ajuste_grafite: VBoxContainer
+var _spin_larg_grafite: SpinBox
 var _opt_andar_cima: OptionButton
 var _linha_degraus: HBoxContainer
 var _spin_degraus: SpinBox
@@ -246,6 +249,29 @@ func _ready() -> void:
 	b_virar.tooltip_text = "Passa o grafite para o outro lado da parede"
 	linha_gr.add_child(b_virar)
 	_caixa_grafite.add_child(linha_gr)
+	# ajuste fino: mover e largura exata (Shift = passo maior)
+	_caixa_ajuste_grafite = VBoxContainer.new()
+	var linha_mover := HBoxContainer.new()
+	var passo := func() -> float: return 0.5 if Input.is_key_pressed(KEY_SHIFT) else 0.1
+	for b in [["Esq", -1, 0], ["Dir", 1, 0], ["Sobe", 0, 1], ["Desce", 0, -1]]:
+		var bt := _botao(b[0], func() -> void:
+			var pa: float = passo.call()
+			construtor.ajustar_grafite(b[1] * pa, b[2] * pa))
+		bt.tooltip_text = "Move o grafite 10 cm (com Shift: 50 cm)"
+		linha_mover.add_child(bt)
+	_caixa_ajuste_grafite.add_child(_linha("Mover", linha_mover))
+	_spin_larg_grafite = SpinBox.new()
+	_spin_larg_grafite.min_value = 0.1
+	_spin_larg_grafite.max_value = 100
+	_spin_larg_grafite.step = 0.05
+	_spin_larg_grafite.suffix = "m"
+	_spin_larg_grafite.select_all_on_focus = true
+	_spin_larg_grafite.tooltip_text = "Largura do grafite em metros; a altura acompanha sem esticar"
+	_spin_larg_grafite.value_changed.connect(func(v: float) -> void:
+		if not _atualizando:
+			construtor.definir_largura_grafite(v))
+	_caixa_ajuste_grafite.add_child(_linha("Largura", _spin_larg_grafite))
+	_caixa_grafite.add_child(_caixa_ajuste_grafite)
 	col.add_child(_caixa_grafite)
 
 	_linha_tam = VBoxContainer.new()
@@ -607,6 +633,9 @@ func atualizar() -> void:
 	_caixa_grafite.visible = bool(p.get("pode_grafite", false))
 	if _caixa_grafite.visible:
 		_encher_imagens(_opt_grafite, Catalogo.PASTA_GRAFITES, "Nenhum", String(p.get("grafite", "")))
+		_caixa_ajuste_grafite.visible = String(p.get("grafite", "")) != ""
+		if _caixa_ajuste_grafite.visible:
+			_spin_larg_grafite.set_value_no_signal(snappedf(float(p.get("g_w", 1.0)), 0.01))
 	_opt_andar_cima.select(construtor.ver_andar_cima)
 	_botao_livre.text = "Sair da câmera livre (M)" if construtor.camera_livre else "Câmera livre (M)"
 	_corte.set_pressed_no_signal(construtor.cortar_paredes)
