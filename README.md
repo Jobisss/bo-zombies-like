@@ -149,7 +149,7 @@ Também tem o **Balcão com armário**: igual, mas com uma porta no lugar do fri
 Outros móveis em Escritório: **Mesa de vidro com cavaletes** (1,4 × 0,7 m, cavaletes pretos com 2 prateleiras),
 **Cadeira alta cromada** (encosto alto de gomos, base cromada de 5 rodinhas) e **Cadeira de couro com costura**
 (concha de couro gasto, base de trenó preta). **Ar-condicionado split**: passe o mouse na parede e ele gruda na face dela (veja "Peças de parede").
-**Cortina rolô** (fechada, meio aberta ou aberta; cinza, preta, bege ou branca): também gruda na parede ou no vidro. Em Estrutura tem a **Parede perfurada 2×3**, com furos redondos de 8 cm a cada 10 cm
+**Cortina rolô** (fechada, meio aberta ou aberta; cinza, preta, bege ou branca): também gruda na parede ou no vidro. Em Estrutura tem a **Parede perfurada 2×3**, com furos redondos de 8 cm a cada 10 cm; pelos furos aparece a cidade à noite "lá fora" (foto em `dados/texturas_pecas/vista_cidade_noite.png`, que mexe com a câmera como paisagem longe; troque o arquivo para mudar a vista)
 que dá para ver através.
 
 As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedra, metal escovado e couro).

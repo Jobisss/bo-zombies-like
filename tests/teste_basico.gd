@@ -771,6 +771,8 @@ func _initialize() -> void:
 	var perf := Catalogo.criar_no("parede_perfurada", 0, false)
 	var mat_perf: StandardMaterial3D = perf.get_child(0).material_override
 	_confere(mat_perf.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and mat_perf.albedo_texture != null, "parede perfurada tem furos de verdade")
+	var mat_vista = perf.get_child(1).material_override
+	_confere(mat_vista is ShaderMaterial and mat_vista.get_shader_parameter("foto") != null, "parede perfurada mostra a cidade lá fora pelos furos")
 	perf.free()
 	_confere(Catalogo.aabb("cortina_fechada").position.y < 0.1 and Catalogo.aabb("cortina_aberta").position.y > 1.5, "cortina fechada desce até embaixo, aberta fica enrolada")
 	balcao.free()

@@ -106,6 +106,8 @@ static func _montar() -> void:
 		"partes": [
 			# furos de 8 cm a cada 10 cm (a imagem cobre 80 cm)
 			_p(Vector3(1.96, 2.96, 0.04), Vector3(0, 1.5, 0), perfurado, {"var": true, "tex": "perfurado", "tex_escala": 1.0 / 0.8, "recorte": true}),
+			# "lado de fora": foto da cidade no meio da parede, vista pelos furos (dos dois lados)
+			_p(Vector3(1.96, 2.96, 0.002), Vector3(0, 1.5, 0), Color.WHITE, {"vista": "vista_cidade_noite"}),
 			_p(Vector3(2, 0.04, 0.06), Vector3(0, 2.98, 0), preto),
 			_p(Vector3(2, 0.04, 0.06), Vector3(0, 0.02, 0), preto),
 			_p(Vector3(0.04, 3, 0.06), Vector3(-0.98, 1.5, 0), preto),
@@ -779,6 +781,62 @@ static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte
 	return m
 
 
+## "Janela para fora": a foto fica longe (VISTA_DISTANCIA m atrás) e mexe com a câmera, como paisagem
+## de verdade. Tudo no mundo, então continua certo quando as malhas são agrupadas. Sem luz, 1 leitura de textura.
+const VISTA_DISTANCIA := 30.0
+const VISTA_LARGURA := 90.0
+const _SHADER_VISTA := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_opaque;
+uniform sampler2D foto : source_color, filter_linear_mipmap, repeat_disable;
+uniform float distancia = 30.0;
+uniform float largura = 70.0;
+uniform float altura = 52.0;
+uniform float horizonte = 0.53;
+varying vec3 pos_mundo;
+varying vec3 normal_mundo;
+void vertex() {
+	pos_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	normal_mundo = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+}
+void fragment() {
+	vec3 cam = CAMERA_POSITION_WORLD;
+	vec3 n = normalize(vec3(normal_mundo.x, 0.0, normal_mundo.z) + vec3(0.0, 0.0, 1e-4));
+	if (dot(n, cam - pos_mundo) < 0.0) { n = -n; }
+	vec3 r = normalize(pos_mundo - cam);
+	float t = distancia / max(dot(r, -n), 0.05);
+	vec3 alvo = pos_mundo + r * t;
+	vec3 lado = normalize(cross(vec3(0.0, 1.0, 0.0), n));
+	float u = dot(alvo, lado) / largura + 0.5;
+	u = 1.0 - abs(mod(u, 2.0) - 1.0);  // repete espelhado: sem emenda
+	float v = clamp(horizonte - (alvo.y - cam.y) / altura, 0.002, 0.998);
+	ALBEDO = texture(foto, vec2(u, v)).rgb;
+}
+"""
+
+
+static func material_vista(nome: String) -> Material:
+	var chave := "vista_" + nome
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var tex := imagem(PASTA_TEXTURAS_PECAS, nome)
+	var m: Material
+	if tex == null:
+		m = material(Color("#1B2233"))
+	else:
+		var sh := Shader.new()
+		sh.code = _SHADER_VISTA
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		sm.set_shader_parameter("foto", tex)
+		sm.set_shader_parameter("distancia", VISTA_DISTANCIA)
+		sm.set_shader_parameter("largura", VISTA_LARGURA)
+		sm.set_shader_parameter("altura", VISTA_LARGURA * float(tex.get_height()) / float(tex.get_width()))
+		m = sm
+	_materiais[chave] = m
+	return m
+
+
 static func material_grafite(nome: String) -> StandardMaterial3D:
 	var chave := "grafite_" + nome
 	if _materiais.has(chave):
@@ -968,6 +1026,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			mi.rotation_degrees = parte["giro"]
 		if textura != "" and parte.get("var", false):
 			mi.material_override = material_textura(textura, cor if cor_livre != null else Color.WHITE)
+		elif parte.has("vista"):
+			mi.material_override = material_vista(parte["vista"])
 		elif parte.has("tex"):
 			mi.material_override = material_peca(parte["tex"], cor, parte.get("tex_escala", 1.0), parte.get("recorte", false))
 		else:
