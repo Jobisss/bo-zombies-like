@@ -1384,7 +1384,15 @@ func aplicar_grafite(nome: String, tamanho: int = 1) -> void:
 				w = minf(2.0, largura)
 			_:
 				w = largura
-		h = altura * 0.85 if tamanho == 2 else minf(w, altura * 0.9)
+		# respeita a proporção da imagem (letreiro largo não estica)
+		var img := Catalogo.imagem(Catalogo.PASTA_GRAFITES, nome)
+		var prop := 1.0 if img == null else float(img.get_height()) / maxf(1.0, float(img.get_width()))
+		var h_max := altura * (0.85 if tamanho == 2 else 0.9)
+		h = w * prop
+		if h > h_max:
+			h = h_max
+			if tamanho != 2:
+				w = h / prop
 		var meio := (t0 + t1) * 0.5
 		for j in fila:
 			var dj := pecas[j]

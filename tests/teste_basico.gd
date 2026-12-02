@@ -482,6 +482,10 @@ func _initialize() -> void:
 	_confere(not c.pecas[0].has("grafite") and c._nos[0].find_children("Grafite", "MeshInstance3D", true, false).is_empty(), "tirar grafite")
 	c.desfazer()
 	_confere(c.pecas[0].has("grafite"), "desfazer devolve o grafite")
+	c.selecionar([3])
+	c.aplicar_grafite("03_referencia_digital", 1)
+	_confere(is_equal_approx(c.pecas[3]["g_w"], 2.0) and c.pecas[3]["g_h"] < 0.4,
+		"letreiro largo mantém a proporção (%.2f × %.2f m)" % [c.pecas[3]["g_w"], c.pecas[3]["g_h"]])
 	c.limpar()
 
 	# ---------------------------------------------------- quantidade de degraus

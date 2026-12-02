@@ -213,6 +213,10 @@ static func _montar() -> void:
 		"nome": "Mesa de vidro com cavaletes", "cat": "Escritório", "solido": true,
 		"partes": _partes_mesa_vidro(),
 	}
+	_pecas["ar_condicionado"] = {
+		"nome": "Ar-condicionado split", "cat": "Escritório", "solido": false,
+		"partes": _partes_ar_condicionado(),
+	}
 	_pecas["samambaia"] = {
 		"nome": "Vaso com samambaia", "cat": "Escritório", "solido": false,
 		"partes": [
@@ -429,6 +433,36 @@ static func _partes_cadeira_couro() -> Array:
 		# costura na quina de fora e em cima da aba
 		p.append(_p(Vector3(0.006, 0.42, 0.042), aba + b * Vector3(lado * 0.055, 0, 0), costura, {"giro": giro}))
 		p.append(_p(Vector3(0.11, 0.008, 0.042), aba + b * Vector3(0, 0.21, 0), costura, {"giro": giro}))
+	return p
+
+
+## Split de parede, 0,9 m de largura, preso a 2,2 m do chão. Ponha no mesmo lugar da parede:
+## as costas (-Z) já ficam encostadas na face da parede (20 cm de espessura).
+static func _partes_ar_condicionado() -> Array:
+	var branco := Color("#F2F2EF")
+	var frente := Color("#FAFAF8")
+	var cinza := Color("#C9CCCF")
+	var escuro := Color("#2E3135")
+	var p: Array = []
+	var y := 2.36
+	var z := 0.21
+	# corpo e tampa da frente
+	p.append(_p(Vector3(0.9, 0.28, 0.2), Vector3(0, y, z - 0.01), branco))
+	p.append(_p(Vector3(0.88, 0.2, 0.02), Vector3(0, y + 0.03, z + 0.1), frente))
+	# parte de baixo arredondada (cilindro deitado) com a saída de ar escura
+	p.append(_p(Vector3(0.12, 0.9, 0.12), Vector3(0, y - 0.1, z + 0.04), branco, {"forma": "cilindro", "giro": Vector3(0, 0, 90)}))
+	p.append(_p(Vector3(0.74, 0.035, 0.1), Vector3(0, y - 0.15, z + 0.03), escuro))
+	# aleta que direciona o ar, um pouco aberta
+	p.append(_p(Vector3(0.74, 0.008, 0.07), Vector3(0, y - 0.165, z + 0.085), cinza, {"giro": Vector3(25, 0, 0)}))
+	# grade de entrada de ar em cima
+	for k in 6:
+		p.append(_p(Vector3(0.8, 0.006, 0.012), Vector3(0, y + 0.142, z - 0.07 + k * 0.03), cinza))
+	# visor com temperatura e luz de ligado
+	p.append(_p(Vector3(0.1, 0.035, 0.004), Vector3(0.3, y - 0.04, z + 0.112), escuro))
+	p.append(_p(Vector3(0.045, 0.018, 0.002), Vector3(0.29, y - 0.04, z + 0.115), Color("#7FD8F0"), {"emissivo": true}))
+	p.append(_p(Vector3(0.012, 0.012, 0.002), Vector3(0.335, y - 0.04, z + 0.115), Color("#7CE08A"), {"emissivo": true}))
+	# cano e canaleta descendo pela parede do lado direito
+	p.append(_p(Vector3(0.06, 0.04, 0.05), Vector3(0.42, y - 0.17, 0.13), branco))
 	return p
 
 

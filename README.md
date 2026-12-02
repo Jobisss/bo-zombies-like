@@ -148,7 +148,8 @@ Também tem o **Balcão com armário**: igual, mas com uma porta no lugar do fri
 
 Outros móveis em Escritório: **Mesa de vidro com cavaletes** (1,4 × 0,7 m, cavaletes pretos com 2 prateleiras),
 **Cadeira alta cromada** (encosto alto de gomos, base cromada de 5 rodinhas) e **Cadeira de couro com costura**
-(concha de couro gasto, base de trenó preta).
+(concha de couro gasto, base de trenó preta). **Ar-condicionado split**: coloque no mesmo lugar da parede,
+ele já fica preso na face dela a 2,2 m do chão (gire para escolher o lado).
 
 As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedra, metal escovado e couro).
 
