@@ -92,6 +92,9 @@ var _caixa_grafite: VBoxContainer
 var _opt_grafite: OptionButton
 var _opt_tam_grafite: OptionButton
 var _opt_andar_cima: OptionButton
+var _linha_degraus: HBoxContainer
+var _spin_degraus: SpinBox
+var _txt_degrau: Label
 var _cache_imagens: Dictionary = {}
 var _opt_passo_giro: OptionButton
 var _edit_nome: LineEdit
@@ -267,6 +270,19 @@ func _ready() -> void:
 		spins.add_child(s)
 	_linha_tam.add_child(spins)
 	col.add_child(_linha_tam)
+
+	_spin_degraus = SpinBox.new()
+	_spin_degraus.min_value = 1
+	_spin_degraus.max_value = 60
+	_spin_degraus.step = 1
+	_spin_degraus.select_all_on_focus = true
+	_spin_degraus.tooltip_text = "Quantos degraus a escada tem, no tamanho que ela estiver"
+	_spin_degraus.value_changed.connect(func(v: float) -> void: _mudou("degraus", int(v)))
+	_linha_degraus = _linha("Degraus", _spin_degraus)
+	_txt_degrau = Label.new()
+	_txt_degrau.add_theme_font_size_override("font_size", 12)
+	_linha_degraus.add_child(_txt_degrau)
+	col.add_child(_linha_degraus)
 
 	_spin_giro = SpinBox.new()
 	_spin_giro.min_value = -360
@@ -453,7 +469,7 @@ func _mudou(chave: String, valor: Variant) -> void:
 	if _atualizando or construtor == null:
 		return
 	construtor.aplicar_prop(chave, valor)
-	if chave in ["escala", "cor", "variante"]:
+	if chave in ["escala", "cor", "variante", "degraus"]:
 		atualizar()
 
 
@@ -576,6 +592,13 @@ func atualizar() -> void:
 		_encher_imagens(_opt_grafite, Catalogo.PASTA_GRAFITES, "Nenhum", String(p.get("grafite", "")))
 	_opt_andar_cima.select(construtor.ver_andar_cima)
 
+	_linha_degraus.visible = id == "escada"
+	if _linha_degraus.visible:
+		var n: int = p.get("degraus", 12)
+		_spin_degraus.value = n
+		var alt: float = Catalogo.aabb("escada").size.y * (p["escala"] as Vector3).y
+		_txt_degrau.text = "%d cm cada" % roundi(alt / n * 100.0)
+
 	_spin_giro.value = p["giro"]
 	_linha_preco.visible = def.has("preco_padrao") or (id == "" and p["preco"] > 0)
 	_spin_preco.value = p["preco"]
@@ -583,7 +606,7 @@ func atualizar() -> void:
 	if _edit_rotulo.text != p["rotulo"] and not _edit_rotulo.has_focus():
 		_edit_rotulo.text = p["rotulo"]
 	if p["tipo"] == "grupo":
-		for linha in [_linha_variante, _linha_cor, _linha_tam, _linha_preco, _linha_rotulo, _linha_textura, _caixa_grafite]:
+		for linha in [_linha_variante, _linha_cor, _linha_tam, _linha_preco, _linha_rotulo, _linha_textura, _caixa_grafite, _linha_degraus]:
 			linha.visible = false
 	_atualizando = false
 

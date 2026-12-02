@@ -49,6 +49,8 @@ var rotulo := ""
 var elevacao := 0.0
 ## Textura do pincel ("" = cor lisa).
 var textura := ""
+## Quantos degraus a escada do pincel tem (vale para o tamanho que ela tiver).
+var degraus := 12
 ## Andar de cima no Montador: 0 = escondido, 1 = fantasma fraco, 2 = fantasma forte (tecla U).
 var ver_andar_cima := 0
 const OPACIDADE_ANDAR_CIMA: Array[float] = [0.0, 0.15, 0.4]
@@ -190,6 +192,7 @@ func escolher_peca(id: String) -> void:
 	escala = Vector3.ONE
 	cor = ""
 	textura = ""
+	degraus = 12
 	var def: Dictionary = Catalogo.pecas()[id]
 	preco = int(def.get("preco_padrao", 0))
 	rotulo = String(def.get("rotulo_padrao", ""))
@@ -216,7 +219,7 @@ func ciclar_variante() -> void:
 func _refazer_fantasma() -> void:
 	if _fantasma:
 		_fantasma.queue_free()
-	_fantasma = Catalogo.criar_no(peca_atual, variante, false, escala, _cor_ou_null(cor), textura)
+	_fantasma = Catalogo.criar_no(peca_atual, variante, false, escala, _cor_ou_null(cor), textura, degraus)
 	for filho in _fantasma.find_children("*", "MeshInstance3D", true, false):
 		(filho as MeshInstance3D).material_override = _mat_fantasma
 	for filho in _fantasma.find_children("*", "Label3D", true, false):
@@ -842,6 +845,7 @@ func _pincel(pos: Vector3) -> Dictionary:
 		"variante": variante, "preco": preco, "rotulo": rotulo,
 		"sx": escala.x, "sy": escala.y, "sz": escala.z, "cor": cor,
 		"textura": textura if Catalogo.aceita_textura(peca_atual) else "",
+		"degraus": degraus,
 	})
 
 
@@ -998,6 +1002,7 @@ static func _normalizar(d: Dictionary) -> Dictionary:
 		"sz": clampf(float(d.get("sz", 1.0)), 0.05, 50.0),
 		"cor": c,
 		"textura": String(d.get("textura", "")),
+		"degraus": clampi(int(d.get("degraus", 12)), 1, 60),
 	}
 	if String(d.get("grafite", "")) != "":
 		n["grafite"] = String(d["grafite"])
@@ -1010,7 +1015,7 @@ static func _normalizar(d: Dictionary) -> Dictionary:
 
 
 func _criar_no_de(d: Dictionary) -> Node3D:
-	var no := Catalogo.criar_no(d["id"], d["variante"], true, _esc(d), _cor_ou_null(d["cor"]), d["textura"])
+	var no := Catalogo.criar_no(d["id"], d["variante"], true, _esc(d), _cor_ou_null(d["cor"]), d["textura"], d["degraus"])
 	if d.has("grafite"):
 		_por_grafite(no, d)
 	no.position = _pos(d)
@@ -1394,6 +1399,7 @@ func conta_gotas() -> void:
 	preco = d["preco"]
 	rotulo = d["rotulo"]
 	textura = d["textura"]
+	degraus = d["degraus"]
 	_refazer_fantasma()
 	aviso.emit("Pincel copiado de: %s" % Catalogo.pecas()[peca_atual]["nome"])
 	estado_mudou.emit()
@@ -1419,7 +1425,8 @@ func props_alvo() -> Dictionary:
 	if selecao.is_empty():
 		return {"tipo": "pincel", "id": peca_atual, "qtd": 1, "variante": variante, "escala": escala,
 			"cor": cor, "preco": preco, "rotulo": rotulo, "giro": giro,
-			"textura": textura, "pode_textura": Catalogo.aceita_textura(peca_atual), "grafite": "", "pode_grafite": false}
+			"textura": textura, "pode_textura": Catalogo.aceita_textura(peca_atual), "grafite": "", "pode_grafite": false,
+			"degraus": degraus}
 	var d := pecas[selecao[0]]
 	var pode_textura := true
 	var pode_grafite := false
@@ -1428,7 +1435,7 @@ func props_alvo() -> Dictionary:
 		pode_grafite = pode_grafite or pecas[i]["id"] in Catalogo.ACEITA_GRAFITE
 	return {"tipo": "selecao", "id": _id_alvo(), "qtd": selecao.size(), "variante": d["variante"],
 		"escala": _esc(d), "cor": d["cor"], "preco": d["preco"], "rotulo": d["rotulo"], "giro": d["giro"],
-		"textura": d["textura"], "pode_textura": pode_textura,
+		"textura": d["textura"], "pode_textura": pode_textura, "degraus": d["degraus"],
 		"grafite": String(d.get("grafite", "")), "pode_grafite": pode_grafite}
 
 
@@ -1456,6 +1463,8 @@ func aplicar_prop(chave: String, valor: Variant) -> void:
 				giro = fposmod(float(valor), 360.0)
 			"textura":
 				textura = String(valor)
+			"degraus":
+				degraus = clampi(int(valor), 1, 60)
 		_refazer_fantasma()
 		estado_mudou.emit()
 		return
@@ -1484,6 +1493,8 @@ func aplicar_prop(chave: String, valor: Variant) -> void:
 			"textura":
 				if Catalogo.aceita_textura(d["id"]):
 					d["textura"] = String(valor)
+			"degraus":
+				d["degraus"] = clampi(int(valor), 1, 60)
 		_refazer_no(i)
 	_atualizar_destaques()
 	_sujar()

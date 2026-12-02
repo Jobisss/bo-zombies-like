@@ -483,5 +483,23 @@ func _initialize() -> void:
 	_confere(c.pecas[0].has("grafite"), "desfazer devolve o grafite")
 	c.limpar()
 
+	# ---------------------------------------------------- quantidade de degraus
+	c.limpar()
+	c.escolher_peca("escada")
+	c.aplicar_prop("escala", Vector3(1, 0.5, 0.5))
+	c.aplicar_prop("degraus", 6)
+	c.colocar(Vector3(0, 0, 0))
+	_confere(c.pecas[0]["degraus"] == 6, "escada guarda 6 degraus")
+	var malha: Mesh = (c._nos[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	_confere(malha.surface_get_array_len(0) == 6 * 36, "escada desenhada com 6 degraus (%d vértices)" % malha.surface_get_array_len(0))
+	c.selecionar([0])
+	c.aplicar_prop("degraus", 4)
+	malha = (c._nos[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	_confere(malha.surface_get_array_len(0) == 4 * 36, "mudar degraus da escada selecionada")
+	var dados_e: Dictionary = JSON.parse_string(JSON.stringify(c.exportar()))
+	c.importar(dados_e)
+	_confere(c.pecas[0]["degraus"] == 4, "degraus salvam e abrem")
+	c.limpar()
+
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

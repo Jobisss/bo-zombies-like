@@ -459,7 +459,8 @@ static func _caixa_st(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
 ## escala: multiplica o tamanho (ex.: parede de 4 m = escala x 2).
 ## cor_livre: se não for null, pinta as partes principais com essa cor.
 static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
-		escala: Vector3 = Vector3.ONE, cor_livre: Variant = null, textura: String = "") -> Node3D:
+		escala: Vector3 = Vector3.ONE, cor_livre: Variant = null, textura: String = "",
+		degraus: int = 12) -> Node3D:
 	var def: Dictionary = pecas()[id]
 	if def.get("especial", "") == "boneco":
 		return Boneco.new(def.get("movel", false), com_colisao)
@@ -493,7 +494,7 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				m.rings = 1
 				mi.mesh = m
 			"escada":
-				mi.mesh = _malha_escada(tam, 12)
+				mi.mesh = _malha_escada(tam, clampi(degraus, 1, 60))
 			"esfera":
 				var m := SphereMesh.new()
 				m.radius = tam.x * 0.5

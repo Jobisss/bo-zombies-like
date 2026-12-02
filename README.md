@@ -115,7 +115,7 @@ Quando você está num andar, tudo o que fica acima dele some no Montador, para 
 
 Peças novas na aba Estrutura:
 - **Laje 2×2**: o piso do andar de cima (também vira o teto de baixo). É sólida, dá para andar em cima.
-- **Escada 2×6**: sobe 3 m (um andar) para a frente da peça. Gire com R. No andar de cima, deixe sem laje os 3 quadrados em cima da escada.
+- **Escada 2×6**: sobe 3 m (um andar) para a frente da peça. Gire com R. No andar de cima, deixe sem laje os 3 quadrados em cima da escada. Se mudar o tamanho dela, ajuste **Degraus** no painel (ele mostra a altura de cada degrau; uns 17 a 25 cm fica natural).
 - **Guarda-corpo 2 m**: grade de vidro para a beira do buraco da escada.
 
 Exemplo pronto: abra o mapa **dois_andares** (escreva o nome no campo Mapa e clique em Abrir). Tem uma sala com escada, o 1º andar e bonecos lá em cima.
