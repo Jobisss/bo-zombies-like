@@ -233,9 +233,25 @@ def escovado():
     return img
 
 
+def couro():
+    """Couro gasto: manchas suaves + granulado fino (repete sem emenda)."""
+    img = Image.new("RGB", (T, T))
+    px = img.load()
+    rnd = random.Random(25)
+    ondas = [(rnd.randint(1, 4), rnd.randint(1, 4), rnd.uniform(0, math.tau), rnd.uniform(3, 7)) for _ in range(7)]
+    for y in range(T):
+        for x in range(T):
+            v = 222
+            for fx, fy, fase, amp in ondas:
+                v += math.sin((x * fx + y * fy) / T * math.tau + fase) * amp
+            v += rnd.randint(-10, 10)
+            px[x, y] = (int(v), int(v), int(v))
+    return img.filter(ImageFilter.GaussianBlur(0.5))
+
+
 def main():
     os.makedirs(PASTA_PECAS, exist_ok=True)
-    for nome, f in {"laminado": laminado, "pedra": pedra, "escovado": escovado}.items():
+    for nome, f in {"laminado": laminado, "pedra": pedra, "escovado": escovado, "couro": couro}.items():
         f().save(os.path.join(PASTA_PECAS, nome + ".png"), optimize=True)
     os.makedirs(PASTA_TEX, exist_ok=True)
     os.makedirs(PASTA_GRA, exist_ok=True)

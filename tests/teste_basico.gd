@@ -642,6 +642,10 @@ func _initialize() -> void:
 	_confere(tem_corpo and tem_tex, "balcão é sólido e tem textura")
 	var balcao_tex := Catalogo.criar_no("balcao", 1, false, Vector3.ONE, null, "01_tijolo_cinza")
 	_confere(Catalogo.aceita_textura("balcao") and balcao_tex.get_child_count() == balcao.get_child_count() - 1, "balcão aceita textura do painel")
+	var armario := Catalogo.criar_no("balcao_armario", 0, true)
+	_confere(is_equal_approx(Catalogo.aabb("balcao_armario").size.x, caixa_b.size.x) and armario.get_child_count() == balcao.get_child_count() - 2,
+		"balcão com armário tem o mesmo tamanho, sem o frigobar")
+	armario.free()
 	balcao.free()
 	balcao_tex.free()
 

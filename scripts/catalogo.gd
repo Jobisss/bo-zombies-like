@@ -29,6 +29,7 @@ static func pecas() -> Dictionary:
 
 ## Uma parte visual da peça. forma: "caixa", "cilindro", "esfera", "escada" ou "planta"
 ## (caixa vista de cima com o canto da frente-direita arredondado; extra "raio").
+## extra "giro": rotação da parte em graus (Vector3), para pernas inclinadas e afins.
 ## extra "tex": textura fixa da pasta texturas_pecas (ex.: "laminado"), pintada com a cor da parte.
 ## tam = tamanho (para cilindro/esfera: diâmetro, altura, diâmetro). pos = centro da parte.
 static func _p(tam: Vector3, pos: Vector3, cor: Color, extra: Dictionary = {}) -> Dictionary:
@@ -164,7 +165,12 @@ static func _montar() -> void:
 			{"nome": "Cinza claro", "cor": Color("#C9CBCD")},
 			{"nome": "Branco gelo", "cor": Color("#ECE8E1")},
 		],
-		"partes": _partes_balcao(),
+		"partes": _partes_balcao(true),
+	}
+	_pecas["balcao_armario"] = {
+		"nome": "Balcão com armário", "cat": "Escritório", "solido": true,
+		"variantes": _pecas["balcao"]["variantes"],
+		"partes": _partes_balcao(false),
 	}
 	_pecas["monitor"] = {
 		"nome": "Monitor", "cat": "Escritório", "solido": false,
@@ -194,6 +200,18 @@ static func _montar() -> void:
 			_p(Vector3(0.5, 0.07, 0.5), Vector3(0, 0.47, 0), preto),
 			_p(Vector3(0.46, 0.5, 0.06), Vector3(0, 0.78, -0.22), preto),
 		],
+	}
+	_pecas["cadeira_cromada"] = {
+		"nome": "Cadeira alta cromada", "cat": "Escritório", "solido": false,
+		"partes": _partes_cadeira_cromada(),
+	}
+	_pecas["cadeira_couro"] = {
+		"nome": "Cadeira de couro com costura", "cat": "Escritório", "solido": false,
+		"partes": _partes_cadeira_couro(),
+	}
+	_pecas["mesa_vidro"] = {
+		"nome": "Mesa de vidro com cavaletes", "cat": "Escritório", "solido": true,
+		"partes": _partes_mesa_vidro(),
 	}
 	_pecas["samambaia"] = {
 		"nome": "Vaso com samambaia", "cat": "Escritório", "solido": false,
@@ -314,9 +332,109 @@ static func _montar() -> void:
 	}
 
 
-## Balcão 2,2 × 0,92 × 0,62 m: frigobar preto à esquerda, 3 gavetas no meio, porta à direita
+## Mesa 1,4 × 0,7 m de tampo de vidro sobre dois cavaletes pretos com 2 prateleiras cada.
+static func _partes_mesa_vidro() -> Array:
+	var preto := Color("#1E1F22")
+	var prateleira := Color("#3B3C40")
+	var vidro := Color(0.78, 0.9, 0.92, 0.3)
+	var p: Array = []
+	p.append(_p(Vector3(1.4, 0.012, 0.7), Vector3(0, 0.756, 0), vidro))
+	# borda do vidro um pouco mais verde (vidro de verdade fica assim na quina)
+	p.append(_p(Vector3(1.4, 0.012, 0.004), Vector3(0, 0.756, 0.348), Color(0.55, 0.78, 0.72, 0.6)))
+	p.append(_p(Vector3(1.4, 0.012, 0.004), Vector3(0, 0.756, -0.348), Color(0.55, 0.78, 0.72, 0.6)))
+	var ang := rad_to_deg(atan2(0.17, 0.72))
+	for cx in [-0.48, 0.48]:
+		p.append(_p(Vector3(0.07, 0.04, 0.62), Vector3(cx, 0.73, 0), preto))
+		for lado in [-1, 1]:
+			for z in [-0.27, 0.27]:
+				# perna inclinada: embaixo abre 0,2 m para o lado, em cima encosta na viga
+				p.append(_p(Vector3(0.035, 0.74, 0.035), Vector3(cx + lado * 0.115, 0.36, z), preto, {"giro": Vector3(0, 0, lado * ang)}))
+		p.append(_p(Vector3(0.36, 0.02, 0.58), Vector3(cx, 0.2, 0), prateleira))
+		p.append(_p(Vector3(0.26, 0.02, 0.58), Vector3(cx, 0.44, 0), prateleira))
+		# pezinhos de metal
+		for lado in [-1, 1]:
+			for z in [-0.27, 0.27]:
+				p.append(_p(Vector3(0.03, 0.015, 0.03), Vector3(cx + lado * 0.2, 0.0075, z), Color("#B9BDC2"), {"forma": "cilindro"}))
+	return p
+
+
+## Cadeira de escritório de encosto alto, couro preto com gomos e base cromada de 5 pés.
+static func _partes_cadeira_cromada() -> Array:
+	var couro := Color("#202124")
+	var gomo := Color("#2C2D31")
+	var cromo := Color("#DDE1E6")
+	var roda := Color("#141416")
+	var met := {"tex": "escovado"}
+	var p: Array = []
+	for i in 5:
+		var a := i * 72.0
+		var d := Vector3(sin(deg_to_rad(a)), 0, cos(deg_to_rad(a)))
+		p.append(_p(Vector3(0.045, 0.03, 0.3), d * 0.15 + Vector3(0, 0.075, 0), cromo, {"giro": Vector3(0, a, 0), "tex": "escovado"}))
+		p.append(_p(Vector3(0.055, 0.035, 0.055), d * 0.29 + Vector3(0, 0.03, 0), roda, {"forma": "cilindro", "giro": Vector3(0, a, 90)}))
+	p.append(_p(Vector3(0.07, 0.05, 0.07), Vector3(0, 0.09, 0), cromo, {"forma": "cilindro", "tex": "escovado"}))
+	p.append(_p(Vector3(0.05, 0.3, 0.05), Vector3(0, 0.26, 0), cromo, {"forma": "cilindro", "tex": "escovado"}))
+	p.append(_p(Vector3(0.2, 0.03, 0.2), Vector3(0, 0.42, 0), roda))
+	# assento com gomos (frente = +Z)
+	p.append(_p(Vector3(0.48, 0.05, 0.47), Vector3(0, 0.46, 0.01), couro, {"tex": "couro"}))
+	for k in 5:
+		p.append(_p(Vector3(0.44, 0.012, 0.05), Vector3(0, 0.488, -0.17 + k * 0.085), gomo, {"tex": "couro"}))
+	# encosto alto, inclinado para trás
+	var inc := Vector3(-10, 0, 0)
+	p.append(_p(Vector3(0.46, 0.66, 0.04), Vector3(0, 0.83, -0.27), couro, {"giro": inc, "tex": "couro"}))
+	for k in 7:
+		var y := 0.56 + k * 0.08
+		p.append(_p(Vector3(0.42, 0.045, 0.012), Vector3(0, y, -0.244 - (y - 0.83) * 0.176), gomo, {"giro": inc, "tex": "couro"}))
+	# lâminas cromadas dos lados do encosto e do assento
+	for lado in [-1, 1]:
+		p.append(_p(Vector3(0.015, 0.68, 0.045), Vector3(lado * 0.235, 0.83, -0.27), cromo, {"giro": inc, "tex": "escovado"}))
+		p.append(_p(Vector3(0.015, 0.03, 0.47), Vector3(lado * 0.245, 0.45, 0.01), cromo, met))
+		# braço: suporte cromado em arco + apoio preto
+		p.append(_p(Vector3(0.025, 0.2, 0.025), Vector3(lado * 0.27, 0.57, 0.1), cromo, met))
+		p.append(_p(Vector3(0.025, 0.025, 0.08), Vector3(lado * 0.26, 0.475, 0.08), cromo, met))
+		p.append(_p(Vector3(0.05, 0.035, 0.3), Vector3(lado * 0.27, 0.68, -0.02), couro, {"tex": "couro"}))
+		p.append(_p(Vector3(0.025, 0.14, 0.025), Vector3(lado * 0.255, 0.62, -0.17), cromo, met))
+	return p
+
+
+## Cadeira de couro preto gasto, tipo concha, com costura clara na borda e base de trenó preta.
+static func _partes_cadeira_couro() -> Array:
+	var couro := Color("#26272B")
+	var costura := Color("#BDB6A8")
+	var ferro := Color("#18191B")
+	var tex := {"tex": "couro"}
+	var p: Array = []
+	# base de trenó: um "U" deitado de cada lado
+	for lado in [-1, 1]:
+		var x: float = lado * 0.2
+		p.append(_p(Vector3(0.022, 0.022, 0.48), Vector3(x, 0.011, 0.0), ferro))
+		p.append(_p(Vector3(0.022, 0.44, 0.022), Vector3(x, 0.22, 0.23), ferro))
+		p.append(_p(Vector3(0.022, 0.46, 0.022), Vector3(x, 0.22, -0.2), ferro, {"giro": Vector3(8, 0, 0)}))
+		p.append(_p(Vector3(0.022, 0.022, 0.46), Vector3(x, 0.43, 0.01), ferro))
+	p.append(_p(Vector3(0.4, 0.02, 0.022), Vector3(0, 0.43, 0.23), ferro))
+	# assento
+	p.append(_p(Vector3(0.46, 0.05, 0.46), Vector3(0, 0.465, 0.02), couro, tex))
+	p.append(_p(Vector3(0.462, 0.008, 0.462), Vector3(0, 0.445, 0.02), costura))
+	# encosto em concha: meio + duas abas viradas para a frente, emendadas na quina do meio
+	var inc := Vector3(-12, 0, 0)
+	var centro := Vector3(0, 0.72, -0.24)
+	var meia := 0.17
+	p.append(_p(Vector3(meia * 2, 0.42, 0.04), centro, couro, {"giro": inc, "tex": "couro"}))
+	p.append(_p(Vector3(meia * 2, 0.008, 0.042), centro + Basis.from_euler(Vector3(deg_to_rad(-12), 0, 0)) * Vector3(0, 0.21, 0), costura, {"giro": inc}))
+	for lado in [-1, 1]:
+		var giro := Vector3(-12, lado * -35, 0)
+		var b := Basis.from_euler(giro * (PI / 180.0))
+		var dobra := centro + Basis.from_euler(Vector3(deg_to_rad(-12), 0, 0)) * Vector3(lado * meia, 0, 0)
+		var aba := dobra + b * Vector3(lado * 0.055, 0, 0)
+		p.append(_p(Vector3(0.11, 0.42, 0.04), aba, couro, {"giro": giro, "tex": "couro"}))
+		# costura na quina de fora e em cima da aba
+		p.append(_p(Vector3(0.006, 0.42, 0.042), aba + b * Vector3(lado * 0.055, 0, 0), costura, {"giro": giro}))
+		p.append(_p(Vector3(0.11, 0.008, 0.042), aba + b * Vector3(0, 0.21, 0), costura, {"giro": giro}))
+	return p
+
+
+## Balcão 2,2 × 0,92 × 0,62 m: frigobar preto (ou porta de armário) à esquerda, 3 gavetas no meio, porta à direita
 ## e a ponta direita arredondada. A frente da peça é +Z.
-static func _partes_balcao() -> Array:
+static func _partes_balcao(com_frigobar: bool) -> Array:
 	var bege := Color("#C6BCAC")
 	var tampo := Color("#E9E3DA")
 	var rodape := Color("#5F5A54")
@@ -333,11 +451,16 @@ static func _partes_balcao() -> Array:
 	p.append(_p(Vector3(2.26, 0.04, 0.66), Vector3(0, 0.9, 0), tampo, {"forma": "planta", "raio": 0.35, "tex": "pedra"}))
 	# frestas escuras atrás das frentes (aparecem entre gavetas e portas)
 	p.append(_p(Vector3(1.82, 0.74, 0.01), Vector3(-0.16, 0.48, 0.302), fresta))
-	# frigobar
-	p.append(_p(Vector3(0.56, 0.72, 0.03), Vector3(-0.78, 0.48, 0.315), preto))
-	p.append(_p(Vector3(0.5, 0.06, 0.005), Vector3(-0.78, 0.17, 0.333), preto_brilho))
-	p.append(_p(Vector3(0.025, 0.3, 0.03), Vector3(-0.54, 0.62, 0.345), metal, met))
-	p.append(_p(Vector3(0.06, 0.02, 0.005), Vector3(-0.97, 0.79, 0.333), Color("#7FD1E8"), {"emissivo": true}))
+	if com_frigobar:
+		# frigobar
+		p.append(_p(Vector3(0.56, 0.72, 0.03), Vector3(-0.78, 0.48, 0.315), preto))
+		p.append(_p(Vector3(0.5, 0.06, 0.005), Vector3(-0.78, 0.17, 0.333), preto_brilho))
+		p.append(_p(Vector3(0.025, 0.3, 0.03), Vector3(-0.54, 0.62, 0.345), metal, met))
+		p.append(_p(Vector3(0.06, 0.02, 0.005), Vector3(-0.97, 0.79, 0.333), Color("#7FD1E8"), {"emissivo": true}))
+	else:
+		# porta de armário no lugar do frigobar (puxador perto do meio)
+		p.append(_p(Vector3(0.56, 0.72, 0.025), Vector3(-0.78, 0.48, 0.3125), bege, lam))
+		p.append(_p(Vector3(0.02, 0.26, 0.025), Vector3(-0.54, 0.6, 0.338), metal, met))
 	# 3 gavetas
 	for i in 3:
 		var y := 0.235 + i * 0.245
@@ -652,6 +775,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				m.size = tam
 				mi.mesh = m
 		mi.position = parte["pos"] * escala
+		if parte.has("giro"):
+			mi.rotation_degrees = parte["giro"]
 		if textura != "" and parte.get("var", false):
 			mi.material_override = material_textura(textura, cor if cor_livre != null else Color.WHITE)
 		elif parte.has("tex"):
