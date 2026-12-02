@@ -654,7 +654,15 @@ func _initialize() -> void:
 	var et2: Dictionary = c._encaixe(c.camera.unproject_position(Vector3(0.5, 2.8, -0.5)))
 	_confere(not et2.is_empty() and is_equal_approx(et2["pos"].z, -0.5), "olhando de baixo também encaixa no teto")
 	c.camera.look_at_from_position(Vector3(8, 12, 0.05), Vector3(8, 0, 0))
-	_confere(c._encaixe(c.camera.unproject_position(Vector3(8, 0, 0))).is_empty(), "sem laje em cima, vai no chão como antes")
+	var et3: Dictionary = c._encaixe(c.camera.unproject_position(Vector3(8, 2.8, 0)))
+	_confere(not et3.is_empty() and is_equal_approx(et3["pos"].x, 8.0) and is_equal_approx(et3["alt"], 0.0),
+		"sem laje em cima, gruda no teto imaginário a 2,8 m %s" % [et3])
+	c.escolher_peca("laje")
+	c.colocar(Vector3(10, 3.2, 0))
+	c.escolher_peca("luz_quadrada")
+	c.camera.look_at_from_position(Vector3(10, 12, 0.05), Vector3(10, 0, 0))
+	var et4: Dictionary = c._encaixe(c.camera.unproject_position(Vector3(10, 3.0, 0)))
+	_confere(not et4.is_empty() and is_equal_approx(et4["alt"], 0.2), "laje mais alta (3,2 m): a luz sobe junto %s" % [et4])
 	c.set_passo(1.0)
 	c.limpar()
 

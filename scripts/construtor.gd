@@ -1109,25 +1109,29 @@ func _encaixe(mp: Vector2) -> Dictionary:
 	return _encaixe_parede(mp)
 
 
-## Luminária gruda embaixo da laje que fica em cima do andar atual (a laje do andar de cima, mesmo
-## escondida no Montador). O ponto segue a grade do teto. Devolve o mesmo formato de _encaixe_parede.
+## Luminária gruda no teto: embaixo da peça chata que estiver em cima (laje, piso usado como teto...),
+## mesmo escondida no Montador, em qualquer altura. Sem teto em cima, usa um teto "imaginário" a 2,8 m
+## do andar. O ponto segue a grade do teto. Devolve o mesmo formato de _encaixe_parede.
 func _encaixe_teto(mp: Vector2) -> Dictionary:
 	var origem := camera.project_ray_origin(mp)
 	var dir := camera.project_ray_normal(mp)
+	if absf(dir.y) < 0.0001:
+		return {}
 	var base_andar := andar() * ALTURA_ANDAR
 	var melhor := INF
 	var achou := {}
 	for i in pecas.size():
 		var d := pecas[i]
-		if not Catalogo.pecas()[d["id"]].get("teto", false):
+		var def: Dictionary = Catalogo.pecas()[d["id"]]
+		if def.has("parede") or def.get("no_teto", false) or def.get("especial", "") != "":
 			continue
-		# só lajes acima do andar atual, até o teto dele (a laje do andar de cima)
-		if d["y"] < base_andar + 0.5 or d["y"] > base_andar + ALTURA_ANDAR + 0.01:
+		var caixa := Catalogo.aabb(d["id"], _esc(d))
+		# só peça chata e larga (laje, piso, forro)
+		if caixa.size.y > 0.6 or caixa.size.x < 0.9 or caixa.size.z < 0.9:
 			continue
 		var t := _transform(d)
-		var caixa := Catalogo.aabb(d["id"], _esc(d))
 		var y_baixo := t.origin.y + caixa.position.y
-		if absf(dir.y) < 0.0001:
+		if y_baixo < base_andar + 1.5 or y_baixo > base_andar + ALTURA_ANDAR + 1.5:
 			continue
 		var k := (y_baixo - origem.y) / dir.y
 		if k <= 0.0 or k >= melhor:
@@ -1140,7 +1144,12 @@ func _encaixe_teto(mp: Vector2) -> Dictionary:
 		melhor = k
 		achou = {"i": i, "ponto": ponto, "y": y_baixo}
 	if achou.is_empty():
-		return {}
+		# teto imaginário na altura padrão das luminárias
+		var y_padrao := base_andar + 2.8
+		var k := (y_padrao - origem.y) / dir.y
+		if k <= 0.0:
+			return {}
+		achou = {"i": -1, "ponto": origem + dir * k, "y": y_padrao}
 	var passo_p := _passo_parede()
 	var p: Vector3 = achou["ponto"]
 	if passo_p > 0.0:

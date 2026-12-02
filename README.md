@@ -160,7 +160,8 @@ Aba **Iluminação** do catálogo: **Luminária quadrada 60×60**, **Luminária 
 **Trilho de spots**. No trilho, o campo **Spots** escolhe quantos spots tem na fila (1 a 12); para o trilho ficar
 mais comprido, aumente a largura (os spots se espalham, não esticam). Os spots apontam para a frente da peça
 (gire com R). **Fique no andar onde a luminária vai ficar** e aponte para cima: ela gruda embaixo da laje do andar de cima
-(mesmo escondida no Montador), com uma **grade azul no teto** (até 25 cm). Sem laje em cima, ela fica a 2,8 m.
+ou do piso usado como teto (mesmo escondido no Montador, em qualquer altura), com uma **grade azul no teto** (até 25 cm).
+Sem teto em cima, ela gruda num teto imaginário a 2,8 m do andar.
 Selecionada, **Q / E** sobe ou desce.
 
 Como a luz funciona (leve para a GT 710):
