@@ -264,7 +264,7 @@ def tela():
 
 
 def perfurado():
-    """Chapa com furos redondos de 5,5 cm a cada 7,5 cm (a imagem cobre 60 cm: 8 × 8 furos).
+    """Chapa com furos redondos de 8 cm a cada 10 cm (a imagem cobre 80 cm: 8 × 8 furos).
     Os furos são transparentes de verdade (dá para ver através)."""
     S = T * 4  # desenha grande e reduz: borda do furo lisa
     img = Image.new("RGBA", (S, S), (226, 226, 226, 255))
@@ -273,7 +273,7 @@ def perfurado():
     img.paste(ruido_rgb.resize((S, S)).convert("RGBA"))
     d = ImageDraw.Draw(img)
     passo = S / 8
-    r = passo * (5.5 / 7.5) / 2
+    r = passo * (8 / 10) / 2
     for i in range(8):
         for j in range(8):
             cx, cy = (i + 0.5) * passo, (j + 0.5) * passo

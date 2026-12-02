@@ -100,8 +100,8 @@ static func _montar() -> void:
 			{"nome": "Branca", "cor": Color("#E8E8E6")},
 		],
 		"partes": [
-			# furos de 5,5 cm a cada 7,5 cm (a imagem cobre 60 cm)
-			_p(Vector3(1.96, 2.96, 0.04), Vector3(0, 1.5, 0), perfurado, {"var": true, "tex": "perfurado", "tex_escala": 1.0 / 0.6, "recorte": true}),
+			# furos de 8 cm a cada 10 cm (a imagem cobre 80 cm)
+			_p(Vector3(1.96, 2.96, 0.04), Vector3(0, 1.5, 0), perfurado, {"var": true, "tex": "perfurado", "tex_escala": 1.0 / 0.8, "recorte": true}),
 			_p(Vector3(2, 0.04, 0.06), Vector3(0, 2.98, 0), preto),
 			_p(Vector3(2, 0.04, 0.06), Vector3(0, 0.02, 0), preto),
 			_p(Vector3(0.04, 3, 0.06), Vector3(-0.98, 1.5, 0), preto),
@@ -697,7 +697,7 @@ static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte
 		# furo de verdade, sem custo de transparência (bom para placa de vídeo fraca)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.5
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# sem CULL_DISABLED: as faces de dentro não são desenhadas (menos trabalho para a placa)
 	_materiais[chave] = m
 	return m
 
