@@ -159,7 +159,9 @@ As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedr
 Aba **Iluminação** do catálogo: **Luminária quadrada 60×60**, **Luminária redonda** (spot de teto) e
 **Trilho de spots**. No trilho, o campo **Spots** escolhe quantos spots tem na fila (1 a 12); para o trilho ficar
 mais comprido, aumente a largura (os spots se espalham, não esticam). Os spots apontam para a frente da peça
-(gire com R). As luminárias já nascem no teto (2,8 m, embaixo da laje); selecionada, **Q / E** sobe ou desce.
+(gire com R). **Fique no andar onde a luminária vai ficar** e aponte para cima: ela gruda embaixo da laje do andar de cima
+(mesmo escondida no Montador), com uma **grade azul no teto** (até 25 cm). Sem laje em cima, ela fica a 2,8 m.
+Selecionada, **Q / E** sobe ou desce.
 
 Como a luz funciona (leve para a GT 710):
 - **Luz melhor (por pixel)**: a luz é calculada em cada pixel, então aparecem os círculos de luz nas paredes e no chão.

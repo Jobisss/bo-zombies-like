@@ -46,7 +46,8 @@ Imagens novas: ponha .png em dados/texturas ou dados/grafites.
 
 TETO: a laje tem "Cor do teto" (a parte de baixo dela).
 
-LUZ: aba Iluminação. Trilho: campo Spots = quantos spots.
+LUZ: aba Iluminação. No andar da luz, aponte para o teto: ela
+gruda embaixo da laje de cima (grade azul). Trilho: campo Spots.
 Luminária selecionada: Q / E sobe e desce.
 
 PEÇAS DE PAREDE (ar-condicionado, cortina, mapa...)

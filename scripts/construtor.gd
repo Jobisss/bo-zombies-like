@@ -650,7 +650,7 @@ func _process(delta: float) -> void:
 			novo_sobre = pegar_na_tela(get_viewport().get_mouse_position())
 	if ferramenta == Ferramenta.COLOCAR and not sobre_ui \
 			and _arrasto in [Arrasto.NADA, Arrasto.PINTAR]:
-		var encaixe := _encaixe_parede(get_viewport().get_mouse_position()) if grupo.is_empty() else {}
+		var encaixe := _encaixe(get_viewport().get_mouse_position()) if grupo.is_empty() else {}
 		var pouso: Variant = null if not encaixe.is_empty() else _ponto_colocar()
 		if not encaixe.is_empty():
 			_fantasma.visible = true
@@ -671,8 +671,8 @@ func _process(delta: float) -> void:
 				altura_pouso = (pouso as Vector3).y
 				estado_mudou.emit()
 	_grade_parede.visible = ferramenta == Ferramenta.COLOCAR and not sobre_ui and _fantasma.visible \
-			and _grade_parede_chave != "" and _peca_de_parede() and grupo.is_empty() \
-			and not _encaixe_parede(get_viewport().get_mouse_position()).is_empty()
+			and _grade_parede_chave != "" and (_peca_de_parede() or _peca_de_teto()) and grupo.is_empty() \
+			and not _encaixe(get_viewport().get_mouse_position()).is_empty()
 	if novo_sobre != _sobre:
 		_sobre = novo_sobre
 		_atualizar_destaques()
@@ -793,7 +793,7 @@ func _inicio_esquerdo(event: InputEventMouseButton) -> void:
 	match ferramenta:
 		Ferramenta.COLOCAR:
 			if grupo.is_empty():
-				var encaixe := _encaixe_parede(event.position)
+				var encaixe := _encaixe(event.position)
 				if not encaixe.is_empty():
 					colocar_na_parede(encaixe)
 					return
@@ -1096,6 +1096,84 @@ func _existe_igual(d: Dictionary) -> bool:
 # ================================================================ peças de parede
 func _peca_de_parede() -> bool:
 	return Catalogo.pecas()[peca_atual].has("parede")
+
+
+func _peca_de_teto() -> bool:
+	return Catalogo.pecas()[peca_atual].get("no_teto", false)
+
+
+## Encaixe da peça do pincel: na parede (ar-condicionado...) ou embaixo da laje (luminárias). {} = chão normal.
+func _encaixe(mp: Vector2) -> Dictionary:
+	if _peca_de_teto():
+		return _encaixe_teto(mp)
+	return _encaixe_parede(mp)
+
+
+## Luminária gruda embaixo da laje que fica em cima do andar atual (a laje do andar de cima, mesmo
+## escondida no Montador). O ponto segue a grade do teto. Devolve o mesmo formato de _encaixe_parede.
+func _encaixe_teto(mp: Vector2) -> Dictionary:
+	var origem := camera.project_ray_origin(mp)
+	var dir := camera.project_ray_normal(mp)
+	var base_andar := andar() * ALTURA_ANDAR
+	var melhor := INF
+	var achou := {}
+	for i in pecas.size():
+		var d := pecas[i]
+		if not Catalogo.pecas()[d["id"]].get("teto", false):
+			continue
+		# só lajes acima do andar atual, até o teto dele (a laje do andar de cima)
+		if d["y"] < base_andar + 0.5 or d["y"] > base_andar + ALTURA_ANDAR + 0.01:
+			continue
+		var t := _transform(d)
+		var caixa := Catalogo.aabb(d["id"], _esc(d))
+		var y_baixo := t.origin.y + caixa.position.y
+		if absf(dir.y) < 0.0001:
+			continue
+		var k := (y_baixo - origem.y) / dir.y
+		if k <= 0.0 or k >= melhor:
+			continue
+		var ponto := origem + dir * k
+		var local := t.affine_inverse() * ponto
+		if local.x < caixa.position.x - 0.001 or local.x > caixa.end.x + 0.001 \
+				or local.z < caixa.position.z - 0.001 or local.z > caixa.end.z + 0.001:
+			continue
+		melhor = k
+		achou = {"i": i, "ponto": ponto, "y": y_baixo}
+	if achou.is_empty():
+		return {}
+	var passo_p := _passo_parede()
+	var p: Vector3 = achou["ponto"]
+	if passo_p > 0.0:
+		p.x = snappedf(p.x, passo_p)
+		p.z = snappedf(p.z, passo_p)
+	var topo := Catalogo.aabb(peca_atual, escala).end.y
+	var y_teto: float = achou["y"]
+	_desenhar_grade_teto(Vector3(p.x, y_teto, p.z), passo_p)
+	return {"pos": Vector3(snappedf(p.x, 0.001), base_andar, snappedf(p.z, 0.001)),
+		"alt": snappedf(y_teto - topo - base_andar, 0.001), "giro": giro, "parede": achou["i"]}
+
+
+## Grade de 6 × 6 m no teto, em volta do mouse (reaproveita o nó da grade da parede).
+func _desenhar_grade_teto(centro: Vector3, passo_p: float) -> void:
+	var p := passo_p if passo_p > 0.0 else 0.25
+	var meio := Vector3(snappedf(centro.x, 1.0), centro.y - 0.01, snappedf(centro.z, 1.0))
+	var chave := "teto_%s_%s" % [meio, p]
+	if chave == _grade_parede_chave:
+		return
+	_grade_parede_chave = chave
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	var r := 3.0
+	var n := roundi(r * 2.0 / p)
+	for k in n + 1:
+		var a := -r + k * p
+		im.surface_add_vertex(meio + Vector3(a, 0, -r))
+		im.surface_add_vertex(meio + Vector3(a, 0, r))
+		im.surface_add_vertex(meio + Vector3(-r, 0, a))
+		im.surface_add_vertex(meio + Vector3(r, 0, a))
+	im.surface_end()
+	_grade_parede.mesh = im
+	_grade_parede.transform = Transform3D.IDENTITY
 
 
 ## Passo da grade na parede: o passo do Montador, mas no máximo 25 cm (livre se o passo for 0).
