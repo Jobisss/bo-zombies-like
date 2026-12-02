@@ -100,8 +100,8 @@ static func _montar() -> void:
 			{"nome": "Branca", "cor": Color("#E8E8E6")},
 		],
 		"partes": [
-			# furos de 4 cm a cada 6 cm (a imagem cobre 48 cm)
-			_p(Vector3(1.96, 2.96, 0.04), Vector3(0, 1.5, 0), perfurado, {"var": true, "tex": "perfurado", "tex_escala": 1.0 / 0.48, "recorte": true}),
+			# furos de 5,5 cm a cada 7,5 cm (a imagem cobre 60 cm)
+			_p(Vector3(1.96, 2.96, 0.04), Vector3(0, 1.5, 0), perfurado, {"var": true, "tex": "perfurado", "tex_escala": 1.0 / 0.6, "recorte": true}),
 			_p(Vector3(2, 0.04, 0.06), Vector3(0, 2.98, 0), preto),
 			_p(Vector3(2, 0.04, 0.06), Vector3(0, 0.02, 0), preto),
 			_p(Vector3(0.04, 3, 0.06), Vector3(-0.98, 1.5, 0), preto),
