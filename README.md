@@ -129,6 +129,12 @@ Do térreo, Shift+Q desce para o **Subsolo 1** (-3 m) e de novo para o **Subsolo
 
 O **Piso 2×2** é sólido: dá para fazer degraus com ele (suba cada um com E). O jogador sobe sozinho degraus de até 40 cm, sem pular.
 
+### Câmera dentro das salas
+
+- **Paredes transparentes (K, ligado de começo)**: as paredes entre a câmera e o centro da vista ficam quase invisíveis e o clique passa por elas. Centralize na sala (F ou arrastando com Shift+meio) e as paredes da frente somem.
+- **Câmera livre (M)**: a câmera vira um "voo" por dentro do mapa. Segure o botão do meio (ou Alt+Esq) para olhar, WASD anda para onde você olha, Z/C desce/sobe, a roda vai para a frente/trás, Shift acelera. F leva a câmera para perto da seleção. M de novo volta à câmera que gira.
+- Dá para chegar mais perto com a roda (até 1,5 m do centro).
+
 ### Ver o andar de cima
 
 Num andar de baixo, o andar de cima some para você ver por dentro. Com **U** (ou "Andar de cima" no painel) ele aparece como um **fantasma azul translúcido**: escondido, fantasma fraco ou fantasma forte. O fantasma não pode ser clicado, e no teste (F1) tudo aparece normal.

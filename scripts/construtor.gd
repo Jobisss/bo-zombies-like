@@ -55,6 +55,18 @@ var degraus := 12
 var ver_andar_cima := 0
 const OPACIDADE_ANDAR_CIMA: Array[float] = [0.0, 0.15, 0.4]
 var _mat_andar_cima: StandardMaterial3D
+## Câmera livre (tecla M): voa por dentro das salas. Botão do meio olha, WASD anda, Z/C desce/sobe.
+var camera_livre := false
+var _olho := Vector3.ZERO
+var _yaw := 0.0
+var _pitch := 0.0
+const VEL_LIVRE := 5.0
+## Paredes entre a câmera e o centro da vista ficam transparentes e não pegam clique (tecla K).
+var cortar_paredes := true
+## Altura mínima (m) para uma peça contar como "parede" no corte.
+const ALTURA_CORTE := 1.6
+var _cortadas: Dictionary = {}
+var _mat_corte: StandardMaterial3D
 var passo := 1.0
 ## Quando ligado, a peça pousa em cima da peça que está sob o mouse (teclado na mesa, monitor na bancada...).
 var empilhar := true
@@ -132,6 +144,7 @@ func _ready() -> void:
 	_mat_apagar = _mat_translucido(COR_APAGAR)
 	_mat_andar_cima = _mat_translucido(Color(0.55, 0.75, 1.0, 0.15))
 	_mat_andar_cima.no_depth_test = false
+	_mat_corte = _mat_translucido(Color(0.8, 0.85, 0.95, 0.12))
 
 	_caixa_previa = MeshInstance3D.new()
 	_caixa_previa.mesh = BoxMesh.new()
@@ -248,15 +261,96 @@ func _posicionar_camera() -> void:
 	alvo.y = elevacao
 	if _grade:
 		_grade.position.y = elevacao + 0.02
+	if vista_3d and camera_livre:
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		camera.position = _olho
+		camera.rotation = Vector3(_pitch, _yaw, 0)
+		_atualizar_corte()
+		return
 	if vista_3d:
 		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 		var off := Vector3(sin(orbita) * cos(inclinacao), sin(inclinacao), cos(orbita) * cos(inclinacao)) * distancia
 		camera.position = alvo + off
 		camera.look_at(alvo, Vector3.UP)
+		_atualizar_corte()
 	else:
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		camera.position = Vector3(alvo.x, elevacao + 60.0, alvo.z)
 		camera.rotation_degrees = Vector3(-90, 0, 0)
+
+
+func _frente_livre() -> Vector3:
+	return Basis.from_euler(Vector3(_pitch, _yaw, 0)) * Vector3.FORWARD
+
+
+## Liga/desliga a câmera livre. Começa onde a câmera está, olhando para o mesmo lugar.
+func alternar_camera_livre() -> void:
+	if not vista_3d:
+		vista_3d = true
+		_posicionar_camera()
+	camera_livre = not camera_livre
+	if camera_livre:
+		_olho = camera.position
+		_yaw = orbita
+		_pitch = -inclinacao
+	else:
+		# volta a girar em volta de um ponto 6 m à frente
+		var frente := _frente_livre()
+		distancia = 6.0
+		alvo = _olho + frente * distancia
+		orbita = _yaw
+		inclinacao = clampf(-_pitch, deg_to_rad(8), deg_to_rad(89))
+		elevacao_para_alvo()
+	_posicionar_camera()
+	aviso.emit("Câmera livre: botão do meio olha, WASD anda, Z/C desce/sobe, roda vai para a frente. M sai." if camera_livre else "Câmera girando em volta do centro.")
+	estado_mudou.emit()
+
+
+## Ao sair da câmera livre o centro fica na altura do andar atual.
+func elevacao_para_alvo() -> void:
+	alvo.y = elevacao
+
+
+## Paredes (peças altas) que cortam a linha entre a câmera e o centro da vista.
+func _calcular_corte() -> Dictionary:
+	var r := {}
+	if not cortar_paredes or not ativo or not vista_3d or camera_livre or camera == null:
+		return r
+	var origem := camera.position
+	var fim := alvo + Vector3(0, 1.0, 0)
+	for i in pecas.size():
+		var d := pecas[i]
+		if not _visivel_no_editor(d):
+			continue
+		var caixa := Catalogo.aabb(d["id"], _esc(d))
+		if caixa.size.y < ALTURA_CORTE:
+			continue
+		var inv := _transform(d).affine_inverse()
+		if caixa.grow(0.3).intersects_segment(inv * origem, inv * fim) != null:
+			r[i] = true
+	return r
+
+
+func _atualizar_corte() -> void:
+	var novo := _calcular_corte()
+	if novo == _cortadas:
+		return
+	var mudaram := {}
+	for i in novo:
+		mudaram[i] = true
+	for i in _cortadas:
+		mudaram[i] = true
+	_cortadas = novo
+	for i in mudaram:
+		if i < _nos.size():
+			_aplicar_vis(_nos[i], pecas[i], _cortadas.has(i))
+
+
+func alternar_corte() -> void:
+	cortar_paredes = not cortar_paredes
+	_atualizar_corte()
+	aviso.emit("Paredes na frente da câmera: %s" % ("transparentes" if cortar_paredes else "normais"))
+	estado_mudou.emit()
 
 
 func alternar_vista() -> void:
@@ -276,8 +370,10 @@ func set_passo(p: float) -> void:
 
 
 func _zoom(f: float) -> void:
-	if vista_3d:
-		distancia = clampf(distancia * f, 3.0, 120.0)
+	if vista_3d and camera_livre:
+		_olho += _frente_livre() * (0.8 if f < 1.0 else -0.8)
+	elif vista_3d:
+		distancia = clampf(distancia * f, 1.5, 120.0)
 	else:
 		camera.size = clampf(camera.size * f, 4.0, 90.0)
 	_posicionar_camera()
@@ -291,6 +387,15 @@ func _eixos() -> Array:
 
 ## Centraliza a câmera na seleção (ou no cursor).
 func focar() -> void:
+	if camera_livre and not selecao.is_empty():
+		var c := Vector3.ZERO
+		for i in selecao:
+			c += _pos(pecas[i])
+		c /= selecao.size()
+		c.y += 1.0
+		_olho = c - _frente_livre() * 3.5
+		_posicionar_camera()
+		return
 	if not selecao.is_empty():
 		var c := Vector3.ZERO
 		for i in selecao:
@@ -418,22 +523,28 @@ func _fantasma_de_cima(d: Dictionary) -> bool:
 
 
 ## Mostra a peça normal ou como fantasma azul translúcido (só no Montador).
-func _aplicar_vis(no: Node3D, d: Dictionary) -> void:
+func _aplicar_vis(no: Node3D, d: Dictionary, cortada: bool = false) -> void:
 	var normal := (not ativo) or _visivel_no_editor(d)
-	var fantasma := not normal and _fantasma_de_cima(d)
-	no.visible = normal or fantasma
-	if bool(no.get_meta("fantasma", false)) == fantasma:
+	var modo := ""
+	if not normal and _fantasma_de_cima(d):
+		modo = "cima"
+	elif normal and cortada and ativo:
+		modo = "corte"
+	no.visible = normal or modo != ""
+	if String(no.get_meta("fantasma", "")) == modo:
 		return
-	no.set_meta("fantasma", fantasma)
+	no.set_meta("fantasma", modo)
 	for mi in no.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
-		if fantasma:
-			m.set_meta("mat", m.material_override)
-			m.material_override = _mat_andar_cima
+		if modo != "":
+			if not m.has_meta("mat"):
+				m.set_meta("mat", m.material_override)
+			m.material_override = _mat_andar_cima if modo == "cima" else _mat_corte
 		elif m.has_meta("mat"):
 			m.material_override = m.get_meta("mat")
+			m.remove_meta("mat")
 	for l in no.find_children("*", "Label3D", true, false):
-		(l as Label3D).visible = not fantasma
+		(l as Label3D).visible = modo == ""
 
 
 func ciclar_andar_cima() -> void:
@@ -450,8 +561,9 @@ func definir_andar_cima(n: int) -> void:
 
 func _atualizar_visibilidade() -> void:
 	versao += 1
+	_cortadas = _calcular_corte()
 	for i in _nos.size():
-		_aplicar_vis(_nos[i], pecas[i])
+		_aplicar_vis(_nos[i], pecas[i], _cortadas.has(i))
 	var nova: Array[int] = []
 	for i in selecao:
 		if _visivel_no_editor(pecas[i]):
@@ -474,6 +586,18 @@ func _process(delta: float) -> void:
 			v.y += 1.0
 		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
 			v.y -= 1.0
+		if vista_3d and camera_livre:
+			var sobe := 0.0
+			if Input.is_physical_key_pressed(KEY_C):
+				sobe += 1.0
+			if Input.is_physical_key_pressed(KEY_Z):
+				sobe -= 1.0
+			if v != Vector2.ZERO or sobe != 0.0:
+				var rapido := VEL_LIVRE * (2.5 if Input.is_key_pressed(KEY_SHIFT) else 1.0) * delta
+				var base := Basis.from_euler(Vector3(_pitch, _yaw, 0))
+				_olho += (base * Vector3.RIGHT * v.x + _frente_livre() * v.y + Vector3.UP * sobe) * rapido
+				_posicionar_camera()
+			v = Vector2.ZERO
 		if v != Vector2.ZERO:
 			var vel := (distancia * 0.7 if vista_3d else camera.size * 0.8) * delta
 			if Input.is_key_pressed(KEY_SHIFT):
@@ -549,7 +673,7 @@ func _raio_pecas(mp: Vector2, sem_pisos: bool = false) -> Dictionary:
 	var melhor_d := INF
 	for i in pecas.size():
 		var d := pecas[i]
-		if not _visivel_no_editor(d):
+		if not _visivel_no_editor(d) or _cortadas.has(i):
 			continue
 		if sem_pisos and d["id"] in ["chao", "laje", "marcador_zona", "spawn_jogador", "ponto_nascimento"]:
 			continue
@@ -699,7 +823,10 @@ func _mouse_movimento(event: InputEventMouseMotion) -> void:
 	var girar: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) or \
 		((event.button_mask & MOUSE_BUTTON_MASK_LEFT) and event.alt_pressed)
 	if girar:
-		if vista_3d and not event.shift_pressed:
+		if vista_3d and camera_livre:
+			_yaw -= event.relative.x * 0.005
+			_pitch = clampf(_pitch - event.relative.y * 0.005, -1.5, 1.5)
+		elif vista_3d and not event.shift_pressed:
 			orbita -= event.relative.x * 0.006
 			inclinacao = clampf(inclinacao + event.relative.y * 0.006, deg_to_rad(8), deg_to_rad(89))
 		else:
@@ -790,11 +917,17 @@ func _tecla(event: InputEventKey) -> void:
 		KEY_V:
 			alternar_vista()
 		KEY_Z:
-			orbita -= PI / 4.0
-			_posicionar_camera()
+			if not camera_livre:
+				orbita -= PI / 4.0
+				_posicionar_camera()
 		KEY_C:
-			orbita += PI / 4.0
-			_posicionar_camera()
+			if not camera_livre:
+				orbita += PI / 4.0
+				_posicionar_camera()
+		KEY_M:
+			alternar_camera_livre()
+		KEY_K:
+			alternar_corte()
 		KEY_F:
 			focar()
 		KEY_U:
@@ -1333,7 +1466,7 @@ func _selecionar_caixa(a: Vector2, b: Vector2) -> void:
 	var nova := selecao.duplicate()
 	for i in pecas.size():
 		var d := pecas[i]
-		if not _visivel_no_editor(d):
+		if not _visivel_no_editor(d) or _cortadas.has(i):
 			continue
 		var centro := _transform(d) * Catalogo.aabb(d["id"], _esc(d)).get_center()
 		if camera.is_position_behind(centro):

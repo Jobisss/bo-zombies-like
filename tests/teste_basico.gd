@@ -580,5 +580,38 @@ func _initialize() -> void:
 	_confere(c.qtd_lotes() == 0 and c._nos[0].find_children("*", "MeshInstance3D", true, false)[0].visible, "voltando ao Montador, peças separadas de novo")
 	c.limpar()
 
+	# ---------------------------------------------------- câmera dentro das salas
+	c.limpar()
+	c.ir_para_andar(0)
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 4))
+	c.escolher_peca("cadeira")
+	c.colocar(Vector3(0, 0, 0))
+	c.vista_3d = true
+	c.camera_livre = false
+	c.alvo = Vector3(0, 0, 0)
+	c.orbita = 0.0
+	c.inclinacao = deg_to_rad(20)
+	c.distancia = 10.0
+	c.cortar_paredes = true
+	c._posicionar_camera()
+	_confere(c._cortadas.has(0) and not c._cortadas.has(1), "parede entre a câmera e o centro fica transparente")
+	var tela_cadeira := c.camera.unproject_position(Vector3(0, 0.5, 0))
+	_confere(c.pegar_na_tela(tela_cadeira) == 1, "clique passa pela parede transparente e pega a cadeira")
+	c.alternar_corte()
+	_confere(c._cortadas.is_empty() and c.pegar_na_tela(tela_cadeira) == 0, "sem o corte, a parede pega o clique")
+	c.alternar_corte()
+	c.alternar_camera_livre()
+	_confere(c.camera_livre and c.camera.global_position.is_equal_approx(c._olho), "câmera livre começa onde a câmera estava")
+	var antes_livre := c._olho
+	c._zoom(0.9)
+	_confere(c._olho.distance_to(antes_livre) > 0.5 and c._olho.z < antes_livre.z, "roda leva a câmera livre para a frente")
+	c.selecionar([1])
+	c.focar()
+	_confere(c._olho.distance_to(Vector3(0, 1, 0)) < 4.0, "F leva a câmera livre para perto da seleção")
+	c.alternar_camera_livre()
+	_confere(not c.camera_livre, "M volta à câmera que gira")
+	c.limpar()
+
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

@@ -48,6 +48,9 @@ Arraste um retângulo: piso + paredes em volta
 GERAL
 Ctrl+Z: desfazer · Ctrl+Y: refazer · Ctrl+S: salvar
 Shift+Q / Shift+E: desce / sobe de andar
+M: câmera livre (voa dentro das salas: meio olha,
+   WASD anda, Z/C desce/sobe, roda vai para a frente)
+K: paredes na frente da câmera transparentes
 Q / E: ajuste fino da altura (0,25 m)
 G: grade (1 m · 50 · 25 · 10 · 5 cm · livre · 2 m)
 H: liga/desliga pousar em cima de outras peças
@@ -96,6 +99,8 @@ var _linha_degraus: HBoxContainer
 var _spin_degraus: SpinBox
 var _txt_degrau: Label
 var _cache_imagens: Dictionary = {}
+var _botao_livre: Button
+var _corte: CheckBox
 var _opt_passo_giro: OptionButton
 var _edit_nome: LineEdit
 var _lista_mapas: OptionButton
@@ -373,6 +378,18 @@ func _ready() -> void:
 	col.add_child(_linha("Andar de cima", _opt_andar_cima))
 	_botao_vista = _botao("Vista de cima (V)", func() -> void: pediu_vista.emit())
 	col.add_child(_botao_vista)
+	_botao_livre = _botao("Câmera livre (M)", func() -> void: construtor.alternar_camera_livre())
+	_botao_livre.tooltip_text = "Voa por dentro das salas: botão do meio olha, WASD anda, Z/C desce/sobe, roda vai para a frente"
+	col.add_child(_botao_livre)
+	_corte = CheckBox.new()
+	_corte.text = "Paredes na frente ficam transparentes (K)"
+	_corte.tooltip_text = "Paredes entre a câmera e o centro da vista ficam transparentes e o clique passa por elas"
+	_corte.focus_mode = Control.FOCUS_NONE
+	_corte.button_pressed = true
+	_corte.toggled.connect(func(v: bool) -> void:
+		if not _atualizando and construtor.cortar_paredes != v:
+			construtor.alternar_corte())
+	col.add_child(_corte)
 	var linha3 := HBoxContainer.new()
 	linha3.add_child(_botao("Estande de tiro", func() -> void: pediu_estande.emit()))
 	linha3.add_child(_botao("Tela cheia (F11)", func() -> void: pediu_tela_cheia.emit()))
@@ -591,6 +608,8 @@ func atualizar() -> void:
 	if _caixa_grafite.visible:
 		_encher_imagens(_opt_grafite, Catalogo.PASTA_GRAFITES, "Nenhum", String(p.get("grafite", "")))
 	_opt_andar_cima.select(construtor.ver_andar_cima)
+	_botao_livre.text = "Sair da câmera livre (M)" if construtor.camera_livre else "Câmera livre (M)"
+	_corte.set_pressed_no_signal(construtor.cortar_paredes)
 
 	_linha_degraus.visible = id == "escada"
 	if _linha_degraus.visible:
