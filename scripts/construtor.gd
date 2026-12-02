@@ -1,0 +1,1441 @@
+class_name Construtor
+extends Node3D
+## Montador de Mapa: vista 3D (câmera que gira) ou de cima, com grade e andares.
+##
+## Ferramentas:
+##   Colocar     — clique coloca, arrastar repete, Shift+arrastar preenche uma área/fila.
+##   Selecionar  — clique escolhe peças (Shift soma), arrastar move, arrastar no vazio faz caixa de seleção.
+##   Sala        — arraste um retângulo: cria piso + paredes em volta.
+## Tudo pode ser desfeito (Ctrl+Z) e refeito (Ctrl+Y).
+##
+## O mapa é uma lista de dicionários salvos em JSON:
+##   id, x, y, z, giro (graus), rot (giro em quartos de volta, para mapas antigos),
+##   variante, preco, rotulo, sx, sy, sz (escala), cor ("" = cor normal).
+
+signal estado_mudou
+signal aviso(texto: String)
+
+enum Ferramenta { COLOCAR, SELECIONAR, SALA }
+
+## Grade em metros. 0 = livre (sem encaixe).
+const PASSOS: Array[float] = [1.0, 0.5, 0.25, 0.1, 0.05, 0.0, 2.0]
+const TAM_GRADE := 40
+## Altura de um andar (parede 3 m). Andar 0 = térreo, andar 1 começa em 3 m...
+const ALTURA_ANDAR := 3.0
+const MAX_ANDARES := 5
+const MAX_HISTORICO := 120
+const MAX_PREENCHER := 600
+const COR_FANTASMA := Color(0.3, 0.8, 1.0, 0.5)
+const COR_SELECAO := Color(1.0, 0.82, 0.2, 0.45)
+const COR_SOBRE := Color(1.0, 1.0, 1.0, 0.25)
+const COR_APAGAR := Color(1.0, 0.25, 0.3, 0.45)
+
+var camera: Camera3D
+var raiz_mapa: Node3D
+var ativo := true
+var ferramenta := Ferramenta.COLOCAR
+
+# ---- pincel (o que a ferramenta Colocar põe no mapa)
+var peca_atual := "parede"
+var variante := 0
+var giro := 0.0
+var escala := Vector3.ONE
+var cor := ""
+var preco := 0
+var rotulo := ""
+
+var elevacao := 0.0
+var passo := 1.0
+## Quando ligado, a peça pousa em cima da peça que está sob o mouse (teclado na mesa, monitor na bancada...).
+var empilhar := true
+## Passo do giro (tecla R). Shift+R gira para o outro lado.
+var passo_giro := 90.0
+const PASSOS_GIRO: Array[float] = [90.0, 45.0, 15.0, 5.0, 1.0]
+## Carimbo: peças copiadas que viram o pincel (cada clique coloca o grupo todo de novo).
+var grupo: Array = []
+var grupo_giro := 0.0
+var _fantasma_grupo: Node3D
+var _giro_txt := ""
+var _giro_txt_t := 0.0
+## Altura onde a peça vai pousar agora (mostrada no rodapé).
+var altura_pouso := 0.0
+var pecas: Array[Dictionary] = []
+var selecao: Array[int] = []
+## true quando há mudança não salva.
+var sujo := false
+## true quando há mudança desde o último salvamento automático.
+var sujo_auto := false
+
+## true = vista 3D em perspectiva; false = vista de cima.
+var vista_3d := true
+var alvo := Vector3.ZERO
+var orbita := deg_to_rad(35.0)
+var inclinacao := deg_to_rad(50.0)
+var distancia := 22.0
+## Preenchido pelo main: devolve true quando o mouse está sobre o painel.
+var mouse_sobre_ui: Callable = func() -> bool: return false
+
+var _nos: Array[Node3D] = []
+var _fantasma: Node3D
+var _grade: MeshInstance3D
+var _mat_fantasma: StandardMaterial3D
+var _mat_selecao: StandardMaterial3D
+var _mat_sobre: StandardMaterial3D
+var _mat_apagar: StandardMaterial3D
+var _caixa_previa: MeshInstance3D
+var _overlay: Control
+var _historico: Array = []
+var _refazer: Array = []
+var _ultima_marca := ""
+var _ultima_marca_t := -10.0
+var _area_copia: Array = []
+var _sobre := -1
+
+# ---- arrastos
+enum Arrasto { NADA, PINTAR, APAGAR, PREENCHER, SALA, MOVER, CAIXA }
+var _arrasto := Arrasto.NADA
+var _ini_celula := Vector3.ZERO
+var _ini_tela := Vector2.ZERO
+var _ultima_celula := Vector3(INF, INF, INF)
+var _mover_origens: Array = []
+var _mover_plano_y := 0.0
+var _previa: Array = []
+
+
+func _ready() -> void:
+	raiz_mapa = Node3D.new()
+	raiz_mapa.name = "Mapa"
+	add_child(raiz_mapa)
+
+	camera = Camera3D.new()
+	camera.size = 24.0
+	camera.far = 300.0
+	camera.fov = 55.0
+	add_child(camera)
+	camera.make_current()
+
+	_mat_fantasma = _mat_translucido(COR_FANTASMA)
+	_mat_selecao = _mat_translucido(COR_SELECAO)
+	_mat_sobre = _mat_translucido(COR_SOBRE)
+	_mat_apagar = _mat_translucido(COR_APAGAR)
+
+	_caixa_previa = MeshInstance3D.new()
+	_caixa_previa.mesh = BoxMesh.new()
+	_caixa_previa.material_override = _mat_translucido(Color(0.3, 0.8, 1.0, 0.25))
+	_caixa_previa.visible = false
+	add_child(_caixa_previa)
+
+	var camada := CanvasLayer.new()
+	camada.layer = -1
+	add_child(camada)
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.draw.connect(_desenhar_overlay)
+	camada.add_child(_overlay)
+
+	_criar_grade()
+	_posicionar_camera()
+	escolher_peca(peca_atual)
+
+
+func _mat_translucido(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+func _criar_grade() -> void:
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for i in range(-TAM_GRADE, TAM_GRADE + 1):
+		im.surface_add_vertex(Vector3(i, 0, -TAM_GRADE))
+		im.surface_add_vertex(Vector3(i, 0, TAM_GRADE))
+		im.surface_add_vertex(Vector3(-TAM_GRADE, 0, i))
+		im.surface_add_vertex(Vector3(TAM_GRADE, 0, i))
+	im.surface_end()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.45, 0.5, 0.6, 0.6)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_grade = MeshInstance3D.new()
+	_grade.name = "Grade"
+	_grade.mesh = im
+	_grade.material_override = mat
+	add_child(_grade)
+
+
+# ================================================================ pincel
+func escolher_peca(id: String) -> void:
+	if not Catalogo.pecas().has(id):
+		return
+	sair_do_carimbo()
+	peca_atual = id
+	variante = 0
+	escala = Vector3.ONE
+	cor = ""
+	var def: Dictionary = Catalogo.pecas()[id]
+	preco = int(def.get("preco_padrao", 0))
+	rotulo = String(def.get("rotulo_padrao", ""))
+	if ferramenta != Ferramenta.COLOCAR and ferramenta != Ferramenta.SALA:
+		set_ferramenta(Ferramenta.COLOCAR)
+	_refazer_fantasma()
+	estado_mudou.emit()
+
+
+func escolher_variante(i: int) -> void:
+	aplicar_prop("variante", i)
+
+
+func ciclar_variante() -> void:
+	var id := _id_alvo()
+	if id == "":
+		return
+	var def: Dictionary = Catalogo.pecas()[id]
+	if def.has("variantes"):
+		var atual: int = pecas[selecao[0]]["variante"] if not selecao.is_empty() else variante
+		aplicar_prop("variante", (atual + 1) % def["variantes"].size())
+
+
+func _refazer_fantasma() -> void:
+	if _fantasma:
+		_fantasma.queue_free()
+	_fantasma = Catalogo.criar_no(peca_atual, variante, false, escala, _cor_ou_null(cor))
+	for filho in _fantasma.find_children("*", "MeshInstance3D", true, false):
+		(filho as MeshInstance3D).material_override = _mat_fantasma
+	for filho in _fantasma.find_children("*", "Label3D", true, false):
+		(filho as Label3D).visible = false
+	_fantasma.visible = false
+	add_child(_fantasma)
+
+
+static func _cor_ou_null(c: String) -> Variant:
+	return Color(c) if c != "" and Color.html_is_valid(c) else null
+
+
+func set_ferramenta(f: int) -> void:
+	if f != Ferramenta.COLOCAR:
+		sair_do_carimbo()
+	ferramenta = f
+	if f != Ferramenta.SELECIONAR:
+		_set_selecao([])
+	_arrasto = Arrasto.NADA
+	_caixa_previa.visible = false
+	estado_mudou.emit()
+
+
+# ================================================================ câmera
+func _posicionar_camera() -> void:
+	alvo.y = elevacao
+	if _grade:
+		_grade.position.y = elevacao + 0.02
+	if vista_3d:
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		var off := Vector3(sin(orbita) * cos(inclinacao), sin(inclinacao), cos(orbita) * cos(inclinacao)) * distancia
+		camera.position = alvo + off
+		camera.look_at(alvo, Vector3.UP)
+	else:
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.position = Vector3(alvo.x, elevacao + 60.0, alvo.z)
+		camera.rotation_degrees = Vector3(-90, 0, 0)
+
+
+func alternar_vista() -> void:
+	vista_3d = not vista_3d
+	_posicionar_camera()
+	estado_mudou.emit()
+
+
+## Q / E sobem 25 cm; com grade fina (menor que 25 cm), sobem 5 cm.
+func _passo_altura() -> float:
+	return 0.25 if passo >= 0.25 or passo == 2.0 else 0.05
+
+
+func set_passo(p: float) -> void:
+	passo = p
+	estado_mudou.emit()
+
+
+func _zoom(f: float) -> void:
+	if vista_3d:
+		distancia = clampf(distancia * f, 3.0, 120.0)
+	else:
+		camera.size = clampf(camera.size * f, 4.0, 90.0)
+	_posicionar_camera()
+
+
+func _eixos() -> Array:
+	if vista_3d:
+		return [Vector3(cos(orbita), 0, -sin(orbita)), Vector3(-sin(orbita), 0, -cos(orbita))]
+	return [Vector3.RIGHT, Vector3.FORWARD]
+
+
+## Centraliza a câmera na seleção (ou no cursor).
+func focar() -> void:
+	if not selecao.is_empty():
+		var c := Vector3.ZERO
+		for i in selecao:
+			c += _pos(pecas[i])
+		alvo = c / selecao.size()
+	else:
+		var p: Variant = _ponto_no_plano()
+		if p != null:
+			alvo = p
+	_posicionar_camera()
+
+
+# ================================================================ andares
+func andar() -> int:
+	return int(floor(elevacao / ALTURA_ANDAR + 0.001))
+
+
+## Vai para o andar n (altura = n × 3 m). O que fica acima desse andar some no Montador.
+func ir_para_andar(n: int) -> void:
+	elevacao = clampi(n, 0, MAX_ANDARES - 1) * ALTURA_ANDAR
+	_posicionar_camera()
+	_atualizar_visibilidade()
+	estado_mudou.emit()
+
+
+func _mudar_altura(d: float) -> void:
+	var antes := andar()
+	elevacao = clampf(elevacao + d, 0.0, MAX_ANDARES * ALTURA_ANDAR - 0.25)
+	_posicionar_camera()
+	if andar() != antes:
+		_atualizar_visibilidade()
+	estado_mudou.emit()
+
+
+func _limite_visivel() -> float:
+	return (andar() + 1) * ALTURA_ANDAR - 0.01
+
+
+func _visivel_no_editor(d: Dictionary) -> bool:
+	return d["y"] < _limite_visivel()
+
+
+func _atualizar_visibilidade() -> void:
+	for i in _nos.size():
+		_nos[i].visible = (not ativo) or _visivel_no_editor(pecas[i])
+	var nova: Array[int] = []
+	for i in selecao:
+		if _visivel_no_editor(pecas[i]):
+			nova.append(i)
+	if nova.size() != selecao.size():
+		_set_selecao(nova)
+
+
+# ================================================================ loop
+func _process(delta: float) -> void:
+	if not ativo:
+		return
+	if get_viewport().gui_get_focus_owner() == null and not Input.is_key_pressed(KEY_CTRL):
+		var v := Vector2.ZERO
+		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+			v.x -= 1.0
+		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+			v.x += 1.0
+		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+			v.y += 1.0
+		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+			v.y -= 1.0
+		if v != Vector2.ZERO:
+			var vel := (distancia * 0.7 if vista_3d else camera.size * 0.8) * delta
+			if Input.is_key_pressed(KEY_SHIFT):
+				vel *= 2.5
+			var e := _eixos()
+			alvo += (e[0] * v.x + e[1] * v.y) * vel
+			_posicionar_camera()
+
+	var sobre_ui: bool = mouse_sobre_ui.call()
+	_fantasma.visible = false
+	if _fantasma_grupo:
+		_fantasma_grupo.visible = false
+	_giro_txt_t -= delta
+	var novo_sobre := -1
+	if not sobre_ui and _arrasto == Arrasto.NADA:
+		if ferramenta == Ferramenta.SELECIONAR or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			novo_sobre = pegar_na_tela(get_viewport().get_mouse_position())
+	if ferramenta == Ferramenta.COLOCAR and not sobre_ui \
+			and _arrasto in [Arrasto.NADA, Arrasto.PINTAR]:
+		var pouso: Variant = _ponto_colocar()
+		if pouso != null and _fantasma_grupo != null:
+			_fantasma_grupo.visible = true
+			_fantasma_grupo.position = pouso
+			_fantasma_grupo.rotation.y = deg_to_rad(grupo_giro)
+			if not is_equal_approx(altura_pouso, (pouso as Vector3).y):
+				altura_pouso = (pouso as Vector3).y
+				estado_mudou.emit()
+		elif pouso != null:
+			_fantasma.visible = true
+			_fantasma.position = pouso
+			_fantasma.rotation.y = deg_to_rad(giro)
+			if not is_equal_approx(altura_pouso, (pouso as Vector3).y):
+				altura_pouso = (pouso as Vector3).y
+				estado_mudou.emit()
+	if novo_sobre != _sobre:
+		_sobre = novo_sobre
+		_atualizar_destaques()
+	_overlay.queue_redraw()
+
+
+func _ponto_no_plano(altura: float = NAN) -> Variant:
+	var mp := get_viewport().get_mouse_position()
+	var origem := camera.project_ray_origin(mp)
+	var dir := camera.project_ray_normal(mp)
+	return Plane(Vector3.UP, elevacao if is_nan(altura) else altura).intersects_ray(origem, dir)
+
+
+func _celula(p: Vector3) -> Vector3:
+	return Vector3(snappedf(p.x, passo), elevacao, snappedf(p.z, passo))
+
+
+## Onde a ferramenta Colocar põe a peça: em cima da peça sob o mouse (se "empilhar" estiver ligado
+## e o mouse estiver sobre o tampo dela) ou no chão do andar.
+func _ponto_colocar(tela: Variant = null) -> Variant:
+	var mp: Vector2 = tela if tela != null else get_viewport().get_mouse_position()
+	if empilhar:
+		var r := _raio_pecas(mp, true)
+		if r["i"] != -1 and r["topo"]:
+			var p: Vector3 = r["ponto"]
+			return Vector3(snappedf(p.x, passo), r["y_topo"], snappedf(p.z, passo))
+	var plano: Variant = Plane(Vector3.UP, elevacao).intersects_ray(camera.project_ray_origin(mp), camera.project_ray_normal(mp))
+	if plano == null:
+		return null
+	return _celula(plano)
+
+
+## Raio do mouse contra as peças. Devolve {i, ponto, topo (acertou a face de cima), y_topo}.
+## sem_pisos: no modo de empilhar, pisos e lajes contam como chão normal.
+func _raio_pecas(mp: Vector2, sem_pisos: bool = false) -> Dictionary:
+	var origem := camera.project_ray_origin(mp)
+	var dir := camera.project_ray_normal(mp)
+	var res := {"i": -1, "ponto": Vector3.ZERO, "topo": false, "y_topo": 0.0}
+	var melhor_d := INF
+	for i in pecas.size():
+		var d := pecas[i]
+		if not _visivel_no_editor(d):
+			continue
+		if sem_pisos and d["id"] in ["chao", "laje", "marcador_zona", "spawn_jogador", "ponto_nascimento"]:
+			continue
+		var t := _transform(d)
+		var inv := t.affine_inverse()
+		var caixa := Catalogo.aabb(d["id"], _esc(d))
+		var hit: Variant = caixa.grow(0.01).intersects_ray(inv * origem, inv.basis * dir)
+		if hit == null:
+			continue
+		var mundo: Vector3 = t * (hit as Vector3)
+		var dist := mundo.distance_to(origem)
+		if not sem_pisos and d["id"] in ["chao", "laje", "marcador_zona"]:
+			dist += 0.5
+		if dist < melhor_d:
+			melhor_d = dist
+			res = {"i": i, "ponto": mundo, "topo": (hit as Vector3).y >= caixa.end.y - 0.02,
+				"y_topo": snappedf(d["y"] + caixa.end.y, 0.001)}
+	return res
+
+## Índice da peça sob o ponto da tela (a mais próxima da câmera), ou -1.
+func pegar_na_tela(mp: Vector2) -> int:
+	return _raio_pecas(mp)["i"]
+
+
+
+# ================================================================ entrada
+func _unhandled_input(event: InputEvent) -> void:
+	if not ativo:
+		return
+	if event is InputEventMouseButton:
+		_mouse_botao(event)
+	elif event is InputEventMouseMotion:
+		_mouse_movimento(event)
+	elif event is InputEventKey and event.pressed:
+		_tecla(event)
+
+
+func _mouse_botao(event: InputEventMouseButton) -> void:
+	if event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				var lado := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+				if event.shift_pressed:
+					girar(15.0 * lado)
+				elif event.ctrl_pressed:
+					girar(1.0 * lado)
+				else:
+					_zoom(0.9 if lado > 0.0 else 1.1)
+				get_viewport().set_input_as_handled()
+				estado_mudou.emit()
+				return
+	if event.button_index == MOUSE_BUTTON_LEFT and event.alt_pressed:
+		return
+	if event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if mouse_sobre_ui.call():
+				return
+			get_viewport().gui_release_focus()
+			_inicio_esquerdo(event)
+		else:
+			_fim_esquerdo()
+	elif event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed:
+			if mouse_sobre_ui.call():
+				return
+			get_viewport().gui_release_focus()
+			_marcar()
+			_arrasto = Arrasto.APAGAR
+			_apagar_sob_mouse()
+		elif _arrasto == Arrasto.APAGAR:
+			_arrasto = Arrasto.NADA
+
+
+func _inicio_esquerdo(event: InputEventMouseButton) -> void:
+	var ponto: Variant = _ponto_no_plano()
+	match ferramenta:
+		Ferramenta.COLOCAR:
+			var pouso: Variant = _ponto_colocar()
+			if pouso == null:
+				return
+			if not grupo.is_empty():
+				adicionar_varias(_lista_grupo(pouso))
+				return
+			_ini_celula = pouso
+			if event.shift_pressed:
+				_arrasto = Arrasto.PREENCHER
+				_atualizar_previa()
+			else:
+				_marcar()
+				_arrasto = Arrasto.PINTAR
+				_ultima_celula = _ini_celula
+				colocar(_ini_celula, false)
+		Ferramenta.SALA:
+			if ponto == null:
+				return
+			_ini_celula = _celula_sala(ponto)
+			_arrasto = Arrasto.SALA
+			_atualizar_previa()
+		Ferramenta.SELECIONAR:
+			var i := pegar_na_tela(event.position)
+			if i == -1:
+				if not event.shift_pressed:
+					_set_selecao([])
+				_arrasto = Arrasto.CAIXA
+				_ini_tela = event.position
+				return
+			if event.shift_pressed or event.ctrl_pressed:
+				var nova := selecao.duplicate()
+				if i in nova:
+					nova.erase(i)
+				else:
+					nova.append(i)
+				_set_selecao(nova)
+				return
+			if not i in selecao:
+				_set_selecao([i])
+			# começa a mover
+			_mover_plano_y = pecas[i]["y"]
+			var p: Variant = _ponto_no_plano(_mover_plano_y)
+			if p == null:
+				return
+			_ini_celula = p
+			_mover_origens.clear()
+			for j in selecao:
+				_mover_origens.append(_pos(pecas[j]))
+			_arrasto = Arrasto.MOVER
+			_marcar()
+
+
+func _fim_esquerdo() -> void:
+	match _arrasto:
+		Arrasto.PREENCHER:
+			adicionar_varias(_previa)
+		Arrasto.SALA:
+			adicionar_varias(_previa)
+		Arrasto.CAIXA:
+			_selecionar_caixa(_ini_tela, get_viewport().get_mouse_position())
+		Arrasto.MOVER:
+			_mover_origens.clear()
+	_arrasto = Arrasto.NADA
+	_previa.clear()
+	_caixa_previa.visible = false
+	estado_mudou.emit()
+
+
+func _mouse_movimento(event: InputEventMouseMotion) -> void:
+	var girar: bool = (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) or \
+		((event.button_mask & MOUSE_BUTTON_MASK_LEFT) and event.alt_pressed)
+	if girar:
+		if vista_3d and not event.shift_pressed:
+			orbita -= event.relative.x * 0.006
+			inclinacao = clampf(inclinacao + event.relative.y * 0.006, deg_to_rad(8), deg_to_rad(89))
+		else:
+			var escala_pan := (distancia if vista_3d else camera.size) * 0.0016
+			var e := _eixos()
+			alvo += (-e[0] * event.relative.x + e[1] * event.relative.y) * escala_pan
+		_posicionar_camera()
+		return
+	match _arrasto:
+		Arrasto.PINTAR:
+			var p: Variant = _ponto_colocar()
+			if p != null:
+				var cel: Vector3 = p
+				if not cel.is_equal_approx(_ultima_celula):
+					_ultima_celula = cel
+					colocar(cel, false)
+		Arrasto.APAGAR:
+			_apagar_sob_mouse()
+		Arrasto.PREENCHER, Arrasto.SALA:
+			_atualizar_previa()
+		Arrasto.MOVER:
+			var p: Variant = _ponto_no_plano(_mover_plano_y)
+			if p == null:
+				return
+			var desl: Vector3 = (p as Vector3) - _ini_celula
+			desl = Vector3(snappedf(desl.x, passo), 0, snappedf(desl.z, passo))
+			for k in selecao.size():
+				var i: int = selecao[k]
+				var o: Vector3 = _mover_origens[k] + desl
+				pecas[i]["x"] = o.x
+				pecas[i]["z"] = o.z
+				_nos[i].position = o
+			_sujar()
+
+
+func _tecla(event: InputEventKey) -> void:
+	var ctrl := event.ctrl_pressed or event.meta_pressed
+	if ctrl:
+		match event.keycode:
+			KEY_Z:
+				if event.shift_pressed:
+					refazer()
+				else:
+					desfazer()
+			KEY_Y:
+				refazer()
+			KEY_C:
+				copiar()
+			KEY_V:
+				colar()
+			KEY_D:
+				duplicar()
+			KEY_A:
+				selecionar_tudo()
+			_:
+				return
+		get_viewport().set_input_as_handled()
+		return
+	if event.echo and not event.keycode in [KEY_Q, KEY_E, KEY_PAGEUP, KEY_PAGEDOWN]:
+		return
+	match event.keycode:
+		KEY_1:
+			set_ferramenta(Ferramenta.COLOCAR)
+		KEY_2:
+			set_ferramenta(Ferramenta.SELECIONAR)
+		KEY_3:
+			set_ferramenta(Ferramenta.SALA)
+		KEY_R:
+			girar(-passo_giro if event.shift_pressed else passo_giro)
+		KEY_T:
+			ciclar_variante()
+		KEY_G:
+			passo = PASSOS[(PASSOS.find(passo) + 1) % PASSOS.size()]
+		KEY_E, KEY_PAGEUP:
+			if event.shift_pressed:
+				ir_para_andar(andar() + 1)
+			elif not selecao.is_empty():
+				mover_selecao(Vector3(0, _passo_altura(), 0))
+			else:
+				_mudar_altura(_passo_altura())
+		KEY_Q, KEY_PAGEDOWN:
+			if event.shift_pressed:
+				ir_para_andar(andar() - 1)
+			elif not selecao.is_empty():
+				mover_selecao(Vector3(0, -_passo_altura(), 0))
+			else:
+				_mudar_altura(-_passo_altura())
+		KEY_V:
+			alternar_vista()
+		KEY_Z:
+			orbita -= PI / 4.0
+			_posicionar_camera()
+		KEY_C:
+			orbita += PI / 4.0
+			_posicionar_camera()
+		KEY_F:
+			focar()
+		KEY_H:
+			empilhar = not empilhar
+			aviso.emit("Empilhar em cima de outras peças: %s" % ("ligado" if empilhar else "desligado"))
+		KEY_P:
+			conta_gotas()
+		KEY_DELETE, KEY_BACKSPACE, KEY_X:
+			apagar_selecao()
+		KEY_ESCAPE:
+			if _arrasto != Arrasto.NADA:
+				_arrasto = Arrasto.NADA
+				_caixa_previa.visible = false
+				_previa.clear()
+			elif not selecao.is_empty():
+				_set_selecao([])
+			elif not grupo.is_empty():
+				sair_do_carimbo()
+			else:
+				return
+		_:
+			return
+	get_viewport().set_input_as_handled()
+	estado_mudou.emit()
+
+
+# ================================================================ histórico
+## Guarda o mapa antes de uma mudança. Mudanças seguidas com a mesma etiqueta
+## (ex.: arrastar um controle de tamanho) viram um passo só.
+func _marcar(etiqueta: String = "") -> void:
+	var agora := Time.get_ticks_msec() / 1000.0
+	if etiqueta != "" and etiqueta == _ultima_marca and agora - _ultima_marca_t < 1.5:
+		_ultima_marca_t = agora
+		return
+	_ultima_marca = etiqueta
+	_ultima_marca_t = agora
+	_historico.append(pecas.duplicate(true))
+	if _historico.size() > MAX_HISTORICO:
+		_historico.pop_front()
+	_refazer.clear()
+
+
+func desfazer() -> void:
+	if _historico.is_empty():
+		aviso.emit("Nada para desfazer.")
+		return
+	_refazer.append(pecas.duplicate(true))
+	_restaurar(_historico.pop_back())
+
+
+func refazer() -> void:
+	if _refazer.is_empty():
+		aviso.emit("Nada para refazer.")
+		return
+	_historico.append(pecas.duplicate(true))
+	_restaurar(_refazer.pop_back())
+
+
+func _restaurar(lista: Array) -> void:
+	_ultima_marca = ""
+	_set_selecao([])
+	_limpar_nos()
+	for d in lista:
+		_adicionar(d)
+	_sujar()
+	estado_mudou.emit()
+
+
+func pode_desfazer() -> bool:
+	return not _historico.is_empty()
+
+
+func pode_refazer() -> bool:
+	return not _refazer.is_empty()
+
+
+func _sujar() -> void:
+	sujo = true
+	sujo_auto = true
+
+
+# ================================================================ editar o mapa
+func _pos(d: Dictionary) -> Vector3:
+	return Vector3(d["x"], d["y"], d["z"])
+
+
+func _esc(d: Dictionary) -> Vector3:
+	return Vector3(d["sx"], d["sy"], d["sz"])
+
+
+func _transform(d: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(d["giro"])), _pos(d))
+
+
+func _pincel(pos: Vector3) -> Dictionary:
+	return _normalizar({
+		"id": peca_atual, "x": pos.x, "y": pos.y, "z": pos.z, "giro": giro,
+		"variante": variante, "preco": preco, "rotulo": rotulo,
+		"sx": escala.x, "sy": escala.y, "sz": escala.z, "cor": cor,
+	})
+
+
+func _existe_igual(d: Dictionary) -> bool:
+	for outro in pecas:
+		if outro["id"] == d["id"] and is_equal_approx(outro["x"], d["x"]) \
+				and is_equal_approx(outro["y"], d["y"]) and is_equal_approx(outro["z"], d["z"]) \
+				and is_equal_approx(fposmod(outro["giro"] - d["giro"], 360.0), 0.0):
+			return true
+	return false
+
+
+## Coloca a peça do pincel. marcar=false quando faz parte de um arrasto (um passo só no desfazer).
+func colocar(pos: Vector3, marcar: bool = true) -> bool:
+	var d := _pincel(pos)
+	if _existe_igual(d):
+		return false
+	if marcar:
+		_marcar()
+	_tirar_unica(d["id"])
+	_adicionar(d)
+	_sujar()
+	estado_mudou.emit()
+	return true
+
+
+func _tirar_unica(id: String) -> void:
+	if Catalogo.pecas()[id].get("unica", false):
+		for i in range(pecas.size() - 1, -1, -1):
+			if pecas[i]["id"] == id:
+				_remover(i)
+
+
+## Adiciona várias peças de uma vez (preencher, sala, colar). Devolve quantas entraram.
+func adicionar_varias(lista: Array) -> int:
+	if lista.is_empty():
+		return 0
+	_marcar()
+	var n := 0
+	var novos: Array[int] = []
+	for item in lista:
+		var d := _normalizar(item)
+		if not Catalogo.pecas().has(d["id"]) or _existe_igual(d):
+			continue
+		_tirar_unica(d["id"])
+		_adicionar(d)
+		novos.append(pecas.size() - 1)
+		n += 1
+	_sujar()
+	if ferramenta == Ferramenta.SELECIONAR:
+		_set_selecao(novos)
+	aviso.emit("%d peças colocadas." % n)
+	estado_mudou.emit()
+	return n
+
+
+## Apaga a peça que está no ponto do chão (usado por testes e atalhos).
+func apagar_em(ponto: Vector3) -> bool:
+	var melhor := -1
+	for i in pecas.size():
+		var d := pecas[i]
+		if not _visivel_no_editor(d):
+			continue
+		var caixa := Catalogo.aabb(d["id"], _esc(d))
+		var local := _transform(d).affine_inverse() * Vector3(ponto.x, d["y"], ponto.z)
+		var meio := caixa.get_center()
+		if absf(local.x - meio.x) > caixa.size.x * 0.5 + 0.05:
+			continue
+		if absf(local.z - meio.z) > caixa.size.z * 0.5 + 0.05:
+			continue
+		if melhor == -1 or d["y"] > pecas[melhor]["y"] \
+				or (is_equal_approx(d["y"], pecas[melhor]["y"]) and _area(d) < _area(pecas[melhor])):
+			melhor = i
+	if melhor == -1:
+		return false
+	_marcar()
+	_set_selecao([])
+	_remover(melhor)
+	_sujar()
+	estado_mudou.emit()
+	return true
+
+
+func _apagar_sob_mouse() -> void:
+	var i := pegar_na_tela(get_viewport().get_mouse_position())
+	if i == -1:
+		return
+	_set_selecao([])
+	_remover(i)
+	_sobre = -1
+	_sujar()
+	estado_mudou.emit()
+
+
+func _area(d: Dictionary) -> float:
+	var s := Catalogo.aabb(d["id"], _esc(d)).size
+	return s.x * s.z
+
+
+func apagar_selecao() -> void:
+	if selecao.is_empty():
+		return
+	_marcar()
+	var ordem := selecao.duplicate()
+	ordem.sort()
+	ordem.reverse()
+	_set_selecao([])
+	for i in ordem:
+		_remover(i)
+	_sujar()
+	estado_mudou.emit()
+
+
+## Limpa tudo (dá para desfazer).
+func limpar() -> void:
+	if not pecas.is_empty():
+		_marcar()
+	_set_selecao([])
+	_limpar_nos()
+	_sujar()
+	estado_mudou.emit()
+
+
+func _limpar_nos() -> void:
+	for no in _nos:
+		no.queue_free()
+	_nos.clear()
+	pecas.clear()
+	_sobre = -1
+
+
+func _remover(i: int) -> void:
+	_nos[i].queue_free()
+	_nos.remove_at(i)
+	pecas.remove_at(i)
+
+
+static func _normalizar(d: Dictionary) -> Dictionary:
+	var g: float = float(d["giro"]) if d.has("giro") else int(d.get("rot", 0)) * 90.0
+	g = fposmod(g, 360.0)
+	var c := String(d.get("cor", ""))
+	if c != "" and not Color.html_is_valid(c):
+		c = ""
+	return {
+		"id": String(d.get("id", "")),
+		"x": float(d.get("x", 0.0)), "y": float(d.get("y", 0.0)), "z": float(d.get("z", 0.0)),
+		"giro": g,
+		"rot": posmod(roundi(g / 90.0), 4),
+		"variante": int(d.get("variante", 0)),
+		"preco": int(d.get("preco", 0)),
+		"rotulo": String(d.get("rotulo", "")),
+		"sx": clampf(float(d.get("sx", 1.0)), 0.05, 50.0),
+		"sy": clampf(float(d.get("sy", 1.0)), 0.05, 50.0),
+		"sz": clampf(float(d.get("sz", 1.0)), 0.05, 50.0),
+		"cor": c,
+	}
+
+
+func _criar_no_de(d: Dictionary) -> Node3D:
+	var no := Catalogo.criar_no(d["id"], d["variante"], true, _esc(d), _cor_ou_null(d["cor"]))
+	no.position = _pos(d)
+	no.rotation.y = deg_to_rad(d["giro"])
+	if d["rotulo"] != "" or d["preco"] > 0:
+		var etiqueta := Label3D.new()
+		etiqueta.text = (d["rotulo"] + "  " + str(d["preco"])).strip_edges() if d["preco"] > 0 else d["rotulo"]
+		etiqueta.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		etiqueta.pixel_size = 0.006
+		etiqueta.font_size = 56
+		etiqueta.outline_size = 10
+		etiqueta.position = Vector3(0, Catalogo.aabb(d["id"], _esc(d)).end.y + 0.4, 0)
+		no.add_child(etiqueta)
+	no.visible = (not ativo) or _visivel_no_editor(d)
+	return no
+
+
+func _adicionar(d: Dictionary) -> void:
+	var no := _criar_no_de(d)
+	raiz_mapa.add_child(no)
+	pecas.append(d)
+	_nos.append(no)
+
+
+## Recria o visual de uma peça depois de mudar cor, tamanho, variante...
+func _refazer_no(i: int) -> void:
+	var novo := _criar_no_de(pecas[i])
+	_nos[i].queue_free()
+	_nos[i] = novo
+	raiz_mapa.add_child(novo)
+
+
+# ================================================================ seleção
+func _set_selecao(lista: Array) -> void:
+	var limpa: Array[int] = []
+	for i in lista:
+		if int(i) >= 0 and int(i) < pecas.size() and not limpa.has(int(i)):
+			limpa.append(int(i))
+	selecao = limpa
+	_atualizar_destaques()
+	estado_mudou.emit()
+
+
+func selecionar(lista: Array) -> void:
+	if ferramenta != Ferramenta.SELECIONAR:
+		set_ferramenta(Ferramenta.SELECIONAR)
+	_set_selecao(lista)
+
+
+func selecionar_tudo() -> void:
+	var todos: Array[int] = []
+	for i in pecas.size():
+		if _visivel_no_editor(pecas[i]) and pecas[i]["y"] >= andar() * ALTURA_ANDAR - 0.01:
+			todos.append(i)
+	selecionar(todos)
+
+
+func _selecionar_caixa(a: Vector2, b: Vector2) -> void:
+	var r := Rect2(a, Vector2.ZERO).expand(b)
+	if r.size.length() < 6.0:
+		return
+	var nova := selecao.duplicate()
+	for i in pecas.size():
+		var d := pecas[i]
+		if not _visivel_no_editor(d):
+			continue
+		var centro := _transform(d) * Catalogo.aabb(d["id"], _esc(d)).get_center()
+		if camera.is_position_behind(centro):
+			continue
+		if r.has_point(camera.unproject_position(centro)) and not nova.has(i):
+			nova.append(i)
+	_set_selecao(nova)
+
+
+func _atualizar_destaques() -> void:
+	for i in _nos.size():
+		var mat: Material = null
+		if i in selecao:
+			mat = _mat_selecao
+		elif i == _sobre:
+			mat = _mat_apagar if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or ferramenta != Ferramenta.SELECIONAR else _mat_sobre
+		for mi in _nos[i].find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_overlay = mat
+
+
+func _centro_selecao() -> Vector3:
+	var c := Vector3.ZERO
+	for i in selecao:
+		c += _pos(pecas[i])
+	return c / maxf(selecao.size(), 1)
+
+
+func mover_selecao(desl: Vector3) -> void:
+	_marcar("mover_teclado")
+	for i in selecao:
+		pecas[i]["x"] += desl.x
+		pecas[i]["y"] = maxf(pecas[i]["y"] + desl.y, 0.0)
+		pecas[i]["z"] += desl.z
+		_nos[i].position = _pos(pecas[i])
+	_sujar()
+
+
+## Gira o pincel ou a seleção (em volta do centro dela).
+func girar(graus: float) -> void:
+	if selecao.is_empty() and not grupo.is_empty():
+		grupo_giro = fposmod(grupo_giro + graus, 360.0)
+		_mostrar_giro(grupo_giro)
+		return
+	if selecao.is_empty():
+		giro = fposmod(giro + graus, 360.0)
+		_mostrar_giro(giro)
+		return
+	_mostrar_giro(fposmod(pecas[selecao[0]]["giro"] + graus, 360.0))
+	_marcar("girar")
+	var c := _centro_selecao()
+	var b := Basis(Vector3.UP, deg_to_rad(graus))
+	for i in selecao:
+		var d := pecas[i]
+		var p := c + b * (_pos(d) - c)
+		d["x"] = snappedf(p.x, 0.01)
+		d["z"] = snappedf(p.z, 0.01)
+		d["giro"] = fposmod(d["giro"] + graus, 360.0)
+		d["rot"] = posmod(roundi(d["giro"] / 90.0), 4)
+		_nos[i].position = _pos(d)
+		_nos[i].rotation.y = deg_to_rad(d["giro"])
+	_sujar()
+
+
+func _mostrar_giro(g: float) -> void:
+	_giro_txt = "giro %d°" % roundi(g)
+	_giro_txt_t = 1.2
+
+
+## Copia a seleção. As peças ficam guardadas em relação ao centro e à base delas
+## (a mais baixa), e viram um carimbo: cada clique coloca o grupo de novo.
+func copiar() -> void:
+	if selecao.is_empty():
+		aviso.emit("Selecione peças para copiar (ferramenta Selecionar, tecla 2).")
+		return
+	var c := _centro_selecao()
+	var base := INF
+	for i in selecao:
+		base = minf(base, pecas[i]["y"])
+	_area_copia.clear()
+	for i in selecao:
+		var d: Dictionary = pecas[i].duplicate()
+		d["x"] -= c.x
+		d["z"] -= c.z
+		d["y"] -= base
+		_area_copia.append(d)
+	usar_carimbo()
+
+
+## O que foi copiado vira o pincel: o grupo segue o mouse, clique coloca, R / Shift+roda gira.
+func usar_carimbo() -> void:
+	if _area_copia.is_empty():
+		aviso.emit("Nada copiado ainda: selecione peças e aperte Ctrl+C.")
+		return
+	set_ferramenta(Ferramenta.COLOCAR)
+	grupo = _area_copia.duplicate(true)
+	grupo_giro = 0.0
+	if _fantasma_grupo:
+		_fantasma_grupo.queue_free()
+	_fantasma_grupo = Node3D.new()
+	for d in grupo:
+		var no := Catalogo.criar_no(d["id"], d["variante"], false, _esc(d), _cor_ou_null(d["cor"]))
+		no.position = Vector3(d["x"], d["y"], d["z"])
+		no.rotation.y = deg_to_rad(d["giro"])
+		for mi in no.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = _mat_fantasma
+		for l in no.find_children("*", "Label3D", true, false):
+			(l as Label3D).visible = false
+		_fantasma_grupo.add_child(no)
+	_fantasma_grupo.visible = false
+	add_child(_fantasma_grupo)
+	aviso.emit("Carimbo com %d peças: clique para colocar quantas vezes quiser. R ou Shift+roda gira. Esc sai." % grupo.size())
+	estado_mudou.emit()
+
+
+func sair_do_carimbo() -> void:
+	if grupo.is_empty() and _fantasma_grupo == null:
+		return
+	grupo.clear()
+	if _fantasma_grupo:
+		_fantasma_grupo.queue_free()
+		_fantasma_grupo = null
+	estado_mudou.emit()
+
+
+## As peças do carimbo colocadas no ponto "base" (já girado com grupo_giro).
+func _lista_grupo(base: Vector3) -> Array:
+	var b := Basis(Vector3.UP, deg_to_rad(grupo_giro))
+	var lista: Array = []
+	for d in grupo:
+		var n: Dictionary = d.duplicate()
+		var p := b * Vector3(d["x"], 0, d["z"])
+		n["x"] = snappedf(base.x + p.x, 0.001)
+		n["y"] = snappedf(base.y + d["y"], 0.001)
+		n["z"] = snappedf(base.z + p.z, 0.001)
+		n["giro"] = fposmod(d["giro"] + grupo_giro, 360.0)
+		n.erase("rot")
+		lista.append(n)
+	return lista
+
+
+## Ctrl+V: coloca o que foi copiado uma vez, onde está o mouse.
+func colar() -> void:
+	if _area_copia.is_empty():
+		aviso.emit("Nada copiado ainda (Ctrl+C).")
+		return
+	if grupo.is_empty():
+		usar_carimbo()
+	var p: Variant = _ponto_colocar()
+	if p == null:
+		return
+	adicionar_varias(_lista_grupo(p))
+
+
+## Ctrl+D: copia a seleção e já entra no carimbo.
+func duplicar() -> void:
+	copiar()
+
+
+## Conta-gotas: o pincel vira a peça que está sob o mouse (tamanho, cor, giro...).
+func conta_gotas() -> void:
+	var i := pegar_na_tela(get_viewport().get_mouse_position())
+	if i == -1:
+		return
+	var d := pecas[i]
+	set_ferramenta(Ferramenta.COLOCAR)
+	peca_atual = d["id"]
+	variante = d["variante"]
+	giro = d["giro"]
+	escala = _esc(d)
+	cor = d["cor"]
+	preco = d["preco"]
+	rotulo = d["rotulo"]
+	_refazer_fantasma()
+	aviso.emit("Pincel copiado de: %s" % Catalogo.pecas()[peca_atual]["nome"])
+	estado_mudou.emit()
+
+
+# ================================================================ propriedades
+## O id da peça que o painel está editando ("" se a seleção mistura peças diferentes).
+func _id_alvo() -> String:
+	if selecao.is_empty():
+		return peca_atual
+	var id: String = pecas[selecao[0]]["id"]
+	for i in selecao:
+		if pecas[i]["id"] != id:
+			return ""
+	return id
+
+
+## O que o painel mostra: o pincel ou a seleção.
+func props_alvo() -> Dictionary:
+	if selecao.is_empty() and not grupo.is_empty():
+		return {"tipo": "grupo", "id": "", "qtd": grupo.size(), "variante": 0, "escala": Vector3.ONE,
+			"cor": "", "preco": 0, "rotulo": "", "giro": grupo_giro}
+	if selecao.is_empty():
+		return {"tipo": "pincel", "id": peca_atual, "qtd": 1, "variante": variante, "escala": escala,
+			"cor": cor, "preco": preco, "rotulo": rotulo, "giro": giro}
+	var d := pecas[selecao[0]]
+	return {"tipo": "selecao", "id": _id_alvo(), "qtd": selecao.size(), "variante": d["variante"],
+		"escala": _esc(d), "cor": d["cor"], "preco": d["preco"], "rotulo": d["rotulo"], "giro": d["giro"]}
+
+
+## Muda uma propriedade do pincel ou de todas as peças selecionadas.
+## chave: variante, escala (Vector3), cor (String), preco, rotulo, giro.
+func aplicar_prop(chave: String, valor: Variant) -> void:
+	if selecao.is_empty() and not grupo.is_empty():
+		if chave == "giro":
+			grupo_giro = fposmod(float(valor), 360.0)
+		return
+	if selecao.is_empty():
+		match chave:
+			"variante":
+				var def: Dictionary = Catalogo.pecas()[peca_atual]
+				variante = clampi(int(valor), 0, def["variantes"].size() - 1) if def.has("variantes") else 0
+			"escala":
+				escala = valor
+			"cor":
+				cor = valor
+			"preco":
+				preco = int(valor)
+			"rotulo":
+				rotulo = String(valor)
+			"giro":
+				giro = fposmod(float(valor), 360.0)
+		_refazer_fantasma()
+		estado_mudou.emit()
+		return
+	_marcar("prop_" + chave)
+	for i in selecao:
+		var d := pecas[i]
+		match chave:
+			"variante":
+				var def: Dictionary = Catalogo.pecas()[d["id"]]
+				if def.has("variantes"):
+					d["variante"] = clampi(int(valor), 0, def["variantes"].size() - 1)
+			"escala":
+				var e: Vector3 = valor
+				d["sx"] = e.x
+				d["sy"] = e.y
+				d["sz"] = e.z
+			"cor":
+				d["cor"] = String(valor)
+			"preco":
+				d["preco"] = int(valor)
+			"rotulo":
+				d["rotulo"] = String(valor)
+			"giro":
+				d["giro"] = fposmod(float(valor), 360.0)
+				d["rot"] = posmod(roundi(d["giro"] / 90.0), 4)
+		_refazer_no(i)
+	_atualizar_destaques()
+	_sujar()
+
+
+# ================================================================ preencher / sala
+func _celula_sala(p: Vector3) -> Vector3:
+	return Vector3(snappedf(p.x, 2.0), elevacao, snappedf(p.z, 2.0))
+
+
+func _atualizar_previa() -> void:
+	var p: Variant = _ponto_no_plano()
+	if p == null:
+		return
+	if _arrasto == Arrasto.SALA:
+		_previa = _lista_sala(_ini_celula, _celula_sala(p))
+	else:
+		var fim := _celula(p)
+		fim.y = _ini_celula.y
+		_previa = _lista_preencher(_ini_celula, fim)
+	if _previa.is_empty():
+		_caixa_previa.visible = false
+		return
+	var a := Vector3(INF, INF, INF)
+	var b := Vector3(-INF, -INF, -INF)
+	for d in _previa:
+		var t := _transform(_normalizar(d))
+		var cx := Catalogo.aabb(d["id"], Vector3(d.get("sx", 1.0), d.get("sy", 1.0), d.get("sz", 1.0)))
+		for k in 8:
+			var q: Vector3 = t * cx.get_endpoint(k)
+			a = a.min(q)
+			b = b.max(q)
+	_caixa_previa.visible = true
+	(_caixa_previa.mesh as BoxMesh).size = (b - a).max(Vector3(0.05, 0.05, 0.05))
+	_caixa_previa.position = (a + b) * 0.5
+
+
+## Preencher com Shift+arrastar: área para peças largas (pisos, mesas); fila para peças finas (paredes).
+func _lista_preencher(a: Vector3, b: Vector3) -> Array:
+	var cx := Catalogo.aabb(peca_atual, escala)
+	var g := giro
+	var lx := cx.size.x
+	var lz := cx.size.z
+	if is_equal_approx(fposmod(g, 180.0), 90.0):
+		var tmp := lx
+		lx = lz
+		lz = tmp
+	var d := b - a
+	var lista: Array = []
+	if minf(lx, lz) < 0.6:
+		# fila: gira a peça para o lado comprido acompanhar o arrasto
+		var comprido := maxf(lx, lz)
+		var ao_longo_x := absf(d.x) >= absf(d.z)
+		if ao_longo_x != (lx >= lz):
+			g = fposmod(g + 90.0, 360.0)
+		var total := absf(d.x) if ao_longo_x else absf(d.z)
+		var n := int(floor(total / comprido + 0.001)) + 1
+		var sinal := signf(d.x if ao_longo_x else d.z)
+		if sinal == 0.0:
+			sinal = 1.0
+		for i in mini(n, MAX_PREENCHER):
+			var p := a + (Vector3(sinal * i * comprido, 0, 0) if ao_longo_x else Vector3(0, 0, sinal * i * comprido))
+			var item := _pincel(p)
+			item["giro"] = g
+			lista.append(item)
+		return lista
+	var px := maxf(lx, passo)
+	var pz := maxf(lz, passo)
+	var nx := int(floor(absf(d.x) / px + 0.001)) + 1
+	var nz := int(floor(absf(d.z) / pz + 0.001)) + 1
+	var sx := 1.0 if d.x >= 0.0 else -1.0
+	var sz := 1.0 if d.z >= 0.0 else -1.0
+	for ix in nx:
+		for iz in nz:
+			if lista.size() >= MAX_PREENCHER:
+				return lista
+			lista.append(_pincel(a + Vector3(sx * ix * px, 0, sz * iz * pz)))
+	return lista
+
+
+## Sala: piso (ou laje, se não for o térreo) por dentro + paredes em volta. Medidas de 2 em 2 m.
+func _lista_sala(a: Vector3, b: Vector3) -> Array:
+	var x0 := minf(a.x, b.x)
+	var x1 := maxf(a.x, b.x)
+	var z0 := minf(a.z, b.z)
+	var z1 := maxf(a.z, b.z)
+	if x1 - x0 < 2.0 or z1 - z0 < 2.0:
+		return []
+	var y := elevacao
+	var var_parede := variante if peca_atual == "parede" else 0
+	var cor_parede := cor if peca_atual == "parede" else ""
+	var piso := "laje" if y > 0.01 else "chao"
+	var var_piso := variante if peca_atual in ["chao", "laje"] else (1 if piso == "laje" else 0)
+	var lista: Array = []
+	var x := x0 + 1.0
+	while x < x1:
+		var z := z0 + 1.0
+		while z < z1:
+			lista.append({"id": piso, "x": x, "y": y, "z": z, "variante": var_piso})
+			z += 2.0
+		lista.append({"id": "parede", "x": x, "y": y, "z": z0, "giro": 0.0, "variante": var_parede, "cor": cor_parede})
+		lista.append({"id": "parede", "x": x, "y": y, "z": z1, "giro": 0.0, "variante": var_parede, "cor": cor_parede})
+		x += 2.0
+	var z2 := z0 + 1.0
+	while z2 < z1:
+		lista.append({"id": "parede", "x": x0, "y": y, "z": z2, "giro": 90.0, "variante": var_parede, "cor": cor_parede})
+		lista.append({"id": "parede", "x": x1, "y": y, "z": z2, "giro": 90.0, "variante": var_parede, "cor": cor_parede})
+		z2 += 2.0
+	return lista
+
+
+func _desenhar_overlay() -> void:
+	if not ativo:
+		return
+	var mp := get_viewport().get_mouse_position()
+	if _giro_txt_t > 0.0:
+		var f := ThemeDB.fallback_font
+		_overlay.draw_string_outline(f, mp + Vector2(18, 26), _giro_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0.1, 0.1, 0.12))
+		_overlay.draw_string(f, mp + Vector2(18, 26), _giro_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#F7D154"))
+	if _arrasto == Arrasto.CAIXA:
+		var r := Rect2(_ini_tela, Vector2.ZERO).expand(mp)
+		_overlay.draw_rect(r, Color(1, 0.82, 0.2, 0.15), true)
+		_overlay.draw_rect(r, Color(1, 0.82, 0.2, 0.9), false, 1.5)
+	elif _arrasto in [Arrasto.PREENCHER, Arrasto.SALA] and not _previa.is_empty():
+		var fonte := ThemeDB.fallback_font
+		var txt := "%d peças" % _previa.size()
+		if _arrasto == Arrasto.SALA:
+			var sz: Vector3 = (_caixa_previa.mesh as BoxMesh).size
+			txt = "Sala %d × %d m (%d peças)" % [roundi(sz.x), roundi(sz.z), _previa.size()]
+		_overlay.draw_string_outline(fonte, mp + Vector2(16, -10), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0.1, 0.1, 0.12))
+		_overlay.draw_string(fonte, mp + Vector2(16, -10), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+
+
+# ================================================================ salvar / abrir
+func exportar() -> Dictionary:
+	return {"versao": 2, "pecas": pecas}
+
+
+func importar(dados: Dictionary) -> int:
+	_set_selecao([])
+	_limpar_nos()
+	var lista: Array = dados.get("pecas", [])
+	for item in lista:
+		if item is Dictionary and Catalogo.pecas().has(String(item.get("id", ""))):
+			_adicionar(_normalizar(item))
+	_historico.clear()
+	_refazer.clear()
+	sujo = false
+	sujo_auto = false
+	estado_mudou.emit()
+	return pecas.size()
+
+
+func posicao_inicio() -> Vector3:
+	for d in pecas:
+		if d["id"] == "spawn_jogador":
+			return Vector3(d["x"], d["y"] + 0.1, d["z"])
+	return Vector3(0, 0.1, 0)
+
+
+## Para onde o jogador olha ao começar o teste (o giro do "Início do jogador").
+func giro_inicio() -> float:
+	for d in pecas:
+		if d["id"] == "spawn_jogador":
+			return deg_to_rad(d["giro"])
+	return 0.0
+
+
+func set_ativo(valor: bool) -> void:
+	ativo = valor
+	_grade.visible = valor
+	_fantasma.visible = false
+	if _fantasma_grupo:
+		_fantasma_grupo.visible = false
+	_caixa_previa.visible = false
+	_arrasto = Arrasto.NADA
+	_overlay.visible = valor
+	if not valor:
+		_set_selecao([])
+		_sobre = -1
+		_atualizar_destaques()
+	_atualizar_visibilidade()
+	if valor:
+		camera.make_current()
+
+
+const NOMES_FERRAMENTA := ["Colocar", "Selecionar", "Sala"]
+
+
+func estado_texto() -> String:
+	var alvo_txt := ""
+	if not selecao.is_empty():
+		alvo_txt = "%d selecionada(s)" % selecao.size()
+	elif not grupo.is_empty():
+		alvo_txt = "Carimbo: %d peças" % grupo.size()
+	else:
+		alvo_txt = "Peça: %s" % Catalogo.pecas()[peca_atual]["nome"]
+	var grade := "livre" if passo == 0.0 else ("%d cm" % roundi(passo * 100) if passo < 1.0 else "%d m" % roundi(passo))
+	var pouso := ""
+	if ferramenta == Ferramenta.COLOCAR:
+		pouso = " | pousa em %.2f m" % altura_pouso
+	var g_txt := grupo_giro if not grupo.is_empty() else giro
+	return "%s%s | %s | Andar %d | %s | giro %d° (passo %d°) | grade %s%s%s | %d peças" % [
+		"* " if sujo else "", NOMES_FERRAMENTA[ferramenta], "3D" if vista_3d else "De cima",
+		andar(), alvo_txt, roundi(g_txt), roundi(passo_giro), grade, pouso, " | empilhar" if empilhar else "", pecas.size()]

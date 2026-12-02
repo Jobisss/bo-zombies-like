@@ -1,0 +1,145 @@
+# Onda Final (título provisório) — projeto Godot, versão 0.7
+
+Montador de Mapa **em 3D com andares** + **estande de tiro** com bonecos de treino e as 5 armas ajustáveis.
+Feito para Godot **4.3 ou mais novo** com o renderizador **Compatibility** (OpenGL 3.3), leve o bastante para a GT 710.
+
+## Como abrir
+
+1. Abra o Godot e clique em **Importar**, escolha o `project.godot` desta pasta.
+2. Aperte **F5** para rodar.
+3. No painel, clique em **Estande de tiro** para ir direto atirar. Ou aperte **F1** para entrar em qualquer mapa.
+
+## Tela cheia (importante no Godot 4.4 ou mais novo)
+
+Nesses Godot o jogo roda **dentro da aba Game do editor**, e aí a tela cheia não funciona (a janela é do editor).
+Para usar tela cheia: na aba **Game**, abra o menu **⋮** e desligue **Embed Game on Next Play**, depois rode de novo com F5.
+O jogo abre em janela própria e **F11** ou **Alt+Enter** funcionam. Se apertar F11 com o jogo embutido, aparece um aviso explicando isso.
+
+## Estande de tiro (modo de teste)
+
+| Tecla | O que faz |
+| --- | --- |
+| Botão esquerdo | Atira (semi = 1 por clique, automática = segurar) |
+| Botão direito | Mira (zoom, menos dispersão, anda mais devagar) |
+| R | Recarrega (a escopeta põe 1 cartucho por vez e dá para atirar no meio) |
+| F | Faca (150 de dano, perto) |
+| 1 a 5 ou roda | Troca de arma |
+| F2 | Abre o painel de ajuste das armas (solta o mouse) |
+| N | Voo livre: atravessa paredes para analisar o mapa por dentro (Espaço sobe, Ctrl desce, Shift rápido) |
+| WASD, Shift, Espaço | Anda, corre, pula |
+| Esc ou F1 | Volta ao Montador (Esc fecha o painel F2 primeiro) |
+
+**Bonecos:** 150 de vida, cabeça leva dano dobrado, caem e levantam em 2 s. O boneco de calça lilás anda de um lado para o outro.
+Eles também estão no catálogo (aba Jogabilidade), então dá para colocar bonecos em qualquer mapa seu.
+
+**Sensação do tiro:** arma na mão com chute e balanço, clarão no cano, tremor de tela, rastro de bala, marcas na parede,
+sangue de desenho, número de dano, hitmarker (branco = corpo, amarelo = cabeça, vermelho = abate) e uma micro pausa no abate com tiro na cabeça.
+
+### Ajustar as armas (F2)
+
+Cada arma tem dano, cadência, pente, recarga, bagos, dispersão (quadril e mirando), abertura por tiro, recuo vertical e lateral,
+volta do recuo, chute da arma, tremor da tela, alcance, atravessar bonecos e raio de explosão.
+Mexa nos controles e atire na hora para sentir. **Salvar armas** grava em `dados/armas.json`.
+Se quiser me mandar os números para eu ajustar junto, é só mandar esse arquivo.
+
+As 5 armas: Pistola Pombo, Fura-Fila (submetralhadora), Escopeta da Copa, Rifle Firmware e Caça-Bug (explode).
+Os modelos na mão são provisórios (caixas). Os sons são provisórios, gerados por `ferramentas/gerar_sons.py`; troque qualquer `.wav` em `dados/sons/` mantendo o nome.
+
+## Controles do Montador
+
+O Montador abre na **vista 3D**. **V** troca para a vista de cima e volta. O botão **Atalhos** no painel mostra todas as teclas.
+
+### Ferramentas (botões no topo do painel ou teclas 1, 2, 3)
+
+**1 Colocar**: coloca a peça escolhida no catálogo.
+- Clique coloca, arrastar repete.
+- **Shift + arrastar preenche**: com piso/laje/mesa, cobre a área inteira; com parede, faz uma fila (ela gira sozinha para acompanhar o arrasto).
+- Botão direito apaga (arraste para apagar várias). A peça sob o mouse fica vermelha.
+- **Pousar em cima**: com o mouse sobre o tampo de uma mesa, bancada etc., a peça vai para cima dela (teclado na mesa, monitor na bancada). A linha de baixo mostra "pousa em X m". Liga e desliga com **H** ou na caixinha do painel.
+- **Grade** (menu no painel ou tecla G): 1 m, 50 cm, 25 cm, 10 cm, 5 cm, **livre** (sem encaixe) e 2 m. Com grade fina, Q / E sobem de 5 em 5 cm.
+- **P** (conta-gotas): o pincel vira a peça que está sob o mouse, com o mesmo tamanho, cor e giro.
+
+**2 Selecionar**: mexe no que já está no mapa.
+- Clique escolhe uma peça; Shift+clique soma mais. Arrastar no vazio faz uma caixa de seleção.
+- Arrastar a peça selecionada move (encaixa na grade). Q / E sobe e desce.
+- R gira 90°, Shift+R gira 15° (em volta do centro da seleção).
+- Del ou X apaga. Ctrl+A seleciona o andar todo.
+- **Carimbo:** selecione as peças (ex.: 2 monitores já angulados) e aperte **Ctrl+C** (ou o botão "Copiar (carimbo)"). O grupo vira o pincel: ele segue o mouse e **cada clique coloca o grupo de novo**, mantendo os ângulos e as distâncias entre as peças. Ele também pousa em cima das mesas. R ou Shift+roda giram o grupo inteiro. **Esc** sai do carimbo. Ctrl+V carimba uma vez.
+
+### Girar
+
+- **R** gira no passo escolhido no painel (90°, 45°, 15°, 5° ou 1°); **Shift+R** gira para o outro lado. Os botões ⟲ ⟳ fazem o mesmo.
+- **Shift + roda do mouse** gira de 15 em 15°; **Ctrl + roda** gira de 1 em 1°. O ângulo aparece ao lado do mouse.
+- No campo **Giro** do painel dá para digitar o ângulo exato.
+- Vale para a peça que você vai colocar, para a seleção (gira em volta do centro dela) e para o carimbo.
+
+**3 Sala**: arraste um retângulo e ela cria o piso por dentro e as paredes em volta (medidas de 2 em 2 m). No andar de cima, o piso vira laje. Se a peça escolhida for uma parede, a sala usa a mesma variante e cor dela.
+
+### Propriedades (painel)
+
+Valem para o pincel (o que você vai colocar) ou para todas as peças selecionadas:
+- **Variante**, **Cor** (qualquer cor; "Normal" volta à cor original), **Giro** em graus.
+- **Tamanho** em metros (largura, altura, fundo). Dá para fazer parede de 4 m, mesa comprida, piso 6×6... A colisão acompanha. "1:1" volta ao original.
+- **Preço** e **rótulo** para portas, armas, Baú e máquinas.
+
+### Segurança
+
+- **Ctrl+Z desfaz e Ctrl+Y refaz** (até 120 passos). "Limpar tudo" também dá para desfazer.
+- **Salvamento automático** a cada 2 minutos em `mapas/_autosave.json`. Ao abrir outro mapa sem salvar, o atual vai para `mapas/_antes_de_abrir.json`.
+- Um `*` no começo da linha de baixo da tela quer dizer que há mudança não salva.
+
+### Câmera e teclas gerais
+
+| Tecla | O que faz |
+| --- | --- |
+| Botão do meio (ou Alt + esquerdo), arrastando | Gira a câmera |
+| Shift + botão do meio, arrastando | Arrasta a vista |
+| Z / C | Gira a câmera 45° |
+| WASD ou setas (Shift: rápido) | Move a vista |
+| Roda do mouse | Zoom |
+| F | Centraliza na seleção (ou no mouse) |
+| V | Vista 3D ou de cima |
+| Shift+E / Shift+Q | Sobe / desce um andar |
+| Q / E | Ajuste fino da altura em 0,25 m (monitor sobre a mesa = 0,75) |
+| T | Troca a variante |
+| G | Grade: 1 m, 50 cm, 25 cm, 10 cm, 5 cm, livre, 2 m |
+| H | Liga / desliga pousar em cima de outras peças |
+| F1 | Entra no mapa em primeira pessoa, com as armas (o giro do "Início do jogador" define para onde você olha) |
+| F11 ou Alt+Enter | Tela cheia (veja o aviso acima) |
+| Ctrl+S | Salva |
+
+### Andares
+
+Cada andar tem 3 m (a altura da parede). Térreo = 0 m, 1º andar = 3 m, 2º andar = 6 m, até 5 andares.
+Quando você está num andar, tudo o que fica acima dele some no Montador, para dar para ver e editar por dentro. No teste (F1) aparece tudo.
+
+Peças novas na aba Estrutura:
+- **Laje 2×2**: o piso do andar de cima (também vira o teto de baixo). É sólida, dá para andar em cima.
+- **Escada 2×6**: sobe 3 m (um andar) para a frente da peça. Gire com R. No andar de cima, deixe sem laje os 3 quadrados em cima da escada.
+- **Guarda-corpo 2 m**: grade de vidro para a beira do buraco da escada.
+
+Exemplo pronto: abra o mapa **dois_andares** (escreva o nome no campo Mapa e clique em Abrir). Tem uma sala com escada, o 1º andar e bonecos lá em cima.
+
+## Onde as coisas ficam salvas
+
+- Mapas: `mapas/NOME.json`. O estande é `mapas/estande.json` e dá para editar como qualquer mapa.
+- Ao clicar em Estande de tiro, o mapa aberto é salvo antes em `mapas/_antes_do_estande.json`, para não perder nada.
+- Armas: `dados/armas.json`.
+- Mapa de exemplo com dois andares: `mapas/dois_andares.json`.
+
+## Orçamento de desempenho
+
+O canto superior direito mostra FPS, triângulos e draw calls. Fica vermelho acima de 120 mil triângulos, 250 draw calls ou abaixo de 55 FPS.
+O estande atirando usa cerca de 5 mil triângulos e 170 draw calls.
+
+## Teste automático
+
+```
+godot --headless --path . -s tests/teste_basico.gd
+```
+
+## Próximos passos
+
+1. Você testa e ajusta cada arma no F2 até ficar gostoso.
+2. Modelos das armas na mão e sons definitivos.
+3. Fase 2: zonas, ondas, barricadas e Máquina de Café funcionando.

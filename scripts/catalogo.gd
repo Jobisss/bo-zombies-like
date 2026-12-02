@@ -1,0 +1,448 @@
+class_name Catalogo
+extends RefCounted
+## Catálogo de peças do Montador de Mapa.
+## Cada peça é feita de caixas, cilindros e esferas (placeholders low-poly, 1 material por cor).
+## Quando os assets finais ficarem prontos, só é preciso trocar as "partes" de uma peça
+## por um modelo .glb: o resto do Montador continua igual.
+
+const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Jogabilidade"]
+
+static var _pecas: Dictionary = {}
+static var _materiais: Dictionary = {}
+
+
+static func pecas() -> Dictionary:
+	if _pecas.is_empty():
+		_montar()
+	return _pecas
+
+
+## Uma parte visual da peça. forma: "caixa", "cilindro" ou "esfera".
+## tam = tamanho (para cilindro/esfera: diâmetro, altura, diâmetro). pos = centro da parte.
+static func _p(tam: Vector3, pos: Vector3, cor: Color, extra: Dictionary = {}) -> Dictionary:
+	var d := {"forma": "caixa", "tam": tam, "pos": pos, "cor": cor}
+	d.merge(extra, true)
+	return d
+
+
+static func _montar() -> void:
+	# Paleta pastel baseada nas fotos do escritório.
+	var cinza := Color("#C9CDD3")
+	var cinza_escuro := Color("#8E949C")
+	var tijolo := Color("#9AA3A8")
+	var perfurado := Color("#3A3D42")
+	var menta := Color("#A8E6C3")
+	var preto := Color("#2B2D31")
+	var madeira := Color("#C98F5A")
+	var rosa := Color("#F2B8D2")
+	var lilas := Color("#C9B6F2")
+	var amarelo := Color("#F7E7A1")
+	var azul := Color("#9CC9F2")
+	var vermelho := Color("#E8505B")
+	var branco := Color("#F4F4F4")
+	var creme := Color("#EFE7D6")
+	var verde := Color("#7CCB7A")
+	var vidro := Color(0.7, 0.85, 0.95, 0.35)
+	var cores_parede: Array = [
+		{"nome": "Cinza texturizado", "cor": cinza},
+		{"nome": "Tijolo cinza", "cor": tijolo},
+		{"nome": "Painel perfurado", "cor": perfurado},
+		{"nome": "Verde menta", "cor": menta},
+	]
+	var cores_porta: Array = [
+		{"nome": "Moldura preta", "cor": preto},
+		{"nome": "Moldura branca", "cor": branco},
+	]
+
+	# ---------------------------------------------------------------- Estrutura
+	_pecas["chao"] = {
+		"nome": "Piso 2×2", "cat": "Estrutura", "solido": false,
+		"variantes": [
+			{"nome": "Cinza claro", "cor": Color("#D9D7D2")},
+			{"nome": "Creme", "cor": creme},
+			{"nome": "Carpete preto", "cor": perfurado},
+		],
+		"partes": [_p(Vector3(2, 0.05, 2), Vector3(0, 0.025, 0), creme, {"var": true})],
+	}
+	_pecas["parede"] = {
+		"nome": "Parede 2×3", "cat": "Estrutura", "solido": true,
+		"variantes": cores_parede,
+		"partes": [_p(Vector3(2, 3, 0.2), Vector3(0, 1.5, 0), cinza, {"var": true})],
+	}
+	_pecas["janela_emparedada"] = {
+		"nome": "Janela emparedada", "cat": "Estrutura", "solido": true,
+		"variantes": cores_parede,
+		"partes": [
+			_p(Vector3(2, 3, 0.2), Vector3(0, 1.5, 0), cinza, {"var": true}),
+			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 1.2, 0.13), madeira),
+			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 1.55, 0.13), madeira),
+			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 1.9, 0.13), madeira),
+		],
+	}
+	_pecas["laje"] = {
+		"nome": "Laje 2×2 (piso de andar)", "cat": "Estrutura", "solido": true,
+		"variantes": [
+			{"nome": "Cinza claro", "cor": Color("#D9D7D2")},
+			{"nome": "Creme", "cor": creme},
+			{"nome": "Carpete preto", "cor": perfurado},
+		],
+		# o topo da laje fica na altura onde ela é colocada (ex.: 3 m = piso do 1º andar)
+		"partes": [_p(Vector3(2, 0.2, 2), Vector3(0, -0.1, 0), creme, {"var": true})],
+	}
+	_pecas["escada"] = {
+		"nome": "Escada 2×6 (sobe 3 m)", "cat": "Estrutura", "solido": true, "colisao": "rampa",
+		"variantes": [
+			{"nome": "Cinza", "cor": cinza},
+			{"nome": "Madeira", "cor": madeira},
+			{"nome": "Preta", "cor": preto},
+		],
+		# sobe para o lado -Z (a "frente" da peça). 12 degraus de 25 cm.
+		"partes": [_p(Vector3(2, 3, 6), Vector3(0, 1.5, 0), cinza, {"forma": "escada", "var": true})],
+	}
+	_pecas["guarda_corpo"] = {
+		"nome": "Guarda-corpo 2 m", "cat": "Estrutura", "solido": true,
+		"variantes": cores_porta,
+		"partes": [
+			_p(Vector3(2, 0.06, 0.06), Vector3(0, 1.0, 0), preto, {"var": true}),
+			_p(Vector3(0.05, 1.0, 0.05), Vector3(-0.95, 0.5, 0), preto, {"var": true}),
+			_p(Vector3(0.05, 1.0, 0.05), Vector3(0.95, 0.5, 0), preto, {"var": true}),
+			_p(Vector3(1.84, 0.9, 0.03), Vector3(0, 0.5, 0), vidro),
+		],
+	}
+	_pecas["porta_vidro"] = {
+		"nome": "Porta de vidro 2×3", "cat": "Estrutura", "solido": false,
+		"variantes": cores_porta,
+		"partes": [
+			_p(Vector3(0.08, 3, 0.12), Vector3(-0.96, 1.5, 0), preto, {"var": true}),
+			_p(Vector3(0.08, 3, 0.12), Vector3(0.96, 1.5, 0), preto, {"var": true}),
+			_p(Vector3(2, 0.08, 0.12), Vector3(0, 2.96, 0), preto, {"var": true}),
+			_p(Vector3(1.84, 2.88, 0.04), Vector3(0, 1.44, 0), vidro),
+		],
+	}
+	_pecas["painel_vidro"] = {
+		"nome": "Divisória de vidro 2×3", "cat": "Estrutura", "solido": true,
+		"variantes": cores_porta,
+		"partes": [
+			_p(Vector3(0.08, 3, 0.12), Vector3(-0.96, 1.5, 0), preto, {"var": true}),
+			_p(Vector3(0.08, 3, 0.12), Vector3(0.96, 1.5, 0), preto, {"var": true}),
+			_p(Vector3(2, 0.08, 0.12), Vector3(0, 2.96, 0), preto, {"var": true}),
+			_p(Vector3(2, 0.08, 0.12), Vector3(0, 0.04, 0), preto, {"var": true}),
+			_p(Vector3(1.84, 2.84, 0.04), Vector3(0, 1.5, 0), vidro),
+		],
+	}
+
+	# --------------------------------------------------------------- Escritório
+	_pecas["mesa_grande"] = {
+		"nome": "Mesa grande 9×2 m", "cat": "Escritório", "solido": true,
+		"partes": [
+			_p(Vector3(9, 0.06, 2), Vector3(0, 0.72, 0), cinza_escuro),
+			_p(Vector3(0.08, 0.69, 1.9), Vector3(-4.4, 0.345, 0), preto),
+			_p(Vector3(0.08, 0.69, 1.9), Vector3(4.4, 0.345, 0), preto),
+			_p(Vector3(8.7, 0.4, 0.04), Vector3(0, 0.5, -0.9), cinza),
+		],
+	}
+	_pecas["bancada"] = {
+		"nome": "Bancada 3×0,6 m", "cat": "Escritório", "solido": true,
+		"partes": [_p(Vector3(3, 0.9, 0.6), Vector3(0, 0.45, 0), cinza)],
+	}
+	_pecas["monitor"] = {
+		"nome": "Monitor", "cat": "Escritório", "solido": false,
+		"partes": [
+			_p(Vector3(0.25, 0.02, 0.18), Vector3(0, 0.01, 0), preto),
+			_p(Vector3(0.04, 0.2, 0.04), Vector3(0, 0.12, 0), preto),
+			_p(Vector3(0.6, 0.35, 0.04), Vector3(0, 0.38, 0), preto),
+			_p(Vector3(0.56, 0.31, 0.01), Vector3(0, 0.38, 0.025), azul, {"emissivo": true}),
+		],
+	}
+	_pecas["teclado"] = {
+		"nome": "Teclado", "cat": "Escritório", "solido": false,
+		"partes": [_p(Vector3(0.45, 0.025, 0.15), Vector3(0, 0.0125, 0), preto)],
+	}
+	_pecas["torre_pc"] = {
+		"nome": "Computador (torre)", "cat": "Escritório", "solido": false,
+		"partes": [
+			_p(Vector3(0.22, 0.45, 0.45), Vector3(0, 0.225, 0), preto),
+			_p(Vector3(0.03, 0.03, 0.02), Vector3(0.05, 0.36, 0.23), verde, {"emissivo": true}),
+		],
+	}
+	_pecas["cadeira"] = {
+		"nome": "Cadeira preta de rodinha", "cat": "Escritório", "solido": false,
+		"partes": [
+			_p(Vector3(0.55, 0.04, 0.55), Vector3(0, 0.03, 0), cinza_escuro, {"forma": "cilindro"}),
+			_p(Vector3(0.06, 0.4, 0.06), Vector3(0, 0.25, 0), cinza_escuro),
+			_p(Vector3(0.5, 0.07, 0.5), Vector3(0, 0.47, 0), preto),
+			_p(Vector3(0.46, 0.5, 0.06), Vector3(0, 0.78, -0.22), preto),
+		],
+	}
+	_pecas["samambaia"] = {
+		"nome": "Vaso com samambaia", "cat": "Escritório", "solido": false,
+		"partes": [
+			_p(Vector3(0.36, 0.38, 0.36), Vector3(0, 0.19, 0), preto, {"forma": "cilindro"}),
+			_p(Vector3(0.9, 0.7, 0.9), Vector3(0, 0.85, 0), verde, {"forma": "esfera"}),
+		],
+	}
+	_pecas["garrafa_cafe"] = {
+		"nome": "Garrafa de café", "cat": "Escritório", "solido": false,
+		"partes": [
+			_p(Vector3(0.12, 0.3, 0.12), Vector3(0, 0.15, 0), preto, {"forma": "cilindro"}),
+			_p(Vector3(0.13, 0.04, 0.13), Vector3(0, 0.32, 0), vermelho, {"forma": "cilindro"}),
+		],
+	}
+	_pecas["roteador"] = {
+		"nome": "Roteador wifi", "cat": "Escritório", "solido": false,
+		"partes": [
+			_p(Vector3(0.2, 0.04, 0.14), Vector3(0, 0.02, 0), branco),
+			_p(Vector3(0.012, 0.2, 0.012), Vector3(-0.07, 0.14, 0), branco),
+			_p(Vector3(0.012, 0.2, 0.012), Vector3(0.07, 0.14, 0), branco),
+		],
+	}
+	_pecas["mapa_mundi"] = {
+		"nome": "Mapa-múndi com luz verde", "cat": "Escritório", "solido": false,
+		"partes": [
+			_p(Vector3(3.1, 1.6, 0.02), Vector3(0, 1.8, -0.02), menta, {"emissivo": true}),
+			_p(Vector3(3, 1.5, 0.04), Vector3(0, 1.8, 0.01), perfurado),
+		],
+	}
+
+	# ------------------------------------------------------------- Jogabilidade
+	_pecas["spawn_jogador"] = {
+		"nome": "Início do jogador", "cat": "Jogabilidade", "solido": false, "unica": true,
+		"partes": [_p(Vector3(1, 0.05, 1), Vector3(0, 0.025, 0), azul, {"emissivo": true})],
+	}
+	_pecas["ponto_nascimento"] = {
+		"nome": "Ponto de nascimento (criaturas)", "cat": "Jogabilidade", "solido": false,
+		"rotulo_padrao": "Zona",
+		"partes": [_p(Vector3(1, 0.05, 1), Vector3(0, 0.025, 0), Color(0.91, 0.31, 0.36, 0.7), {"emissivo": true})],
+	}
+	_pecas["barricada"] = {
+		"nome": "Barricada (janela)", "cat": "Jogabilidade", "solido": true,
+		"partes": [
+			_p(Vector3(0.1, 1.3, 0.1), Vector3(-0.85, 0.65, 0), madeira),
+			_p(Vector3(0.1, 1.3, 0.1), Vector3(0.85, 0.65, 0), madeira),
+			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 0.5, 0), madeira),
+			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 0.8, 0), madeira),
+			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 1.1, 0), madeira),
+		],
+	}
+	_pecas["porta_paga"] = {
+		"nome": "Porta paga 2×3", "cat": "Jogabilidade", "solido": true,
+		"preco_padrao": 750, "rotulo_padrao": "Zona",
+		"partes": [
+			_p(Vector3(2, 3, 0.16), Vector3(0, 1.5, 0), lilas),
+			_p(Vector3(0.4, 0.28, 0.02), Vector3(0, 1.6, 0.09), amarelo),
+		],
+	}
+	_pecas["arma_parede"] = {
+		"nome": "Arma na parede", "cat": "Jogabilidade", "solido": false,
+		"preco_padrao": 1000, "rotulo_padrao": "Fura-Fila",
+		"partes": [
+			_p(Vector3(1.1, 1.0, 0.05), Vector3(0, 1.3, 0), azul),
+			_p(Vector3(0.7, 0.12, 0.01), Vector3(0, 1.3, 0.03), branco, {"emissivo": true}),
+		],
+	}
+	_pecas["bau_gato"] = {
+		"nome": "Baú do Gato", "cat": "Jogabilidade", "solido": true,
+		"preco_padrao": 950,
+		"partes": [
+			_p(Vector3(0.9, 0.6, 0.7), Vector3(0, 0.3, 0), Color("#D9A66B")),
+			_p(Vector3(0.94, 0.05, 0.74), Vector3(0, 0.62, 0), madeira),
+		],
+	}
+	_pecas["cafe_maquina"] = {
+		"nome": "Máquina de Café", "cat": "Jogabilidade", "solido": true,
+		"preco_padrao": 2000, "rotulo_padrao": "Expresso",
+		"partes": [
+			_p(Vector3(0.8, 1.8, 0.6), Vector3(0, 0.9, 0), rosa),
+			_p(Vector3(0.5, 0.2, 0.02), Vector3(0, 1.4, 0.31), amarelo, {"emissivo": true}),
+		],
+	}
+	_pecas["gerador"] = {
+		"nome": "Gerador", "cat": "Jogabilidade", "solido": true,
+		"partes": [
+			_p(Vector3(1, 0.8, 0.6), Vector3(0, 0.4, 0), lilas),
+			_p(Vector3(1.04, 0.05, 0.64), Vector3(0, 0.82, 0), amarelo),
+			_p(Vector3(0.06, 0.4, 0.06), Vector3(0.3, 1.0, 0.2), vermelho),
+		],
+	}
+	_pecas["interfone"] = {
+		"nome": "Interfone do Fabiano", "cat": "Jogabilidade", "solido": false,
+		"partes": [
+			_p(Vector3(0.25, 0.35, 0.06), Vector3(0, 1.5, 0), lilas),
+			_p(Vector3(0.04, 0.04, 0.01), Vector3(0, 1.4, 0.035), verde, {"emissivo": true}),
+		],
+	}
+	_pecas["boneco"] = {
+		"nome": "Boneco de treino (parado)", "cat": "Jogabilidade", "solido": false, "especial": "boneco",
+		"partes": [_p(Vector3(0.8, 1.85, 0.75), Vector3(0, 0.925, 0), verde)],
+	}
+	_pecas["boneco_movel"] = {
+		"nome": "Boneco de treino (anda)", "cat": "Jogabilidade", "solido": false, "especial": "boneco", "movel": true,
+		"partes": [_p(Vector3(0.8, 1.85, 0.75), Vector3(0, 0.925, 0), verde)],
+	}
+	_pecas["marcador_zona"] = {
+		"nome": "Marcador de zona (custo)", "cat": "Jogabilidade", "solido": false,
+		"preco_padrao": 1000, "rotulo_padrao": "Nova zona",
+		"variantes": [
+			{"nome": "Azul-céu", "cor": Color(0.61, 0.79, 0.95, 0.45)},
+			{"nome": "Amarelo", "cor": Color(0.97, 0.91, 0.63, 0.45)},
+			{"nome": "Lilás", "cor": Color(0.79, 0.71, 0.95, 0.45)},
+			{"nome": "Menta", "cor": Color(0.66, 0.9, 0.76, 0.45)},
+			{"nome": "Rosa", "cor": Color(0.95, 0.72, 0.82, 0.45)},
+		],
+		"partes": [_p(Vector3(2, 0.03, 2), Vector3(0, 0.015, 0), azul, {"var": true})],
+	}
+
+
+## Caixa envolvente (no espaço local da peça, sem rotação), já com a escala da peça.
+static func aabb(id: String, escala: Vector3 = Vector3.ONE) -> AABB:
+	var b := _aabb_base(id)
+	return AABB(b.position * escala, b.size * escala)
+
+
+## A cor "principal" da peça (a que a cor personalizada substitui).
+static func cor_principal(id: String, variante: int = 0) -> Color:
+	var def: Dictionary = pecas()[id]
+	if def.has("variantes"):
+		var lista: Array = def["variantes"]
+		return lista[clampi(variante, 0, lista.size() - 1)]["cor"]
+	return def["partes"][0]["cor"]
+
+
+static func _aabb_base(id: String) -> AABB:
+	var menor := Vector3(INF, INF, INF)
+	var maior := Vector3(-INF, -INF, -INF)
+	for parte in pecas()[id]["partes"]:
+		var t: Vector3 = parte["tam"]
+		var c: Vector3 = parte["pos"]
+		menor = menor.min(c - t * 0.5)
+		maior = maior.max(c + t * 0.5)
+	return AABB(menor, maior - menor)
+
+
+static func material(cor: Color, emissivo: bool = false) -> StandardMaterial3D:
+	var chave := "%s_%s" % [cor.to_html(true), emissivo]
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = cor
+	m.roughness = 1.0
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	if cor.a < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if emissivo:
+		m.emission_enabled = true
+		m.emission = cor
+		m.emission_energy_multiplier = 0.8
+	_materiais[chave] = m
+	return m
+
+
+## Degraus num único mesh (1 draw call). Sobe em direção a -Z.
+static func _malha_escada(tam: Vector3, degraus: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hx := tam.x * 0.5
+	var passo := tam.z / degraus
+	var alto := tam.y / degraus
+	for i in degraus:
+		var z0 := tam.z * 0.5 - i * passo
+		var z1 := z0 - passo
+		var y1 := (i + 1) * alto
+		_caixa_st(st, Vector3(-hx, 0, z1), Vector3(hx, y1, z0))
+	st.generate_normals()
+	return st.commit()
+
+
+static func _caixa_st(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
+	var v := [
+		Vector3(a.x, a.y, a.z), Vector3(b.x, a.y, a.z), Vector3(b.x, b.y, a.z), Vector3(a.x, b.y, a.z),
+		Vector3(a.x, a.y, b.z), Vector3(b.x, a.y, b.z), Vector3(b.x, b.y, b.z), Vector3(a.x, b.y, b.z),
+	]
+	var faces := [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6], [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]]
+	for f in faces:
+		# sentido horário = face da frente no Godot
+		for k in [0, 2, 1, 0, 3, 2]:
+			st.add_vertex(v[f[k]])
+
+
+## Monta o nó 3D de uma peça. A origem fica no chão, no centro da peça.
+## escala: multiplica o tamanho (ex.: parede de 4 m = escala x 2).
+## cor_livre: se não for null, pinta as partes principais com essa cor.
+static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
+		escala: Vector3 = Vector3.ONE, cor_livre: Variant = null) -> Node3D:
+	var def: Dictionary = pecas()[id]
+	if def.get("especial", "") == "boneco":
+		return Boneco.new(def.get("movel", false), com_colisao)
+	var raiz := Node3D.new()
+	raiz.name = id
+	var cor_variante: Variant = null
+	if def.has("variantes"):
+		var lista: Array = def["variantes"]
+		cor_variante = lista[clampi(variante, 0, lista.size() - 1)]["cor"]
+	var tem_var := false
+	for parte in def["partes"]:
+		tem_var = tem_var or parte.get("var", false)
+	var cor_base: Color = def["partes"][0]["cor"]
+	for parte in def["partes"]:
+		var cor: Color = parte["cor"]
+		var principal: bool = parte.get("var", false) if tem_var else cor == cor_base
+		if parte.get("var", false) and cor_variante != null:
+			cor = cor_variante
+		if principal and cor_livre != null:
+			var c: Color = cor_livre
+			cor = Color(c.r, c.g, c.b, cor.a)
+		var tam: Vector3 = parte["tam"] * escala
+		var mi := MeshInstance3D.new()
+		match parte.get("forma", "caixa"):
+			"cilindro":
+				var m := CylinderMesh.new()
+				m.top_radius = tam.x * 0.5
+				m.bottom_radius = tam.x * 0.5
+				m.height = tam.y
+				m.radial_segments = 8
+				m.rings = 1
+				mi.mesh = m
+			"escada":
+				mi.mesh = _malha_escada(tam, 12)
+			"esfera":
+				var m := SphereMesh.new()
+				m.radius = tam.x * 0.5
+				m.height = tam.y
+				m.radial_segments = 8
+				m.rings = 4
+				mi.mesh = m
+			_:
+				var m := BoxMesh.new()
+				m.size = tam
+				mi.mesh = m
+		mi.position = parte["pos"] * escala
+		mi.material_override = material(cor, parte.get("emissivo", false))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(mi)
+	if com_colisao and def.get("colisao", "") == "rampa":
+		# rampa lisa por baixo dos degraus: o jogador sobe sem tropeçar
+		var t: Vector3 = def["partes"][0]["tam"] * escala
+		var corpo := StaticBody3D.new()
+		var forma := CollisionShape3D.new()
+		var cv := ConvexPolygonShape3D.new()
+		var hx := t.x * 0.5
+		var hz := t.z * 0.5
+		cv.points = PackedVector3Array([
+			Vector3(-hx, 0, hz), Vector3(hx, 0, hz),
+			Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz),
+			Vector3(-hx, t.y, -hz), Vector3(hx, t.y, -hz),
+		])
+		forma.shape = cv
+		corpo.add_child(forma)
+		raiz.add_child(corpo)
+	elif com_colisao and def.get("solido", false):
+		var caixa := aabb(id, escala)
+		var corpo := StaticBody3D.new()
+		var forma := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = caixa.size
+		forma.shape = box
+		forma.position = caixa.get_center()
+		corpo.add_child(forma)
+		raiz.add_child(corpo)
+	return raiz

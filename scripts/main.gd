@@ -1,0 +1,302 @@
+extends Node3D
+## Cena principal: monta o ambiente leve (sem sombras), o Montador de Mapa e o modo de teste
+## (andar pelo mapa, atirar nos bonecos, ajustar armas com F2, voo livre com N).
+
+var construtor: Construtor
+var painel: Painel
+var jogador: Jogador
+var atirador: Atirador
+var em_teste := false
+var _dica: Label
+var _aviso_hud: Label
+var _hud_tiro: HudTiro
+var _ajuste: AjusteArmas
+
+
+func _ready() -> void:
+	_criar_ambiente()
+
+	construtor = Construtor.new()
+	construtor.name = "Construtor"
+	add_child(construtor)
+
+	painel = Painel.new()
+	painel.name = "Painel"
+	painel.construtor = construtor
+	add_child(painel)
+	construtor.mouse_sobre_ui = painel.mouse_sobre
+
+	var hud := CanvasLayer.new()
+	hud.name = "Hud"
+	add_child(hud)
+	_hud_tiro = HudTiro.new()
+	_hud_tiro.name = "HudTiro"
+	_hud_tiro.visible = false
+	hud.add_child(_hud_tiro)
+	var medidor := Label.new()
+	medidor.set_script(load("res://scripts/medidor.gd"))
+	medidor.name = "Medidor"
+	hud.add_child(medidor)
+	_dica = Label.new()
+	_dica.text = "Esc ou F1: voltar ao Montador | WASD: andar | Shift: correr | Espaço: pular"
+	_dica.position = Vector2(12, 8)
+	_dica.visible = false
+	hud.add_child(_dica)
+	_aviso_hud = Label.new()
+	_aviso_hud.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_aviso_hud.position.y = 40
+	_aviso_hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aviso_hud.add_theme_font_size_override("font_size", 18)
+	_aviso_hud.add_theme_color_override("font_color", Color("#F7D154"))
+	_aviso_hud.add_theme_color_override("font_outline_color", Color(0.1, 0.1, 0.12))
+	_aviso_hud.add_theme_constant_override("outline_size", 6)
+	hud.add_child(_aviso_hud)
+	_ajuste = AjusteArmas.new()
+	_ajuste.name = "AjusteArmas"
+	_ajuste.fechou.connect(_fechar_ajuste)
+	hud.add_child(_ajuste)
+
+	construtor.aviso.connect(painel.mostrar_aviso)
+	painel.pediu_salvar.connect(salvar)
+	painel.pediu_carregar.connect(carregar)
+	painel.pediu_limpar.connect(construtor.limpar)
+	painel.pediu_testar.connect(alternar_teste)
+	painel.pediu_tela_cheia.connect(alternar_tela_cheia)
+	painel.pediu_estande.connect(abrir_estande)
+	painel.pediu_andar.connect(func(d: int) -> void: construtor.ir_para_andar(construtor.andar() + d))
+	painel.pediu_vista.connect(construtor.alternar_vista)
+	construtor.estado_mudou.connect(_atualizar_painel)
+
+	_atualizar_painel()
+	if FileAccess.file_exists(_caminho("mapa_01")):
+		carregar("mapa_01")
+
+
+func _criar_ambiente() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#CFE8F5")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.86, 0.86, 0.92)
+	env.ambient_light_energy = 0.75
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-55, -30, 0)
+	sol.light_energy = 0.9
+	sol.shadow_enabled = false
+	add_child(sol)
+
+	var chao := MeshInstance3D.new()
+	var plano := PlaneMesh.new()
+	plano.size = Vector2(160, 160)
+	chao.mesh = plano
+	chao.material_override = Catalogo.material(Color("#E9E4D8"))
+	add_child(chao)
+	var corpo := StaticBody3D.new()
+	var forma := CollisionShape3D.new()
+	var caixa := BoxShape3D.new()
+	caixa.size = Vector3(160, 1, 160)
+	forma.shape = caixa
+	forma.position.y = -0.5
+	corpo.add_child(forma)
+	add_child(corpo)
+
+
+## Salvamento automático a cada 2 minutos em mapas/_autosave.json (só se mudou algo).
+var _tempo_autosave := 0.0
+
+
+func _process(delta: float) -> void:
+	_tempo_autosave += delta
+	if _tempo_autosave >= 120.0:
+		_tempo_autosave = 0.0
+		if construtor.sujo_auto and not construtor.pecas.is_empty():
+			_gravar(_pasta().path_join("_autosave.json"))
+			construtor.sujo_auto = false
+
+
+func _gravar(caminho: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(caminho.get_base_dir())
+	var arquivo := FileAccess.open(caminho, FileAccess.WRITE)
+	if arquivo == null:
+		return false
+	arquivo.store_string(JSON.stringify(construtor.exportar(), "\t"))
+	arquivo.close()
+	return true
+
+
+func _atualizar_painel() -> void:
+	painel.atualizar()
+	painel.atualizar_estado(construtor.estado_texto())
+	painel.atualizar_andar(construtor.andar(), construtor.vista_3d)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F1:
+			alternar_teste()
+		elif event.keycode == KEY_F2 and em_teste:
+			if _ajuste.visible:
+				_fechar_ajuste()
+			else:
+				_abrir_ajuste()
+		elif event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
+			alternar_tela_cheia()
+		elif event.keycode == KEY_S and (event.ctrl_pressed or event.meta_pressed) and not em_teste:
+			salvar(painel.nome_mapa())
+
+
+# ------------------------------------------------------------------ tela cheia
+## Quando o jogo roda dentro da aba "Game" do editor (Godot 4.4+), a janela é do editor
+## e não dá para ir para tela cheia. Aí avisamos como rodar em janela separada.
+func _embutido_no_editor() -> bool:
+	if not OS.has_feature("editor"):
+		return false
+	var w := get_window()
+	if w.has_method("is_embedded") and w.call("is_embedded"):
+		return true
+	if Engine.has_method("is_embedded_in_editor") and Engine.call("is_embedded_in_editor"):
+		return true
+	return false
+
+
+func alternar_tela_cheia() -> void:
+	if _embutido_no_editor():
+		avisar("Tela cheia não funciona com o jogo dentro da aba Game do editor.\nNa aba Game, desligue \"Embed Game on Next Play\" (menu ⋮) ou rode com F5 em janela própria.", 8.0)
+		return
+	var janela := get_window()
+	var cheia := janela.mode == Window.MODE_FULLSCREEN or janela.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+	janela.mode = Window.MODE_WINDOWED if cheia else Window.MODE_FULLSCREEN
+
+
+func avisar(texto: String, tempo: float = 4.0) -> void:
+	_aviso_hud.text = texto
+	_aviso_hud.position.x = (get_viewport().get_visible_rect().size.x - _aviso_hud.get_minimum_size().x) * 0.5
+	get_tree().create_timer(tempo, true, false, true).timeout.connect(func() -> void:
+		if _aviso_hud.text == texto:
+			_aviso_hud.text = "")
+	if not em_teste:
+		painel.mostrar_aviso(texto)
+
+
+# ------------------------------------------------------------------ modo de teste
+func alternar_teste() -> void:
+	if em_teste:
+		_sair_do_teste()
+	else:
+		_entrar_no_teste()
+
+
+func abrir_estande() -> void:
+	if em_teste:
+		return
+	if construtor.pecas.size() > 0 and painel.nome_mapa() != "estande":
+		salvar("_antes_do_estande")
+	painel.definir_nome("estande")
+	carregar("estande")
+	_entrar_no_teste()
+
+
+func _entrar_no_teste() -> void:
+	em_teste = true
+	construtor.set_ativo(false)
+	painel.visible = false
+	_dica.visible = false
+	Boneco.ativos = true
+	jogador = Jogador.new()
+	jogador.name = "Jogador"
+	add_child(jogador)
+	jogador.position = construtor.posicao_inicio()
+	jogador.rotation.y = construtor.giro_inicio()
+	jogador.pediu_sair.connect(_esc_no_teste)
+	atirador = Atirador.new()
+	atirador.name = "Atirador"
+	atirador.configurar(jogador)
+	jogador.camera.add_child(atirador)
+	_hud_tiro.ligar(atirador)
+	_ajuste.ligar(atirador)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _esc_no_teste() -> void:
+	if _ajuste.visible:
+		_fechar_ajuste()
+	else:
+		_sair_do_teste()
+
+
+func _abrir_ajuste() -> void:
+	_ajuste.atualizar()
+	_ajuste.visible = true
+	atirador.bloqueado = true
+	jogador.travado = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _fechar_ajuste() -> void:
+	_ajuste.visible = false
+	if em_teste:
+		atirador.bloqueado = false
+		jogador.travado = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _sair_do_teste() -> void:
+	if not em_teste:
+		return
+	em_teste = false
+	_ajuste.visible = false
+	Engine.time_scale = 1.0
+	Boneco.ativos = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_hud_tiro.desligar()
+	if jogador:
+		jogador.queue_free()
+		jogador = null
+		atirador = null
+	construtor.set_ativo(true)
+	painel.visible = true
+
+
+# ------------------------------------------------------------ salvar / abrir
+## Rodando pelo editor do Godot, os mapas ficam na pasta mapas/ do projeto.
+func _pasta() -> String:
+	if OS.has_feature("editor"):
+		return ProjectSettings.globalize_path("res://mapas")
+	return OS.get_user_data_dir().path_join("mapas")
+
+
+func _caminho(nome: String) -> String:
+	var proprio := _pasta().path_join(nome + ".json")
+	# Mapas que vêm com o jogo (ex.: estande) também são lidos de res://mapas no jogo exportado.
+	if not FileAccess.file_exists(proprio) and FileAccess.file_exists("res://mapas/%s.json" % nome):
+		return "res://mapas/%s.json" % nome
+	return proprio
+
+
+func salvar(nome: String) -> void:
+	var caminho := _pasta().path_join(nome + ".json")
+	if not _gravar(caminho):
+		painel.mostrar_aviso("Não consegui salvar em %s" % caminho)
+		return
+	construtor.sujo = false
+	_atualizar_painel()
+	painel.mostrar_aviso("Salvo: %s (%d peças)" % [caminho, construtor.pecas.size()])
+
+
+func carregar(nome: String) -> void:
+	var caminho := _caminho(nome)
+	if not FileAccess.file_exists(caminho):
+		painel.mostrar_aviso("Mapa não encontrado: %s" % caminho)
+		return
+	if construtor.sujo and not construtor.pecas.is_empty():
+		_gravar(_pasta().path_join("_antes_de_abrir.json"))
+	var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string(caminho))
+	if not (dados is Dictionary):
+		painel.mostrar_aviso("Arquivo de mapa inválido: %s" % caminho)
+		return
+	var qtd := construtor.importar(dados)
+	painel.mostrar_aviso("Aberto: %s (%d peças)" % [nome, qtd])

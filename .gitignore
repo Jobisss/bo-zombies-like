@@ -1,0 +1,4 @@
+.godot/
+*.tmp
+mapas/_autosave.json
+mapas/_antes_*.json

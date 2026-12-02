@@ -1,0 +1,308 @@
+extends SceneTree
+## Teste automático: godot --headless --path . -s tests/teste_basico.gd
+## Confere catálogo, colocar/apagar, salvar/abrir e entrada/saída do modo de teste.
+
+var _erros := 0
+
+
+func _confere(cond: bool, msg: String) -> void:
+	if cond:
+		print("  ok  ", msg)
+	else:
+		print("  FALHOU  ", msg)
+		_erros += 1
+
+
+func _initialize() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+
+	var c: Construtor = main.construtor
+	_confere(Catalogo.pecas().size() >= 20, "catálogo tem %d peças" % Catalogo.pecas().size())
+	for id in Catalogo.pecas():
+		var no := Catalogo.criar_no(id, 99, true)
+		_confere(no.get_child_count() > 0, "peça %s monta" % id)
+		no.free()
+
+	var inicial := c.pecas.size()
+	if FileAccess.file_exists(main._caminho("mapa_01")):
+		_confere(inicial > 0, "mapa_01 carregou (%d peças)" % inicial)
+
+	c.limpar()
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 0))
+	_confere(c.pecas.size() == 1, "colocar uma parede")
+	_confere(not c.colocar(Vector3(0, 0, 0)), "não duplica na mesma posição")
+	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(2, 0, 2))
+	c.colocar(Vector3(4, 0, 4))
+	_confere(c.pecas.size() == 2, "início do jogador é único")
+	_confere(c.posicao_inicio().is_equal_approx(Vector3(4, 0.1, 4)), "posição inicial do jogador")
+	_confere(c.apagar_em(Vector3(0.5, 0, 0)), "apagar a parede pelo ponto")
+	_confere(c.pecas.size() == 1, "sobrou 1 peça")
+
+	main.salvar("teste_automatico")
+	c.limpar()
+	main.carregar("teste_automatico")
+	_confere(c.pecas.size() == 1, "salvar e abrir mantém as peças")
+	DirAccess.remove_absolute(main._caminho("teste_automatico"))
+
+	main.alternar_teste()
+	await process_frame
+	await physics_frame
+	_confere(main.em_teste and main.jogador != null, "entrou no modo de teste")
+	for i in 30:
+		await physics_frame
+	_confere(main.jogador.is_on_floor(), "jogador pousou no chão")
+	main.alternar_teste()
+	await process_frame
+	_confere(not main.em_teste, "voltou ao Montador")
+
+	# ---------------------------------------------------- ferramentas do Montador
+	c.limpar()
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 0))
+	c.colocar(Vector3(2, 0, 0))
+	_confere(c.pecas.size() == 2, "duas paredes")
+	c.desfazer()
+	_confere(c.pecas.size() == 1, "Ctrl+Z desfaz a última")
+	c.refazer()
+	_confere(c.pecas.size() == 2, "Ctrl+Y refaz")
+	c.selecionar([0])
+	c.mover_selecao(Vector3(0, 0.5, 0))
+	_confere(is_equal_approx(c.pecas[0]["y"], 0.5) and is_equal_approx(c._nos[0].position.y, 0.5), "mover a seleção para cima")
+	c.girar(15.0)
+	_confere(is_equal_approx(c.pecas[0]["giro"], 15.0), "girar 15°")
+	c.aplicar_prop("escala", Vector3(2, 1, 1))
+	_confere(is_equal_approx(Catalogo.aabb("parede", c._esc(c.pecas[0])).size.x, 4.0), "parede esticada para 4 m")
+	var forma: CollisionShape3D = c._nos[0].find_children("*", "CollisionShape3D", true, false)[0]
+	_confere(is_equal_approx((forma.shape as BoxShape3D).size.x, 4.0), "a colisão acompanha o tamanho")
+	c.aplicar_prop("cor", "#ff8800")
+	var mi: MeshInstance3D = c._nos[0].find_children("*", "MeshInstance3D", true, false)[0]
+	_confere((mi.material_override as StandardMaterial3D).albedo_color.is_equal_approx(Color("#ff8800")), "cor personalizada")
+	c.apagar_selecao()
+	_confere(c.pecas.size() == 1, "apagar seleção")
+	c.desfazer()
+	_confere(c.pecas.size() == 2 and is_equal_approx(c.pecas[1]["sx"], 2.0) or is_equal_approx(c.pecas[0]["sx"], 2.0), "desfazer traz a peça de volta com tamanho e cor")
+	main.salvar("teste_props")
+	c.limpar()
+	main.carregar("teste_props")
+	var achou := false
+	for d in c.pecas:
+		if is_equal_approx(d["sx"], 2.0) and d["cor"] != "" and Color(d["cor"]).is_equal_approx(Color("#ff8800")) and is_equal_approx(d["giro"], 15.0):
+			achou = true
+	_confere(achou, "salvar e abrir guarda tamanho, cor e giro")
+	DirAccess.remove_absolute(main._caminho("teste_props"))
+	var antigo := c.importar({"pecas": [{"id": "parede", "x": 0, "y": 0, "z": 0, "rot": 1}]})
+	_confere(antigo == 1 and is_equal_approx(c.pecas[0]["giro"], 90.0), "mapa antigo (rot) abre com giro 90°")
+
+	c.limpar()
+	c.set_ferramenta(Construtor.Ferramenta.COLOCAR)
+	c.escolher_peca("chao")
+	var area := c._lista_preencher(Vector3(0, 0, 0), Vector3(6, 0, 4))
+	_confere(area.size() == 12, "preencher piso 2×2 numa área 8×6 = 12 peças (%d)" % area.size())
+	c.escolher_peca("parede")
+	var fila := c._lista_preencher(Vector3(0, 0, 0), Vector3(0, 0, 8))
+	_confere(fila.size() == 5 and is_equal_approx(fila[0]["giro"], 90.0), "fila de paredes ao longo de Z gira sozinha (%d)" % fila.size())
+	var sala := c._lista_sala(Vector3(0, 0, 0), Vector3(6, 0, 4))
+	var n_paredes := 0
+	for d in sala:
+		if d["id"] == "parede":
+			n_paredes += 1
+	_confere(sala.size() - n_paredes == 6 and n_paredes == 10, "sala 6×4: 6 pisos e 10 paredes")
+	c.adicionar_varias(sala)
+	_confere(c.pecas.size() == 16, "sala colocada")
+	c.desfazer()
+	_confere(c.pecas.size() == 0, "sala sai inteira com um Ctrl+Z")
+	c.adicionar_varias(sala)
+	c.selecionar([0, 1, 2])
+	c.copiar()
+	_confere(c._area_copia.size() == 3, "copiar 3 peças")
+	c.limpar()
+
+	# carimbo: dois monitores girados, copiados e colocados de novo girados
+	c.escolher_peca("monitor")
+	c.giro = 30.0
+	c.colocar(Vector3(0, 0.75, 0))
+	c.giro = 330.0
+	c.colocar(Vector3(0.7, 0.75, 0))
+	c.selecionar([0, 1])
+	c.copiar()
+	_confere(c.grupo.size() == 2 and c.ferramenta == Construtor.Ferramenta.COLOCAR, "Ctrl+C vira carimbo com 2 peças")
+	c.passo_giro = 90.0
+	c.girar(90.0)
+	var carimbo := c._lista_grupo(Vector3(5, 0.75, 5))
+	c.adicionar_varias(carimbo)
+	c.adicionar_varias(c._lista_grupo(Vector3(10, 0.75, 5)))
+	_confere(c.pecas.size() == 6, "carimbou o par duas vezes (%d peças)" % c.pecas.size())
+	var giros: Array = []
+	for k in [2, 3]:
+		giros.append(roundi(c.pecas[k]["giro"]))
+	giros.sort()
+	_confere(giros == [60, 120], "o par carimbado mantém o ângulo entre eles e gira junto (%s)" % [giros])
+	_confere(is_equal_approx(c.pecas[2]["y"], 0.75), "carimbo pousa na mesma altura")
+	var dist_original: float = Vector2(c.pecas[0]["x"], c.pecas[0]["z"]).distance_to(Vector2(c.pecas[1]["x"], c.pecas[1]["z"]))
+	var dist_copia: float = Vector2(c.pecas[2]["x"], c.pecas[2]["z"]).distance_to(Vector2(c.pecas[3]["x"], c.pecas[3]["z"]))
+	_confere(is_equal_approx(snappedf(dist_original, 0.01), snappedf(dist_copia, 0.01)), "distância entre os monitores igual")
+	c.sair_do_carimbo()
+	_confere(c.grupo.is_empty(), "Esc sai do carimbo")
+	c.giro = 0.0
+	c.limpar()
+
+	# ---------------------------------------------------- grade fina e empilhar
+	c.limpar()
+	c.ir_para_andar(0)
+	c.vista_3d = false
+	c.alvo = Vector3.ZERO
+	c._posicionar_camera()
+	c.escolher_peca("mesa_grande")
+	c.colocar(Vector3(0, 0, 0))
+	c.escolher_peca("teclado")
+	c.set_passo(0.05)
+	await process_frame
+	var tela := c.camera.unproject_position(Vector3(1.03, 0.76, 0.21))
+	var pouso: Variant = c._ponto_colocar(tela)
+	_confere(pouso != null and is_equal_approx((pouso as Vector3).y, 0.75), "teclado pousa no tampo da mesa (y = %s)" % [pouso])
+	_confere(pouso != null and is_equal_approx((pouso as Vector3).x, 1.05) and is_equal_approx((pouso as Vector3).z, 0.2), "grade de 5 cm (%s)" % [pouso])
+	c.empilhar = false
+	pouso = c._ponto_colocar(tela)
+	_confere(pouso != null and is_equal_approx((pouso as Vector3).y, 0.0), "sem empilhar, vai para o chão")
+	c.empilhar = true
+	c.set_passo(0.0)
+	pouso = c._ponto_colocar(tela)
+	_confere(pouso != null and absf((pouso as Vector3).x - 1.03) < 0.02 and is_equal_approx((pouso as Vector3).y, 0.75), "grade livre não encaixa (%s)" % [pouso])
+	c.set_passo(1.0)
+	c.vista_3d = true
+	c._posicionar_camera()
+	c.limpar()
+
+	# ---------------------------------------------------- andares e escada
+	c.limpar()
+	c.escolher_peca("escada")
+	c.colocar(Vector3(0, 0, 0))
+	c.ir_para_andar(1)
+	_confere(is_equal_approx(c.elevacao, 3.0) and c.andar() == 1, "subiu para o 1º andar (3 m)")
+	c.escolher_peca("laje")
+	for z in [-4.0, -6.0, -8.0]:
+		c.colocar(Vector3(0, 3, z))
+	c.ir_para_andar(0)
+	_confere(not c._nos[1].visible and c._nos[0].visible, "no térreo, a laje de cima some e a escada aparece")
+	c.ir_para_andar(1)
+	_confere(c._nos[1].visible, "no 1º andar, a laje aparece")
+	c.ir_para_andar(0)
+	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(0, 0, 5))
+	c.alternar_vista()
+	_confere(c.camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "vista de cima")
+	c.alternar_vista()
+	_confere(c.camera.projection == Camera3D.PROJECTION_PERSPECTIVE, "vista 3D")
+	main.alternar_teste()
+	await process_frame
+	_confere(c._nos[1].visible, "no teste, todos os andares aparecem")
+	for i in 20:
+		await physics_frame
+	var w := InputEventKey.new()
+	w.physical_keycode = KEY_W
+	w.keycode = KEY_W
+	w.pressed = true
+	Input.parse_input_event(w)
+	for i in 150:
+		await physics_frame
+	w = w.duplicate()
+	w.pressed = false
+	Input.parse_input_event(w)
+	_confere(main.jogador.global_position.y > 2.8, "jogador subiu a escada até o 1º andar (y = %.2f, z = %.2f)" % [main.jogador.global_position.y, main.jogador.global_position.z])
+	main.alternar_teste()
+	await process_frame
+
+	# ---------------------------------------------------- estande de tiro
+	_confere(Armas.carregar().size() == 5, "5 armas no armas.json")
+	main.abrir_estande()
+	await process_frame
+	await process_frame
+	_confere(main.em_teste and main.atirador != null, "estande abriu e entrou no teste")
+	var bonecos := get_nodes_in_group("bonecos")
+	_confere(bonecos.size() >= 7, "estande tem %d bonecos" % bonecos.size())
+	for i in 30:
+		await physics_frame
+	var at: Atirador = main.atirador
+	var jg: Jogador = main.jogador
+	var alvo: Boneco = null
+	for b in bonecos:
+		if is_equal_approx(b.global_position.z, -5.0):
+			alvo = b
+	_confere(alvo != null, "boneco a 5 m existe")
+	at.armas[0]["disp_quadril"] = 0.0
+	at.armas[0]["bloom"] = 0.0
+	jg.olhar_para(alvo.global_position + Vector3(0, 0.8, 0))
+	await process_frame
+	await process_frame
+	var antes := alvo.vida
+	at._cooldown = 0.0
+	at._disparar()
+	_confere(alvo.vida < antes, "tiro no corpo tira vida (%d -> %d)" % [antes, alvo.vida])
+	_confere(at.pente() == 7, "gastou 1 bala do pente")
+	alvo.vida = Boneco.VIDA_MAX
+	jg.recuo = Vector2.ZERO
+	jg.olhar_para(alvo.global_position + Vector3(0, 1.38, 0))
+	await process_frame
+	await process_frame
+	at._disparar()
+	_confere(is_equal_approx(alvo.vida, Boneco.VIDA_MAX - 80.0), "tiro na cabeça dá dano dobrado (vida %d)" % alvo.vida)
+	var parados: Array = []
+	for b in bonecos:
+		if not b.movel and b.global_position.z > -21.0:
+			parados.append(b)
+	for i in 5:
+		alvo = parados[i % parados.size()]
+		at.trocar_para(i)
+		at._trocando = 0.0
+		at._cooldown = 0.0
+		jg.recuo = Vector2.ZERO
+		alvo.vida = Boneco.VIDA_MAX
+		alvo.morto = false
+		at.armas[i]["disp_quadril"] = 0.0
+		at.armas[i]["bloom"] = 0.0
+		jg.olhar_para(alvo.global_position + Vector3(0, 0.8, 0))
+		await process_frame
+		await process_frame
+		var abates_antes := at.abates
+		var soma := 0.0
+		for bb in bonecos:
+			soma += bb.vida
+		at._disparar()
+		var soma2 := 0.0
+		for bb in bonecos:
+			soma2 += bb.vida
+		_confere(soma2 < soma or at.abates > abates_antes, "%s acerta (dano total %d)" % [at.arma()["nome"], soma - soma2])
+	at.trocar_para(0)
+	at._trocando = 0.0
+	at.municao[0]["pente"] = 0
+	at.municao_infinita = false
+	at.recarregar()
+	_confere(at.recarregando, "recarga começa")
+	for i in 400:
+		await physics_frame
+		if not at.recarregando:
+			break
+	_confere(at.pente() == 8, "recarga enche o pente")
+	jg.alternar_voo()
+	var y0 := jg.global_position.y
+	jg.global_position.y += 3.0
+	for i in 10:
+		await physics_frame
+	_confere(jg.voando and jg.global_position.y > y0 + 2.5, "voo livre não cai")
+	jg.alternar_voo()
+	main.alternar_tela_cheia()
+	main.alternar_teste()
+	await process_frame
+	_confere(not main.em_teste and not Boneco.ativos, "saiu do estande")
+	_confere(Engine.time_scale == 1.0, "tempo do jogo normal")
+	var bkp: String = main._pasta().path_join("_antes_do_estande.json")
+	if FileAccess.file_exists(bkp):
+		DirAccess.remove_absolute(bkp)
+
+	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
+	quit(_erros)

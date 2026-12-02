@@ -1,0 +1,665 @@
+{
+	"versao": 1,
+	"pecas": [
+		{
+			"id": "spawn_jogador",
+			"x": 0.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -6.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -6.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -8.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -8.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -10.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -10.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -12.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -12.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -14.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -14.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -16.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -16.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -18.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -18.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -20.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -20.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -22.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -22.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -24.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -24.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -26.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -26.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -28.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -28.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -30.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -30.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -32.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -32.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -34.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -34.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -7.0,
+			"y": 0.0,
+			"z": -36.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 7.0,
+			"y": 0.0,
+			"z": -36.0,
+			"rot": 1,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -6.0,
+			"y": 0.0,
+			"z": -37.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -4.0,
+			"y": 0.0,
+			"z": -37.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -2.0,
+			"y": 0.0,
+			"z": -37.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 0.0,
+			"y": 0.0,
+			"z": -37.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 2.0,
+			"y": 0.0,
+			"z": -37.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 4.0,
+			"y": 0.0,
+			"z": -37.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 6.0,
+			"y": 0.0,
+			"z": -37.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "boneco",
+			"x": 0.0,
+			"y": 0.0,
+			"z": -5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "marcador_zona",
+			"x": -5.0,
+			"y": 0.0,
+			"z": -5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": "5 m"
+		},
+		{
+			"id": "boneco",
+			"x": -2.0,
+			"y": 0.0,
+			"z": -10.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "marcador_zona",
+			"x": -5.0,
+			"y": 0.0,
+			"z": -10.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": "10 m"
+		},
+		{
+			"id": "boneco",
+			"x": 0.0,
+			"y": 0.0,
+			"z": -15.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "marcador_zona",
+			"x": -5.0,
+			"y": 0.0,
+			"z": -15.0,
+			"rot": 0,
+			"variante": 2,
+			"preco": 0,
+			"rotulo": "15 m"
+		},
+		{
+			"id": "boneco",
+			"x": 0.0,
+			"y": 0.0,
+			"z": -20.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "marcador_zona",
+			"x": -5.0,
+			"y": 0.0,
+			"z": -20.0,
+			"rot": 0,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": "20 m"
+		},
+		{
+			"id": "boneco",
+			"x": 0.0,
+			"y": 0.0,
+			"z": -30.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "marcador_zona",
+			"x": -5.0,
+			"y": 0.0,
+			"z": -30.0,
+			"rot": 0,
+			"variante": 4,
+			"preco": 0,
+			"rotulo": "30 m"
+		},
+		{
+			"id": "boneco",
+			"x": 3.0,
+			"y": 0.0,
+			"z": -10.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "boneco",
+			"x": -3.5,
+			"y": 0.0,
+			"z": -15.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "boneco_movel",
+			"x": 2.0,
+			"y": 0.0,
+			"z": -12.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "boneco_movel",
+			"x": -2.0,
+			"y": 0.0,
+			"z": -25.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "bancada",
+			"x": 4.0,
+			"y": 0.0,
+			"z": -7.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "bancada",
+			"x": -4.0,
+			"y": 0.0,
+			"z": -18.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "mesa_grande",
+			"x": 0.0,
+			"y": 0.0,
+			"z": -33.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "samambaia",
+			"x": 6.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "samambaia",
+			"x": -6.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "mapa_mundi",
+			"x": 0.0,
+			"y": 0.0,
+			"z": -36.8,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		}
+	]
+}
