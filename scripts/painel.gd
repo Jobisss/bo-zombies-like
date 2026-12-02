@@ -490,7 +490,12 @@ func atualizar_estado(texto: String) -> void:
 
 
 func atualizar_andar(n: int, vista_3d: bool) -> void:
-	_rotulo_andar.text = "Térreo" if n == 0 else "%dº andar" % n
+	if n == 0:
+		_rotulo_andar.text = "Térreo"
+	elif n < 0:
+		_rotulo_andar.text = "Subsolo %d" % -n
+	else:
+		_rotulo_andar.text = "%dº andar" % n
 	_botao_vista.text = "Vista de cima (V)" if vista_3d else "Vista 3D (V)"
 
 

@@ -120,6 +120,13 @@ Peças novas na aba Estrutura:
 
 Exemplo pronto: abra o mapa **dois_andares** (escreva o nome no campo Mapa e clique em Abrir). Tem uma sala com escada, o 1º andar e bonecos lá em cima.
 
+#### Subsolo (escada que desce)
+
+Do térreo, Shift+Q desce para o **Subsolo 1** (-3 m) e de novo para o **Subsolo 2** (-6 m). Assim o mesmo térreo pode ter uma escada que sobe e outra que desce.
+- No subsolo, o chão de fora some no Montador para dar para ver lá embaixo.
+- Para descer: vá ao Subsolo 1 e coloque a **Escada** lá. Ela sobe até o térreo, e o chão de fora ganha um buraco sozinho em cima dela.
+- O piso do subsolo precisa ser **Laje** (sólida). A ferramenta Sala já usa laje fora do térreo.
+
 ### Sombras
 
 Duas caixinhas no painel (embaixo de "Estande de tiro"), as duas ligadas por padrão:

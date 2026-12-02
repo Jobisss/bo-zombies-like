@@ -17,6 +17,12 @@ var _hud_tiro: HudTiro
 var _ajuste: AjusteArmas
 var sol: DirectionalLight3D
 var sombras: Sombras
+## Terreno em 0 m (o "chão de fora"). Ganha buracos em cima das escadas que descem para o subsolo.
+var _terreno: MeshInstance3D
+var _terreno_forma: StaticBody3D
+var _versao_terreno := -1
+var _buracos_feitos: Array[Rect2] = []
+const TAM_TERRENO := 160.0
 
 
 func _ready() -> void:
@@ -110,21 +116,86 @@ func _criar_ambiente() -> void:
 	sol.shadow_enabled = false
 	add_child(sol)
 
-	var chao := MeshInstance3D.new()
-	var plano := PlaneMesh.new()
-	plano.size = Vector2(160, 160)
-	chao.mesh = plano
-	chao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	chao.material_override = Catalogo.material(Color("#E9E4D8"))
-	add_child(chao)
-	var corpo := StaticBody3D.new()
-	var forma := CollisionShape3D.new()
-	var caixa := BoxShape3D.new()
-	caixa.size = Vector3(160, 1, 160)
-	forma.shape = caixa
-	forma.position.y = -0.5
-	corpo.add_child(forma)
-	add_child(corpo)
+	_terreno = MeshInstance3D.new()
+	_terreno.name = "Terreno"
+	_terreno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat: StandardMaterial3D = Catalogo.material(Color("#E9E4D8")).duplicate()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # visto de baixo (subsolo) vira teto
+	_terreno.material_override = mat
+	add_child(_terreno)
+	_terreno_forma = StaticBody3D.new()
+	_terreno_forma.name = "TerrenoColisao"
+	add_child(_terreno_forma)
+	_montar_terreno([])
+
+
+## Monta o terreno em 0 m: um plano de 160 × 160 m, com buracos nos retângulos dados.
+## Corta em faixas (poucas caixas) e junta tudo numa malha só (1 draw call).
+func _montar_terreno(buracos: Array[Rect2]) -> void:
+	_buracos_feitos = buracos
+	var m := TAM_TERRENO * 0.5
+	var xs: Array[float] = [-m, m]
+	var zs: Array[float] = [-m, m]
+	for b in buracos:
+		for v in [b.position.x, b.end.x]:
+			xs.append(clampf(v, -m, m))
+		for v in [b.position.y, b.end.y]:
+			zs.append(clampf(v, -m, m))
+	xs.sort()
+	zs.sort()
+	var retangulos: Array[Rect2] = []
+	for j in zs.size() - 1:
+		if zs[j + 1] - zs[j] < 0.001:
+			continue
+		var inicio := NAN
+		for i in xs.size():
+			var cheio := false
+			if i < xs.size() - 1 and xs[i + 1] - xs[i] > 0.001:
+				var c := Vector2((xs[i] + xs[i + 1]) * 0.5, (zs[j] + zs[j + 1]) * 0.5)
+				cheio = true
+				for b in buracos:
+					if b.has_point(c):
+						cheio = false
+						break
+			elif i < xs.size() - 1:
+				continue  # faixa de largura zero: não corta a sequência
+			if cheio and is_nan(inicio):
+				inicio = xs[i]
+			elif not cheio and not is_nan(inicio):
+				retangulos.append(Rect2(inicio, zs[j], xs[i] - inicio, zs[j + 1] - zs[j]))
+				inicio = NAN
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for r in retangulos:
+		var a := Vector3(r.position.x, 0, r.position.y)
+		var b := Vector3(r.end.x, 0, r.position.y)
+		var c := Vector3(r.end.x, 0, r.end.y)
+		var d := Vector3(r.position.x, 0, r.end.y)
+		for v in [a, b, c, a, c, d]:
+			st.add_vertex(v)
+	_terreno.mesh = st.commit()
+	for filho in _terreno_forma.get_children():
+		filho.queue_free()
+	for r in retangulos:
+		var forma := CollisionShape3D.new()
+		var caixa := BoxShape3D.new()
+		# fino (20 cm) para não invadir o subsolo
+		caixa.size = Vector3(r.size.x, 0.2, r.size.y)
+		forma.shape = caixa
+		forma.position = Vector3(r.get_center().x, -0.1, r.get_center().y)
+		_terreno_forma.add_child(forma)
+
+
+func _atualizar_terreno() -> void:
+	# no Montador, num subsolo, o terreno some para dar para ver lá embaixo
+	_terreno.visible = em_teste or construtor.andar() >= 0
+	if construtor.versao == _versao_terreno:
+		return
+	_versao_terreno = construtor.versao
+	var buracos := construtor.buracos_no_terreno()
+	if buracos != _buracos_feitos:
+		_montar_terreno(buracos)
 
 
 ## Liga/desliga cada tipo de sombra.
@@ -147,6 +218,7 @@ var _tempo_autosave := 0.0
 
 
 func _process(delta: float) -> void:
+	_atualizar_terreno()
 	_tempo_autosave += delta
 	if _tempo_autosave >= 120.0:
 		_tempo_autosave = 0.0

@@ -348,5 +348,40 @@ func _initialize() -> void:
 	_confere(sb.visible and not main.sol.shadow_enabled, "padrão: as duas sombras falsas, sem sombra de luz pesada")
 	c.limpar()
 
+	# ---------------------------------------------------- subsolo (escada que desce)
+	c.ir_para_andar(-1)
+	_confere(is_equal_approx(c.elevacao, -3.0) and c.andar() == -1, "desceu para o subsolo 1 (-3 m)")
+	await process_frame
+	_confere(not main._terreno.visible, "no subsolo, o terreno some no Montador")
+	c.ir_para_andar(-5)
+	_confere(c.andar() == Construtor.MIN_ANDAR, "não passa do subsolo %d" % -Construtor.MIN_ANDAR)
+	c.ir_para_andar(-1)
+	c.escolher_peca("escada")
+	c.colocar(Vector3(0, -3, 0))
+	var buracos := c.buracos_no_terreno()
+	_confere(buracos.size() == 1 and buracos[0].is_equal_approx(Rect2(-1, -3, 2, 6)), "buraco no terreno em cima da escada %s" % [buracos])
+	var sala_sub := c._lista_sala(Vector3(4, -3, 0), Vector3(8, -3, 4))
+	_confere(sala_sub.size() > 0 and sala_sub[0]["id"] == "laje", "sala no subsolo usa laje (piso sólido)")
+	c.ir_para_andar(0)
+	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(0, 0, 10))
+	await process_frame
+	_confere(main._terreno.visible and main._terreno_forma.get_child_count() == 4, "terreno com buraco (%d faixas)" % main._terreno_forma.get_child_count())
+	main.alternar_teste()
+	await process_frame
+	var jsub: Jogador = main.jogador
+	for i in 30:
+		await physics_frame
+	_confere(absf(jsub.position.y) < 0.15, "fora do buraco, o jogador fica no térreo (%.2f)" % jsub.position.y)
+	jsub.position = Vector3(0, 0.3, 1.5)
+	for i in 60:
+		await physics_frame
+	_confere(jsub.position.y < -1.0, "em cima da escada, o jogador desce para o subsolo (%.2f)" % jsub.position.y)
+	main.alternar_teste()
+	await process_frame
+	c.limpar()
+	await process_frame
+	_confere(main._terreno_forma.get_child_count() == 1, "sem escada, o terreno volta inteiro")
+
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

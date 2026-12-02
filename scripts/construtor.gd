@@ -21,8 +21,10 @@ enum Ferramenta { COLOCAR, SELECIONAR, SALA }
 const PASSOS: Array[float] = [1.0, 0.5, 0.25, 0.1, 0.05, 0.0, 2.0]
 const TAM_GRADE := 40
 ## Altura de um andar (parede 3 m). Andar 0 = térreo, andar 1 começa em 3 m...
+## Andares negativos são subsolos: -1 começa em -3 m, -2 em -6 m.
 const ALTURA_ANDAR := 3.0
 const MAX_ANDARES := 5
+const MIN_ANDAR := -2
 const MAX_HISTORICO := 120
 const MAX_PREENCHER := 600
 const COR_FANTASMA := Color(0.3, 0.8, 1.0, 0.5)
@@ -296,7 +298,7 @@ func andar() -> int:
 
 ## Vai para o andar n (altura = n × 3 m). O que fica acima desse andar some no Montador.
 func ir_para_andar(n: int) -> void:
-	elevacao = clampi(n, 0, MAX_ANDARES - 1) * ALTURA_ANDAR
+	elevacao = clampi(n, MIN_ANDAR, MAX_ANDARES - 1) * ALTURA_ANDAR
 	_posicionar_camera()
 	_atualizar_visibilidade()
 	estado_mudou.emit()
@@ -304,7 +306,7 @@ func ir_para_andar(n: int) -> void:
 
 func _mudar_altura(d: float) -> void:
 	var antes := andar()
-	elevacao = clampf(elevacao + d, 0.0, MAX_ANDARES * ALTURA_ANDAR - 0.25)
+	elevacao = clampf(elevacao + d, MIN_ANDAR * ALTURA_ANDAR, MAX_ANDARES * ALTURA_ANDAR - 0.25)
 	_posicionar_camera()
 	if andar() != antes:
 		_atualizar_visibilidade()
@@ -313,6 +315,28 @@ func _mudar_altura(d: float) -> void:
 
 func _limite_visivel() -> float:
 	return (andar() + 1) * ALTURA_ANDAR - 0.01
+
+
+## Buracos no terreno (o chão de grama em 0 m): em cima de cada escada que vem do subsolo
+## e chega no térreo. Retângulos no plano XZ (x, z, largura, profundidade).
+func buracos_no_terreno() -> Array[Rect2]:
+	var lista: Array[Rect2] = []
+	for d in pecas:
+		if d["id"] != "escada" or d["y"] > -0.01:
+			continue
+		var caixa := Catalogo.aabb("escada", _esc(d))
+		if d["y"] + caixa.end.y < -0.3:
+			continue  # escada entre dois subsolos: não fura o terreno
+		var t := _transform(d)
+		var menor := Vector2(INF, INF)
+		var maior := Vector2(-INF, -INF)
+		for cx in [caixa.position.x, caixa.end.x]:
+			for cz in [caixa.position.z, caixa.end.z]:
+				var p := t * Vector3(cx, 0, cz)
+				menor = menor.min(Vector2(p.x, p.z))
+				maior = maior.max(Vector2(p.x, p.z))
+		lista.append(Rect2(menor, maior - menor))
+	return lista
 
 
 func _visivel_no_editor(d: Dictionary) -> bool:
@@ -1020,7 +1044,7 @@ func mover_selecao(desl: Vector3) -> void:
 	_marcar("mover_teclado")
 	for i in selecao:
 		pecas[i]["x"] += desl.x
-		pecas[i]["y"] = maxf(pecas[i]["y"] + desl.y, 0.0)
+		pecas[i]["y"] = maxf(pecas[i]["y"] + desl.y, MIN_ANDAR * ALTURA_ANDAR)
 		pecas[i]["z"] += desl.z
 		_nos[i].position = _pos(pecas[i])
 	_sujar()
@@ -1329,7 +1353,8 @@ func _lista_sala(a: Vector3, b: Vector3) -> Array:
 	var y := elevacao
 	var var_parede := variante if peca_atual == "parede" else 0
 	var cor_parede := cor if peca_atual == "parede" else ""
-	var piso := "laje" if y > 0.01 else "chao"
+	# fora do térreo (andar de cima ou subsolo) o piso precisa ser laje, que é sólida
+	var piso := "chao" if absf(y) < 0.01 else "laje"
 	var var_piso := variante if peca_atual in ["chao", "laje"] else (1 if piso == "laje" else 0)
 	var lista: Array = []
 	var x := x0 + 1.0
