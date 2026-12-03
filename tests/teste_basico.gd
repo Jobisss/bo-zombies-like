@@ -407,9 +407,12 @@ func _initialize() -> void:
 			bloqueia_meio = true
 	_confere(corpo_vao.get_child_count() == 3 and not bloqueia_meio, "porta abre um vão de verdade na parede (dá para passar)")
 	c.aplicar_prop("abertura", {"w": 1.6, "off": 0.1})
+	c.aplicar_prop("abertura", {"y": 0.5})
+	var formas_susp: int = c._nos[0].find_children("*", "StaticBody3D", true, false)[0].get_child_count()
+	_confere(formas_susp == 4 and is_equal_approx(c.pecas[0]["ab_y"], 0.5), "porta suspensa: parede embaixo do vão também (%d caixas)" % formas_susp)
 	var salvo_vao: Dictionary = JSON.parse_string(JSON.stringify(c.exportar()))
 	c.importar(salvo_vao)
-	_confere(c.pecas[0].get("ab_tipo", "") == "porta" and is_equal_approx(c.pecas[0]["ab_w"], 1.6), "salvar e abrir guarda a porta")
+	_confere(c.pecas[0].get("ab_tipo", "") == "porta" and is_equal_approx(c.pecas[0]["ab_w"], 1.6) and is_equal_approx(c.pecas[0].get("ab_y", 0.0), 0.5), "salvar e abrir guarda a porta (e a altura dela)")
 	c.selecionar([0])
 	c.aplicar_prop("abertura", {"tipo": ""})
 	_confere(not c.pecas[0].has("ab_tipo") and c._nos[0].find_children("*", "StaticBody3D", true, false)[0].get_child_count() == 1, "tirar a porta volta a parede inteira")

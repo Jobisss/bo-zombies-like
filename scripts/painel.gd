@@ -48,7 +48,8 @@ Depois, Mover (Shift = 50 cm) e Largura ajustam o grafite livre.
 Imagens novas: ponha .png em dados/texturas ou dados/grafites.
 
 PORTA/VÃO: selecione paredes e escolha Porta/vão no painel
-(vão, porta branca ou de vidro; largura, altura e posição).
+(vão, porta branca ou de vidro; largura, altura, posição e
+"Do chão" para a porta suspensa).
 
 TETO: a laje tem "Cor do teto" (a parte de baixo dela).
 
@@ -148,6 +149,7 @@ var _caixa_ab_medidas: VBoxContainer
 var _spin_ab_w: SpinBox
 var _spin_ab_h: SpinBox
 var _spin_ab_off: SpinBox
+var _spin_ab_y: SpinBox
 var _spin_degraus: SpinBox
 var _txt_degrau: Label
 var _cache_imagens: Dictionary = {}
@@ -397,6 +399,17 @@ func _ready() -> void:
 	b_dir.tooltip_text = "Leva o vão para a direita (Shift: 50 cm)"
 	linha_off.add_child(b_dir)
 	_caixa_ab_medidas.add_child(_linha("Posição", linha_off))
+	var linha_y := HBoxContainer.new()
+	var b_vao_desce := _botao("▼", func() -> void: _mudou("abertura", {"y": maxf(_spin_ab_y.value - _passo_ab(), 0.0)}))
+	b_vao_desce.tooltip_text = "Desce o vão (Shift: 50 cm)"
+	linha_y.add_child(b_vao_desce)
+	_spin_ab_y = _spin_metros(0.0, 50.0, "Altura do chão até a parte de baixo do vão: 0 = porta normal; mais = suspensa")
+	_spin_ab_y.value_changed.connect(func(v: float) -> void: _mudou("abertura", {"y": v}))
+	linha_y.add_child(_spin_ab_y)
+	var b_vao_sobe := _botao("▲", func() -> void: _mudou("abertura", {"y": _spin_ab_y.value + _passo_ab()}))
+	b_vao_sobe.tooltip_text = "Sobe o vão (Shift: 50 cm)"
+	linha_y.add_child(b_vao_sobe)
+	_caixa_ab_medidas.add_child(_linha("Do chão", linha_y))
 	var linha_pre := HBoxContainer.new()
 	for pr in [["Porta 0,9", 0.9, 2.1], ["Dupla 1,6", 1.6, 2.1], ["Passagem 1,2", 1.2, 2.4]]:
 		var bp := _botao(pr[0], func() -> void: _mudou("abertura", {"w": pr[1], "h": pr[2]}))
@@ -951,6 +964,7 @@ func atualizar() -> void:
 		_spin_ab_w.set_value_no_signal(snappedf(float(p.get("ab_w", 0.9)), 0.01))
 		_spin_ab_h.set_value_no_signal(snappedf(float(p.get("ab_h", 2.1)), 0.01))
 		_spin_ab_off.set_value_no_signal(snappedf(float(p.get("ab_off", 0.0)), 0.01))
+		_spin_ab_y.set_value_no_signal(snappedf(float(p.get("ab_y", 0.0)), 0.01))
 
 	_linha_tam.visible = id != "" and def.get("especial", "") == ""
 	if _linha_tam.visible:

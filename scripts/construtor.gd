@@ -59,6 +59,7 @@ var ab_tipo := ""
 var ab_w := 0.9
 var ab_h := 2.1
 var ab_off := 0.0
+var ab_y := 0.0
 ## Andar de cima no Montador: 0 = escondido, 1 = fantasma fraco, 2 = fantasma forte (tecla U).
 var ver_andar_cima := 0
 const OPACIDADE_ANDAR_CIMA: Array[float] = [0.0, 0.15, 0.4]
@@ -269,7 +270,7 @@ func _refazer_fantasma() -> void:
 	if cor_teto != "" and Catalogo.pecas()[peca_atual].get("teto", false):
 		_por_teto(_fantasma, peca_atual, escala, cor_teto)
 	if ab_tipo != "" and peca_atual == "parede":
-		Catalogo.abrir_vao(_fantasma, escala, ab_tipo, ab_w, ab_h, ab_off, false)
+		Catalogo.abrir_vao(_fantasma, escala, ab_tipo, ab_w, ab_h, ab_off, false, ab_y)
 	for filho in _fantasma.find_children("*", "MeshInstance3D", true, false):
 		(filho as MeshInstance3D).material_override = _mat_fantasma
 	for filho in _fantasma.find_children("*", "Label3D", true, false):
@@ -1287,7 +1288,7 @@ func _pincel(pos: Vector3) -> Dictionary:
 		"textura": textura if Catalogo.aceita_textura(peca_atual) else "",
 		"degraus": degraus,
 		"cor_teto": cor_teto if Catalogo.pecas()[peca_atual].get("teto", false) else "",
-		"ab_tipo": ab_tipo, "ab_w": ab_w, "ab_h": ab_h, "ab_off": ab_off,
+		"ab_tipo": ab_tipo, "ab_w": ab_w, "ab_h": ab_h, "ab_off": ab_off, "ab_y": ab_y,
 	})
 
 
@@ -1688,13 +1689,15 @@ static func _normalizar(d: Dictionary) -> Dictionary:
 		n["ab_w"] = clampf(float(d.get("ab_w", 0.9)), 0.3, 50.0)
 		n["ab_h"] = clampf(float(d.get("ab_h", 2.1)), 0.5, 50.0)
 		n["ab_off"] = float(d.get("ab_off", 0.0))
+		if float(d.get("ab_y", 0.0)) > 0.001:
+			n["ab_y"] = clampf(float(d["ab_y"]), 0.0, 50.0)
 	return n
 
 
 func _criar_no_de(d: Dictionary) -> Node3D:
 	var no := Catalogo.criar_no(d["id"], d["variante"], true, _esc(d), _cor_ou_null(d["cor"]), d["textura"], d["degraus"])
 	if d.has("ab_tipo"):
-		Catalogo.abrir_vao(no, _esc(d), d["ab_tipo"], d["ab_w"], d["ab_h"], d["ab_off"], true)
+		Catalogo.abrir_vao(no, _esc(d), d["ab_tipo"], d["ab_w"], d["ab_h"], d["ab_off"], true, float(d.get("ab_y", 0.0)))
 	if d.has("grafite"):
 		_por_grafite(no, d)
 	if d.has("cor_teto"):
@@ -2213,7 +2216,7 @@ func props_alvo() -> Dictionary:
 			"cor": cor, "preco": preco, "rotulo": rotulo, "giro": giro,
 			"textura": textura, "pode_textura": Catalogo.aceita_textura(peca_atual), "grafite": "", "pode_grafite": false,
 			"degraus": degraus, "cor_teto": cor_teto, "pode_teto": Catalogo.pecas()[peca_atual].get("teto", false),
-			"pode_abertura": peca_atual == "parede", "ab_tipo": ab_tipo, "ab_w": ab_w, "ab_h": ab_h, "ab_off": ab_off}
+			"pode_abertura": peca_atual == "parede", "ab_tipo": ab_tipo, "ab_w": ab_w, "ab_h": ab_h, "ab_off": ab_off, "ab_y": ab_y}
 	var d := pecas[selecao[0]]
 	var pode_textura := true
 	var pode_grafite := false
@@ -2230,7 +2233,7 @@ func props_alvo() -> Dictionary:
 		"grafite": String(d.get("grafite", "")), "pode_grafite": pode_grafite, "g_w": float(d.get("g_w", 0.0)),
 		"cor_teto": String(d.get("cor_teto", "")), "pode_teto": pode_teto,
 		"pode_abertura": pode_abertura, "ab_tipo": String(d.get("ab_tipo", "")), "ab_w": float(d.get("ab_w", 0.9)),
-		"ab_h": float(d.get("ab_h", 2.1)), "ab_off": float(d.get("ab_off", 0.0))}
+		"ab_h": float(d.get("ab_h", 2.1)), "ab_off": float(d.get("ab_off", 0.0)), "ab_y": float(d.get("ab_y", 0.0))}
 
 
 ## Muda uma propriedade do pincel ou de todas as peças selecionadas.
@@ -2267,6 +2270,7 @@ func aplicar_prop(chave: String, valor: Variant) -> void:
 				ab_w = float(a.get("w", ab_w))
 				ab_h = float(a.get("h", ab_h))
 				ab_off = float(a.get("off", ab_off))
+				ab_y = maxf(float(a.get("y", ab_y)), 0.0)
 		_refazer_fantasma()
 		estado_mudou.emit()
 		return
@@ -2302,13 +2306,18 @@ func aplicar_prop(chave: String, valor: Variant) -> void:
 					var a: Dictionary = valor
 					var t := String(a.get("tipo", d.get("ab_tipo", "")))
 					if t == "":
-						for k in ["ab_tipo", "ab_w", "ab_h", "ab_off"]:
+						for k in ["ab_tipo", "ab_w", "ab_h", "ab_off", "ab_y"]:
 							d.erase(k)
 					else:
 						d["ab_tipo"] = t
 						d["ab_w"] = clampf(float(a.get("w", d.get("ab_w", 0.9))), 0.3, 50.0)
 						d["ab_h"] = clampf(float(a.get("h", d.get("ab_h", 2.1))), 0.5, 50.0)
 						d["ab_off"] = float(a.get("off", d.get("ab_off", 0.0)))
+						var ay := maxf(float(a.get("y", d.get("ab_y", 0.0))), 0.0)
+						if ay > 0.001:
+							d["ab_y"] = ay
+						else:
+							d.erase("ab_y")
 			"cor_teto":
 				if Catalogo.pecas()[d["id"]].get("teto", false):
 					if String(valor) == "":

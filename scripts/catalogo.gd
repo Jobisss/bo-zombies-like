@@ -788,12 +788,14 @@ const TIPOS_ABERTURA: Array[String] = ["", "vao", "porta", "vidro"]
 const NOMES_ABERTURA: Array[String] = ["Nenhum (parede inteira)", "Vão (só o buraco)", "Porta branca", "Porta de vidro"]
 
 
-static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float, altura: float, desl: float, com_colisao: bool) -> void:
+static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float, altura: float, desl: float, com_colisao: bool, do_chao: float = 0.0) -> void:
 	var W := 2.0 * escala.x
 	var H := 3.0 * escala.y
 	var D := 0.2 * escala.z
 	var w := clampf(largura, 0.3, W - 0.1)
-	var h := clampf(altura, 0.5, H - 0.05)
+	var h := clampf(altura, 0.3, H - 0.05)
+	var y0 := clampf(do_chao, 0.0, H - h - 0.05)  # vão suspenso: parede embaixo também
+	var y1 := y0 + h
 	var cx := clampf(desl, -W / 2.0 + w / 2.0 + 0.05, W / 2.0 - w / 2.0 - 0.05)
 	var mat: Material = null
 	for filho in no.get_children():
@@ -813,7 +815,8 @@ static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float,
 	var blocos := [
 		[Vector3(x0 + W / 2.0, H, D), Vector3((-W / 2.0 + x0) / 2.0, H / 2.0, 0)],
 		[Vector3(W / 2.0 - x1, H, D), Vector3((x1 + W / 2.0) / 2.0, H / 2.0, 0)],
-		[Vector3(w, H - h, D), Vector3(cx, (h + H) / 2.0, 0)],
+		[Vector3(w, H - y1, D), Vector3(cx, (y1 + H) / 2.0, 0)],
+		[Vector3(w, y0, D), Vector3(cx, y0 / 2.0, 0)],
 	]
 	for b in blocos:
 		var tam: Vector3 = b[0]
@@ -839,26 +842,28 @@ static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float,
 	# batente (moldura) e folha da porta entreaberta (não bloqueia a passagem)
 	var cor_batente := Color("#E9E6DF") if tipo == "porta" else Color("#1E1F22")
 	var batente := [
-		[Vector3(0.06, h, D + 0.03), Vector3(x0 + 0.03, h / 2.0, 0)],
-		[Vector3(0.06, h, D + 0.03), Vector3(x1 - 0.03, h / 2.0, 0)],
-		[Vector3(w, 0.06, D + 0.03), Vector3(cx, h - 0.03, 0)],
+		[Vector3(0.06, h, D + 0.03), Vector3(x0 + 0.03, y0 + h / 2.0, 0)],
+		[Vector3(0.06, h, D + 0.03), Vector3(x1 - 0.03, y0 + h / 2.0, 0)],
+		[Vector3(w, 0.06, D + 0.03), Vector3(cx, y1 - 0.03, 0)],
 	]
+	if y0 > 0.01:
+		batente.append([Vector3(w, 0.06, D + 0.03), Vector3(cx, y0 + 0.03, 0)])
 	for b in batente:
 		_caixa_simples(no, b[0], b[1], material(cor_batente))
 	var dobradica := Node3D.new()
-	dobradica.position = Vector3(x0 + 0.06, 0, -D / 2.0 + 0.02)
+	dobradica.position = Vector3(x0 + 0.06, y0 + (0.06 if y0 > 0.01 else 0.0), -D / 2.0 + 0.02)
 	dobradica.rotation_degrees.y = 70.0  # abre para o lado de -Z
 	no.add_child(dobradica)
 	var fw := w - 0.12
-	var fh := h - 0.07
+	var fh := h - (0.13 if y0 > 0.01 else 0.07)
 	if tipo == "porta":
 		_caixa_simples(dobradica, Vector3(fw, fh, 0.04), Vector3(fw / 2.0, fh / 2.0, 0), material(Color("#F4F2EC")))
-		_caixa_simples(dobradica, Vector3(0.12, 0.03, 0.07), Vector3(fw - 0.12, 1.0, 0), material(Color("#8C8F96")))
+		_caixa_simples(dobradica, Vector3(0.12, 0.03, 0.07), Vector3(fw - 0.12, minf(1.0, fh * 0.5), 0), material(Color("#8C8F96")))
 	else:
 		_caixa_simples(dobradica, Vector3(fw, fh, 0.02), Vector3(fw / 2.0, fh / 2.0, 0), material(Color(0.72, 0.86, 0.95, 0.35)))
 		_caixa_simples(dobradica, Vector3(0.05, fh, 0.04), Vector3(0.025, fh / 2.0, 0), material(Color("#1E1F22")))
 		_caixa_simples(dobradica, Vector3(0.05, fh, 0.04), Vector3(fw - 0.025, fh / 2.0, 0), material(Color("#1E1F22")))
-		_caixa_simples(dobradica, Vector3(0.03, 0.5, 0.06), Vector3(fw - 0.1, 1.0, 0), material(Color("#C9CDD3")))
+		_caixa_simples(dobradica, Vector3(0.03, minf(0.5, fh * 0.5), 0.06), Vector3(fw - 0.1, minf(1.0, fh * 0.5), 0), material(Color("#C9CDD3")))
 
 
 static func _caixa_simples(pai: Node3D, tam: Vector3, pos: Vector3, mat: Material) -> void:

@@ -201,6 +201,7 @@ Depois de colocada, selecione e use **Q / E** para subir ou descer na parede (se
 Selecione uma ou várias **Parede 2×3** (ou escolha a Parede no catálogo antes de colocar) e use **Porta/vão** no painel da direita:
 - **Vão (só o buraco)**, **Porta branca** ou **Porta de vidro**. As portas aparecem entreabertas e não bloqueiam a passagem.
 - **Larg · alt** do vão (padrão 0,9 × 2,1 m) e **Posição** ao longo da parede (0 = meio; ◀ ▶ andam 10 cm, Shift 50 cm). Atalhos: Porta 0,9, Dupla 1,6 e Passagem 1,2.
+- **Do chão** (▼ ▲, 10 cm; Shift 50 cm): sobe o vão na parede, para porta suspensa ou janela. Embaixo dele fica parede.
 - A colisão também abre: o jogador passa pelo buraco. Funciona com a parede esticada (o vão não estica junto).
 - **Nenhum** volta a parede inteira.
 
