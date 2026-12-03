@@ -328,6 +328,61 @@ def gesso():
     return img
 
 
+def metal():
+    """Chapas de metal escovado (1 × 1 m cada; a imagem cobre 2 m): riscos horizontais finos,
+    emendas escuras entre as chapas e rebites nos cantos. Sem emenda ao repetir."""
+    t = 512
+    rnd = random.Random(52)
+    # riscos do escovado: ruído só na horizontal (cada linha tem seu tom, com variação suave)
+    risco = Image.new("L", (t, t), 128)
+    px = risco.load()
+    for y in range(t):
+        base = rnd.randint(-14, 14)
+        for x in range(t):
+            px[x, y] = 128 + base + rnd.randint(-6, 6)
+    # borrar só na horizontal: média móvel com volta
+    rp = risco.load()
+    linhas = []
+    for y in range(t):
+        lin = [rp[x, y] for x in range(t)]
+        acc = sum(lin[-12:]) + sum(lin[:13])
+        nova = []
+        for x in range(t):
+            nova.append(acc / 25.0)
+            acc += lin[(x + 13) % t] - lin[(x - 12) % t]
+        linhas.append(nova)
+    manchas = Image.new("L", (t, t), 128)
+    mp = manchas.load()
+    for y in range(t):
+        for x in range(t):
+            mp[x, y] = 128 + rnd.randint(-50, 50)
+    manchas = _borrar_sem_emenda(manchas, 30)
+    mp = manchas.load()
+    img = Image.new("RGB", (t, t))
+    out = img.load()
+    for y in range(t):
+        for x in range(t):
+            v = (linhas[y][x] - 128) * 0.9 + (mp[x, y] - 128) * 0.35
+            c = 168 + v
+            out[x, y] = (max(0, min(255, int(c))), max(0, min(255, int(c + 3))), max(0, min(255, int(c + 7))))
+    d = ImageDraw.Draw(img)
+    meio = t // 2
+    for pos in (0, meio):
+        # emenda: risco escuro com um filete claro do lado (chanfro)
+        d.line((pos, 0, pos, t), fill=(96, 99, 104), width=3)
+        d.line((pos + 2, 0, pos + 2, t), fill=(200, 204, 210), width=1)
+        d.line((0, pos, t, pos), fill=(96, 99, 104), width=3)
+        d.line((0, pos + 2, t, pos + 2), fill=(200, 204, 210), width=1)
+    for cx in (0, meio):
+        for cy in (0, meio):
+            for ox, oy in ((14, 14), (meio - 14, 14), (14, meio - 14), (meio - 14, meio - 14)):
+                x, y = cx + ox, cy + oy
+                d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(120, 124, 130))
+                d.ellipse((x - 4, y - 4, x + 2, y + 2), fill=(214, 218, 224))
+                d.ellipse((x - 2, y - 2, x + 4, y + 4), fill=(150, 154, 160))
+    return img
+
+
 def main():
     os.makedirs(PASTA_PECAS, exist_ok=True)
     for nome, f in {"laminado": laminado, "pedra": pedra, "escovado": escovado, "couro": couro,
@@ -341,6 +396,7 @@ def main():
     for nome, f in texturas.items():
         f().save(os.path.join(PASTA_TEX, nome + ".png"), optimize=True)
     gesso().save(os.path.join(PASTA_TEX, "04_gesso_branco.png"), optimize=True)
+    metal().save(os.path.join(PASTA_TEX, "05_metal_escovado.png"), optimize=True)
     grafites = {
         "estase": lambda: texto_spray("ESTASE", (150, 220, 140, 255), (40, 70, 40, 255), 11),
         "bitonet": lambda: texto_spray("BITONET", (130, 190, 255, 255), (30, 50, 90, 255), 12),
