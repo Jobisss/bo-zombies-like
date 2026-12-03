@@ -5,7 +5,7 @@ extends RefCounted
 ## Quando os assets finais ficarem prontos, só é preciso trocar as "partes" de uma peça
 ## por um modelo .glb: o resto do Montador continua igual.
 
-const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Iluminação", "Jogabilidade"]
+const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Jogabilidade"]
 
 static var _pecas: Dictionary = {}
 static var _materiais: Dictionary = {}
@@ -285,6 +285,42 @@ static func _montar() -> void:
 			_p(Vector3(3.1, 1.6, 0.02), Vector3(0, 1.8, -0.02), menta, {"emissivo": true}),
 			_p(Vector3(3, 1.5, 0.04), Vector3(0, 1.8, 0.01), perfurado),
 		],
+	}
+
+	# ----------------------------------------------------------------- Banheiro
+	# Frente das peças = +Z. As de chão encostam na parede pelo fundo (-Z).
+	var grafite := Color("#3E4146")
+	var cores_armario: Array = [
+		{"nome": "Cinza grafite", "cor": grafite},
+		{"nome": "Preto fosco", "cor": Color("#24262A")},
+		{"nome": "Branco", "cor": Color("#E9E7E2")},
+	]
+	_pecas["bancada_banheiro"] = {
+		"nome": "Bancada com cuba esculpida", "cat": "Banheiro", "solido": true,
+		"variantes": cores_armario,
+		"partes": _partes_bancada_banheiro(grafite),
+	}
+	_pecas["vaso_sanitario"] = {
+		"nome": "Vaso sanitário com caixa acoplada", "cat": "Banheiro", "solido": true,
+		"partes": _partes_vaso(),
+	}
+	_pecas["lixeira_pedal"] = {
+		"nome": "Lixeira de pedal", "cat": "Banheiro", "solido": false,
+		"partes": [
+			_p(Vector3(0.22, 0.27, 0.22), Vector3(0, 0.145, 0), Color("#26282C"), {"forma": "cilindro", "tex": "escovado"}),
+			_p(Vector3(0.225, 0.025, 0.225), Vector3(0, 0.29, 0), Color("#1B1C1F"), {"forma": "cilindro"}),
+			_p(Vector3(0.23, 0.012, 0.23), Vector3(0, 0.006, 0), Color("#1B1C1F"), {"forma": "cilindro"}),
+			_p(Vector3(0.08, 0.02, 0.05), Vector3(0, 0.02, 0.125), Color("#1B1C1F")),
+		],
+	}
+	_pecas["porta_papel"] = {
+		"nome": "Porta-papel higiênico", "cat": "Banheiro", "solido": false, "parede": {"fundo": -0.01, "ancora": 0.7},
+		"partes": _partes_porta_papel(),
+	}
+	_pecas["armario_nichos"] = {
+		"nome": "Armário de nichos 1,5×2,6 m", "cat": "Banheiro", "solido": true,
+		"variantes": cores_armario,
+		"partes": _partes_armario_nichos(grafite),
 	}
 
 	# --------------------------------------------------------------- Iluminação
@@ -592,6 +628,120 @@ static func _partes_ar_condicionado() -> Array:
 	p.append(_p(Vector3(0.012, 0.012, 0.002), Vector3(0.335, y - 0.04, z + 0.115), Color("#7CE08A"), {"emissivo": true}))
 	# cano e canaleta descendo pela parede do lado direito
 	p.append(_p(Vector3(0.06, 0.04, 0.05), Vector3(0.42, y - 0.17, 0.13), branco))
+	return p
+
+
+## Bancada de banheiro 1,2 × 0,5 m: armário de 2 portas, tampo de pedra preta grosso com a cuba
+## cavada nele, torneira preta de parede e uma bandejinha espelhada com difusor e sabonete.
+static func _partes_bancada_banheiro(armario: Color) -> Array:
+	var pedra := Color("#1C1D20")
+	var fundo_cuba := Color("#141517")
+	var fresta := Color("#16171A")
+	var torneira := Color("#1E1F22")
+	var mov := {"var": true, "tex": "laminado"}
+	var pd := {"tex": "pedra", "tex_escala": 2.0}
+	var p: Array = []
+	# armário (rodapé recuado, corpo, 2 portas com frestinha no meio)
+	p.append(_p(Vector3(1.16, 0.74, 0.46), Vector3(0, 0.45, -0.02), armario, mov))
+	p.append(_p(Vector3(1.1, 0.08, 0.4), Vector3(0, 0.04, -0.04), fresta))
+	p.append(_p(Vector3(0.574, 0.7, 0.02), Vector3(-0.29, 0.45, 0.22), armario, mov))
+	p.append(_p(Vector3(0.574, 0.7, 0.02), Vector3(0.29, 0.45, 0.22), armario, mov))
+	p.append(_p(Vector3(0.012, 0.7, 0.01), Vector3(0, 0.45, 0.213), fresta))
+	# tampo de pedra com a cuba cavada (4 bordas em volta do buraco e o fundo inclinado)
+	var y0 := 0.82
+	var alt := 0.12
+	var yc := y0 + alt * 0.5
+	var cw := 0.62
+	var cd := 0.3
+	var cz := 0.02
+	p.append(_p(Vector3(1.2, alt, 0.25 - cd * 0.5 + cz), Vector3(0, yc, (-0.25 + cz - cd * 0.5) * 0.5), pedra, pd))
+	p.append(_p(Vector3(1.2, alt, 0.25 - cd * 0.5 - cz), Vector3(0, yc, (0.25 + cz + cd * 0.5) * 0.5), pedra, pd))
+	p.append(_p(Vector3((1.2 - cw) * 0.5, alt, cd), Vector3(-(cw * 0.5 + (1.2 - cw) * 0.25), yc, cz), pedra, pd))
+	p.append(_p(Vector3((1.2 - cw) * 0.5, alt, cd), Vector3(cw * 0.5 + (1.2 - cw) * 0.25, yc, cz), pedra, pd))
+	p.append(_p(Vector3(cw, 0.03, cd), Vector3(0, y0 + 0.015, cz), fundo_cuba, {"giro": Vector3(-4, 0, 0)}))
+	p.append(_p(Vector3(0.05, 0.004, 0.05), Vector3(0, y0 + 0.035, cz - 0.1), Color("#3A3C40"), {"forma": "cilindro"}))
+	# torneira de parede (sai do fundo, por cima da cuba)
+	var yt := y0 + alt + 0.2
+	p.append(_p(Vector3(0.07, 0.004, 0.07), Vector3(0, yt, -0.248), torneira, {"forma": "cilindro", "giro": Vector3(90, 0, 0)}))
+	p.append(_p(Vector3(0.024, 0.17, 0.024), Vector3(0, yt, -0.165), torneira, {"forma": "cilindro", "giro": Vector3(90, 0, 0)}))
+	p.append(_p(Vector3(0.05, 0.004, 0.05), Vector3(0.14, yt, -0.248), torneira, {"forma": "cilindro", "giro": Vector3(90, 0, 0)}))
+	p.append(_p(Vector3(0.016, 0.07, 0.016), Vector3(0.14, yt, -0.215), torneira, {"forma": "cilindro", "giro": Vector3(90, 0, 0)}))
+	# bandeja espelhada com difusor de varetas e frasco de sabonete
+	var yb := y0 + alt
+	p.append(_p(Vector3(0.24, 0.012, 0.13), Vector3(0.43, yb + 0.006, -0.12), Color("#C9CED6"), {"tex": "escovado"}))
+	p.append(_p(Vector3(0.06, 0.1, 0.06), Vector3(0.38, yb + 0.062, -0.12), Color("#2A2422"), {"forma": "cilindro"}))
+	for i in 3:
+		p.append(_p(Vector3(0.004, 0.2, 0.004), Vector3(0.375 + i * 0.006, yb + 0.2, -0.12 + (i - 1) * 0.008), Color("#3B2C22"),
+			{"giro": Vector3((i - 1) * 9, 0, (i - 1) * 7)}))
+	p.append(_p(Vector3(0.06, 0.13, 0.06), Vector3(0.47, yb + 0.077, -0.12), Color("#E9E4DC"), {"forma": "cilindro"}))
+	p.append(_p(Vector3(0.02, 0.04, 0.02), Vector3(0.47, yb + 0.162, -0.12), Color("#1E1F22"), {"forma": "cilindro"}))
+	return p
+
+
+## Vaso branco com caixa acoplada e assento quadradinho (0,38 × 0,66 m). Fundo encosta na parede.
+static func _partes_vaso() -> Array:
+	var louca := Color("#F3F3F0")
+	var sombra := Color("#DCDCD8")
+	var p: Array = []
+	p.append(_p(Vector3(0.24, 0.3, 0.36), Vector3(0, 0.15, -0.04), louca))
+	p.append(_p(Vector3(0.36, 0.12, 0.48), Vector3(0, 0.33, 0.06), louca, {"forma": "cilindro"}))
+	p.append(_p(Vector3(0.3, 0.02, 0.4), Vector3(0, 0.39, 0.07), Color("#9FB3BC"), {"forma": "cilindro"}))
+	# assento e tampa fechada (quase quadrados, cantos da frente arredondados)
+	p.append(_p(Vector3(0.37, 0.025, 0.44), Vector3(0, 0.405, 0.08), sombra, {"forma": "planta", "raio": 0.08}))
+	p.append(_p(Vector3(0.36, 0.025, 0.43), Vector3(0, 0.43, 0.08), louca, {"forma": "planta", "raio": 0.08}))
+	# caixa acoplada
+	p.append(_p(Vector3(0.36, 0.36, 0.17), Vector3(0, 0.56, -0.245), louca))
+	p.append(_p(Vector3(0.38, 0.03, 0.19), Vector3(0, 0.755, -0.245), louca))
+	p.append(_p(Vector3(0.05, 0.008, 0.05), Vector3(0, 0.774, -0.245), Color("#C4C8CE"), {"forma": "cilindro", "tex": "escovado"}))
+	return p
+
+
+## Porta-papel preto de parede com o rolo (fundo encostado na parede).
+static func _partes_porta_papel() -> Array:
+	var preto := Color("#1E1F22")
+	var y := 0.7
+	var p: Array = []
+	p.append(_p(Vector3(0.06, 0.06, 0.012), Vector3(-0.07, y, -0.004), preto))
+	p.append(_p(Vector3(0.016, 0.016, 0.07), Vector3(-0.07, y, 0.035), preto))
+	p.append(_p(Vector3(0.14, 0.014, 0.014), Vector3(0.0, y, 0.068), preto))
+	p.append(_p(Vector3(0.11, 0.1, 0.11), Vector3(0.0, y - 0.035, 0.06), Color("#F5F4EF"), {"forma": "cilindro", "giro": Vector3(0, 0, 90)}))
+	p.append(_p(Vector3(0.045, 0.102, 0.045), Vector3(0.0, y - 0.035, 0.06), Color("#C9B9A0"), {"forma": "cilindro", "giro": Vector3(0, 0, 90)}))
+	return p
+
+
+## Armário alto de 3 colunas × 6 linhas (1,5 × 2,6 × 0,42 m): nichos abertos em cima e embaixo,
+## duas linhas de portas com fechadurinha no meio.
+static func _partes_armario_nichos(cor: Color) -> Array:
+	var mov := {"var": true, "tex": "laminado"}
+	var fundo := Color("#2A2C30")
+	var metal := Color("#B8BDC4")
+	var larg := 1.5
+	var prof := 0.42
+	var e := 0.025
+	var base := 0.08
+	var lin := 0.42
+	var linhas := 6
+	var topo := base + lin * linhas
+	var p: Array = []
+	p.append(_p(Vector3(larg - 0.04, base, prof - 0.04), Vector3(0, base * 0.5, -0.02), fundo))
+	p.append(_p(Vector3(larg, topo - base, 0.012), Vector3(0, (topo + base) * 0.5, -prof * 0.5 + 0.006), fundo))
+	for lado in [-1, 1]:
+		p.append(_p(Vector3(e, topo, prof), Vector3(lado * (larg - e) * 0.5, topo * 0.5, 0), cor, mov))
+	var col := (larg - e) / 3.0
+	for i in 2:
+		var x := -larg * 0.5 + e * 0.5 + col * (i + 1)
+		p.append(_p(Vector3(e, topo - base, prof - 0.01), Vector3(x, (topo + base) * 0.5, 0.005), cor, mov))
+	for j in linhas + 1:
+		var y := base + lin * j
+		p.append(_p(Vector3(larg, e, prof), Vector3(0, minf(y, topo - e * 0.5), 0), cor, mov))
+	# portas nas linhas 3 e 4 (contando de baixo, a partir de 0: 2 e 3)
+	for j in [2, 3]:
+		var yc: float = base + lin * (j + 0.5)
+		for c in 3:
+			var xc := -larg * 0.5 + e * 0.5 + col * (c + 0.5)
+			p.append(_p(Vector3(col - e - 0.006, lin - e - 0.006, 0.02), Vector3(xc, yc, prof * 0.5 + 0.01), cor, mov))
+			p.append(_p(Vector3(0.018, 0.006, 0.018), Vector3(xc + col * 0.32, yc + lin * 0.32, prof * 0.5 + 0.02), metal,
+				{"forma": "cilindro", "giro": Vector3(90, 0, 0), "tex": "escovado"}))
 	return p
 
 
@@ -1101,6 +1251,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				m.radial_segments = 8
 				m.rings = 1
 				mi.mesh = m
+				if tam.x > 0.0 and absf(tam.z - tam.x) > 0.001:
+					mi.scale = Vector3(1, 1, tam.z / tam.x)  # cilindro oval (ex.: bacia do vaso)
 			"escada":
 				mi.mesh = _malha_escada(tam, clampi(degraus, 1, 60))
 			"planta":
@@ -1119,7 +1271,9 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				mi.mesh = m
 		mi.position = parte["pos"] * esc_partes
 		if parte.has("giro"):
+			var esc_mi := mi.scale
 			mi.rotation_degrees = parte["giro"]
+			mi.scale = esc_mi
 		if textura != "" and parte.get("var", false):
 			mi.material_override = material_textura(textura, cor if cor_livre != null else Color.WHITE)
 		elif parte.has("vista"):

@@ -328,6 +328,64 @@ def gesso():
     return img
 
 
+def marmorato():
+    """Marmorato / cimento queimado cinza do banheiro: nuvens claras e escuras, veios finos e marcas de espátula."""
+    t = 512
+    rnd = random.Random(57)
+    import numpy as np
+
+    def nuvem(raio, forca, semente):
+        # ruído suavizado por FFT (dá a volta nas bordas) e esticado para 0..255, sem degraus de 8 bits
+        r2 = np.random.default_rng(semente)
+        f = np.fft.fft2(r2.standard_normal((t, t)))
+        k = np.fft.fftfreq(t)
+        kx, ky = np.meshgrid(k * 1.6, k)  # manchas mais largas que altas, como a espátula deixa
+        f *= np.exp(-(kx ** 2 + ky ** 2) * (2 * math.pi * raio) ** 2 / 2)
+        v = np.real(np.fft.ifft2(f))
+        v = (v - v.mean()) / (v.std() + 1e-9)
+        return Image.fromarray(np.clip(128 + v * forca / 2.5, 0, 255).astype(np.uint8))
+    grande = nuvem(40, 127, 58)
+    media = nuvem(12, 110, 59)
+    # veios finos: linhas tortas, desenhadas com volta nas bordas
+    veios = Image.new("L", (t, t), 128)
+    d = ImageDraw.Draw(veios)
+    for _ in range(10):
+        x, y = rnd.randrange(t), rnd.randrange(t)
+        ang = rnd.uniform(0, 6.283)
+        tom = 128 + rnd.choice([-1, 1]) * rnd.randint(18, 34)
+        pts = []
+        for _i in range(rnd.randint(8, 18)):
+            pts.append((x, y))
+            ang += rnd.uniform(-0.6, 0.6)
+            passo = rnd.randint(8, 18)
+            x += math.cos(ang) * passo
+            y += math.sin(ang) * passo
+        for ox in (-t, 0, t):
+            for oy in (-t, 0, t):
+                d.line([(a + ox, b + oy) for a, b in pts], fill=tom, width=rnd.randint(1, 3))
+    veios = _borrar_sem_emenda(veios, 2)
+    # marcas de espátula: manchas alongadas
+    marcas = Image.new("L", (t, t), 128)
+    d = ImageDraw.Draw(marcas)
+    for _ in range(90):
+        cx, cy = rnd.randrange(t), rnd.randrange(t)
+        w, h = rnd.randint(40, 110), rnd.randint(10, 26)
+        tom = 128 + rnd.choice([-1, 1]) * rnd.randint(10, 22)
+        for ox in (-t, 0, t):
+            for oy in (-t, 0, t):
+                d.ellipse((cx - w + ox, cy - h + oy, cx + w + ox, cy + h + oy), fill=tom)
+    marcas = _borrar_sem_emenda(marcas, 6)
+    img = Image.new("RGB", (t, t))
+    out = img.load()
+    g, m, v, k = grande.load(), media.load(), veios.load(), marcas.load()
+    for y in range(t):
+        for x in range(t):
+            val = (g[x, y] - 128) * 0.2 + (m[x, y] - 128) * 0.12 + (v[x, y] - 128) * 0.35 \
+                + (k[x, y] - 128) * 0.3 + rnd.uniform(-3, 3)
+            out[x, y] = (max(0, min(255, int(150 + val))), max(0, min(255, int(151 + val))), max(0, min(255, int(150 + val * 1.02))))
+    return img
+
+
 def metal(base=168, escuro=False):
     """Chapas de metal escovado (1 × 1 m cada; a imagem cobre 2 m): riscos horizontais finos,
     emendas escuras entre as chapas e rebites nos cantos. Sem emenda ao repetir."""
@@ -407,6 +465,7 @@ def main():
     gesso().save(os.path.join(PASTA_TEX, "04_gesso_branco.png"), optimize=True)
     metal().save(os.path.join(PASTA_TEX, "05_metal_escovado.png"), optimize=True)
     metal(42, escuro=True).save(os.path.join(PASTA_TEX, "06_metal_preto.png"), optimize=True)
+    marmorato().save(os.path.join(PASTA_TEX, "07_marmorato_cinza.png"), optimize=True)
     grafites = {
         "estase": lambda: texto_spray("ESTASE", (150, 220, 140, 255), (40, 70, 40, 255), 11),
         "bitonet": lambda: texto_spray("BITONET", (130, 190, 255, 255), (30, 50, 90, 255), 12),
