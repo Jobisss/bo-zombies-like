@@ -781,6 +781,97 @@ static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte
 	return m
 
 
+## Vão na parede (com ou sem porta). A parede vira 3 caixas (esquerda, direita e em cima do vão),
+## no tamanho real (não estica com a escala), e a colisão também: dá para passar pelo buraco.
+## tipo: "vao" (só o buraco), "porta" (porta branca entreaberta) ou "vidro" (porta de vidro entreaberta).
+const TIPOS_ABERTURA: Array[String] = ["", "vao", "porta", "vidro"]
+const NOMES_ABERTURA: Array[String] = ["Nenhum (parede inteira)", "Vão (só o buraco)", "Porta branca", "Porta de vidro"]
+
+
+static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float, altura: float, desl: float, com_colisao: bool) -> void:
+	var W := 2.0 * escala.x
+	var H := 3.0 * escala.y
+	var D := 0.2 * escala.z
+	var w := clampf(largura, 0.3, W - 0.1)
+	var h := clampf(altura, 0.5, H - 0.05)
+	var cx := clampf(desl, -W / 2.0 + w / 2.0 + 0.05, W / 2.0 - w / 2.0 - 0.05)
+	var mat: Material = null
+	for filho in no.get_children():
+		if filho is MeshInstance3D and mat == null:
+			mat = (filho as MeshInstance3D).material_override
+			no.remove_child(filho)
+			filho.free()
+		elif filho is StaticBody3D:
+			no.remove_child(filho)
+			filho.free()
+	var corpo: StaticBody3D = null
+	if com_colisao:
+		corpo = StaticBody3D.new()
+		no.add_child(corpo)
+	var x0 := cx - w / 2.0
+	var x1 := cx + w / 2.0
+	var blocos := [
+		[Vector3(x0 + W / 2.0, H, D), Vector3((-W / 2.0 + x0) / 2.0, H / 2.0, 0)],
+		[Vector3(W / 2.0 - x1, H, D), Vector3((x1 + W / 2.0) / 2.0, H / 2.0, 0)],
+		[Vector3(w, H - h, D), Vector3(cx, (h + H) / 2.0, 0)],
+	]
+	for b in blocos:
+		var tam: Vector3 = b[0]
+		if tam.x < 0.005 or tam.y < 0.005:
+			continue
+		var mi := MeshInstance3D.new()
+		var m := BoxMesh.new()
+		m.size = tam
+		mi.mesh = m
+		mi.position = b[1]
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		no.add_child(mi)
+		if corpo:
+			var forma := CollisionShape3D.new()
+			var caixa := BoxShape3D.new()
+			caixa.size = tam
+			forma.shape = caixa
+			forma.position = b[1]
+			corpo.add_child(forma)
+	if tipo == "vao":
+		return
+	# batente (moldura) e folha da porta entreaberta (não bloqueia a passagem)
+	var cor_batente := Color("#E9E6DF") if tipo == "porta" else Color("#1E1F22")
+	var batente := [
+		[Vector3(0.06, h, D + 0.03), Vector3(x0 + 0.03, h / 2.0, 0)],
+		[Vector3(0.06, h, D + 0.03), Vector3(x1 - 0.03, h / 2.0, 0)],
+		[Vector3(w, 0.06, D + 0.03), Vector3(cx, h - 0.03, 0)],
+	]
+	for b in batente:
+		_caixa_simples(no, b[0], b[1], material(cor_batente))
+	var dobradica := Node3D.new()
+	dobradica.position = Vector3(x0 + 0.06, 0, -D / 2.0 + 0.02)
+	dobradica.rotation_degrees.y = 70.0  # abre para o lado de -Z
+	no.add_child(dobradica)
+	var fw := w - 0.12
+	var fh := h - 0.07
+	if tipo == "porta":
+		_caixa_simples(dobradica, Vector3(fw, fh, 0.04), Vector3(fw / 2.0, fh / 2.0, 0), material(Color("#F4F2EC")))
+		_caixa_simples(dobradica, Vector3(0.12, 0.03, 0.07), Vector3(fw - 0.12, 1.0, 0), material(Color("#8C8F96")))
+	else:
+		_caixa_simples(dobradica, Vector3(fw, fh, 0.02), Vector3(fw / 2.0, fh / 2.0, 0), material(Color(0.72, 0.86, 0.95, 0.35)))
+		_caixa_simples(dobradica, Vector3(0.05, fh, 0.04), Vector3(0.025, fh / 2.0, 0), material(Color("#1E1F22")))
+		_caixa_simples(dobradica, Vector3(0.05, fh, 0.04), Vector3(fw - 0.025, fh / 2.0, 0), material(Color("#1E1F22")))
+		_caixa_simples(dobradica, Vector3(0.03, 0.5, 0.06), Vector3(fw - 0.1, 1.0, 0), material(Color("#C9CDD3")))
+
+
+static func _caixa_simples(pai: Node3D, tam: Vector3, pos: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var m := BoxMesh.new()
+	m.size = tam
+	mi.mesh = m
+	mi.position = pos
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(mi)
+
+
 ## "Janela para fora": a foto fica longe (VISTA_DISTANCIA m atrás) e mexe com a câmera, como paisagem
 ## de verdade. Tudo no mundo, então continua certo quando as malhas são agrupadas. Sem luz, 1 leitura de textura.
 const VISTA_DISTANCIA := 30.0

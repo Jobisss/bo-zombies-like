@@ -47,6 +47,9 @@ o Grafite; o tamanho Preencher estica por todas elas.
 Depois, Mover (Shift = 50 cm) e Largura ajustam o grafite livre.
 Imagens novas: ponha .png em dados/texturas ou dados/grafites.
 
+PORTA/VÃO: selecione paredes e escolha Porta/vão no painel
+(vão, porta branca ou de vidro; largura, altura e posição).
+
 TETO: a laje tem "Cor do teto" (a parte de baixo dela).
 
 LUZ: aba Iluminação. No andar da luz, aponte para o teto: ela
@@ -139,6 +142,12 @@ var _caixa_ajuste_grafite: VBoxContainer
 var _spin_larg_grafite: SpinBox
 var _opt_andar_cima: OptionButton
 var _linha_degraus: HBoxContainer
+var _caixa_abertura: VBoxContainer
+var _opt_abertura: OptionButton
+var _caixa_ab_medidas: VBoxContainer
+var _spin_ab_w: SpinBox
+var _spin_ab_h: SpinBox
+var _spin_ab_off: SpinBox
 var _spin_degraus: SpinBox
 var _txt_degrau: Label
 var _cache_imagens: Dictionary = {}
@@ -357,6 +366,45 @@ func _ready() -> void:
 	_caixa_ajuste_grafite.add_child(_linha("Largura", _spin_larg_grafite))
 	_caixa_grafite.add_child(_caixa_ajuste_grafite)
 	cd.add_child(_caixa_grafite)
+
+	# vão / porta na parede
+	_caixa_abertura = VBoxContainer.new()
+	_opt_abertura = OptionButton.new()
+	for nome in Catalogo.NOMES_ABERTURA:
+		_opt_abertura.add_item(nome)
+	_opt_abertura.focus_mode = Control.FOCUS_NONE
+	_opt_abertura.tooltip_text = "Abre um vão na parede (dá para passar). Porta: aparece entreaberta, não bloqueia."
+	_opt_abertura.item_selected.connect(func(i: int) -> void:
+		_mudou("abertura", {"tipo": Catalogo.TIPOS_ABERTURA[i]}))
+	_caixa_abertura.add_child(_linha("Porta/vão", _opt_abertura))
+	_caixa_ab_medidas = VBoxContainer.new()
+	var linha_ab := HBoxContainer.new()
+	_spin_ab_w = _spin_metros(0.3, 20.0, "Largura do vão")
+	_spin_ab_w.value_changed.connect(func(v: float) -> void: _mudou("abertura", {"w": v}))
+	_spin_ab_h = _spin_metros(0.5, 20.0, "Altura do vão")
+	_spin_ab_h.value_changed.connect(func(v: float) -> void: _mudou("abertura", {"h": v}))
+	linha_ab.add_child(_spin_ab_w)
+	linha_ab.add_child(_spin_ab_h)
+	_caixa_ab_medidas.add_child(_linha("Larg · alt", linha_ab))
+	var linha_off := HBoxContainer.new()
+	var b_esq := _botao("◀", func() -> void: _mudou("abertura", {"off": _spin_ab_off.value - _passo_ab()}))
+	b_esq.tooltip_text = "Leva o vão para a esquerda (Shift: 50 cm)"
+	linha_off.add_child(b_esq)
+	_spin_ab_off = _spin_metros(-50.0, 50.0, "Onde fica o vão: 0 = meio da parede")
+	_spin_ab_off.value_changed.connect(func(v: float) -> void: _mudou("abertura", {"off": v}))
+	linha_off.add_child(_spin_ab_off)
+	var b_dir := _botao("▶", func() -> void: _mudou("abertura", {"off": _spin_ab_off.value + _passo_ab()}))
+	b_dir.tooltip_text = "Leva o vão para a direita (Shift: 50 cm)"
+	linha_off.add_child(b_dir)
+	_caixa_ab_medidas.add_child(_linha("Posição", linha_off))
+	var linha_pre := HBoxContainer.new()
+	for pr in [["Porta 0,9", 0.9, 2.1], ["Dupla 1,6", 1.6, 2.1], ["Passagem 1,2", 1.2, 2.4]]:
+		var bp := _botao(pr[0], func() -> void: _mudou("abertura", {"w": pr[1], "h": pr[2]}))
+		bp.tooltip_text = "%.1f × %.1f m" % [pr[1], pr[2]]
+		linha_pre.add_child(bp)
+	_caixa_ab_medidas.add_child(linha_pre)
+	_caixa_abertura.add_child(_caixa_ab_medidas)
+	cd.add_child(_caixa_abertura)
 
 	_linha_tam = VBoxContainer.new()
 	var rot_tam := HBoxContainer.new()
@@ -696,6 +744,22 @@ func _botao_fixo(texto: String, acao: Callable) -> Button:
 	return b
 
 
+func _spin_metros(minimo: float, maximo: float, dica: String) -> SpinBox:
+	var sp := SpinBox.new()
+	sp.min_value = minimo
+	sp.max_value = maximo
+	sp.step = 0.05
+	sp.suffix = "m"
+	sp.select_all_on_focus = true
+	sp.tooltip_text = dica
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return sp
+
+
+func _passo_ab() -> float:
+	return 0.5 if Input.is_key_pressed(KEY_SHIFT) else 0.1
+
+
 func _linha(texto: String, controle: Control) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	var l := Label.new()
@@ -751,7 +815,7 @@ func _mudou(chave: String, valor: Variant) -> void:
 	if _atualizando or construtor == null:
 		return
 	construtor.aplicar_prop(chave, valor)
-	if chave in ["escala", "cor", "variante", "degraus", "cor_teto"]:
+	if chave in ["escala", "cor", "variante", "degraus", "cor_teto", "abertura"]:
 		atualizar()
 
 
@@ -879,6 +943,15 @@ func atualizar() -> void:
 			_cor_teto.color = Catalogo.cor_principal(id, p["variante"])
 		_teto_igual.disabled = ct == ""
 
+	_caixa_abertura.visible = bool(p.get("pode_abertura", false))
+	if _caixa_abertura.visible:
+		var t_ab := String(p.get("ab_tipo", ""))
+		_opt_abertura.select(maxi(Catalogo.TIPOS_ABERTURA.find(t_ab), 0))
+		_caixa_ab_medidas.visible = t_ab != ""
+		_spin_ab_w.set_value_no_signal(snappedf(float(p.get("ab_w", 0.9)), 0.01))
+		_spin_ab_h.set_value_no_signal(snappedf(float(p.get("ab_h", 2.1)), 0.01))
+		_spin_ab_off.set_value_no_signal(snappedf(float(p.get("ab_off", 0.0)), 0.01))
+
 	_linha_tam.visible = id != "" and def.get("especial", "") == ""
 	if _linha_tam.visible:
 		var base := Catalogo.aabb(id).size
@@ -921,7 +994,7 @@ func atualizar() -> void:
 	if _edit_rotulo.text != p["rotulo"] and not _edit_rotulo.has_focus():
 		_edit_rotulo.text = p["rotulo"]
 	if p["tipo"] == "grupo":
-		for linha in [_linha_variante, _linha_cor, _linha_teto, _linha_tam, _linha_preco, _linha_rotulo, _linha_textura, _caixa_grafite, _linha_degraus]:
+		for linha in [_linha_variante, _linha_cor, _linha_teto, _linha_tam, _linha_preco, _linha_rotulo, _linha_textura, _caixa_grafite, _linha_degraus, _caixa_abertura]:
 			linha.visible = false
 	# painel da direita só aparece quando tem algo para editar
 	var mostrar_dir: bool = p["tipo"] in ["selecao", "grupo"] or (p["tipo"] == "pincel" and construtor.ferramenta == 0)

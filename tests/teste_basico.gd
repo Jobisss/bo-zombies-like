@@ -393,6 +393,27 @@ func _initialize() -> void:
 	c.desfazer()
 	_confere(is_equal_approx(c.pecas[0]["sx"], 1.0), "esticar pela alça dá para desfazer")
 	c.limpar()
+	# vão e porta na parede
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 0))
+	c.selecionar([0])
+	c.aplicar_prop("abertura", {"tipo": "porta"})
+	var corpo_vao: StaticBody3D = c._nos[0].find_children("*", "StaticBody3D", true, false)[0]
+	var bloqueia_meio := false
+	for f_vao in corpo_vao.get_children():
+		var bx: Vector3 = (f_vao.shape as BoxShape3D).size
+		var px: Vector3 = f_vao.position
+		if absf(px.x) < bx.x / 2.0 and absf(1.0 - px.y) < bx.y / 2.0:
+			bloqueia_meio = true
+	_confere(corpo_vao.get_child_count() == 3 and not bloqueia_meio, "porta abre um vão de verdade na parede (dá para passar)")
+	c.aplicar_prop("abertura", {"w": 1.6, "off": 0.1})
+	var salvo_vao: Dictionary = JSON.parse_string(JSON.stringify(c.exportar()))
+	c.importar(salvo_vao)
+	_confere(c.pecas[0].get("ab_tipo", "") == "porta" and is_equal_approx(c.pecas[0]["ab_w"], 1.6), "salvar e abrir guarda a porta")
+	c.selecionar([0])
+	c.aplicar_prop("abertura", {"tipo": ""})
+	_confere(not c.pecas[0].has("ab_tipo") and c._nos[0].find_children("*", "StaticBody3D", true, false)[0].get_child_count() == 1, "tirar a porta volta a parede inteira")
+	c.limpar()
 	main.painel._catalogo.grab_focus()
 	_confere(not c._digitando(), "catálogo clicado não trava o WASD")
 	main.painel._busca.grab_focus()

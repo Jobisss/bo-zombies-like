@@ -196,6 +196,14 @@ A peça fica com as costas na face, virada para fora, e anda na grade (de até 2
 fica mais fina, no "livre" sem grade). Fora de uma parede, ela vai no chão como antes.
 Depois de colocada, selecione e use **Q / E** para subir ou descer na parede (sem mudar de andar).
 
+### Porta ou vão na parede
+
+Selecione uma ou várias **Parede 2×3** (ou escolha a Parede no catálogo antes de colocar) e use **Porta/vão** no painel da direita:
+- **Vão (só o buraco)**, **Porta branca** ou **Porta de vidro**. As portas aparecem entreabertas e não bloqueiam a passagem.
+- **Larg · alt** do vão (padrão 0,9 × 2,1 m) e **Posição** ao longo da parede (0 = meio; ◀ ▶ andam 10 cm, Shift 50 cm). Atalhos: Porta 0,9, Dupla 1,6 e Passagem 1,2.
+- A colisão também abre: o jogador passa pelo buraco. Funciona com a parede esticada (o vão não estica junto).
+- **Nenhum** volta a parede inteira.
+
 ### Textura e grafite
 
 - **Textura**: selecione uma ou várias paredes (ou pisos, lajes, escadas) e escolha a **Textura** no painel (por enquanto: tijolo cinza). Ela cobre a peça inteira e se repete a cada 2 m, sem esticar. Também dá para escolher a textura antes de colocar a peça.
