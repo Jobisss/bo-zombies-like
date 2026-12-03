@@ -8,12 +8,17 @@ var _tempo := 0.0
 
 
 func _ready() -> void:
-	anchor_left = 1.0
-	anchor_right = 1.0
-	offset_left = -440.0
-	offset_right = -8.0
-	offset_top = 8.0
-	horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# no meio, em baixo (acima da linha de estado do Montador; não fica embaixo dos painéis)
+	anchor_left = 0.5
+	anchor_right = 0.5
+	anchor_top = 1.0
+	anchor_bottom = 1.0
+	offset_left = -260.0
+	offset_right = 260.0
+	offset_top = -62.0
+	offset_bottom = -38.0
+	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _process(delta: float) -> void:

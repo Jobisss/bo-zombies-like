@@ -47,7 +47,14 @@ Os modelos na mão são provisórios (caixas). Os sons são provisórios, gerado
 
 ## Controles do Montador
 
-O Montador abre na **vista 3D**. **V** troca para a vista de cima e volta. O botão **Atalhos** no painel mostra todas as teclas.
+O Montador abre na **vista 3D**. **V** troca para a vista de cima e volta.
+
+A tela tem três partes:
+- **Barra de cima**: nome do mapa, Salvar, lista de mapas salvos (escolher abre), **▶ Testar**, o andar atual com ▼ ▲, vista, Voar, **⚙ Opções** e **? Teclas (F2)**.
+- **Esquerda**: ferramentas, grade, desfazer e o **catálogo** inteiro numa lista só (Estrutura, Escritório, Banheiro, Iluminação, Jogabilidade), com busca.
+- **Direita**: propriedades da peça do pincel ou da seleção. Some quando não tem nada para editar.
+- **⚙ Opções** guarda o que se usa pouco: mover o mapa inteiro de andar, limpar tudo, andar de cima fantasma, paredes transparentes, sombras, luz, estande e tela cheia. **Esc** fecha a janela.
+- Ao abrir um mapa, a câmera vai sozinha para o andar com mais peças e mira o meio delas.
 
 ### Ferramentas (botões no topo do painel ou teclas 1, 2, 3)
 
@@ -56,6 +63,8 @@ O Montador abre na **vista 3D**. **V** troca para a vista de cima e volta. O bot
 - **Shift + arrastar preenche**: com piso/laje/mesa, cobre a área inteira; com parede, faz uma fila (ela gira sozinha para acompanhar o arrasto).
 - Botão direito apaga (arraste para apagar várias). A peça sob o mouse fica vermelha.
 - **Pousar em cima**: com o mouse sobre o tampo de uma mesa, bancada etc., a peça vai para cima dela (teclado na mesa, monitor na bancada). A linha de baixo mostra "pousa em X m". Liga e desliga com **H** ou na caixinha do painel.
+- **Ímã** (caixinha no painel ou tecla **J**, ligado por padrão): a peça encosta sozinha na borda ou no canto da peça vizinha mais perto (até 50 cm), em X e em Z, ao colocar e ao arrastar (Alt segurado arrasta sem ímã). Paredes e móveis grudam na borda de fora dos pisos. Parede chegando perto de outra fecha o canto certinho. As emendas do piso embaixo não puxam paredes nem móveis.
+- **Alças de tamanho**: selecione uma peça sozinha e aparecem alças em cima dela. Quadrado amarelo (canto) estica largura e fundo juntos, bolinha amarela (meio da borda) estica um lado só, bolinha azul (acima do meio) muda a altura. O lado oposto fica parado, o tamanho aparece ao lado do mouse, e a borda gruda na peça vizinha (ímã). Segure **Alt** para esticar sem ímã. Ctrl+Z desfaz.
 - **Grade** (menu no painel ou tecla G): 1 m, 50 cm, 25 cm, 10 cm, 5 cm, **livre** (sem encaixe) e 2 m. Com grade fina, Q / E sobem de 5 em 5 cm.
 - **P** (conta-gotas): o pincel vira a peça que está sob o mouse, com o mesmo tamanho, cor e giro.
 
@@ -115,10 +124,98 @@ Quando você está num andar, tudo o que fica acima dele some no Montador, para 
 
 Peças novas na aba Estrutura:
 - **Laje 2×2**: o piso do andar de cima (também vira o teto de baixo). É sólida, dá para andar em cima.
-- **Escada 2×6**: sobe 3 m (um andar) para a frente da peça. Gire com R. No andar de cima, deixe sem laje os 3 quadrados em cima da escada.
+- **Escada 2×6**: sobe 3 m (um andar) para a frente da peça. Gire com R. No andar de cima, deixe sem laje os 3 quadrados em cima da escada. Se mudar o tamanho dela, ajuste **Degraus** no painel (ele mostra a altura de cada degrau; uns 17 a 25 cm fica natural).
 - **Guarda-corpo 2 m**: grade de vidro para a beira do buraco da escada.
 
 Exemplo pronto: abra o mapa **dois_andares** (escreva o nome no campo Mapa e clique em Abrir). Tem uma sala com escada, o 1º andar e bonecos lá em cima.
+
+#### Subsolo (escada que desce)
+
+Do térreo, Shift+Q desce para o **Subsolo 1** (-3 m), **Subsolo 2** (-6 m) e **Subsolo 3** (-9 m). Para cima vai até o **9º andar** (27 m). Para mudar o mapa todo de andar (ex.: o que você fez no térreo vira o 3º andar), use **⚙ Opções > Mapa inteiro** (Ctrl+Z desfaz). Assim o mesmo térreo pode ter uma escada que sobe e outra que desce.
+- No subsolo, o chão de fora some no Montador para dar para ver lá embaixo.
+- Para descer: vá ao Subsolo 1 e coloque a **Escada** lá. Ela sobe até o térreo, e o chão de fora ganha um buraco sozinho em cima dela. Regra: a escada abre o chão de fora quando o topo dela fica a menos de 2,3 m abaixo do 0 (quem sobe bateria a cabeça). Escada inteira lá embaixo, entre dois subsolos, não abre.
+- O piso do subsolo pode ser **Laje** ou **Piso**: os dois são sólidos.
+
+O **Piso 2×2** é sólido: dá para fazer degraus com ele (suba cada um com E). O jogador sobe sozinho degraus de até 40 cm, sem pular.
+
+### Câmera dentro das salas
+
+- **Paredes transparentes (K, ligado de começo)**: as paredes entre a câmera e o centro da vista ficam quase invisíveis e o clique passa por elas. Centralize na sala (F ou arrastando com Shift+meio) e as paredes da frente somem.
+- **Câmera livre (M)**: a câmera vira um "voo" por dentro do mapa. Segure o botão do meio (ou Alt+Esq) para olhar, WASD anda para onde você olha, Z/C desce/sobe, a roda vai para a frente/trás, Shift acelera. F leva a câmera para perto da seleção. M de novo volta à câmera que gira.
+- Dá para chegar mais perto com a roda (até 1,5 m do centro).
+
+### Ver o andar de cima
+
+Num andar de baixo, o andar de cima some para você ver por dentro. Com **U** (ou "Andar de cima" no painel) ele aparece como um **fantasma azul translúcido**: escondido, fantasma fraco ou fantasma forte. O fantasma não pode ser clicado, e no teste (F1) tudo aparece normal.
+
+### Balcão com frigobar
+
+Peça nova em **Escritório**: balcão de 2,26 × 0,92 m com tampo de pedra, ponta direita arredondada,
+frigobar preto à esquerda, 3 gavetas no meio e uma porta à direita. A frente é o lado das gavetas.
+Cores: bege acinzentado, cinza claro e branco gelo (a textura do painel também funciona nele).
+Também tem o **Balcão com armário**: igual, mas com uma porta no lugar do frigobar.
+
+Outros móveis em Escritório: **Mesa de vidro com cavaletes** (1,4 × 0,7 m, cavaletes pretos com 2 prateleiras),
+**Cadeira alta cromada** (encosto alto de gomos, base cromada de 5 rodinhas) e **Cadeira de couro com costura**
+(concha de couro gasto, base de trenó preta). **Ar-condicionado split**: passe o mouse na parede e ele gruda na face dela (veja "Peças de parede").
+**Cortina rolô** (fechada, meio aberta ou aberta; cinza, preta, bege ou branca): também gruda na parede ou no vidro. Em Estrutura tem a **Parede perfurada 2×3**, com furos redondos de 8 cm a cada 10 cm; pelos furos aparece a cidade à noite "lá fora" (foto em `dados/texturas_pecas/vista_cidade_noite.png`, que mexe com a câmera como paisagem longe; troque o arquivo para mudar a vista)
+que dá para ver através.
+
+As texturas próprias das peças ficam em `dados/texturas_pecas` (laminado, pedra, metal escovado e couro).
+
+### Iluminação
+
+Aba **Iluminação** do catálogo: **Luminária quadrada 60×60**, **Luminária redonda** (spot de teto) e
+**Trilho de spots**. No trilho, o campo **Spots** escolhe quantos spots tem na fila (1 a 12); para o trilho ficar
+mais comprido, aumente a largura (os spots se espalham, não esticam). Os spots apontam para a frente da peça
+(gire com R). **Fique no andar onde a luminária vai ficar** e aponte para cima: ela gruda embaixo da laje do andar de cima
+ou do piso usado como teto (mesmo escondido no Montador, em qualquer altura), com uma **grade azul no teto** (até 25 cm).
+Sem teto em cima, ela gruda num teto imaginário a 2,8 m do andar.
+Selecionada, **Q / E** sobe ou desce.
+
+Como a luz funciona (leve para a GT 710):
+- **Padrão = modo leve**: nenhuma luz de verdade e luz por vértice. A luminária brilha (lente acesa) e deixa um
+  brilho suave onde a luz bate, que é falso e custa 1 draw call para todas.
+- **Luz melhor (por pixel)** e **Luzes acesas** (2, 4 ou 8 mais perto da câmera com luz de verdade) ficam no painel
+  para quem tiver placa mais forte. Na GT 710, deixe desligado.
+- **Brilho no chão das luminárias**: um círculo de luz suave no primeiro lugar que a luz acerta (chão, mesa, balcão ou parede), todas juntas em 1 draw call. Onde bate é calculado só quando o mapa muda.
+- **Dentro de casa**: no teste (F1), quando tem teto em cima de você, o sol e o céu quase não entram e quem ilumina
+  são as luminárias. Fora, volta a luz do dia.
+
+### Teto de outra cor
+
+A laje tem **Cor do teto**: a cor da parte de baixo dela, que é o teto de quem está no andar de baixo
+(ex.: teto verde e piso cinza em cima). Vá para o andar da laje, selecione as lajes (ou escolha a laje no pincel)
+e mude **Cor do teto** no painel. **Igual** volta para a cor da laje.
+
+### Peças de parede
+
+Ar-condicionado, cortinas, mapa-múndi, arma na parede e interfone grudam na parede: com a peça no pincel,
+passe o mouse sobre uma parede (ou vidro, porta...) e aparece uma **grade vertical azul** naquela face.
+A peça fica com as costas na face, virada para fora, e anda na grade (de até 25 cm; no passo 5 ou 10 cm
+fica mais fina, no "livre" sem grade). Fora de uma parede, ela vai no chão como antes.
+Depois de colocada, selecione e use **Q / E** para subir ou descer na parede (sem mudar de andar).
+
+### Porta ou vão na parede
+
+Selecione uma ou várias **Parede 2×3** (ou escolha a Parede no catálogo antes de colocar) e use **Porta/vão** no painel da direita:
+- **Vão (só o buraco)**, **Porta branca** ou **Porta de vidro**. As portas aparecem entreabertas e não bloqueiam a passagem.
+- **Larg · alt** do vão (padrão 0,9 × 2,1 m) e **Posição** ao longo da parede (0 = meio; ◀ ▶ andam 10 cm, Shift 50 cm). Atalhos: Porta 0,9, Dupla 1,6 e Passagem 1,2.
+- **Do chão** (▼ ▲, 10 cm; Shift 50 cm): sobe o vão na parede, para porta suspensa ou janela. Embaixo dele fica parede.
+- A colisão também abre: o jogador passa pelo buraco. Funciona com a parede esticada (o vão não estica junto).
+- **Nenhum** volta a parede inteira.
+
+### Textura e grafite
+
+- **Textura**: selecione uma ou várias paredes (ou pisos, lajes, escadas) e escolha a **Textura** no painel (por enquanto: tijolo cinza). Ela cobre a peça inteira e se repete a cada 2 m, sem esticar. Também dá para escolher a textura antes de colocar a peça.
+- **Grafite**: selecione uma ou várias paredes e escolha o **Grafite**. Paredes em fila dividem um grafite só. Tamanhos: 1 m, 2 m ou **Preencher** (estica por todas as paredes selecionadas). Ele vai na face virada para a câmera; **Virar lado** passa para o outro lado.
+- **Ajuste livre do grafite**: com a parede (ou a fila) que tem grafite selecionada, use **Mover** (Esq, Dir, Sobe, Desce: 10 cm, ou 50 cm segurando Shift) e **Largura** (em metros, a altura acompanha sem esticar). Ctrl+Z desfaz.
+- **Suas imagens**: ponha qualquer `.png` em `dados/texturas` ou `dados/grafites` (grafite com fundo transparente) e ele aparece na lista. A lista segue a ordem alfabética: um número no começo do nome (`01_tijolo_cinza.png`) põe a imagem no topo, e o número não aparece no nome. Os grafites que vieram foram feitos por `ferramentas/gerar_texturas.py`.
+- Custo: cada textura ou grafite diferente é mais 1 material. Imagens pequenas (256 px textura, 512 px grafite).
+
+### Draw calls (peças iguais juntas)
+
+Ao entrar no teste (F1), as peças paradas que usam o mesmo material viram uma malha só a cada quadrado de 16 m. Por exemplo, todos os monitores perto uns dos outros viram poucos desenhos em vez de um por monitor. A colisão e os tiros continuam iguais, e ao voltar para o Montador as peças ficam separadas de novo. No mapa sala1_referencia, olhando para os monitores, caiu de 345 para 32 draw calls.
 
 ### Sombras
 

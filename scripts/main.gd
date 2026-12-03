@@ -17,6 +17,13 @@ var _hud_tiro: HudTiro
 var _ajuste: AjusteArmas
 var sol: DirectionalLight3D
 var sombras: Sombras
+var iluminacao: Iluminacao
+## Terreno em 0 m (o "chão de fora"). Ganha buracos em cima das escadas que descem para o subsolo.
+var _terreno: MeshInstance3D
+var _terreno_forma: StaticBody3D
+var _versao_terreno := -1
+var _buracos_feitos: Array = []
+const TAM_TERRENO := 160.0
 
 
 func _ready() -> void:
@@ -30,6 +37,11 @@ func _ready() -> void:
 	sombras.construtor = construtor
 	sombras.direcao_sol = -sol.basis.z
 	add_child(sombras)
+
+	iluminacao = Iluminacao.new()
+	iluminacao.name = "Iluminacao"
+	iluminacao.construtor = construtor
+	add_child(iluminacao)
 
 	painel = Painel.new()
 	painel.name = "Painel"
@@ -83,6 +95,11 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
 	aplicar_sombras(cfg.get_value("sombras", "contato", true), cfg.get_value("sombras", "sol", true))
+	painel.pediu_luz.connect(func(px: bool, n: int, circ: bool) -> void:
+		aplicar_luz(px, n, circ)
+		_salvar_opcoes())
+	# "luz2": o padrão mudou para o modo leve (sem luz de verdade, luz por vértice)
+	aplicar_luz(cfg.get_value("luz2", "por_pixel", false), cfg.get_value("luz2", "reais", 0), cfg.get_value("luz2", "circulos", true))
 	construtor.estado_mudou.connect(_atualizar_painel)
 
 	_atualizar_painel()
@@ -91,13 +108,43 @@ func _ready() -> void:
 		carregar("mapa_01")
 
 
+## Dentro de casa (tem teto em cima da câmera) o sol e o céu quase não entram: as luminárias mandam.
+## Truque barato no lugar de sombra de verdade: um raio para cima a cada poucos quadros.
+const SOL_FORA := 0.7
+const SOL_DENTRO := 0.25
+const AMBIENTE_FORA := 0.6
+const AMBIENTE_DENTRO := 0.55
+var _env: Environment
+var _dentro := 0.0
+var _tempo_dentro := 0.0
+var _alvo_dentro := 0.0
+
+
+func _atualizar_dentro(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	_tempo_dentro -= delta
+	if _tempo_dentro <= 0.0 and cam:
+		_tempo_dentro = 0.1
+		_alvo_dentro = 0.0
+		if em_teste:
+			var raio := PhysicsRayQueryParameters3D.create(cam.global_position + Vector3.UP * 0.3, cam.global_position + Vector3.UP * 40.0)
+			_alvo_dentro = 1.0 if not get_world_3d().direct_space_state.intersect_ray(raio).is_empty() else 0.0
+	_dentro = move_toward(_dentro, _alvo_dentro, delta * 2.0)
+	sol.light_energy = lerpf(SOL_FORA, SOL_DENTRO, _dentro)
+	_env.ambient_light_energy = lerpf(AMBIENTE_FORA, AMBIENTE_DENTRO, _dentro)
+
+
 func _criar_ambiente() -> void:
 	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#CFE8F5")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.86, 0.86, 0.92)
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 0.6
+	# tonemap suaviza o estouro de branco quando várias luzes somam (custo quase zero)
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.15
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -105,26 +152,144 @@ func _criar_ambiente() -> void:
 	sol = DirectionalLight3D.new()
 	sol.name = "Sol"
 	sol.rotation_degrees = Vector3(-55, -30, 0)
-	sol.light_energy = 0.9
+	sol.light_energy = 0.7
 	# sem sombra de luz de verdade (pesada): as sombras são falsas, feitas em sombras.gd
 	sol.shadow_enabled = false
 	add_child(sol)
 
-	var chao := MeshInstance3D.new()
-	var plano := PlaneMesh.new()
-	plano.size = Vector2(160, 160)
-	chao.mesh = plano
-	chao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	chao.material_override = Catalogo.material(Color("#E9E4D8"))
-	add_child(chao)
-	var corpo := StaticBody3D.new()
-	var forma := CollisionShape3D.new()
-	var caixa := BoxShape3D.new()
-	caixa.size = Vector3(160, 1, 160)
-	forma.shape = caixa
-	forma.position.y = -0.5
-	corpo.add_child(forma)
-	add_child(corpo)
+	_terreno = MeshInstance3D.new()
+	_terreno.name = "Terreno"
+	_terreno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat: StandardMaterial3D = Catalogo.material(Color("#E9E4D8")).duplicate()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # visto de baixo (subsolo) vira teto
+	_terreno.material_override = mat
+	add_child(_terreno)
+	_terreno_forma = StaticBody3D.new()
+	_terreno_forma.name = "TerrenoColisao"
+	add_child(_terreno_forma)
+	_montar_terreno([])
+
+
+## Monta o terreno em 0 m: um plano de 160 × 160 m, com buracos nos retângulos dados.
+## Corta em faixas (poucas caixas) e junta tudo numa malha só (1 draw call).
+func _montar_terreno(buracos: Array) -> void:
+	_buracos_feitos = buracos
+	var m := TAM_TERRENO * 0.5
+	var xs: Array[float] = [-m, m]
+	var zs: Array[float] = [-m, m]
+	for bur in buracos:
+		var b: Rect2 = bur["r"]
+		for v in [b.position.x, b.end.x]:
+			xs.append(clampf(v, -m, m))
+		for v in [b.position.y, b.end.y]:
+			zs.append(clampf(v, -m, m))
+	xs = _unicos(xs)
+	zs = _unicos(zs)
+	# grade de células: true = buraco
+	var nx := xs.size() - 1
+	var nz := zs.size() - 1
+	var buraco: Array[bool] = []
+	buraco.resize(nx * nz)
+	var fundo: Array[float] = []
+	fundo.resize(nx * nz)
+	for j in nz:
+		for i in nx:
+			var c := Vector2((xs[i] + xs[i + 1]) * 0.5, (zs[j] + zs[j + 1]) * 0.5)
+			for bur in buracos:
+				if (bur["r"] as Rect2).has_point(c):
+					buraco[j * nx + i] = true
+					fundo[j * nx + i] = maxf(fundo[j * nx + i], bur["fundo"])
+	var retangulos: Array[Rect2] = []
+	for j in nz:
+		var inicio := -1
+		for i in nx + 1:
+			var cheio := i < nx and not buraco[j * nx + i]
+			if cheio and inicio < 0:
+				inicio = i
+			elif not cheio and inicio >= 0:
+				retangulos.append(Rect2(xs[inicio], zs[j], xs[i] - xs[inicio], zs[j + 1] - zs[j]))
+				inicio = -1
+	# barranco: parede de terra na beira de cada buraco (sem isto dava para ver o vazio embaixo)
+	# (só em buraco raso, "fosso": em cima de subsolo de verdade, as paredes são as que você fez)
+	var barrancos: Array = []  # [ponto_a, ponto_b, fundo] no plano XZ
+	for j in nz:
+		for i in nx:
+			var f := fundo[j * nx + i]
+			if not buraco[j * nx + i] or f <= 0.0:
+				continue
+			if i == 0 or not buraco[j * nx + i - 1]:
+				barrancos.append([Vector2(xs[i], zs[j]), Vector2(xs[i], zs[j + 1]), f])
+			if i == nx - 1 or not buraco[j * nx + i + 1]:
+				barrancos.append([Vector2(xs[i + 1], zs[j]), Vector2(xs[i + 1], zs[j + 1]), f])
+			if j == 0 or not buraco[(j - 1) * nx + i]:
+				barrancos.append([Vector2(xs[i], zs[j]), Vector2(xs[i + 1], zs[j]), f])
+			if j == nz - 1 or not buraco[(j + 1) * nx + i]:
+				barrancos.append([Vector2(xs[i], zs[j + 1]), Vector2(xs[i + 1], zs[j + 1]), f])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for r in retangulos:
+		var a := Vector3(r.position.x, 0, r.position.y)
+		var b := Vector3(r.end.x, 0, r.position.y)
+		var c := Vector3(r.end.x, 0, r.end.y)
+		var d := Vector3(r.position.x, 0, r.end.y)
+		for v in [a, b, c, a, c, d]:
+			st.add_vertex(v)
+	for par in barrancos:
+		var p: Vector2 = par[0]
+		var q: Vector2 = par[1]
+		var n := Vector3(q.y - p.y, 0, p.x - q.x).normalized()
+		st.set_normal(n)
+		var a := Vector3(p.x, 0, p.y)
+		var b := Vector3(q.x, 0, q.y)
+		var c := Vector3(q.x, -float(par[2]), q.y)
+		var d := Vector3(p.x, -float(par[2]), p.y)
+		for v in [a, b, c, a, c, d]:
+			st.add_vertex(v)
+	_terreno.mesh = st.commit()
+	for filho in _terreno_forma.get_children():
+		filho.queue_free()
+	for r in retangulos:
+		var forma := CollisionShape3D.new()
+		var caixa := BoxShape3D.new()
+		# fino (20 cm) para não invadir o subsolo
+		caixa.size = Vector3(r.size.x, 0.2, r.size.y)
+		forma.shape = caixa
+		forma.position = Vector3(r.get_center().x, -0.1, r.get_center().y)
+		_terreno_forma.add_child(forma)
+	for par in barrancos:
+		var p: Vector2 = par[0]
+		var q: Vector2 = par[1]
+		var forma := CollisionShape3D.new()
+		var caixa := BoxShape3D.new()
+		# começa embaixo da placa do terreno (-0,2 m): não faz quina na boca do buraco
+		var f: float = par[2] - 0.2
+		if f <= 0.01:
+			continue
+		caixa.size = Vector3(maxf(absf(q.x - p.x), 0.1), f, maxf(absf(q.y - p.y), 0.1))
+		forma.shape = caixa
+		forma.position = Vector3((p.x + q.x) * 0.5, -0.2 - f * 0.5, (p.y + q.y) * 0.5)
+		_terreno_forma.add_child(forma)
+
+
+static func _unicos(v: Array[float]) -> Array[float]:
+	v.sort()
+	var r: Array[float] = []
+	for x in v:
+		if r.is_empty() or x - r[-1] > 0.001:
+			r.append(x)
+	return r
+
+
+func _atualizar_terreno() -> void:
+	# no Montador, num subsolo, o terreno some para dar para ver lá embaixo
+	_terreno.visible = em_teste or construtor.andar() >= 0
+	if construtor.versao == _versao_terreno:
+		return
+	_versao_terreno = construtor.versao
+	var buracos := construtor.buracos_no_terreno()
+	if buracos != _buracos_feitos:
+		_montar_terreno(buracos)
 
 
 ## Liga/desliga cada tipo de sombra.
@@ -134,9 +299,19 @@ func aplicar_sombras(contato: bool, com_sol: bool) -> void:
 	painel.definir_sombras(contato, com_sol)
 
 
+## Qualidade da luz: por pixel ou por vértice, quantas luminárias acendem luz de verdade, brilho no chão.
+func aplicar_luz(por_pixel: bool, reais: int, circulos: bool) -> void:
+	Catalogo.definir_por_pixel(por_pixel)
+	iluminacao.definir(reais, circulos)
+	painel.definir_luz(por_pixel, reais, circulos)
+
+
 func _salvar_opcoes() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
+	cfg.set_value("luz2", "por_pixel", Catalogo.por_pixel)
+	cfg.set_value("luz2", "reais", iluminacao.reais)
+	cfg.set_value("luz2", "circulos", iluminacao.circulos)
 	cfg.set_value("sombras", "contato", sombras.contato)
 	cfg.set_value("sombras", "sol", sombras.do_sol)
 	cfg.save(OPCOES)
@@ -147,6 +322,8 @@ var _tempo_autosave := 0.0
 
 
 func _process(delta: float) -> void:
+	_atualizar_terreno()
+	_atualizar_dentro(delta)
 	_tempo_autosave += delta
 	if _tempo_autosave >= 120.0:
 		_tempo_autosave = 0.0
@@ -240,6 +417,8 @@ func abrir_estande() -> void:
 func _entrar_no_teste() -> void:
 	em_teste = true
 	construtor.set_ativo(false)
+	construtor.agrupar_malhas(true)
+	iluminacao._versao = -1
 	painel.visible = false
 	_dica.visible = false
 	Boneco.ativos = true
@@ -294,6 +473,8 @@ func _sair_do_teste() -> void:
 		jogador.queue_free()
 		jogador = null
 		atirador = null
+	construtor.agrupar_malhas(false)
+	iluminacao._versao = -1
 	construtor.set_ativo(true)
 	painel.visible = true
 
@@ -356,4 +537,6 @@ func carregar(nome: String) -> void:
 		painel.mostrar_aviso("Arquivo de mapa inválido: %s" % caminho)
 		return
 	var qtd := construtor.importar(dados)
+	construtor.enquadrar_mapa()
+	painel.definir_nome(nome)
 	painel.mostrar_aviso("Aberto: %s (%d peças)" % [nome, qtd])

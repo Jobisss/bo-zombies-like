@@ -348,5 +348,543 @@ func _initialize() -> void:
 	_confere(sb.visible and not main.sol.shadow_enabled, "padrão: as duas sombras falsas, sem sombra de luz pesada")
 	c.limpar()
 
+	# ---------------------------------------------------- subsolo (escada que desce)
+	c.ir_para_andar(-1)
+	_confere(is_equal_approx(c.elevacao, -3.0) and c.andar() == -1, "desceu para o subsolo 1 (-3 m)")
+	await process_frame
+	_confere(not main._terreno.visible, "no subsolo, o terreno some no Montador")
+	c.ir_para_andar(-5)
+	_confere(c.andar() == Construtor.MIN_ANDAR, "não passa do subsolo %d" % -Construtor.MIN_ANDAR)
+	c.limpar()
+	c.ir_para_andar(0)
+	c.escolher_peca("parede")
+	c.giro = 0.0
+	c.colocar(Vector3(0, 0, 0))
+	c.giro = 90.0
+	var no_canto := c._com_ima(Vector3(-1, 0, 1))
+	_confere(no_canto.is_equal_approx(Vector3(-0.9, 0, 0.9)), "ímã: parede encosta no canto da outra %s" % [no_canto])
+	c.ima = false
+	_confere(c._com_ima(Vector3(-1, 0, 1)).is_equal_approx(Vector3(-1, 0, 1)), "ímã desligado: fica na grade")
+	c.ima = true
+	c.giro = 0.0
+	c.escolher_peca("chao")
+	c.colocar(Vector3(10, 0, 0))
+	c.escolher_peca("parede")
+	_confere(c._com_ima(Vector3(10, 0, 0)).is_equal_approx(Vector3(10, 0, 0)), "ímã: emenda do piso não puxa a parede")
+	c.limpar()
+	# alças: puxar a borda +X de um piso 2×2 até encostar na parede (ímã) e a borda -X fica parada
+	c.escolher_peca("chao")
+	c.colocar(Vector3(0, 0, 0))
+	c.escolher_peca("parede")
+	c.giro = 90.0
+	c.colocar(Vector3(4.1, 0, 0))
+	c.giro = 0.0
+	c.selecionar([0])
+	_confere(c._alcas_mundo().size() == 9, "piso selecionado mostra 9 alças")
+	var k_dir := Construtor._LADOS_ALCA.find(Vector3(1, 0, 0))
+	c._comecar_alca(k_dir)
+	var alvo_tela := c.camera.unproject_position(Vector3(3.8, c.pecas[0]["y"] + Catalogo.aabb("chao").end.y, 0))
+	c._arrastar_alca(alvo_tela, false)
+	c._fim_esquerdo()
+	var cx_piso := Catalogo.aabb("chao", c._esc(c.pecas[0]))
+	var esq: float = c.pecas[0]["x"] + cx_piso.position.x
+	var dir_piso: float = c.pecas[0]["x"] + cx_piso.end.x
+	_confere(is_equal_approx(esq, -1.0) and absf(dir_piso - 4.0) < 0.02, "alça estica o piso até a parede (%.2f a %.2f)" % [esq, dir_piso])
+	c.desfazer()
+	_confere(is_equal_approx(c.pecas[0]["sx"], 1.0), "esticar pela alça dá para desfazer")
+	c.limpar()
+	# vão e porta na parede
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 0))
+	c.selecionar([0])
+	c.aplicar_prop("abertura", {"tipo": "porta"})
+	var corpo_vao: StaticBody3D = c._nos[0].find_children("*", "StaticBody3D", true, false)[0]
+	var bloqueia_meio := false
+	for f_vao in corpo_vao.get_children():
+		var bx: Vector3 = (f_vao.shape as BoxShape3D).size
+		var px: Vector3 = f_vao.position
+		if absf(px.x) < bx.x / 2.0 and absf(1.0 - px.y) < bx.y / 2.0:
+			bloqueia_meio = true
+	_confere(corpo_vao.get_child_count() == 3 and not bloqueia_meio, "porta abre um vão de verdade na parede (dá para passar)")
+	c.aplicar_prop("abertura", {"w": 1.6, "off": 0.1})
+	c.aplicar_prop("abertura", {"y": 0.5})
+	var formas_susp: int = c._nos[0].find_children("*", "StaticBody3D", true, false)[0].get_child_count()
+	_confere(formas_susp == 4 and is_equal_approx(c.pecas[0]["ab_y"], 0.5), "porta suspensa: parede embaixo do vão também (%d caixas)" % formas_susp)
+	var salvo_vao: Dictionary = JSON.parse_string(JSON.stringify(c.exportar()))
+	c.importar(salvo_vao)
+	_confere(c.pecas[0].get("ab_tipo", "") == "porta" and is_equal_approx(c.pecas[0]["ab_w"], 1.6) and is_equal_approx(c.pecas[0].get("ab_y", 0.0), 0.5), "salvar e abrir guarda a porta (e a altura dela)")
+	c.selecionar([0])
+	c.aplicar_prop("abertura", {"tipo": ""})
+	_confere(not c.pecas[0].has("ab_tipo") and c._nos[0].find_children("*", "StaticBody3D", true, false)[0].get_child_count() == 1, "tirar a porta volta a parede inteira")
+	c.limpar()
+	main.painel._catalogo.grab_focus()
+	_confere(not c._digitando(), "catálogo clicado não trava o WASD")
+	main.painel._busca.grab_focus()
+	_confere(c._digitando(), "digitando na busca: WASD escreve, não anda")
+	main.painel._busca.release_focus()
+	c.ir_para_andar(9)
+	_confere(c.andar() == 9, "dá para montar até o 9º andar")
+	c.ir_para_andar(0)
+	c.escolher_peca("chao")
+	c.colocar(Vector3(0, 0, 0))
+	c.mover_mapa_andares(3)
+	_confere(is_equal_approx(c.pecas[0]["y"], 9.0) and c.andar() == 3, "mapa inteiro sobe 3 andares e a câmera vai junto")
+	c.desfazer()
+	_confere(is_equal_approx(c.pecas[0]["y"], 0.0), "subir o mapa dá para desfazer")
+	c.limpar()
+	c.importar({"pecas": [{"id": "chao", "x": 10.0, "y": 9.0, "z": 4.0}, {"id": "chao", "x": 12.0, "y": 9.0, "z": 4.0}]})
+	c.enquadrar_mapa()
+	_confere(c.andar() == 3 and is_equal_approx(c.alvo.x, 11.0), "ao abrir, a câmera vai para o andar e o meio do mapa")
+	c.limpar()
+	c.ir_para_andar(-1)
+	c.escolher_peca("escada")
+	c.colocar(Vector3(0, -3, 0))
+	var buracos := c.buracos_no_terreno()
+	_confere(buracos.size() == 1 and (buracos[0]["r"] as Rect2).is_equal_approx(Rect2(-1, -3, 2, 6)) and buracos[0]["fundo"] == 0.0,
+		"buraco no terreno em cima da escada, sem barranco (subsolo de verdade) %s" % [buracos])
+	var escada_funda: Dictionary = c.pecas[c.pecas.size() - 1].duplicate()
+	escada_funda["x"] = 20.0
+	escada_funda["y"] = -6.0
+	c.pecas.append(escada_funda)
+	_confere(c.buracos_no_terreno().size() == 1, "escada entre dois subsolos (-6 a -3 m) não fura o terreno")
+	var escada_meia: Dictionary = escada_funda.duplicate()
+	escada_meia["y"] = -3.35
+	escada_meia["sy"] = 0.7867  # sobe de -3,35 até -1 m: a cabeça bateria no terreno
+	c.pecas[c.pecas.size() - 1] = escada_meia
+	var bm := c.buracos_no_terreno()
+	_confere(bm.size() == 2 and bm[1]["fundo"] == 0.0, "escada que chega a -1 m também abre o terreno %s" % [bm])
+	c.pecas.pop_back()
+	var sala_sub := c._lista_sala(Vector3(4, -3, 0), Vector3(8, -3, 4))
+	_confere(sala_sub.size() > 0 and sala_sub[0]["id"] == "laje", "sala no subsolo usa laje (piso sólido)")
+	c.ir_para_andar(0)
+	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(0, 0, 10))
+	await process_frame
+	_confere(main._terreno.visible and main._terreno_forma.get_child_count() == 4, "terreno com buraco (%d faixas)" % main._terreno_forma.get_child_count())
+	main.alternar_teste()
+	await process_frame
+	var jsub: Jogador = main.jogador
+	for i in 30:
+		await physics_frame
+	_confere(absf(jsub.position.y) < 0.15, "fora do buraco, o jogador fica no térreo (%.2f)" % jsub.position.y)
+	jsub.position = Vector3(0, 0.3, 1.5)
+	for i in 60:
+		await physics_frame
+	_confere(jsub.position.y < -1.0, "em cima da escada, o jogador desce para o subsolo (%.2f)" % jsub.position.y)
+	main.alternar_teste()
+	await process_frame
+	c.limpar()
+	await process_frame
+	_confere(main._terreno_forma.get_child_count() == 1, "sem escada, o terreno volta inteiro")
+
+	# ---------------------------------------------------- degraus feitos de piso
+	c.limpar()
+	c.escolher_peca("chao")
+	var degraus := [[0.25, -3.0], [0.5, -5.0], [0.75, -7.0], [0.75, -9.0]]
+	for dg in degraus:
+		c.colocar(Vector3(0, dg[0], dg[1]))
+	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(0, 0, 0))
+	main.alternar_teste()
+	await process_frame
+	for i in 20:
+		await physics_frame
+	var tecla := InputEventKey.new()
+	tecla.physical_keycode = KEY_W
+	tecla.keycode = KEY_W
+	tecla.pressed = true
+	Input.parse_input_event(tecla)
+	for i in 100:
+		await physics_frame
+	tecla = tecla.duplicate()
+	tecla.pressed = false
+	Input.parse_input_event(tecla)
+	var jd: Jogador = main.jogador
+	_confere(jd.global_position.y > 0.7 and jd.global_position.z < -6.0, "jogador sobe degraus de piso andando (y = %.2f, z = %.2f)" % [jd.global_position.y, jd.global_position.z])
+	main.alternar_teste()
+	await process_frame
+	c.limpar()
+
+	# ---------------------------------------------------- andar de cima como fantasma
+	c.limpar()
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 0))
+	c.colocar(Vector3(0, 3, 0))
+	c.colocar(Vector3(4, 6, 0))
+	c.ir_para_andar(0)
+	c.definir_andar_cima(0)
+	_confere(not c._nos[1].visible, "andar de cima escondido")
+	c.definir_andar_cima(2)
+	var mi_f: MeshInstance3D = c._nos[1].find_children("*", "MeshInstance3D", true, false)[0]
+	_confere(c._nos[1].visible and mi_f.material_override == c._mat_andar_cima and not c._nos[2].visible,
+		"andar de cima aparece como fantasma (só o logo acima)")
+	c.ir_para_andar(1)
+	_confere(mi_f.material_override != c._mat_andar_cima, "subindo, a peça volta ao normal")
+	c.ir_para_andar(0)
+	main.alternar_teste()
+	await process_frame
+	_confere(mi_f.material_override != c._mat_andar_cima, "no teste não tem fantasma")
+	main.alternar_teste()
+	await process_frame
+	c.definir_andar_cima(0)
+
+	# ---------------------------------------------------- textura e grafite
+	c.limpar()
+	_confere(Catalogo.listar_imagens(Catalogo.PASTA_TEXTURAS)[0] == "01_tijolo_cinza", "tijolo cinza é a primeira textura")
+	_confere(Painel._nome_bonito("01_tijolo_cinza") == "Tijolo Cinza", "número do começo some do nome")
+	_confere(Catalogo.listar_imagens(Catalogo.PASTA_GRAFITES).has("estase"), "grafite estase existe")
+	_confere(Catalogo.listar_imagens(Catalogo.PASTA_GRAFITES)[0] == "01_logo_rd", "logo RD é o primeiro grafite")
+	c.escolher_peca("parede")
+	for x in [-2.0, 0.0, 2.0]:
+		c.colocar(Vector3(x, 0, 0))
+	c.colocar(Vector3(10, 0, 0))
+	c.selecionar([0, 1, 2])
+	c.aplicar_prop("textura", "01_tijolo_cinza")
+	var mi_t: MeshInstance3D = c._nos[0].find_children("*", "MeshInstance3D", true, false)[0]
+	_confere(mi_t.material_override.albedo_texture != null, "parede com textura de tijolo")
+	_confere(c.pecas[3]["textura"] == "", "parede fora da seleção continua lisa")
+	c.camera.global_position = Vector3(0, 1.5, 10)
+	c.aplicar_grafite("estase", 2)
+	var us: Array = []
+	for i in 3:
+		var gs: Array = c._nos[i].find_children("Grafite", "MeshInstance3D", true, false)
+		_confere(gs.size() == 1, "parede %d tem um pedaço do grafite" % i)
+		if gs.size() == 1:
+			var arr: Array = (gs[0] as MeshInstance3D).mesh.surface_get_arrays(0)
+			var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var umin := 9.0
+			var umax := -9.0
+			for k in uv.size():
+				umin = minf(umin, uv[k].x)
+				umax = maxf(umax, uv[k].x)
+			us.append([snappedf(umin, 0.01), snappedf(umax, 0.01), verts[0].z > 0])
+	_confere(us == [[0.0, 0.33, true], [0.33, 0.67, true], [0.67, 1.0, true]],
+		"grafite Preencher dividido nas 3 paredes, na face virada para a câmera %s" % [us])
+	c.selecionar([1])
+	c.virar_grafite()
+	var g1: MeshInstance3D = c._nos[1].find_children("Grafite", "MeshInstance3D", true, false)[0]
+	_confere(g1.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX][0].z < 0, "virar lado passa o grafite para trás")
+	var dados: Dictionary = c.exportar()
+	var copia: Dictionary = JSON.parse_string(JSON.stringify(dados))
+	c.importar(copia)
+	_confere(c.pecas[0]["textura"] == "01_tijolo_cinza" and c.pecas[0]["grafite"] == "estase" and c.pecas[3].get("grafite", "") == "",
+		"textura e grafite salvam e abrem")
+	c.selecionar([0, 1, 2])
+	c.aplicar_grafite("")
+	_confere(not c.pecas[0].has("grafite") and c._nos[0].find_children("Grafite", "MeshInstance3D", true, false).is_empty(), "tirar grafite")
+	c.desfazer()
+	_confere(c.pecas[0].has("grafite"), "desfazer devolve o grafite")
+	c.selecionar([3])
+	c.aplicar_grafite("03_referencia_digital", 1)
+	_confere(is_equal_approx(c.pecas[3]["g_w"], 2.0) and c.pecas[3]["g_h"] < 0.4,
+		"letreiro largo mantém a proporção (%.2f × %.2f m)" % [c.pecas[3]["g_w"], c.pecas[3]["g_h"]])
+	var off0: float = c.pecas[3]["g_off"]
+	var gy0: float = c.pecas[3]["g_y"]
+	var h0: float = c.pecas[3]["g_h"]
+	c.ajustar_grafite(0.3, -0.2)
+	_confere(is_equal_approx(c.pecas[3]["g_off"], off0 + 0.3) and is_equal_approx(c.pecas[3]["g_y"], gy0 - 0.2), "mover grafite")
+	c.definir_largura_grafite(1.0)
+	_confere(is_equal_approx(c.pecas[3]["g_w"], 1.0) and is_equal_approx(c.pecas[3]["g_h"], h0 * 0.5), "largura exata do grafite, altura acompanha")
+	_confere(not c._nos[3].find_children("Grafite", "MeshInstance3D", true, false).is_empty(), "grafite ajustado continua na parede")
+	_confere(is_equal_approx(c.props_alvo()["g_w"], 1.0), "painel recebe a largura do grafite")
+	c.desfazer()
+	_confere(is_equal_approx(c.pecas[3]["g_w"], 2.0), "desfazer volta a largura")
+	c.limpar()
+
+	# ---------------------------------------------------- quantidade de degraus
+	c.limpar()
+	c.escolher_peca("escada")
+	c.aplicar_prop("escala", Vector3(1, 0.5, 0.5))
+	c.aplicar_prop("degraus", 6)
+	c.colocar(Vector3(0, 0, 0))
+	_confere(c.pecas[0]["degraus"] == 6, "escada guarda 6 degraus")
+	var malha: Mesh = (c._nos[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	_confere(malha.surface_get_array_len(0) == 6 * 36, "escada desenhada com 6 degraus (%d vértices)" % malha.surface_get_array_len(0))
+	c.selecionar([0])
+	c.aplicar_prop("degraus", 4)
+	malha = (c._nos[0].find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	_confere(malha.surface_get_array_len(0) == 4 * 36, "mudar degraus da escada selecionada")
+	var dados_e: Dictionary = JSON.parse_string(JSON.stringify(c.exportar()))
+	c.importar(dados_e)
+	_confere(c.pecas[0]["degraus"] == 4, "degraus salvam e abrem")
+	c.limpar()
+
+	# ---------------------------------------------------- fosso (piso rebaixado 1 m)
+	c.limpar()
+	c.escolher_peca("escada")
+	c.aplicar_prop("escala", Vector3(1, 1.0 / 3.0, 1.0 / 6.0))
+	c.aplicar_prop("degraus", 4)
+	c.giro = 90.0
+	c.colocar(Vector3(0.5, -1, 0))
+	c.giro = 0.0
+	c.escolher_peca("chao")
+	for x in [2.0, 4.0, 6.0]:
+		c.colocar(Vector3(x, -1, 0))
+	c.colocar(Vector3(-1, 0, 0))
+	c.colocar(Vector3(-3, 0, 0))
+	c.escolher_peca("spawn_jogador")
+	c.colocar(Vector3(-3, 0.05, 0))
+	var bf := c.buracos_no_terreno()
+	var rs: Array = bf.map(func(b: Dictionary) -> Rect2: return b["r"])
+	_confere(bf.size() == 1 and bf[0]["fundo"] == 1.0 and rs[0].is_equal_approx(Rect2(0, -1, 7, 2)),
+		"fosso: escada e piso rebaixado viram um buraco só, com barranco de 1 m %s" % [bf])
+	await process_frame
+	var vfosso: int = main._terreno.mesh.surface_get_array_len(0)
+	_confere(vfosso > 6 * 4, "terreno com paredes de terra em volta do fosso (%d vértices)" % vfosso)
+	main.alternar_teste()
+	await process_frame
+	var jf: Jogador = main.jogador
+	jf.rotation.y = -PI / 2.0  # olha para +X
+	for i in 20:
+		await physics_frame
+	var tw := InputEventKey.new()
+	tw.physical_keycode = KEY_W
+	tw.keycode = KEY_W
+	tw.pressed = true
+	Input.parse_input_event(tw)
+	for i in 90:
+		await physics_frame
+	tw = tw.duplicate()
+	tw.pressed = false
+	Input.parse_input_event(tw)
+	_confere(jf.global_position.y < -0.85 and jf.global_position.x > 3.0,
+		"jogador desce a escada e anda no fosso sem bater no terreno (x = %.2f, y = %.2f)" % [jf.global_position.x, jf.global_position.y])
+	# volta: sobe a escada e o degrau de 5 cm do piso lá em cima
+	jf.rotation.y = PI / 2.0  # olha para -X
+	tw = tw.duplicate()
+	tw.pressed = true
+	Input.parse_input_event(tw)
+	for i in 120:
+		await physics_frame
+	tw = tw.duplicate()
+	tw.pressed = false
+	Input.parse_input_event(tw)
+	_confere(jf.global_position.y > -0.02 and jf.global_position.x < -4.0,
+		"jogador sobe a escada do fosso e o piso de cima (x = %.2f, y = %.2f)" % [jf.global_position.x, jf.global_position.y])
+	main.alternar_teste()
+	await process_frame
+	c.limpar()
+
+	# ---------------------------------------------------- agrupar malhas no teste
+	c.limpar()
+	c.escolher_peca("monitor")
+	for k in 20:
+		c.colocar(Vector3(k * 0.6, 0, 3))
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 8))
+	c.colocar(Vector3(40, 0, 8))
+	var partes_monitor: int = c._nos[0].find_children("*", "MeshInstance3D", true, false).size()
+	main.alternar_teste()
+	await process_frame
+	var lotes: int = c.qtd_lotes()
+	_confere(lotes > 0 and lotes <= partes_monitor + 2,
+		"20 monitores + 2 paredes viram %d lotes (cada monitor tem %d partes)" % [lotes, partes_monitor])
+	_confere(not c._nos[0].find_children("*", "MeshInstance3D", true, false)[0].visible, "peças originais escondidas no teste")
+	var bala := PhysicsRayQueryParameters3D.create(Vector3(0, 2, 12), Vector3(0, 2, 0))
+	_confere(not main.get_world_3d().direct_space_state.intersect_ray(bala).is_empty(), "colisão da parede continua no teste")
+	main.alternar_teste()
+	await process_frame
+	_confere(c.qtd_lotes() == 0 and c._nos[0].find_children("*", "MeshInstance3D", true, false)[0].visible, "voltando ao Montador, peças separadas de novo")
+	c.limpar()
+	# balcão (partes de formatos diferentes) não pode perder nada ao agrupar
+	c.escolher_peca("balcao")
+	c.colocar(Vector3(0, 0, 0))
+	var tri_antes := 0
+	for parte_b in c._nos[0].find_children("*", "MeshInstance3D", true, false):
+		tri_antes += parte_b.mesh.get_faces().size() / 3
+	main.alternar_teste()
+	await process_frame
+	var tri_lotes := 0
+	for lote in c._lotes.get_children():
+		tri_lotes += lote.mesh.get_faces().size() / 3
+	_confere(tri_lotes == tri_antes, "balcão agrupado mantém todos os triângulos (%d de %d)" % [tri_lotes, tri_antes])
+	main.alternar_teste()
+	await process_frame
+	c.limpar()
+
+	# ---------------------------------------------------- luminárias e trilho de spots
+	c.limpar()
+	c.ir_para_andar(0)
+	c.escolher_peca("trilho_spots")
+	_confere(c.degraus == 4, "trilho começa com 4 spots")
+	c.aplicar_prop("degraus", 6)
+	c.colocar(Vector3(0, 0, 0))
+	var marcas := c._nos[0].get_children().filter(func(n: Node) -> bool: return n.has_meta("tipo"))
+	_confere(marcas.size() == 6, "trilho com 6 spots tem 6 pontos de luz (%d)" % marcas.size())
+	c.escolher_peca("luz_quadrada")
+	c.colocar(Vector3(4, 0, 0))
+	c.escolher_peca("luz_redonda")
+	c.colocar(Vector3(8, 0, 0))
+	main.iluminacao.definir(4, true)
+	await process_frame
+	await process_frame
+	_confere(main.iluminacao.qtd_pontos() == 8, "iluminação acha os 8 pontos de luz (%d)" % main.iluminacao.qtd_pontos())
+	_confere(main.iluminacao.qtd_reais_acesas() == 4, "só as 4 mais perto acendem luz de verdade (%d)" % main.iluminacao.qtd_reais_acesas())
+	_confere(main.iluminacao._mm.multimesh.instance_count == 8, "um círculo de luz no chão para cada ponto")
+	var y_antes := -1.0
+	for circ in main.iluminacao._circulos:
+		if absf(circ[0].x - 4.0) < 0.5 and absf(circ[0].z) < 0.5:
+			y_antes = circ[0].y
+	c.escolher_peca("mesa_grande")
+	c.colocar(Vector3(4, 0, 0))
+	await process_frame
+	await process_frame
+	var y_mesa := -1.0
+	for circ in main.iluminacao._circulos:
+		if absf(circ[0].x - 4.0) < 0.5 and absf(circ[0].z) < 0.5:
+			y_mesa = circ[0].y
+	_confere(y_antes >= 0.0 and y_antes < 0.1 and absf(y_mesa - 0.762) < 0.02, "brilho da luz cai em cima da mesa, não embaixo (%.2f -> %.2f)" % [y_antes, y_mesa])
+	c.desfazer()
+	await process_frame
+	c.selecionar([1])
+	c.mover_selecao(Vector3(0, -0.2, 0))
+	_confere(is_equal_approx(c.pecas[1]["y"], 0.0) and is_equal_approx(c.pecas[1]["alt"], -0.2), "Q/E abaixa a luminária sem mudar de andar")
+	c.selecionar([])
+	Catalogo.definir_por_pixel(false)
+	_confere(Catalogo.material(Color.RED).shading_mode == BaseMaterial3D.SHADING_MODE_PER_VERTEX, "luz por vértice (leve)")
+	Catalogo.definir_por_pixel(true)
+	_confere(Catalogo.material(Color.RED).shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL, "luz por pixel (melhor)")
+	main.iluminacao.definir(0, true)
+	c.limpar()
+	# luminária gruda embaixo da laje do andar de cima, mesmo com ela escondida no Montador
+	c.ir_para_andar(1)
+	c.escolher_peca("laje")
+	c.colocar(Vector3(0, 3, 0))
+	c.ir_para_andar(0)
+	c.set_passo(0.25)
+	c.escolher_peca("luz_quadrada")
+	c.camera.look_at_from_position(Vector3(0.3, 12, 0.45), Vector3(0.3, 0, 0.4))
+	var et: Dictionary = c._encaixe(c.camera.unproject_position(Vector3(0.3, 2.8, 0.4)))
+	_confere(not et.is_empty() and et["pos"].is_equal_approx(Vector3(0.25, 0, 0.5)) and is_equal_approx(et["alt"], 0.0),
+		"luminária encaixa no teto (grade de 25 cm) %s" % [et])
+	c.camera.look_at_from_position(Vector3(0.6, 1.5, 3), Vector3(0.5, 2.8, -0.5))
+	var et2: Dictionary = c._encaixe(c.camera.unproject_position(Vector3(0.5, 2.8, -0.5)))
+	_confere(not et2.is_empty() and is_equal_approx(et2["pos"].z, -0.5), "olhando de baixo também encaixa no teto")
+	c.camera.look_at_from_position(Vector3(8, 12, 0.05), Vector3(8, 0, 0))
+	var et3: Dictionary = c._encaixe(c.camera.unproject_position(Vector3(8, 2.8, 0)))
+	_confere(not et3.is_empty() and is_equal_approx(et3["pos"].x, 8.0) and is_equal_approx(et3["alt"], 0.0),
+		"sem laje em cima, gruda no teto imaginário a 2,8 m %s" % [et3])
+	c.escolher_peca("laje")
+	c.colocar(Vector3(10, 3.2, 0))
+	c.escolher_peca("luz_quadrada")
+	c.camera.look_at_from_position(Vector3(10, 12, 0.05), Vector3(10, 0, 0))
+	var et4: Dictionary = c._encaixe(c.camera.unproject_position(Vector3(10, 3.0, 0)))
+	_confere(not et4.is_empty() and is_equal_approx(et4["alt"], 0.2), "laje mais alta (3,2 m): a luz sobe junto %s" % [et4])
+	c.set_passo(1.0)
+	c.limpar()
+
+	# ---------------------------------------------------- cor do teto (parte de baixo da laje)
+	c.limpar()
+	c.ir_para_andar(1)
+	c.escolher_peca("laje")
+	c.aplicar_prop("cor_teto", "a8e6c3")
+	c.colocar(Vector3(0, 3, 0))
+	c.colocar(Vector3(2, 3, 0))
+	_confere(c.pecas[0].get("cor_teto", "") == "a8e6c3", "laje nasce com o teto verde do pincel")
+	var teto: Array = c._nos[0].find_children("Teto", "MeshInstance3D", true, false)
+	_confere(teto.size() == 1 and (teto[0] as MeshInstance3D).material_override.albedo_color.is_equal_approx(Color("a8e6c3")), "parte de baixo da laje fica verde")
+	_confere(c._nos[0].get_child(0).material_override.albedo_color != Color("a8e6c3"), "o piso de cima continua na cor da laje")
+	c.selecionar([1])
+	c.aplicar_prop("cor_teto", "")
+	_confere(not c.pecas[1].has("cor_teto") and c._nos[1].find_children("Teto", "MeshInstance3D", true, false).is_empty(), "Igual tira a cor do teto")
+	_confere(Construtor._normalizar(JSON.parse_string(JSON.stringify(c.pecas[0])))["cor_teto"] == "a8e6c3", "cor do teto salva e abre")
+	c.selecionar([])
+	c.ir_para_andar(0)
+	c.limpar()
+
+	# ---------------------------------------------------- peça de parede (grade vertical)
+	c.limpar()
+	c.ir_para_andar(0)
+	c.cortar_paredes = false
+	c.set_passo(0.25)
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 0))
+	c.escolher_peca("ar_condicionado")
+	c.camera.look_at_from_position(Vector3(0.3, 1.9, 4), Vector3(0.3, 1.9, 0))
+	var enc: Dictionary = c._encaixe_parede(c.camera.unproject_position(Vector3(0.3, 1.9, 0.1)))
+	_confere(not enc.is_empty() and is_equal_approx(enc["giro"], 0.0), "ar-condicionado gruda na face da frente da parede")
+	if not enc.is_empty():
+		_confere(enc["pos"].is_equal_approx(Vector3(0.25, 0, 0)) and is_equal_approx(enc["alt"], 2.0 - 2.36),
+			"encaixe na grade da parede: x 0,25 e âncora a 2 m (%s, alt %.2f)" % [enc["pos"], enc["alt"]])
+		c.colocar_na_parede(enc)
+		var ac_d: Dictionary = c.pecas[1]
+		_confere(is_equal_approx(ac_d["y"], 0.0) and is_equal_approx(c._nos[1].position.y, 2.0 - 2.36), "peça de parede fica no andar, com altura extra")
+		var volta := Construtor._normalizar(JSON.parse_string(JSON.stringify(ac_d)))
+		_confere(is_equal_approx(volta.get("alt", 0.0), 2.0 - 2.36), "altura na parede salva e abre")
+		c.selecionar([1])
+		c.mover_selecao(Vector3(0, 0.25, 0))
+		_confere(is_equal_approx(c.pecas[1]["y"], 0.0) and is_equal_approx(c.pecas[1]["alt"], 2.25 - 2.36), "Q/E sobe a peça na parede sem mudar de andar")
+		c.selecionar([])
+	c.camera.look_at_from_position(Vector3(-0.4, 1.0, -4), Vector3(-0.4, 1.0, 0))
+	var enc2: Dictionary = c._encaixe_parede(c.camera.unproject_position(Vector3(-0.4, 1.0, -0.1)))
+	_confere(not enc2.is_empty() and is_equal_approx(enc2["giro"], 180.0), "do outro lado, vira para trás")
+	c.camera.look_at_from_position(Vector3(5, 1.0, 4), Vector3(5, 0, 0))
+	_confere(c._encaixe_parede(c.camera.unproject_position(Vector3(5, 0, 0))).is_empty(), "fora da parede, coloca no chão normal")
+	c.set_passo(1.0)
+	c.cortar_paredes = true
+	c.limpar()
+
+	# ---------------------------------------------------- câmera dentro das salas
+	c.limpar()
+	c.ir_para_andar(0)
+	c.escolher_peca("parede")
+	c.colocar(Vector3(0, 0, 4))
+	c.escolher_peca("cadeira")
+	c.colocar(Vector3(0, 0, 0))
+	c.vista_3d = true
+	c.camera_livre = false
+	c.alvo = Vector3(0, 0, 0)
+	c.orbita = 0.0
+	c.inclinacao = deg_to_rad(20)
+	c.distancia = 10.0
+	c.cortar_paredes = true
+	c._posicionar_camera()
+	_confere(c._cortadas.has(0) and not c._cortadas.has(1), "parede entre a câmera e o centro fica transparente")
+	var tela_cadeira := c.camera.unproject_position(Vector3(0, 0.5, 0))
+	_confere(c.pegar_na_tela(tela_cadeira) == 1, "clique passa pela parede transparente e pega a cadeira")
+	c.alternar_corte()
+	_confere(c._cortadas.is_empty() and c.pegar_na_tela(tela_cadeira) == 0, "sem o corte, a parede pega o clique")
+	c.alternar_corte()
+	c.alternar_camera_livre()
+	_confere(c.camera_livre and c.camera.global_position.is_equal_approx(c._olho), "câmera livre começa onde a câmera estava")
+	var antes_livre := c._olho
+	c._zoom(0.9)
+	_confere(c._olho.distance_to(antes_livre) > 0.5 and c._olho.z < antes_livre.z, "roda leva a câmera livre para a frente")
+	c.selecionar([1])
+	c.focar()
+	_confere(c._olho.distance_to(Vector3(0, 1, 0)) < 4.0, "F leva a câmera livre para perto da seleção")
+	c.alternar_camera_livre()
+	_confere(not c.camera_livre, "M volta à câmera que gira")
+	c.limpar()
+
+	# --- balcão com frigobar
+	var balcao := Catalogo.criar_no("balcao", 0, true)
+	var caixa_b := Catalogo.aabb("balcao")
+	_confere(absf(caixa_b.size.x - 2.26) < 0.01 and absf(caixa_b.end.y - 0.92) < 0.01, "balcão tem 2,26 m e 0,92 m de altura")
+	var tem_corpo := false
+	var tem_tex := false
+	for filho in balcao.get_children():
+		if filho is StaticBody3D:
+			tem_corpo = true
+		if filho is MeshInstance3D and filho.material_override.albedo_texture != null:
+			tem_tex = true
+	_confere(tem_corpo and tem_tex, "balcão é sólido e tem textura")
+	var balcao_tex := Catalogo.criar_no("balcao", 1, false, Vector3.ONE, null, "01_tijolo_cinza")
+	_confere(Catalogo.aceita_textura("balcao") and balcao_tex.get_child_count() == balcao.get_child_count() - 1, "balcão aceita textura do painel")
+	var armario := Catalogo.criar_no("balcao_armario", 0, true)
+	_confere(is_equal_approx(Catalogo.aabb("balcao_armario").size.x, caixa_b.size.x) and armario.get_child_count() == balcao.get_child_count() - 2,
+		"balcão com armário tem o mesmo tamanho, sem o frigobar")
+	armario.free()
+	var perf := Catalogo.criar_no("parede_perfurada", 0, false)
+	var mat_perf: StandardMaterial3D = perf.get_child(0).material_override
+	_confere(mat_perf.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and mat_perf.albedo_texture != null, "parede perfurada tem furos de verdade")
+	var mat_vista = perf.get_child(1).material_override
+	_confere(mat_vista is ShaderMaterial and mat_vista.get_shader_parameter("foto") != null, "parede perfurada mostra a cidade lá fora pelos furos")
+	perf.free()
+	_confere(Catalogo.aabb("cortina_fechada").position.y < 0.1 and Catalogo.aabb("cortina_aberta").position.y > 1.5, "cortina fechada desce até embaixo, aberta fica enrolada")
+	balcao.free()
+	balcao_tex.free()
+
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

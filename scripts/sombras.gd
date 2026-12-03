@@ -129,13 +129,14 @@ func reconstruir() -> void:
 			continue
 		var esc := Vector3(d["sx"], d["sy"], d["sz"])
 		var caixa := _aabb(d["id"], esc)
-		if caixa.position.y > ALTURA_PENDURADA or caixa.size.y < 0.02:
+		var alt := float(d.get("alt", 0.0))
+		if caixa.position.y + alt > ALTURA_PENDURADA or caixa.size.y < 0.02:
 			continue
 		var giro := deg_to_rad(float(d["giro"]))
 		var eixo_x := Vector3.RIGHT.rotated(Vector3.UP, giro)
 		var eixo_z := Vector3.BACK.rotated(Vector3.UP, giro)
 		var centro_local := caixa.get_center()
-		var y := _altura_sombra(float(d["y"]) + caixa.position.y)
+		var y := _altura_sombra(float(d["y"]) + alt + caixa.position.y)
 		var centro := Vector3(d["x"], 0, d["z"]) + eixo_x * centro_local.x + eixo_z * centro_local.z
 		centro.y = y
 		var meia := Vector2(caixa.size.x, caixa.size.z) * 0.5
