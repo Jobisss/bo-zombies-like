@@ -40,7 +40,7 @@ Quando os dois discordam, vale este aqui.
 - Escada que desce abre o terreno sozinha quando o topo fica logo abaixo do chão.
 - WASD funciona mesmo depois de clicar no painel.
 
-**Luz:** modo leve é o padrão (sem luzes reais, cor por vértice). O brilho falso das luminárias cai na primeira coisa que encontra, bem fraco.
+**Luz (2026-12-03): luz assada.** Nenhuma luz de verdade. A luz das luminárias é calculada numa grade 3D (25 cm) com sombra dura de paredes e móveis, numa thread, e as peças leem o resultado de uma textura 3D (custo fixo). O shader único das peças põe a luz em 3 faixas duras e um sombreado fixo por face. A luz clássica continua em ⚙ Opções > Tipo de luz.
 
 **Parede perfurada:** mostra uma foto da cidade à noite pelos furos, simulando o lado de fora.
 

@@ -15,6 +15,9 @@ signal pediu_vista
 ## Liga/desliga as sombras falsas: contato = mancha embaixo das peças, sol = sombra esticada na direção do sol.
 signal pediu_sombras(contato: bool, sol: bool)
 signal pediu_luz(por_pixel: bool, reais: int, circulos: bool)
+## Tipo de luz: "assada_dura", "assada_suave" ou "classica". ambiente = claridade sem luminária (0 a 1).
+signal pediu_tipo_luz(tipo: String, ambiente: float)
+const TIPOS_LUZ: Array[String] = ["assada_dura", "assada_suave", "classica"]
 
 const LARGURA := 300.0
 const AJUDA := """FERRAMENTAS
@@ -110,6 +113,10 @@ var _empilhar: CheckBox
 var _ima: CheckBox
 var _sombra_contato: CheckBox
 var _luz_pixel: CheckBox
+var _opt_tipo_luz: OptionButton
+var _ambiente_luz: HSlider
+var _caixa_classica: VBoxContainer
+var _caixa_assada: VBoxContainer
 var _luz_circulos: CheckBox
 var _opt_luz_reais: OptionButton
 const OPCOES_LUZ_REAIS: Array[int] = [0, 2, 4, 8]
@@ -616,6 +623,29 @@ func _ready() -> void:
 	_sombra_sol.focus_mode = Control.FOCUS_NONE
 	_sombra_sol.toggled.connect(func(_v: bool) -> void: _emitir_sombras())
 	co.add_child(_sombra_sol)
+	_opt_tipo_luz = OptionButton.new()
+	_opt_tipo_luz.add_item("Assada, dura (faixas)")
+	_opt_tipo_luz.add_item("Assada, suave")
+	_opt_tipo_luz.add_item("Clássica (luz do Godot)")
+	_opt_tipo_luz.tooltip_text = "Assada: a luz das luminárias é calculada uma vez, com sombra dura de paredes e móveis,\ne as peças só leem o resultado (muito leve, não importa quantas luminárias).\nRecalcula sozinha um instante depois que você mexe no mapa."
+	_opt_tipo_luz.focus_mode = Control.FOCUS_NONE
+	_opt_tipo_luz.item_selected.connect(func(_i: int) -> void: _emitir_tipo_luz())
+	co.add_child(_linha("Tipo de luz", _opt_tipo_luz))
+	_caixa_assada = VBoxContainer.new()
+	co.add_child(_caixa_assada)
+	_ambiente_luz = HSlider.new()
+	_ambiente_luz.min_value = 0.1
+	_ambiente_luz.max_value = 1.0
+	_ambiente_luz.step = 0.05
+	_ambiente_luz.value = 0.42
+	_ambiente_luz.custom_minimum_size.x = 140
+	_ambiente_luz.tooltip_text = "Claridade dos lugares sem luminária (mais baixo = noite mais escura, luminárias aparecem mais)"
+	_ambiente_luz.focus_mode = Control.FOCUS_NONE
+	_ambiente_luz.value_changed.connect(func(_v: float) -> void: _emitir_tipo_luz())
+	_caixa_assada.add_child(_linha("Luz do ambiente", _ambiente_luz))
+	_caixa_classica = VBoxContainer.new()
+	co.add_child(_caixa_classica)
+	co = _caixa_classica
 	_luz_pixel = CheckBox.new()
 	_luz_pixel.text = "Luz melhor (por pixel)"
 	_luz_pixel.tooltip_text = "Luz calculada em cada pixel: aparecem os círculos de luz das luminárias nas paredes e no chão. Desligado: mais leve"
@@ -638,6 +668,7 @@ func _ready() -> void:
 	_opt_luz_reais.focus_mode = Control.FOCUS_NONE
 	_opt_luz_reais.item_selected.connect(func(_i: int) -> void: _emitir_luz())
 	co.add_child(_linha("Luzes acesas", _opt_luz_reais))
+	co = _caixa_classica.get_parent() as VBoxContainer
 	co.add_child(_titulo_secao("Outros"))
 	var linha3 := HBoxContainer.new()
 	linha3.add_child(_botao("Estande de tiro", func() -> void: pediu_estande.emit()))
@@ -894,6 +925,17 @@ func _emitir_sombras() -> void:
 
 func _emitir_luz() -> void:
 	pediu_luz.emit(_luz_pixel.button_pressed, OPCOES_LUZ_REAIS[maxi(_opt_luz_reais.selected, 0)], _luz_circulos.button_pressed)
+
+
+func _emitir_tipo_luz() -> void:
+	pediu_tipo_luz.emit(TIPOS_LUZ[maxi(_opt_tipo_luz.selected, 0)], _ambiente_luz.value)
+
+
+func definir_tipo_luz(tipo: String, ambiente: float) -> void:
+	_opt_tipo_luz.select(maxi(TIPOS_LUZ.find(tipo), 0))
+	_ambiente_luz.set_value_no_signal(ambiente)
+	_caixa_assada.visible = tipo != "classica"
+	_caixa_classica.visible = tipo == "classica"
 
 
 func definir_luz(por_pixel: bool, reais: int, circulos: bool) -> void:

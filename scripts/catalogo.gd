@@ -12,6 +12,9 @@ static var _materiais: Dictionary = {}
 static var _imagens: Dictionary = {}
 ## Luz calculada por pixel (mais bonita, mostra o círculo de luz das luminárias) ou por vértice (mais leve).
 static var por_pixel := false
+## Luz assada (ver luz_assada.gd): as peças usam um shader sem luz de verdade que lê a luz já calculada
+## numa grade 3D do mapa. Desligado = luz clássica do Godot (luzes reais + sol).
+static var luz_assada := true
 
 ## Texturas de parede/piso e grafites. Qualquer .png que você puser nessas pastas aparece no painel.
 const PASTA_TEXTURAS := "res://dados/texturas"
@@ -811,9 +814,17 @@ static func _aabb_base(id: String) -> AABB:
 	return AABB(menor, maior - menor)
 
 
-static func material(cor: Color, emissivo: bool = false) -> StandardMaterial3D:
+static func material(cor: Color, emissivo: bool = false) -> Material:
 	var chave := "%s_%s" % [cor.to_html(true), emissivo]
 	if _materiais.has(chave):
+		return _materiais[chave]
+	if luz_assada:
+		var defs: Array[String] = []
+		if emissivo:
+			defs.append("EMISSIVO")
+		if cor.a < 1.0:
+			defs.append("ALPHA")
+		_materiais[chave] = material_assado(defs, cor)
 		return _materiais[chave]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = cor
@@ -884,13 +895,19 @@ static func imagem(pasta: String, nome: String) -> Texture2D:
 
 
 ## Material com textura que se repete a cada 2 m no mundo (não estica quando a parede cresce).
-static func material_textura(nome: String, tinta: Color = Color.WHITE) -> StandardMaterial3D:
+static func material_textura(nome: String, tinta: Color = Color.WHITE) -> Material:
 	var chave := "tex_%s_%s" % [nome, tinta.to_html(true)]
 	if _materiais.has(chave):
 		return _materiais[chave]
 	var tex := imagem(PASTA_TEXTURAS, nome)
 	if tex == null:
 		return material(tinta)
+	if luz_assada:
+		var defs: Array[String] = ["TEX_MUNDO"]
+		if tinta.a < 1.0:
+			defs.append("ALPHA")
+		_materiais[chave] = material_assado(defs, tinta, tex, 0.5)
+		return _materiais[chave]
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = tex
 	m.albedo_color = tinta
@@ -906,13 +923,22 @@ static func material_textura(nome: String, tinta: Color = Color.WHITE) -> Standa
 
 ## Material com uma textura fixa de peça (repete a cada 1 m, preso à peça).
 ## escala: quantas vezes a imagem se repete por metro. recorte: partes transparentes da imagem viram buraco.
-static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte: bool = false) -> StandardMaterial3D:
+static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte: bool = false) -> Material:
 	var chave := "peca_%s_%s_%s_%s" % [nome, cor.to_html(true), escala, recorte]
 	if _materiais.has(chave):
 		return _materiais[chave]
 	var tex := imagem(PASTA_TEXTURAS_PECAS, nome)
 	if tex == null:
 		return material(cor)
+	if luz_assada:
+		var defs: Array[String] = ["TEX_OBJ"]
+		if recorte:
+			defs.append("RECORTE")
+		elif cor.a < 1.0:
+			defs.append("ALPHA")
+		var tinta := Color(minf(cor.r * 1.06, 1.0), minf(cor.g * 1.06, 1.0), minf(cor.b * 1.06, 1.0), cor.a)
+		_materiais[chave] = material_assado(defs, tinta, tex, escala)
+		return _materiais[chave]
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = tex
 	# as texturas são cinza claro (~226): clareia a cor para o tom final bater com a cor escolhida
@@ -1027,6 +1053,154 @@ static func _caixa_simples(pai: Node3D, tam: Vector3, pos: Vector3, mat: Materia
 	pai.add_child(mi)
 
 
+## ---------------------------------------------------------------- luz assada
+## Um shader só para todas as peças (variações por #define). Sem luz de verdade: a cor final é
+##   albedo × (ambiente + céu + luz das luminárias lida da grade 3D) × sombreado fixo por face.
+## A luz das luminárias vem em faixas duras (estilo desenho). Tudo isso custa 1 leitura de textura 3D.
+const _SHADER_ASSADO := """
+shader_type spatial;
+render_mode unshaded, fog_disabled, shadows_disabled#MODO#;
+#DEFS#
+global uniform sampler3D luz_volume : filter_linear, repeat_disable;
+global uniform vec3 luz_origem;
+global uniform vec3 luz_tamanho;
+global uniform vec4 luz_ambiente;
+global uniform vec4 luz_ceu;
+global uniform float luz_faixas;
+global uniform float luz_forca;
+uniform vec4 cor : source_color = vec4(1.0);
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float escala = 1.0;
+varying vec3 v_mundo;
+varying vec3 v_n;
+varying vec3 v_local;
+varying vec3 v_n_local;
+
+void vertex() {
+	v_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	v_local = VERTEX;
+	v_n_local = NORMAL;
+}
+
+vec4 triplanar(vec3 p, vec3 n) {
+	// igual ao triplanar do StandardMaterial3D (mesma orientação das texturas)
+	vec3 w = abs(n);
+	w /= max(w.x + w.y + w.z, 1e-4);
+	p *= vec3(1.0, -1.0, 1.0);
+	return texture(tex, p.xy) * w.z + texture(tex, p.xz) * w.y + texture(tex, p.zy * vec2(-1.0, 1.0)) * w.x;
+}
+
+vec3 luz(vec3 p, vec3 n) {
+	// lê a grade um pouco à frente da face (assim a face pega a luz do lado de onde é vista)
+	vec3 q = p + n * vec3(0.2, 0.3, 0.2) - luz_origem;
+	vec4 v = texture(luz_volume, vec3(q.x, q.z, q.y) / luz_tamanho.xzy);
+	vec3 l = v.rgb * 2.0;
+	float m = max(max(l.r, l.g), l.b);
+	if (m > 0.001) {
+		// muitas luminárias juntas não estouram: a soma satura devagar até 1
+		float s = 1.0 - exp(-m * 1.3);
+		if (luz_faixas > 0.5) {
+			// faixas duras: 1/f, 2/f... 1, com uma bordinha de 1 pixel para não serrilhar
+			float x = s * luz_faixas + 0.25;
+			float d = fwidth(x) * 0.75 + 1e-4;
+			s = (floor(x) + smoothstep(0.5 - d, 0.5 + d, fract(x) - 0.5) - 0.0) / luz_faixas;
+			s = min(s, 1.0);
+		}
+		l *= s * luz_forca / m;
+	}
+	// sombreado fixo por face: o "volume" das peças sem luz de verdade
+	vec3 n2 = n * n;
+	float face = n2.x * 0.78 + n2.z * 0.88 + n2.y * (n.y > 0.0 ? 1.0 : 0.6);
+	float face_lamp = n2.x * 0.8 + n2.z * 0.8 + n2.y * (n.y > 0.0 ? 1.0 : 0.3);
+	return (luz_ambiente.rgb + luz_ceu.rgb * v.a) * face + l * face_lamp;
+}
+
+void fragment() {
+	vec4 c = cor;
+#ifdef V_TEX_UV
+	c *= texture(tex, UV);
+#endif
+#ifdef V_TEX_OBJ
+	c *= triplanar(v_local * escala, v_n_local);
+#endif
+#ifdef V_TEX_MUNDO
+	c *= triplanar(v_mundo * escala, v_n);
+#endif
+	vec3 rgb = c.rgb;
+#ifndef V_EMISSIVO
+	vec3 n = normalize(v_n);
+	if (!FRONT_FACING) { n = -n; }
+	rgb *= luz(v_mundo, n);
+#endif
+	ALBEDO = rgb;
+#ifdef V_ALPHA
+	ALPHA = c.a;
+#endif
+#ifdef V_RECORTE
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+#endif
+}
+"""
+static var _shaders_assados: Dictionary = {}
+
+
+## Material da luz assada. defs: TEX_UV, TEX_OBJ, TEX_MUNDO, ALPHA, RECORTE, EMISSIVO, DOIS_LADOS.
+static func material_assado(defs: Array[String], cor: Color, textura: Texture2D = null, escala: float = 1.0) -> ShaderMaterial:
+	registrar_globais_luz()
+	var chave := ",".join(defs)
+	if not _shaders_assados.has(chave):
+		var modo := ""
+		if defs.has("DOIS_LADOS"):
+			modo += ", cull_disabled"
+		if defs.has("ALPHA"):
+			modo += ", depth_draw_opaque"
+		var linhas := ""
+		for d in defs:
+			linhas += "#define V_%s\n" % d
+		var sh := Shader.new()
+		sh.code = _SHADER_ASSADO.replace("#MODO#", modo).replace("#DEFS#", linhas)
+		_shaders_assados[chave] = sh
+	var m := ShaderMaterial.new()
+	m.shader = _shaders_assados[chave]
+	m.set_shader_parameter("cor", cor)
+	if textura:
+		m.set_shader_parameter("tex", textura)
+	m.set_shader_parameter("escala", escala)
+	return m
+
+
+## Os parâmetros globais da luz assada precisam existir antes do primeiro shader ser compilado.
+static var _globais_ok := false
+
+
+static func registrar_globais_luz() -> void:
+	if _globais_ok:
+		return
+	_globais_ok = true
+	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 1))
+	var vol := ImageTexture3D.new()
+	vol.create(Image.FORMAT_RGBA8, 1, 1, 1, false, [img])
+	var rs := RenderingServer
+	rs.global_shader_parameter_add("luz_volume", rs.GLOBAL_VAR_TYPE_SAMPLER3D, vol)
+	rs.global_shader_parameter_add("luz_origem", rs.GLOBAL_VAR_TYPE_VEC3, Vector3(-1000, -1000, -1000))
+	rs.global_shader_parameter_add("luz_tamanho", rs.GLOBAL_VAR_TYPE_VEC3, Vector3(2000, 2000, 2000))
+	rs.global_shader_parameter_add("luz_ambiente", rs.GLOBAL_VAR_TYPE_COLOR, Color(0.5, 0.5, 0.55))
+	rs.global_shader_parameter_add("luz_ceu", rs.GLOBAL_VAR_TYPE_COLOR, Color(0.35, 0.38, 0.5))
+	rs.global_shader_parameter_add("luz_faixas", rs.GLOBAL_VAR_TYPE_FLOAT, 3.0)
+	rs.global_shader_parameter_add("luz_forca", rs.GLOBAL_VAR_TYPE_FLOAT, 0.72)
+
+
+## Troca entre luz assada e clássica. Os materiais são recriados; quem chama refaz as peças.
+static func definir_luz_assada(v: bool) -> void:
+	if v == luz_assada:
+		return
+	luz_assada = v
+	_materiais.clear()
+
+
 ## "Janela para fora": a foto fica longe (VISTA_DISTANCIA m atrás) e mexe com a câmera, como paisagem
 ## de verdade. Tudo no mundo, então continua certo quando as malhas são agrupadas. Sem luz, 1 leitura de textura.
 const VISTA_DISTANCIA := 30.0
@@ -1083,9 +1257,12 @@ static func material_vista(nome: String) -> Material:
 	return m
 
 
-static func material_grafite(nome: String) -> StandardMaterial3D:
+static func material_grafite(nome: String) -> Material:
 	var chave := "grafite_" + nome
 	if _materiais.has(chave):
+		return _materiais[chave]
+	if luz_assada:
+		_materiais[chave] = material_assado(["TEX_UV", "ALPHA", "DOIS_LADOS"], Color.WHITE, imagem(PASTA_GRAFITES, nome))
 		return _materiais[chave]
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = imagem(PASTA_GRAFITES, nome)

@@ -20,6 +20,8 @@ func _initialize() -> void:
 	await process_frame
 
 	var c: Construtor = main.construtor
+	# os testes antigos conferem os materiais clássicos; a luz assada é testada no fim
+	main.aplicar_tipo_luz("classica", 0.42)
 	_confere(Catalogo.pecas().size() >= 20, "catálogo tem %d peças" % Catalogo.pecas().size())
 	for id in Catalogo.pecas():
 		var no := Catalogo.criar_no(id, 99, true)
@@ -885,6 +887,43 @@ func _initialize() -> void:
 	_confere(Catalogo.aabb("cortina_fechada").position.y < 0.1 and Catalogo.aabb("cortina_aberta").position.y > 1.5, "cortina fechada desce até embaixo, aberta fica enrolada")
 	balcao.free()
 	balcao_tex.free()
+
+	# ---- luz assada
+	main.aplicar_tipo_luz("assada_dura", 0.42)
+	_confere(Catalogo.material(Color.RED) is ShaderMaterial, "luz assada: as peças usam o shader assado")
+	_confere(Catalogo.material_peca("laminado", Color.WHITE) is ShaderMaterial, "luz assada: peça com textura também")
+	var pecas_luz: Array = [
+		{"id": "mesa_grande", "x": 0, "y": 0, "z": 0},
+		{"id": "luz_quadrada", "x": 0, "y": 0, "z": 0},
+		{"id": "parede", "x": 0, "y": 0, "z": 2},
+	]
+	for px in range(-4, 6, 2):
+		for pz in range(-4, 6, 2):
+			pecas_luz.append({"id": "chao", "x": px, "y": 0, "z": pz})
+	c.importar({"pecas": pecas_luz})
+	await process_frame
+	var la: LuzAssada = main.luz_assada
+	var dados_luz := la._coletar()
+	_confere((dados_luz["luzes"] as Array).size() == 1, "luz assada acha a luminária")
+	var assado: Dictionary = la._assar(dados_luz)
+	var ler := func(p: Vector3) -> float:
+		var o: Vector3 = assado["origem"]
+		var cel: float = dados_luz["c"]
+		var im: Image = assado["imagens"][floori((p.y - o.y) / LuzAssada.CELULA_Y)]
+		return im.get_pixel(floori((p.x - o.x) / cel), floori((p.z - o.z) / cel)).r
+	var em_cima: float = ler.call(Vector3(0.1, 1.3, 0.1))
+	var embaixo: float = ler.call(Vector3(0.1, 0.3, 0.1))
+	var frente: float = ler.call(Vector3(0.1, 1.5, 1.5))
+	var atras: float = ler.call(Vector3(0.1, 1.5, 2.7))
+	print("    luz: em cima da mesa %.2f, embaixo %.2f, frente da parede %.2f, atrás %.2f" % [em_cima, embaixo, frente, atras])
+	_confere(em_cima > 0.2, "luz assada: em cima da mesa, embaixo da luminária, é claro")
+	_confere(embaixo < em_cima * 0.25, "luz assada: embaixo da mesa fica na sombra")
+	_confere(frente > 0.1 and atras < frente * 0.25, "luz assada: a parede bloqueia a luz")
+	la._aplicar(assado)
+	_confere(la.ultimo_luzes == 1, "luz assada vai para a textura 3D")
+	main.aplicar_tipo_luz("classica", 0.42)
+	_confere(Catalogo.material(Color.RED) is StandardMaterial3D, "dá para voltar para a luz clássica")
+	c.limpar()
 
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

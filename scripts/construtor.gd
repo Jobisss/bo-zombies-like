@@ -1242,6 +1242,13 @@ func refazer() -> void:
 	_restaurar(_refazer.pop_back())
 
 
+## Refaz todos os nós das peças (por exemplo depois de trocar o tipo de luz, que troca os materiais).
+func reconstruir_tudo() -> void:
+	var sel := selecao.duplicate()
+	_restaurar(pecas.duplicate(true))
+	_set_selecao(sel)
+
+
 func _restaurar(lista: Array) -> void:
 	_ultima_marca = ""
 	_set_selecao([])
