@@ -328,7 +328,7 @@ def gesso():
     return img
 
 
-def metal():
+def metal(base=168, escuro=False):
     """Chapas de metal escovado (1 × 1 m cada; a imagem cobre 2 m): riscos horizontais finos,
     emendas escuras entre as chapas e rebites nos cantos. Sem emenda ao repetir."""
     t = 512
@@ -363,23 +363,32 @@ def metal():
     for y in range(t):
         for x in range(t):
             v = (linhas[y][x] - 128) * 0.9 + (mp[x, y] - 128) * 0.35
-            c = 168 + v
-            out[x, y] = (max(0, min(255, int(c))), max(0, min(255, int(c + 3))), max(0, min(255, int(c + 7))))
+            if escuro:
+                v *= 0.45  # no preto os riscos aparecem menos
+            c = base + v
+            azul = 7 if not escuro else 3
+            out[x, y] = (max(0, min(255, int(c))), max(0, min(255, int(c + azul / 2))), max(0, min(255, int(c + azul))))
     d = ImageDraw.Draw(img)
     meio = t // 2
+    if escuro:
+        cor_emenda, cor_filete = (12, 12, 14), (74, 76, 80)
+        rebite = [(22, 23, 25), (92, 95, 100), (46, 48, 52)]
+    else:
+        cor_emenda, cor_filete = (96, 99, 104), (200, 204, 210)
+        rebite = [(120, 124, 130), (214, 218, 224), (150, 154, 160)]
     for pos in (0, meio):
         # emenda: risco escuro com um filete claro do lado (chanfro)
-        d.line((pos, 0, pos, t), fill=(96, 99, 104), width=3)
-        d.line((pos + 2, 0, pos + 2, t), fill=(200, 204, 210), width=1)
-        d.line((0, pos, t, pos), fill=(96, 99, 104), width=3)
-        d.line((0, pos + 2, t, pos + 2), fill=(200, 204, 210), width=1)
+        d.line((pos, 0, pos, t), fill=cor_emenda, width=3)
+        d.line((pos + 2, 0, pos + 2, t), fill=cor_filete, width=1)
+        d.line((0, pos, t, pos), fill=cor_emenda, width=3)
+        d.line((0, pos + 2, t, pos + 2), fill=cor_filete, width=1)
     for cx in (0, meio):
         for cy in (0, meio):
             for ox, oy in ((14, 14), (meio - 14, 14), (14, meio - 14), (meio - 14, meio - 14)):
                 x, y = cx + ox, cy + oy
-                d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(120, 124, 130))
-                d.ellipse((x - 4, y - 4, x + 2, y + 2), fill=(214, 218, 224))
-                d.ellipse((x - 2, y - 2, x + 4, y + 4), fill=(150, 154, 160))
+                d.ellipse((x - 5, y - 5, x + 5, y + 5), fill=rebite[0])
+                d.ellipse((x - 4, y - 4, x + 2, y + 2), fill=rebite[1])
+                d.ellipse((x - 2, y - 2, x + 4, y + 4), fill=rebite[2])
     return img
 
 
@@ -397,6 +406,7 @@ def main():
         f().save(os.path.join(PASTA_TEX, nome + ".png"), optimize=True)
     gesso().save(os.path.join(PASTA_TEX, "04_gesso_branco.png"), optimize=True)
     metal().save(os.path.join(PASTA_TEX, "05_metal_escovado.png"), optimize=True)
+    metal(42, escuro=True).save(os.path.join(PASTA_TEX, "06_metal_preto.png"), optimize=True)
     grafites = {
         "estase": lambda: texto_spray("ESTASE", (150, 220, 140, 255), (40, 70, 40, 255), 11),
         "bitonet": lambda: texto_spray("BITONET", (130, 190, 255, 255), (30, 50, 90, 255), 12),
