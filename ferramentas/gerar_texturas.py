@@ -283,6 +283,51 @@ def perfurado():
     return img.resize((T, T), Image.LANCZOS)
 
 
+def _borrar_sem_emenda(img, raio):
+    """Blur que dá a volta nas bordas: a textura continua sem emenda quando repete."""
+    w, h = img.size
+    grande = Image.new(img.mode, (w * 3, h * 3))
+    for i in range(3):
+        for j in range(3):
+            grande.paste(img, (i * w, j * h))
+    grande = grande.filter(ImageFilter.GaussianBlur(raio))
+    return grande.crop((w, h, 2 * w, 2 * h))
+
+
+def gesso():
+    """Gesso / massa corrida branca: quase branco quente, manchas suaves de desempenadeira e grão fino."""
+    t = 512
+    rnd = random.Random(41)
+    # manchas grandes e suaves (claro/escuro bem de leve)
+    manchas = Image.new("L", (t, t), 128)
+    px = manchas.load()
+    for y in range(t):
+        for x in range(t):
+            px[x, y] = 128 + rnd.randint(-60, 60)
+    manchas = _borrar_sem_emenda(manchas, 26)
+    # marcas de desempenadeira: arcos curtos, desenhados com volta nas bordas
+    marcas = Image.new("L", (t, t), 128)
+    d = ImageDraw.Draw(marcas)
+    for _ in range(140):
+        cx, cy = rnd.randrange(t), rnd.randrange(t)
+        r = rnd.randint(30, 90)
+        ini = rnd.randint(0, 360)
+        tom = 128 + rnd.choice([-1, 1]) * rnd.randint(8, 18)
+        for ox in (-t, 0, t):
+            for oy in (-t, 0, t):
+                d.arc((cx - r + ox, cy - r * 0.6 + oy, cx + r + ox, cy + r * 0.6 + oy), ini, ini + rnd.randint(30, 80),
+                      fill=tom, width=rnd.randint(6, 14))
+    marcas = _borrar_sem_emenda(marcas, 4)
+    img = Image.new("RGB", (t, t))
+    out = img.load()
+    m1, m2 = manchas.load(), marcas.load()
+    for y in range(t):
+        for x in range(t):
+            v = (m1[x, y] - 128) * 0.3 + (m2[x, y] - 128) * 0.42 + rnd.uniform(-2.5, 2.5)
+            out[x, y] = (max(0, min(255, int(242 + v))), max(0, min(255, int(239 + v))), max(0, min(255, int(233 + v * 1.05))))
+    return img
+
+
 def main():
     os.makedirs(PASTA_PECAS, exist_ok=True)
     for nome, f in {"laminado": laminado, "pedra": pedra, "escovado": escovado, "couro": couro,
@@ -295,6 +340,7 @@ def main():
         texturas = {}  # as texturas de exemplo saíram (2026-12-02); use --texturas para gerar de novo
     for nome, f in texturas.items():
         f().save(os.path.join(PASTA_TEX, nome + ".png"), optimize=True)
+    gesso().save(os.path.join(PASTA_TEX, "04_gesso_branco.png"), optimize=True)
     grafites = {
         "estase": lambda: texto_spray("ESTASE", (150, 220, 140, 255), (40, 70, 40, 255), 11),
         "bitonet": lambda: texto_spray("BITONET", (130, 190, 255, 255), (30, 50, 90, 255), 12),
