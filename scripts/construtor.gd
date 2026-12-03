@@ -663,7 +663,7 @@ func _atualizar_visibilidade() -> void:
 func _process(delta: float) -> void:
 	if not ativo:
 		return
-	if get_viewport().gui_get_focus_owner() == null and not Input.is_key_pressed(KEY_CTRL):
+	if not _digitando() and not Input.is_key_pressed(KEY_CTRL):
 		var v := Vector2.ZERO
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			v.x -= 1.0
@@ -795,9 +795,19 @@ func pegar_na_tela(mp: Vector2) -> int:
 
 
 # ================================================================ entrada
+## Só um campo de texto (nome, busca, número) segura o teclado. Botão ou lista clicada não trava o WASD.
+func _digitando() -> bool:
+	var f := get_viewport().gui_get_focus_owner()
+	return f is LineEdit or f is TextEdit
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not ativo:
 		return
+	# mexeu ou clicou no mapa: solta o campo de texto do painel (o WASD volta na hora)
+	if (event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed)) \
+			and get_viewport().gui_get_focus_owner() != null:
+		get_viewport().gui_release_focus()
 	if event is InputEventMouseButton:
 		_mouse_botao(event)
 	elif event is InputEventMouseMotion:

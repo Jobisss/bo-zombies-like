@@ -236,10 +236,12 @@ func _ready() -> void:
 	col.add_child(_busca)
 	_catalogo = ItemList.new()
 	_catalogo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_catalogo.focus_mode = Control.FOCUS_NONE  # não segura o teclado (WASD continua andando)
 	_catalogo.tooltip_text = "Clique numa peça para colocar com o botão esquerdo no mapa"
 	_catalogo.item_selected.connect(func(i: int) -> void:
 		var id = _catalogo.get_item_metadata(i)
 		if id != null and String(id) != "":
+			_busca.release_focus()
 			construtor.escolher_peca(String(id)))
 	col.add_child(_catalogo)
 	col.add_child(_titulo_secao("Catálogo"))
