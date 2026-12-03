@@ -47,7 +47,14 @@ Os modelos na mão são provisórios (caixas). Os sons são provisórios, gerado
 
 ## Controles do Montador
 
-O Montador abre na **vista 3D**. **V** troca para a vista de cima e volta. O botão **Atalhos** no painel mostra todas as teclas.
+O Montador abre na **vista 3D**. **V** troca para a vista de cima e volta.
+
+A tela tem três partes:
+- **Barra de cima**: nome do mapa, Salvar, lista de mapas salvos (escolher abre), **▶ Testar**, o andar atual com ▼ ▲, vista, Voar, **⚙ Opções** e **? Teclas (F2)**.
+- **Esquerda**: ferramentas, grade, desfazer e o **catálogo** inteiro numa lista só (Estrutura, Escritório, Iluminação, Jogabilidade), com busca.
+- **Direita**: propriedades da peça do pincel ou da seleção. Some quando não tem nada para editar.
+- **⚙ Opções** guarda o que se usa pouco: mover o mapa inteiro de andar, limpar tudo, andar de cima fantasma, paredes transparentes, sombras, luz, estande e tela cheia. **Esc** fecha a janela.
+- Ao abrir um mapa, a câmera vai sozinha para o andar com mais peças e mira o meio delas.
 
 ### Ferramentas (botões no topo do painel ou teclas 1, 2, 3)
 
@@ -122,7 +129,7 @@ Exemplo pronto: abra o mapa **dois_andares** (escreva o nome no campo Mapa e cli
 
 #### Subsolo (escada que desce)
 
-Do térreo, Shift+Q desce para o **Subsolo 1** (-3 m) e de novo para o **Subsolo 2** (-6 m). Assim o mesmo térreo pode ter uma escada que sobe e outra que desce.
+Do térreo, Shift+Q desce para o **Subsolo 1** (-3 m), **Subsolo 2** (-6 m) e **Subsolo 3** (-9 m). Para cima vai até o **9º andar** (27 m). Para mudar o mapa todo de andar (ex.: o que você fez no térreo vira o 3º andar), use **⚙ Opções > Mapa inteiro** (Ctrl+Z desfaz). Assim o mesmo térreo pode ter uma escada que sobe e outra que desce.
 - No subsolo, o chão de fora some no Montador para dar para ver lá embaixo.
 - Para descer: vá ao Subsolo 1 e coloque a **Escada** lá. Ela sobe até o térreo, e o chão de fora ganha um buraco sozinho em cima dela. Regra: a escada abre o chão de fora quando o topo dela fica a menos de 2,3 m abaixo do 0 (quem sobe bateria a cabeça). Escada inteira lá embaixo, entre dois subsolos, não abre.
 - O piso do subsolo pode ser **Laje** ou **Piso**: os dois são sólidos.

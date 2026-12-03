@@ -24,8 +24,8 @@ const TAM_GRADE := 40
 ## Andares negativos são subsolos: -1 começa em -3 m, -2 em -6 m.
 const ALTURA_ANDAR := 3.0
 const FOLGA_CABECA := 2.3  # m: escada com topo acima disso (abaixo do terreno) abre o terreno
-const MAX_ANDARES := 5
-const MIN_ANDAR := -2
+const MAX_ANDARES := 10  # térreo + 9 andares
+const MIN_ANDAR := -3
 const MAX_HISTORICO := 120
 const MAX_PREENCHER := 600
 const COR_FANTASMA := Color(0.3, 0.8, 1.0, 0.5)
@@ -442,6 +442,31 @@ func focar() -> void:
 	_posicionar_camera()
 
 
+## Depois de abrir um mapa: vai para o andar com mais peças e mira a câmera no meio delas.
+func enquadrar_mapa() -> void:
+	if pecas.is_empty():
+		return
+	var conta := {}
+	for d in pecas:
+		var n := int(floor(d["y"] / ALTURA_ANDAR + 0.001))
+		conta[n] = conta.get(n, 0) + 1
+	var melhor: int = conta.keys()[0]
+	for n in conta:
+		if conta[n] > conta[melhor]:
+			melhor = n
+	var soma := Vector3.ZERO
+	var qtd := 0
+	for d in pecas:
+		if int(floor(d["y"] / ALTURA_ANDAR + 0.001)) == melhor:
+			soma += Vector3(d["x"], 0, d["z"])
+			qtd += 1
+	elevacao = clampi(melhor, MIN_ANDAR, MAX_ANDARES - 1) * ALTURA_ANDAR
+	alvo = Vector3(soma.x / qtd, elevacao, soma.z / qtd)
+	_posicionar_camera()
+	_atualizar_visibilidade()
+	estado_mudou.emit()
+
+
 # ================================================================ andares
 func andar() -> int:
 	return int(floor(elevacao / ALTURA_ANDAR + 0.001))
@@ -453,6 +478,32 @@ func ir_para_andar(n: int) -> void:
 	_posicionar_camera()
 	_atualizar_visibilidade()
 	estado_mudou.emit()
+
+
+## Sobe (n > 0) ou desce o mapa inteiro n andares (3 m cada). A câmera vai junto. Dá para desfazer.
+func mover_mapa_andares(n: int) -> void:
+	if n == 0 or pecas.is_empty():
+		return
+	var d := n * ALTURA_ANDAR
+	var menor := INF
+	var maior := -INF
+	for p in pecas:
+		menor = minf(menor, p["y"])
+		maior = maxf(maior, p["y"])
+	if menor + d < MIN_ANDAR * ALTURA_ANDAR - 0.01 or maior + d > (MAX_ANDARES - 1) * ALTURA_ANDAR + ALTURA_ANDAR:
+		aviso.emit("Não dá: o mapa passaria do limite de andares.")
+		return
+	_marcar()
+	var nova := pecas.duplicate(true)
+	for p in nova:
+		p["y"] = snappedf(p["y"] + d, 0.0001)
+	_restaurar(nova)
+	elevacao = clampf(elevacao + d, MIN_ANDAR * ALTURA_ANDAR, (MAX_ANDARES - 1) * ALTURA_ANDAR)
+	alvo.y += d
+	_posicionar_camera()
+	_atualizar_visibilidade()
+	estado_mudou.emit()
+	aviso.emit("Mapa inteiro %s %d andar(es)." % ["subiu" if n > 0 else "desceu", absi(n)])
 
 
 func _mudar_altura(d: float) -> void:

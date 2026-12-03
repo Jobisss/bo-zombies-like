@@ -72,13 +72,29 @@ V: vista 3D / de cima · F: centralizar
 Botão do meio ou Alt+Esq: gira a câmera
 Shift+meio: arrasta · Z / C: gira 45° · roda: zoom
 WASD: anda com a vista (Shift: rápido)
-F1: entrar no mapa · F11: tela cheia"""
+F1: entrar no mapa · F11: tela cheia
+F2: esta lista · Esc: fecha a janela aberta
+
+ANDARES
+Térreo = 0 m; cada andar tem 3 m (do 3º subsolo ao 9º andar).
+⚙ Opções > Mapa inteiro: sobe ou desce TODAS as peças 1 andar."""
 
 var construtor: Construtor
 
+const ALTURA_TOPO := 44.0
+const LARGURA_DIR := 330.0
+const COR_FUNDO := Color(0.12, 0.13, 0.16, 0.97)
+
 var _caixa: PanelContainer
-var _abas: TabContainer
-var _listas: Dictionary = {}
+var _topo: PanelContainer
+var _topo_margem: MarginContainer
+var _direita: PanelContainer
+var _opcoes: PanelContainer
+var _janela_ajuda: PanelContainer
+var _janelas: Array[Control] = []
+var _botao_opcoes: Button
+var _caixa_aviso: PanelContainer
+var _catalogo: ItemList
 var _busca: LineEdit
 var _botoes_ferramenta: Array[Button] = []
 var _opt_grade: OptionButton
@@ -137,29 +153,45 @@ var _atualizando := false
 
 
 func _ready() -> void:
+	# barra de cima (mapa, andar, vista, opções)
+	_topo = PanelContainer.new()
+	_topo.add_theme_stylebox_override("panel", _fundo(COR_FUNDO))
+	_topo.anchor_right = 1.0
+	_topo.offset_bottom = ALTURA_TOPO
+	add_child(_topo)
+	_topo_margem = MarginContainer.new()
+	_topo.add_child(_topo_margem)
+
+	# painel da esquerda: ferramentas e catálogo
 	_caixa = PanelContainer.new()
+	_caixa.add_theme_stylebox_override("panel", _fundo(COR_FUNDO))
 	_caixa.anchor_bottom = 1.0
+	_caixa.offset_top = ALTURA_TOPO
 	_caixa.offset_right = LARGURA
 	add_child(_caixa)
-
-	var margem := MarginContainer.new()
-	for lado in ["left", "right", "top", "bottom"]:
-		margem.add_theme_constant_override("margin_" + lado, 8)
-	_caixa.add_child(margem)
-
-	var rolar := ScrollContainer.new()
-	rolar.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	margem.add_child(rolar)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 5)
-	rolar.add_child(col)
+	_caixa.add_child(col)
 
-	var titulo := Label.new()
-	titulo.text = "Montador de Mapa"
-	titulo.add_theme_font_size_override("font_size", 18)
-	col.add_child(titulo)
+	# painel da direita: propriedades da peça escolhida ou da seleção (some quando não tem nada)
+	_direita = PanelContainer.new()
+	_direita.add_theme_stylebox_override("panel", _fundo(COR_FUNDO))
+	_direita.anchor_left = 1.0
+	_direita.anchor_right = 1.0
+	_direita.anchor_bottom = 1.0
+	_direita.offset_left = -LARGURA_DIR
+	_direita.offset_top = ALTURA_TOPO
+	add_child(_direita)
+	var rolar_d := ScrollContainer.new()
+	rolar_d.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_direita.add_child(rolar_d)
+	var cd := VBoxContainer.new()
+	cd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cd.add_theme_constant_override("separation", 6)
+	rolar_d.add_child(cd)
 
+	col.add_child(_titulo_secao("Ferramenta"))
 	# ------------------------------------------------ ferramentas e desfazer
 	var grupo := ButtonGroup.new()
 	var linha_f := HBoxContainer.new()
@@ -181,8 +213,8 @@ func _ready() -> void:
 			construtor.set_passo(Construtor.PASSOS[i]))
 	col.add_child(_linha("Grade", _opt_grade))
 	_empilhar = CheckBox.new()
-	_empilhar.text = "Pousar em cima de outras peças (H)"
-	_empilhar.tooltip_text = "Com o mouse sobre uma mesa, a peça vai para cima do tampo"
+	_empilhar.text = "Pousar em cima de outras peças"
+	_empilhar.tooltip_text = "Com o mouse sobre uma mesa, a peça vai para cima do tampo (tecla H)"
 	_empilhar.focus_mode = Control.FOCUS_NONE
 	_empilhar.toggled.connect(func(v: bool) -> void:
 		if not _atualizando:
@@ -202,29 +234,29 @@ func _ready() -> void:
 	_busca.text_changed.connect(func(_t: String) -> void: _preencher_catalogo())
 	_busca.text_submitted.connect(func(_t: String) -> void: _busca.release_focus())
 	col.add_child(_busca)
-	_abas = TabContainer.new()
-	_abas.custom_minimum_size = Vector2(0, 190)
-	col.add_child(_abas)
-	for cat in Catalogo.CATEGORIAS:
-		var lista := ItemList.new()
-		lista.name = cat
-		lista.item_selected.connect(func(i: int) -> void: construtor.escolher_peca(lista.get_item_metadata(i)))
-		_abas.add_child(lista)
-		_listas[cat] = lista
+	_catalogo = ItemList.new()
+	_catalogo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_catalogo.tooltip_text = "Clique numa peça para colocar com o botão esquerdo no mapa"
+	_catalogo.item_selected.connect(func(i: int) -> void:
+		var id = _catalogo.get_item_metadata(i)
+		if id != null and String(id) != "":
+			construtor.escolher_peca(String(id)))
+	col.add_child(_catalogo)
+	col.add_child(_titulo_secao("Catálogo"))
+	col.move_child(col.get_child(col.get_child_count() - 1), _busca.get_index())
 	_preencher_catalogo()
 
 	# ------------------------------------------------ propriedades
-	col.add_child(HSeparator.new())
 	_titulo_props = Label.new()
 	_titulo_props.add_theme_color_override("font_color", Color("#F7D154"))
 	_titulo_props.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_titulo_props.custom_minimum_size = Vector2(LARGURA - 30, 0)
-	col.add_child(_titulo_props)
+	_titulo_props.custom_minimum_size = Vector2(LARGURA_DIR - 30, 0)
+	cd.add_child(_titulo_props)
 
 	_opt_variante = OptionButton.new()
 	_opt_variante.item_selected.connect(func(i: int) -> void: _mudou("variante", i))
 	_linha_variante = _linha("Variante", _opt_variante)
-	col.add_child(_linha_variante)
+	cd.add_child(_linha_variante)
 
 	_cor = ColorPickerButton.new()
 	_cor.edit_alpha = false
@@ -237,7 +269,7 @@ func _ready() -> void:
 	_cor_normal.pressed.connect(func() -> void: _mudou("cor", ""))
 	_linha_cor = _linha("Cor", _cor)
 	_linha_cor.add_child(_cor_normal)
-	col.add_child(_linha_cor)
+	cd.add_child(_linha_cor)
 
 	_cor_teto = ColorPickerButton.new()
 	_cor_teto.edit_alpha = false
@@ -255,7 +287,7 @@ func _ready() -> void:
 	_teto_igual.pressed.connect(func() -> void: _mudou("cor_teto", ""))
 	_linha_teto = _linha("Cor do teto", _cor_teto)
 	_linha_teto.add_child(_teto_igual)
-	col.add_child(_linha_teto)
+	cd.add_child(_linha_teto)
 
 	_opt_textura = OptionButton.new()
 	_opt_textura.tooltip_text = "Textura que cobre a peça inteira (some .png em dados/texturas para ter mais)"
@@ -263,7 +295,7 @@ func _ready() -> void:
 	_opt_textura.button_down.connect(func() -> void: _encher_imagens(_opt_textura, Catalogo.PASTA_TEXTURAS, "Lisa (sem textura)"))
 	_opt_textura.item_selected.connect(func(i: int) -> void: _mudou("textura", _opt_textura.get_item_metadata(i)))
 	_linha_textura = _linha("Textura", _opt_textura)
-	col.add_child(_linha_textura)
+	cd.add_child(_linha_textura)
 
 	_caixa_grafite = VBoxContainer.new()
 	_opt_grafite = OptionButton.new()
@@ -309,7 +341,7 @@ func _ready() -> void:
 			construtor.definir_largura_grafite(v))
 	_caixa_ajuste_grafite.add_child(_linha("Largura", _spin_larg_grafite))
 	_caixa_grafite.add_child(_caixa_ajuste_grafite)
-	col.add_child(_caixa_grafite)
+	cd.add_child(_caixa_grafite)
 
 	_linha_tam = VBoxContainer.new()
 	var rot_tam := HBoxContainer.new()
@@ -337,7 +369,7 @@ func _ready() -> void:
 		_spins_tam.append(s)
 		spins.add_child(s)
 	_linha_tam.add_child(spins)
-	col.add_child(_linha_tam)
+	cd.add_child(_linha_tam)
 
 	_spin_degraus = SpinBox.new()
 	_spin_degraus.min_value = 1
@@ -350,7 +382,7 @@ func _ready() -> void:
 	_txt_degrau = Label.new()
 	_txt_degrau.add_theme_font_size_override("font_size", 12)
 	_linha_degraus.add_child(_txt_degrau)
-	col.add_child(_linha_degraus)
+	cd.add_child(_linha_degraus)
 
 	_spin_giro = SpinBox.new()
 	_spin_giro.min_value = -360
@@ -358,7 +390,7 @@ func _ready() -> void:
 	_spin_giro.step = 1
 	_spin_giro.suffix = "°"
 	_spin_giro.value_changed.connect(func(v: float) -> void: _mudou("giro", v))
-	col.add_child(_linha("Giro", _spin_giro))
+	cd.add_child(_linha("Giro", _spin_giro))
 	var linha_g := HBoxContainer.new()
 	linha_g.add_child(_botao("⟲", func() -> void: _girar(-1.0)))
 	_opt_passo_giro = OptionButton.new()
@@ -372,7 +404,7 @@ func _ready() -> void:
 			construtor.estado_mudou.emit())
 	linha_g.add_child(_opt_passo_giro)
 	linha_g.add_child(_botao("⟳", func() -> void: _girar(1.0)))
-	col.add_child(linha_g)
+	cd.add_child(linha_g)
 
 	_spin_preco = SpinBox.new()
 	_spin_preco.min_value = 0
@@ -380,56 +412,102 @@ func _ready() -> void:
 	_spin_preco.step = 50
 	_spin_preco.value_changed.connect(func(v: float) -> void: _mudou("preco", int(v)))
 	_linha_preco = _linha("Preço", _spin_preco)
-	col.add_child(_linha_preco)
+	cd.add_child(_linha_preco)
 
 	_edit_rotulo = LineEdit.new()
 	_edit_rotulo.text_changed.connect(func(t: String) -> void: _mudou("rotulo", t))
 	_edit_rotulo.text_submitted.connect(func(_t: String) -> void: _edit_rotulo.release_focus())
 	_linha_rotulo = _linha("Rótulo", _edit_rotulo)
-	col.add_child(_linha_rotulo)
+	cd.add_child(_linha_rotulo)
 
 	_linha_selecao = HBoxContainer.new()
 	var b_copiar := _botao("Copiar (carimbo)", func() -> void: construtor.copiar())
 	b_copiar.tooltip_text = "Ctrl+C: o grupo selecionado vira o pincel; cada clique coloca ele de novo"
 	_linha_selecao.add_child(b_copiar)
 	_linha_selecao.add_child(_botao("Apagar", func() -> void: construtor.apagar_selecao()))
-	col.add_child(_linha_selecao)
+	cd.add_child(_linha_selecao)
 	_linha_carimbo = HBoxContainer.new()
 	_linha_carimbo.add_child(_botao("Sair do carimbo (Esc)", func() -> void: construtor.sair_do_carimbo()))
-	col.add_child(_linha_carimbo)
+	cd.add_child(_linha_carimbo)
 
-	# ------------------------------------------------ mapa
-	col.add_child(HSeparator.new())
+	# ------------------------------------------------ barra de cima: mapa, andar, vista
+	var barra := HBoxContainer.new()
+	barra.add_theme_constant_override("separation", 6)
+	_topo_margem.add_child(barra)
+	var lm := Label.new()
+	lm.text = "Mapa"
+	barra.add_child(lm)
 	_edit_nome = LineEdit.new()
 	_edit_nome.text = "mapa_01"
+	_edit_nome.custom_minimum_size = Vector2(150, 0)
+	_edit_nome.tooltip_text = "Nome do mapa para salvar (Ctrl+S)"
 	_edit_nome.text_submitted.connect(func(_t: String) -> void: _edit_nome.release_focus())
-	col.add_child(_linha("Mapa", _edit_nome))
+	barra.add_child(_edit_nome)
+	var b_salvar := _botao_fixo("💾 Salvar", func() -> void: pediu_salvar.emit(nome_mapa()))
+	b_salvar.tooltip_text = "Salva com o nome ao lado (Ctrl+S)"
+	barra.add_child(b_salvar)
 	_lista_mapas = OptionButton.new()
 	_lista_mapas.focus_mode = Control.FOCUS_NONE
 	_lista_mapas.tooltip_text = "Escolha um mapa salvo para abrir"
-	_lista_mapas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lista_mapas.custom_minimum_size = Vector2(120, 0)
+	_lista_mapas.fit_to_longest_item = false
 	# atualiza a lista na hora de abrir (pega mapas salvos agora há pouco)
 	_lista_mapas.button_down.connect(atualizar_lista_mapas)
 	_lista_mapas.item_selected.connect(_escolheu_mapa)
-	col.add_child(_linha("Abrir", _lista_mapas))
-
-	var linha1 := HBoxContainer.new()
-	linha1.add_child(_botao("Salvar", func() -> void: pediu_salvar.emit(nome_mapa())))
-	linha1.add_child(_botao("Abrir", func() -> void: pediu_carregar.emit(nome_mapa())))
-	col.add_child(linha1)
-	var linha2 := HBoxContainer.new()
-	linha2.add_child(_botao("Limpar tudo", func() -> void: pediu_limpar.emit()))
-	linha2.add_child(_botao("Testar (F1)", func() -> void: pediu_testar.emit()))
-	col.add_child(linha2)
-	var linha_andar := HBoxContainer.new()
-	linha_andar.add_child(_botao("▼ Andar", func() -> void: pediu_andar.emit(-1)))
+	barra.add_child(_lista_mapas)
+	var b_testar := _botao_fixo("▶ Testar (F1)", func() -> void: pediu_testar.emit())
+	b_testar.tooltip_text = "Entra no mapa em primeira pessoa (F1 de novo volta)"
+	b_testar.add_theme_color_override("font_color", Color("#8FE3A0"))
+	barra.add_child(b_testar)
+	barra.add_child(VSeparator.new())
+	var b_desce := _botao_fixo("▼", func() -> void: pediu_andar.emit(-1))
+	b_desce.tooltip_text = "Desce um andar (Shift+Q)"
+	barra.add_child(b_desce)
 	_rotulo_andar = Label.new()
 	_rotulo_andar.text = "Térreo"
 	_rotulo_andar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rotulo_andar.custom_minimum_size = Vector2(70, 0)
-	linha_andar.add_child(_rotulo_andar)
-	linha_andar.add_child(_botao("▲ Andar", func() -> void: pediu_andar.emit(1)))
-	col.add_child(linha_andar)
+	_rotulo_andar.custom_minimum_size = Vector2(96, 0)
+	_rotulo_andar.add_theme_color_override("font_color", Color("#F7D154"))
+	_rotulo_andar.tooltip_text = "Andar em que você está montando"
+	_rotulo_andar.mouse_filter = Control.MOUSE_FILTER_PASS
+	barra.add_child(_rotulo_andar)
+	var b_sobe := _botao_fixo("▲", func() -> void: pediu_andar.emit(1))
+	b_sobe.tooltip_text = "Sobe um andar (Shift+E)"
+	barra.add_child(b_sobe)
+	barra.add_child(VSeparator.new())
+	_botao_vista = _botao_fixo("Vista: 3D (V)", func() -> void: pediu_vista.emit())
+	barra.add_child(_botao_vista)
+	_botao_livre = _botao_fixo("Voar (M)", func() -> void: construtor.alternar_camera_livre())
+	_botao_livre.tooltip_text = "Voa por dentro das salas: botão do meio olha, WASD anda, Z/C desce/sobe, roda vai para a frente"
+	barra.add_child(_botao_livre)
+	var espaco := Control.new()
+	espaco.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	espaco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	barra.add_child(espaco)
+	_botao_opcoes = _botao_fixo("⚙ Opções", func() -> void: _alternar_janela(_opcoes))
+	_botao_opcoes.tooltip_text = "Andares, sombras, luz, tela cheia, estande..."
+	barra.add_child(_botao_opcoes)
+	var b_ajuda := _botao_fixo("? Teclas (F2)", func() -> void: _alternar_janela(_janela_ajuda))
+	b_ajuda.tooltip_text = "Lista de todas as teclas"
+	barra.add_child(b_ajuda)
+
+	# ------------------------------------------------ janela de opções (as que se usa pouco)
+	var op := _nova_janela("Opções")
+	_opcoes = op[0]
+	var co: VBoxContainer = op[1]
+	co.add_child(_titulo_secao("Mapa inteiro"))
+	var linha_mm := HBoxContainer.new()
+	var b_mm_desce := _botao("▼ Descer 1 andar", func() -> void: construtor.mover_mapa_andares(-1))
+	b_mm_desce.tooltip_text = "Move TODAS as peças 3 m para baixo (dá para desfazer)"
+	linha_mm.add_child(b_mm_desce)
+	var b_mm_sobe := _botao("▲ Subir 1 andar", func() -> void: construtor.mover_mapa_andares(1))
+	b_mm_sobe.tooltip_text = "Move TODAS as peças 3 m para cima (dá para desfazer)"
+	linha_mm.add_child(b_mm_sobe)
+	co.add_child(linha_mm)
+	var b_limpar := _botao("Limpar tudo", func() -> void: pediu_limpar.emit())
+	b_limpar.tooltip_text = "Apaga todas as peças (Ctrl+Z desfaz)"
+	co.add_child(b_limpar)
+	co.add_child(_titulo_secao("Vista"))
 	_opt_andar_cima = OptionButton.new()
 	for t in ["Escondido", "Fantasma fraco", "Fantasma forte"]:
 		_opt_andar_cima.add_item(t)
@@ -438,12 +516,7 @@ func _ready() -> void:
 	_opt_andar_cima.item_selected.connect(func(i: int) -> void:
 		if not _atualizando:
 			construtor.definir_andar_cima(i))
-	col.add_child(_linha("Andar de cima", _opt_andar_cima))
-	_botao_vista = _botao("Vista de cima (V)", func() -> void: pediu_vista.emit())
-	col.add_child(_botao_vista)
-	_botao_livre = _botao("Câmera livre (M)", func() -> void: construtor.alternar_camera_livre())
-	_botao_livre.tooltip_text = "Voa por dentro das salas: botão do meio olha, WASD anda, Z/C desce/sobe, roda vai para a frente"
-	col.add_child(_botao_livre)
+	co.add_child(_linha("Andar de cima", _opt_andar_cima))
 	_corte = CheckBox.new()
 	_corte.text = "Paredes na frente ficam transparentes (K)"
 	_corte.tooltip_text = "Paredes entre a câmera e o centro da vista ficam transparentes e o clique passa por elas"
@@ -452,75 +525,160 @@ func _ready() -> void:
 	_corte.toggled.connect(func(v: bool) -> void:
 		if not _atualizando and construtor.cortar_paredes != v:
 			construtor.alternar_corte())
-	col.add_child(_corte)
-	var linha3 := HBoxContainer.new()
-	linha3.add_child(_botao("Estande de tiro", func() -> void: pediu_estande.emit()))
-	linha3.add_child(_botao("Tela cheia (F11)", func() -> void: pediu_tela_cheia.emit()))
-	col.add_child(linha3)
+	co.add_child(_corte)
+	co.add_child(_titulo_secao("Sombras e luz (desligado = mais leve)"))
 	_sombra_contato = CheckBox.new()
 	_sombra_contato.text = "Sombra embaixo das peças"
 	_sombra_contato.tooltip_text = "Mancha suave embaixo de cada peça (as duas sombras juntas custam 1 draw call)"
 	_sombra_contato.focus_mode = Control.FOCUS_NONE
 	_sombra_contato.button_pressed = true
 	_sombra_contato.toggled.connect(func(_v: bool) -> void: _emitir_sombras())
-	col.add_child(_sombra_contato)
+	co.add_child(_sombra_contato)
 	_sombra_sol = CheckBox.new()
 	_sombra_sol.text = "Sombra do sol"
 	_sombra_sol.tooltip_text = "Sombra falsa esticada na direção do sol, no chão embaixo de cada peça (leve, 1 draw call)"
 	_sombra_sol.focus_mode = Control.FOCUS_NONE
 	_sombra_sol.toggled.connect(func(_v: bool) -> void: _emitir_sombras())
-	col.add_child(_sombra_sol)
+	co.add_child(_sombra_sol)
 	_luz_pixel = CheckBox.new()
 	_luz_pixel.text = "Luz melhor (por pixel)"
 	_luz_pixel.tooltip_text = "Luz calculada em cada pixel: aparecem os círculos de luz das luminárias nas paredes e no chão. Desligado: mais leve"
 	_luz_pixel.focus_mode = Control.FOCUS_NONE
 	_luz_pixel.button_pressed = false
 	_luz_pixel.toggled.connect(func(_v: bool) -> void: _emitir_luz())
-	col.add_child(_luz_pixel)
+	co.add_child(_luz_pixel)
 	_luz_circulos = CheckBox.new()
-	_luz_circulos.text = "Brilho no chão das luminárias"
-	_luz_circulos.tooltip_text = "Círculo de luz suave no chão embaixo de cada luminária (todas juntas: 1 draw call)"
+	_luz_circulos.text = "Brilho das luminárias"
+	_luz_circulos.tooltip_text = "Círculo de luz suave onde a luz bate (todas juntas: 1 draw call)"
 	_luz_circulos.focus_mode = Control.FOCUS_NONE
 	_luz_circulos.button_pressed = true
 	_luz_circulos.toggled.connect(func(_v: bool) -> void: _emitir_luz())
-	col.add_child(_luz_circulos)
+	co.add_child(_luz_circulos)
 	_opt_luz_reais = OptionButton.new()
 	for n in OPCOES_LUZ_REAIS:
 		_opt_luz_reais.add_item("%d mais perto" % n if n > 0 else "nenhuma")
 	_opt_luz_reais.select(0)
 	_opt_luz_reais.tooltip_text = "Quantas luminárias perto da câmera acendem luz de verdade (sem sombra). Mais = mais bonito e mais pesado"
 	_opt_luz_reais.focus_mode = Control.FOCUS_NONE
-	_opt_luz_reais.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_opt_luz_reais.item_selected.connect(func(_i: int) -> void: _emitir_luz())
-	col.add_child(_linha("Luzes acesas", _opt_luz_reais))
+	co.add_child(_linha("Luzes acesas", _opt_luz_reais))
+	co.add_child(_titulo_secao("Outros"))
+	var linha3 := HBoxContainer.new()
+	linha3.add_child(_botao("Estande de tiro", func() -> void: pediu_estande.emit()))
+	linha3.add_child(_botao("Tela cheia (F11)", func() -> void: pediu_tela_cheia.emit()))
+	co.add_child(linha3)
 
-	_aviso = Label.new()
-	_aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_aviso.custom_minimum_size = Vector2(LARGURA - 30, 0)
-	_aviso.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5))
-	col.add_child(_aviso)
-
-	var botao_ajuda := _botao("Atalhos ▸", func() -> void: pass)
-	botao_ajuda.pressed.connect(func() -> void:
-		_ajuda.visible = not _ajuda.visible
-		botao_ajuda.text = "Atalhos ▾" if _ajuda.visible else "Atalhos ▸")
-	col.add_child(botao_ajuda)
+	# ------------------------------------------------ janela de atalhos
+	var ja := _nova_janela("Atalhos")
+	_janela_ajuda = ja[0]
+	_janela_ajuda.offset_left = -560
 	_ajuda = Label.new()
 	_ajuda.text = AJUDA
-	_ajuda.visible = false
 	_ajuda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ajuda.custom_minimum_size = Vector2(LARGURA - 30, 0)
-	_ajuda.add_theme_font_size_override("font_size", 12)
-	_ajuda.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
-	col.add_child(_ajuda)
+	_ajuda.custom_minimum_size = Vector2(500, 0)
+	_ajuda.add_theme_font_size_override("font_size", 14)
+	_ajuda.add_theme_color_override("font_color", Color(0.82, 0.85, 0.9))
+	(ja[1] as VBoxContainer).add_child(_ajuda)
+
+	# ------------------------------------------------ aviso (aparece no meio, em cima) e estado (embaixo)
+	_aviso = Label.new()
+	_aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aviso.add_theme_color_override("font_color", Color(0.55, 1.0, 0.65))
+	_caixa_aviso = PanelContainer.new()
+	_caixa_aviso.add_theme_stylebox_override("panel", _fundo(Color(0.08, 0.09, 0.11, 0.92), 8))
+	_caixa_aviso.anchor_left = 0.5
+	_caixa_aviso.anchor_right = 0.5
+	_caixa_aviso.offset_left = -260
+	_caixa_aviso.offset_right = 260
+	_caixa_aviso.offset_top = ALTURA_TOPO + 34
+	_caixa_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caixa_aviso.visible = false
+	_caixa_aviso.add_child(_aviso)
+	add_child(_caixa_aviso)
 
 	_estado = Label.new()
 	_estado.anchor_top = 1.0
 	_estado.anchor_bottom = 1.0
+	_estado.anchor_right = 1.0
 	_estado.offset_left = LARGURA + 12
+	_estado.offset_right = -(LARGURA_DIR + 12)
 	_estado.offset_top = -34
+	_estado.clip_text = true
 	_estado.add_theme_color_override("font_color", Color(0.15, 0.17, 0.22))
 	add_child(_estado)
+
+
+## Fundo opaco escuro para os painéis (o mapa atrás não atrapalha a leitura).
+static func _fundo(cor: Color, raio: int = 0) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = cor
+	sb.set_corner_radius_all(raio)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	return sb
+
+
+func _titulo_secao(texto: String) -> Label:
+	var l := Label.new()
+	l.text = texto
+	l.add_theme_color_override("font_color", Color("#9FB4D8"))
+	l.add_theme_font_size_override("font_size", 13)
+	return l
+
+
+## Janela flutuante (some/aparece pelo botão da barra de cima). Devolve [painel, coluna].
+func _nova_janela(titulo: String) -> Array:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _fundo(COR_FUNDO, 8))
+	pc.anchor_left = 1.0
+	pc.anchor_right = 1.0
+	pc.offset_left = -360
+	pc.offset_right = -LARGURA_DIR - 8
+	pc.offset_top = ALTURA_TOPO + 6
+	pc.anchor_bottom = 1.0
+	pc.offset_bottom = -44
+	pc.visible = false
+	var v := VBoxContainer.new()
+	var cab := HBoxContainer.new()
+	var t := Label.new()
+	t.text = titulo
+	t.add_theme_font_size_override("font_size", 17)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cab.add_child(t)
+	cab.add_child(_botao_fixo("✕", func() -> void: pc.visible = false))
+	v.add_child(cab)
+	var rolar := ScrollContainer.new()
+	rolar.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rolar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 6)
+	rolar.add_child(col)
+	v.add_child(rolar)
+	pc.add_child(v)
+	add_child(pc)
+	_janelas.append(pc)
+	return [pc, col]
+
+
+func _alternar_janela(j: Control) -> void:
+	var abrir := not j.visible
+	for outra in _janelas:
+		outra.visible = false
+	j.visible = abrir
+	if abrir:
+		# fica à esquerda do painel da direita quando ele está aberto
+		j.offset_right = -(LARGURA_DIR + 8) if _direita.visible else -8.0
+		j.offset_left = j.offset_right - (560.0 if j == _janela_ajuda else 360.0)
+
+
+func _botao_fixo(texto: String, acao: Callable) -> Button:
+	var b := _botao(texto, acao)
+	b.size_flags_horizontal = Control.SIZE_FILL
+	return b
 
 
 func _linha(texto: String, controle: Control) -> HBoxContainer:
@@ -544,22 +702,28 @@ func _botao(texto: String, acao: Callable) -> Button:
 
 
 func _preencher_catalogo() -> void:
+	if _catalogo == null:
+		return
 	var filtro := _busca.text.strip_edges().to_lower() if _busca else ""
 	var defs := Catalogo.pecas()
-	var primeira_aba := -1
-	for cat in _listas:
-		(_listas[cat] as ItemList).clear()
-	for id in defs:
-		var nome: String = defs[id]["nome"]
-		if filtro != "" and not (filtro in nome.to_lower() or filtro in String(id)):
-			continue
-		var lista: ItemList = _listas[defs[id]["cat"]]
-		var idx := lista.add_item(nome)
-		lista.set_item_metadata(idx, id)
-		if primeira_aba == -1:
-			primeira_aba = Catalogo.CATEGORIAS.find(defs[id]["cat"])
-	if filtro != "" and primeira_aba >= 0:
-		_abas.current_tab = primeira_aba
+	_catalogo.clear()
+	for cat in Catalogo.CATEGORIAS:
+		var cabecalho := -1
+		for id in defs:
+			if defs[id]["cat"] != cat:
+				continue
+			var nome: String = defs[id]["nome"]
+			if filtro != "" and not (filtro in nome.to_lower() or filtro in String(id)):
+				continue
+			if cabecalho == -1:
+				# título da categoria: não dá para escolher
+				cabecalho = _catalogo.add_item("— %s —" % cat.to_upper(), null, false)
+				_catalogo.set_item_custom_fg_color(cabecalho, Color("#9FB4D8"))
+				_catalogo.set_item_metadata(cabecalho, "")
+			var idx := _catalogo.add_item("   " + nome)
+			_catalogo.set_item_metadata(idx, id)
+			if construtor and id == construtor.peca_atual:
+				_catalogo.select(idx)
 
 
 # ------------------------------------------------------------ propriedades
@@ -716,7 +880,7 @@ func atualizar() -> void:
 		if _caixa_ajuste_grafite.visible:
 			_spin_larg_grafite.set_value_no_signal(snappedf(float(p.get("g_w", 1.0)), 0.01))
 	_opt_andar_cima.select(construtor.ver_andar_cima)
-	_botao_livre.text = "Sair da câmera livre (M)" if construtor.camera_livre else "Câmera livre (M)"
+	_botao_livre.text = "Parar de voar (M)" if construtor.camera_livre else "Voar (M)"
 	_corte.set_pressed_no_signal(construtor.cortar_paredes)
 
 	var qtd: Dictionary = def.get("qtd", {})
@@ -743,6 +907,22 @@ func atualizar() -> void:
 	if p["tipo"] == "grupo":
 		for linha in [_linha_variante, _linha_cor, _linha_teto, _linha_tam, _linha_preco, _linha_rotulo, _linha_textura, _caixa_grafite, _linha_degraus]:
 			linha.visible = false
+	# painel da direita só aparece quando tem algo para editar
+	var mostrar_dir: bool = p["tipo"] in ["selecao", "grupo"] or (p["tipo"] == "pincel" and construtor.ferramenta == 0)
+	if _direita.visible != mostrar_dir:
+		_direita.visible = mostrar_dir
+		_estado.offset_right = -(LARGURA_DIR + 12) if mostrar_dir else -12.0
+		for j in _janelas:
+			if j.visible:
+				j.offset_right = -(LARGURA_DIR + 8) if mostrar_dir else -8.0
+				j.offset_left = j.offset_right - (560.0 if j == _janela_ajuda else 360.0)
+	# catálogo marca a peça do pincel
+	for i in _catalogo.item_count:
+		if String(_catalogo.get_item_metadata(i)) == construtor.peca_atual:
+			if not _catalogo.is_selected(i):
+				_catalogo.select(i)
+				_catalogo.ensure_current_is_visible()
+			break
 	_atualizando = false
 
 
@@ -757,14 +937,16 @@ func atualizar_andar(n: int, vista_3d: bool) -> void:
 		_rotulo_andar.text = "Subsolo %d" % -n
 	else:
 		_rotulo_andar.text = "%dº andar" % n
-	_botao_vista.text = "Vista de cima (V)" if vista_3d else "Vista 3D (V)"
+	_botao_vista.text = "Vista: 3D (V)" if vista_3d else "Vista: de cima (V)"
 
 
 func mostrar_aviso(texto: String) -> void:
 	_aviso.text = texto
+	_caixa_aviso.visible = texto != ""
 	get_tree().create_timer(5.0).timeout.connect(func() -> void:
 		if _aviso and _aviso.text == texto:
-			_aviso.text = "")
+			_aviso.text = ""
+			_caixa_aviso.visible = false)
 
 
 func atualizar_lista_mapas() -> void:
@@ -803,4 +985,24 @@ func nome_mapa() -> String:
 
 
 func mouse_sobre() -> bool:
-	return visible and _caixa.get_global_rect().has_point(_caixa.get_viewport().get_mouse_position())
+	if not visible:
+		return false
+	var m := _caixa.get_viewport().get_mouse_position()
+	for c in [_caixa, _topo, _direita] + _janelas:
+		if (c as Control).visible and (c as Control).get_global_rect().has_point(m):
+			return true
+	return false
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not visible or not (e is InputEventKey) or not e.pressed or e.echo:
+		return
+	var k := e as InputEventKey
+	if k.keycode == KEY_F2:
+		_alternar_janela(_janela_ajuda)
+		get_viewport().set_input_as_handled()
+	elif k.keycode == KEY_ESCAPE:
+		for j in _janelas:
+			if j.visible:
+				j.visible = false
+				get_viewport().set_input_as_handled()

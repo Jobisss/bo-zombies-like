@@ -537,4 +537,6 @@ func carregar(nome: String) -> void:
 		painel.mostrar_aviso("Arquivo de mapa inválido: %s" % caminho)
 		return
 	var qtd := construtor.importar(dados)
+	construtor.enquadrar_mapa()
+	painel.definir_nome(nome)
 	painel.mostrar_aviso("Aberto: %s (%d peças)" % [nome, qtd])
