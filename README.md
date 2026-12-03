@@ -51,7 +51,7 @@ O Montador abre na **vista 3D**. **V** troca para a vista de cima e volta.
 
 A tela tem três partes:
 - **Barra de cima**: nome do mapa, Salvar, lista de mapas salvos (escolher abre), **▶ Testar**, o andar atual com ▼ ▲, vista, Voar, **⚙ Opções** e **? Teclas (F2)**.
-- **Esquerda**: ferramentas, grade, desfazer e o **catálogo** inteiro numa lista só (Estrutura, Escritório, Iluminação, Jogabilidade), com busca.
+- **Esquerda**: ferramentas, grade, desfazer e o **catálogo** inteiro numa lista só (Estrutura, Escritório, Banheiro, Iluminação, Jogabilidade), com busca.
 - **Direita**: propriedades da peça do pincel ou da seleção. Some quando não tem nada para editar.
 - **⚙ Opções** guarda o que se usa pouco: mover o mapa inteiro de andar, limpar tudo, andar de cima fantasma, paredes transparentes, sombras, luz, estande e tela cheia. **Esc** fecha a janela.
 - Ao abrir um mapa, a câmera vai sozinha para o andar com mais peças e mira o meio delas.
