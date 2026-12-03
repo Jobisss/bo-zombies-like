@@ -63,6 +63,7 @@ A tela tem três partes:
 - **Shift + arrastar preenche**: com piso/laje/mesa, cobre a área inteira; com parede, faz uma fila (ela gira sozinha para acompanhar o arrasto).
 - Botão direito apaga (arraste para apagar várias). A peça sob o mouse fica vermelha.
 - **Pousar em cima**: com o mouse sobre o tampo de uma mesa, bancada etc., a peça vai para cima dela (teclado na mesa, monitor na bancada). A linha de baixo mostra "pousa em X m". Liga e desliga com **H** ou na caixinha do painel.
+- **Ímã** (caixinha no painel ou tecla **J**, ligado por padrão): a peça encosta sozinha na borda ou no canto da peça vizinha mais perto (até 30 cm), em X e em Z. Parede chegando perto de outra fecha o canto certinho. As emendas do piso embaixo não puxam paredes nem móveis.
 - **Grade** (menu no painel ou tecla G): 1 m, 50 cm, 25 cm, 10 cm, 5 cm, **livre** (sem encaixe) e 2 m. Com grade fina, Q / E sobem de 5 em 5 cm.
 - **P** (conta-gotas): o pincel vira a peça que está sob o mouse, com o mesmo tamanho, cor e giro.
 

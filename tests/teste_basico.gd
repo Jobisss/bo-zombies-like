@@ -355,6 +355,23 @@ func _initialize() -> void:
 	_confere(not main._terreno.visible, "no subsolo, o terreno some no Montador")
 	c.ir_para_andar(-5)
 	_confere(c.andar() == Construtor.MIN_ANDAR, "não passa do subsolo %d" % -Construtor.MIN_ANDAR)
+	c.limpar()
+	c.ir_para_andar(0)
+	c.escolher_peca("parede")
+	c.giro = 0.0
+	c.colocar(Vector3(0, 0, 0))
+	c.giro = 90.0
+	var no_canto := c._com_ima(Vector3(-1, 0, 1))
+	_confere(no_canto.is_equal_approx(Vector3(-0.9, 0, 0.9)), "ímã: parede encosta no canto da outra %s" % [no_canto])
+	c.ima = false
+	_confere(c._com_ima(Vector3(-1, 0, 1)).is_equal_approx(Vector3(-1, 0, 1)), "ímã desligado: fica na grade")
+	c.ima = true
+	c.giro = 0.0
+	c.escolher_peca("chao")
+	c.colocar(Vector3(10, 0, 0))
+	c.escolher_peca("parede")
+	_confere(c._com_ima(Vector3(10, 0, 0)).is_equal_approx(Vector3(10, 0, 0)), "ímã: emenda do piso não puxa a parede")
+	c.limpar()
 	main.painel._catalogo.grab_focus()
 	_confere(not c._digitando(), "catálogo clicado não trava o WASD")
 	main.painel._busca.grab_focus()

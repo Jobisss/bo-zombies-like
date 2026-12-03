@@ -73,6 +73,11 @@ var _mat_corte: StandardMaterial3D
 var passo := 1.0
 ## Quando ligado, a peça pousa em cima da peça que está sob o mouse (teclado na mesa, monitor na bancada...).
 var empilhar := true
+## Ímã (tecla J): a peça encosta sozinha nas bordas e cantos das peças vizinhas (até IMA_DIST).
+var ima := true
+const IMA_DIST := 0.3
+var _ima_cache: Array = []  # [{r: Rect2, y0, y1}] das peças, refeito quando o mapa muda
+var _ima_versao := -1
 ## Passo do giro (tecla R). Shift+R gira para o outro lado.
 var passo_giro := 90.0
 const PASSOS_GIRO: Array[float] = [90.0, 45.0, 15.0, 5.0, 1.0]
@@ -752,11 +757,58 @@ func _ponto_colocar(tela: Variant = null) -> Variant:
 		var r := _raio_pecas(mp, true)
 		if r["i"] != -1 and r["topo"]:
 			var p: Vector3 = r["ponto"]
-			return Vector3(snappedf(p.x, passo), r["y_topo"], snappedf(p.z, passo))
+			return _com_ima(Vector3(snappedf(p.x, passo), r["y_topo"], snappedf(p.z, passo)))
 	var plano: Variant = Plane(Vector3.UP, elevacao).intersects_ray(camera.project_ray_origin(mp), camera.project_ray_normal(mp))
 	if plano == null:
 		return null
-	return _celula(plano)
+	return _com_ima(_celula(plano))
+
+
+## Ímã: puxa a peça do pincel para encostar (ou alinhar) as bordas com a peça vizinha mais perto,
+## em X e em Z separados. Parede encostando em parede fecha o canto certinho.
+func _com_ima(pos: Vector3) -> Vector3:
+	if not ima or not grupo.is_empty() or Catalogo.pecas()[peca_atual].get("especial", "") != "":
+		return pos
+	var d := _pincel(pos)
+	var caixa := Catalogo.aabb(peca_atual, _esc(d))
+	var minha := _pegada(d, caixa)
+	var y0 := pos.y + caixa.position.y
+	var y1 := pos.y + caixa.end.y
+	var sou_chato := caixa.size.y < 0.3
+	if _ima_versao != versao:
+		_ima_versao = versao
+		_ima_cache.clear()
+		for o in pecas:
+			if o["id"] in ["marcador_zona", "spawn_jogador", "ponto_nascimento"]:
+				continue
+			var c := Catalogo.aabb(o["id"], _esc(o))
+			var base: float = o["y"] + float(o.get("alt", 0.0))
+			_ima_cache.append({"r": _pegada(o, c), "y0": base + c.position.y, "y1": base + c.end.y, "chato": c.size.y < 0.3})
+	var perto := minha.grow(IMA_DIST)
+	var melhor := Vector2(INF, INF)  # menor deslocamento em X e em Z
+	for o in _ima_cache:
+		if o["y1"] < y0 - 0.05 or o["y0"] > y1 + 0.05:
+			continue  # outro andar / outra altura
+		if o["chato"] and not sou_chato:
+			continue  # piso embaixo: as emendas dele não puxam parede nem móvel
+		var r: Rect2 = o["r"]
+		if not perto.intersects(r):
+			continue
+		if r.is_equal_approx(minha):
+			continue
+		for eixo in 2:
+			var meus := [minha.position[eixo], minha.end[eixo]]
+			var deles := [r.position[eixo], r.end[eixo]]
+			for a in meus:
+				for b in deles:
+					var dl: float = b - a
+					if absf(dl) <= IMA_DIST and absf(dl) < absf(melhor[eixo]):
+						melhor[eixo] = dl
+	if melhor.x != INF:
+		pos.x += melhor.x
+	if melhor.y != INF:
+		pos.z += melhor.y
+	return pos
 
 
 ## Raio do mouse contra as peças. Devolve {i, ponto, topo (acertou a face de cima), y_topo}.
@@ -1042,6 +1094,10 @@ func _tecla(event: InputEventKey) -> void:
 			focar()
 		KEY_U:
 			ciclar_andar_cima()
+		KEY_J:
+			ima = not ima
+			aviso.emit("Ímã (encostar nas peças vizinhas): %s" % ("ligado" if ima else "desligado"))
+			estado_mudou.emit()
 		KEY_H:
 			empilhar = not empilhar
 			aviso.emit("Empilhar em cima de outras peças: %s" % ("ligado" if empilhar else "desligado"))

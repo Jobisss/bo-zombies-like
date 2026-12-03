@@ -67,6 +67,7 @@ K: paredes na frente da câmera transparentes
 Q / E: ajuste fino da altura (0,25 m)
 G: grade (1 m · 50 · 25 · 10 · 5 cm · livre · 2 m)
 H: liga/desliga pousar em cima de outras peças
+J: liga/desliga o ímã (encosta nas bordas e cantos das vizinhas)
 U: andar de cima escondido / fantasma fraco / forte
 V: vista 3D / de cima · F: centralizar
 Botão do meio ou Alt+Esq: gira a câmera
@@ -99,6 +100,7 @@ var _busca: LineEdit
 var _botoes_ferramenta: Array[Button] = []
 var _opt_grade: OptionButton
 var _empilhar: CheckBox
+var _ima: CheckBox
 var _sombra_contato: CheckBox
 var _luz_pixel: CheckBox
 var _luz_circulos: CheckBox
@@ -220,6 +222,14 @@ func _ready() -> void:
 		if not _atualizando:
 			construtor.empilhar = v)
 	col.add_child(_empilhar)
+	_ima = CheckBox.new()
+	_ima.text = "Ímã: encosta nas peças vizinhas (J)"
+	_ima.tooltip_text = "A peça gruda na borda ou no canto da peça mais perto (até 30 cm). Ex.: parede encostando em parede fecha o canto."
+	_ima.focus_mode = Control.FOCUS_NONE
+	_ima.toggled.connect(func(v: bool) -> void:
+		if not _atualizando:
+			construtor.ima = v)
+	col.add_child(_ima)
 	var linha_h := HBoxContainer.new()
 	_desfazer = _botao("↶ Desfazer", func() -> void: construtor.desfazer())
 	_refazer = _botao("↷ Refazer", func() -> void: construtor.refazer())
@@ -827,6 +837,7 @@ func atualizar() -> void:
 		_botoes_ferramenta[i].set_pressed_no_signal(construtor.ferramenta == i)
 	_opt_grade.select(maxi(Construtor.PASSOS.find(construtor.passo), 0))
 	_empilhar.set_pressed_no_signal(construtor.empilhar)
+	_ima.set_pressed_no_signal(construtor.ima)
 	_desfazer.disabled = not construtor.pode_desfazer()
 	_refazer.disabled = not construtor.pode_refazer()
 
