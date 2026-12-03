@@ -75,7 +75,7 @@ var passo := 1.0
 var empilhar := true
 ## Ímã (tecla J): a peça encosta sozinha nas bordas e cantos das peças vizinhas (até IMA_DIST).
 var ima := true
-const IMA_DIST := 0.3
+const IMA_DIST := 0.5
 var _ima_cache: Array = []  # [{r: Rect2, y0, y1}] das peças, refeito quando o mapa muda
 var _ima_versao := -1
 ## Passo do giro (tecla R). Shift+R gira para o outro lado.
@@ -127,12 +127,17 @@ var _area_copia: Array = []
 var _sobre := -1
 
 # ---- arrastos
-enum Arrasto { NADA, PINTAR, APAGAR, PREENCHER, SALA, MOVER, CAIXA }
+enum Arrasto { NADA, PINTAR, APAGAR, PREENCHER, SALA, MOVER, CAIXA, ALCA }
 var _arrasto := Arrasto.NADA
 var _ini_celula := Vector3.ZERO
 var _ini_tela := Vector2.ZERO
 var _ultima_celula := Vector3(INF, INF, INF)
 var _mover_origens: Array = []
+## Alças de tamanho (peça selecionada sozinha): cantos e meio das bordas mudam largura/fundo,
+## a alça de cima muda a altura. A borda do outro lado fica parada.
+var _alca: Dictionary = {}
+var _alca_sobre := -1
+const ALCA_RAIO := 11.0
 var _mover_plano_y := 0.0
 var _previa: Array = []
 
@@ -732,6 +737,14 @@ func _process(delta: float) -> void:
 	_grade_parede.visible = ferramenta == Ferramenta.COLOCAR and not sobre_ui and _fantasma.visible \
 			and _grade_parede_chave != "" and (_peca_de_parede() or _peca_de_teto()) and grupo.is_empty() \
 			and not _encaixe(get_viewport().get_mouse_position()).is_empty()
+	var alca_agora := -1
+	if not sobre_ui and _arrasto == Arrasto.NADA:
+		alca_agora = _alca_na_tela(get_viewport().get_mouse_position())
+		if alca_agora != -1:
+			novo_sobre = -1
+	if alca_agora != _alca_sobre:
+		_alca_sobre = alca_agora
+		Input.set_default_cursor_shape(Input.CURSOR_DRAG if alca_agora != -1 else Input.CURSOR_ARROW)
 	if novo_sobre != _sobre:
 		_sobre = novo_sobre
 		_atualizar_destaques()
@@ -771,44 +784,100 @@ func _com_ima(pos: Vector3) -> Vector3:
 		return pos
 	var d := _pincel(pos)
 	var caixa := Catalogo.aabb(peca_atual, _esc(d))
-	var minha := _pegada(d, caixa)
-	var y0 := pos.y + caixa.position.y
-	var y1 := pos.y + caixa.end.y
-	var sou_chato := caixa.size.y < 0.3
-	if _ima_versao != versao:
-		_ima_versao = versao
-		_ima_cache.clear()
-		for o in pecas:
-			if o["id"] in ["marcador_zona", "spawn_jogador", "ponto_nascimento"]:
+	var desl := _ima_desl(_pegada(d, caixa), pos.y + caixa.position.y, pos.y + caixa.end.y, caixa.size.y < 0.3, [])
+	return pos + Vector3(desl.x, 0, desl.y)
+
+
+## Caixas (no chão) de todas as peças, para o ímã. Piso/laje guarda quais bordas são "de fora"
+## (sem outro piso encostado): só essas puxam paredes e móveis.
+func _ima_lista() -> Array:
+	if _ima_versao == versao:
+		return _ima_cache
+	_ima_versao = versao
+	_ima_cache.clear()
+	for i in pecas.size():
+		var o := pecas[i]
+		if o["id"] in ["marcador_zona", "spawn_jogador", "ponto_nascimento"]:
+			continue
+		var c := Catalogo.aabb(o["id"], _esc(o))
+		var base: float = o["y"] + float(o.get("alt", 0.0))
+		_ima_cache.append({"i": i, "r": _pegada(o, c), "y0": base + c.position.y, "y1": base + c.end.y,
+			"chato": c.size.y < 0.3, "bordas": [true, true, true, true]})
+	# bordas de dentro dos pisos (emendas): outro piso na mesma altura encostado do outro lado
+	var chatos := _ima_cache.filter(func(e: Dictionary) -> bool: return e["chato"])
+	for e in chatos:
+		var r: Rect2 = e["r"]
+		for f in chatos:
+			if f == e or absf(float(f["y1"]) - float(e["y1"])) > 0.05:
 				continue
-			var c := Catalogo.aabb(o["id"], _esc(o))
-			var base: float = o["y"] + float(o.get("alt", 0.0))
-			_ima_cache.append({"r": _pegada(o, c), "y0": base + c.position.y, "y1": base + c.end.y, "chato": c.size.y < 0.3})
+			var q: Rect2 = f["r"]
+			var sobre_z := minf(r.end.y, q.end.y) - maxf(r.position.y, q.position.y) > 0.1
+			var sobre_x := minf(r.end.x, q.end.x) - maxf(r.position.x, q.position.x) > 0.1
+			if sobre_z and absf(q.end.x - r.position.x) < 0.03:
+				e["bordas"][0] = false
+			if sobre_z and absf(q.position.x - r.end.x) < 0.03:
+				e["bordas"][1] = false
+			if sobre_x and absf(q.end.y - r.position.y) < 0.03:
+				e["bordas"][2] = false
+			if sobre_x and absf(q.position.y - r.end.y) < 0.03:
+				e["bordas"][3] = false
+	return _ima_cache
+
+
+## Bordas (valores no eixo 0 = X ou 1 = Z) das peças perto do retângulo, que o ímã pode usar.
+func _ima_bordas(minha: Rect2, y0: float, y1: float, sou_chato: bool, ignorar: Array, eixo: int) -> Array:
+	var lista: Array = []
 	var perto := minha.grow(IMA_DIST)
-	var melhor := Vector2(INF, INF)  # menor deslocamento em X e em Z
-	for o in _ima_cache:
+	for o in _ima_lista():
+		if o["i"] in ignorar:
+			continue
 		if o["y1"] < y0 - 0.05 or o["y0"] > y1 + 0.05:
 			continue  # outro andar / outra altura
-		if o["chato"] and not sou_chato:
-			continue  # piso embaixo: as emendas dele não puxam parede nem móvel
 		var r: Rect2 = o["r"]
-		if not perto.intersects(r):
+		if not perto.intersects(r) or r.is_equal_approx(minha):
 			continue
-		if r.is_equal_approx(minha):
-			continue
-		for eixo in 2:
-			var meus := [minha.position[eixo], minha.end[eixo]]
-			var deles := [r.position[eixo], r.end[eixo]]
-			for a in meus:
-				for b in deles:
-					var dl: float = b - a
-					if absf(dl) <= IMA_DIST and absf(dl) < absf(melhor[eixo]):
-						melhor[eixo] = dl
-	if melhor.x != INF:
-		pos.x += melhor.x
-	if melhor.y != INF:
-		pos.z += melhor.y
-	return pos
+		var bordas: Array = o["bordas"]
+		var usa_todas: bool = sou_chato or not o["chato"]
+		if usa_todas or bordas[eixo * 2]:
+			lista.append(r.position[eixo])
+		if usa_todas or bordas[eixo * 2 + 1]:
+			lista.append(r.end[eixo])
+	return lista
+
+
+## Ímã ao arrastar a seleção: o grupo todo encosta nas vizinhas (as peças do grupo não contam).
+func _ima_mover(desl: Vector3) -> Vector3:
+	var uniao := Rect2()
+	var y0 := INF
+	var y1 := -INF
+	var chato := true
+	for k in selecao.size():
+		var d := pecas[selecao[k]]
+		var c := Catalogo.aabb(d["id"], _esc(d))
+		var o: Vector3 = _mover_origens[k] + desl
+		var r := _pegada({"x": o.x, "y": d["y"], "z": o.z, "giro": d["giro"], "alt": d.get("alt", 0.0)}, c)
+		uniao = r if k == 0 else uniao.merge(r)
+		y0 = minf(y0, o.y + c.position.y)
+		y1 = maxf(y1, o.y + c.end.y)
+		chato = chato and c.size.y < 0.3
+	var v := _ima_desl(uniao, y0, y1, chato, selecao)
+	return Vector3(v.x, 0, v.y)
+
+
+## Quanto mover (X, Z) para a borda mais perto encostar/alinhar. Zero quando não tem nada perto.
+func _ima_desl(minha: Rect2, y0: float, y1: float, sou_chato: bool, ignorar: Array) -> Vector2:
+	var res := Vector2.ZERO
+	for eixo in 2:
+		var melhor := INF
+		var deles := _ima_bordas(minha, y0, y1, sou_chato, ignorar, eixo)
+		for a in [minha.position[eixo], minha.end[eixo]]:
+			for b in deles:
+				var dl: float = b - a
+				if absf(dl) <= IMA_DIST and absf(dl) < absf(melhor):
+					melhor = dl
+		if melhor != INF:
+			res[eixo] = melhor
+	return res
 
 
 ## Raio do mouse contra as peças. Devolve {i, ponto, topo (acertou a face de cima), y_topo}.
@@ -935,6 +1004,10 @@ func _inicio_esquerdo(event: InputEventMouseButton) -> void:
 			_arrasto = Arrasto.SALA
 			_atualizar_previa()
 		Ferramenta.SELECIONAR:
+			var k_alca := _alca_na_tela(event.position)
+			if k_alca != -1:
+				_comecar_alca(k_alca)
+				return
 			var i := pegar_na_tela(event.position)
 			if i == -1:
 				if not event.shift_pressed:
@@ -975,6 +1048,9 @@ func _fim_esquerdo() -> void:
 			_selecionar_caixa(_ini_tela, get_viewport().get_mouse_position())
 		Arrasto.MOVER:
 			_mover_origens.clear()
+		Arrasto.ALCA:
+			_alca.clear()
+			_atualizar_destaques()
 	_arrasto = Arrasto.NADA
 	_previa.clear()
 	_caixa_previa.visible = false
@@ -1009,12 +1085,16 @@ func _mouse_movimento(event: InputEventMouseMotion) -> void:
 			_apagar_sob_mouse()
 		Arrasto.PREENCHER, Arrasto.SALA:
 			_atualizar_previa()
+		Arrasto.ALCA:
+			_arrastar_alca(event.position, event.alt_pressed)
 		Arrasto.MOVER:
 			var p: Variant = _ponto_no_plano(_mover_plano_y)
 			if p == null:
 				return
 			var desl: Vector3 = (p as Vector3) - _ini_celula
 			desl = Vector3(snappedf(desl.x, passo), 0, snappedf(desl.z, passo))
+			if ima and not event.alt_pressed:
+				desl += _ima_mover(desl)
 			for k in selecao.size():
 				var i: int = selecao[k]
 				var o: Vector3 = _mover_origens[k] + desl
@@ -2316,6 +2396,7 @@ func _desenhar_overlay() -> void:
 		var f := ThemeDB.fallback_font
 		_overlay.draw_string_outline(f, mp + Vector2(18, 26), _giro_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0.1, 0.1, 0.12))
 		_overlay.draw_string(f, mp + Vector2(18, 26), _giro_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#F7D154"))
+	_desenhar_alcas()
 	if _arrasto == Arrasto.CAIXA:
 		var r := Rect2(_ini_tela, Vector2.ZERO).expand(mp)
 		_overlay.draw_rect(r, Color(1, 0.82, 0.2, 0.15), true)
@@ -2328,6 +2409,196 @@ func _desenhar_overlay() -> void:
 			txt = "Sala %d × %d m (%d peças)" % [roundi(sz.x), roundi(sz.z), _previa.size()]
 		_overlay.draw_string_outline(fonte, mp + Vector2(16, -10), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0.1, 0.1, 0.12))
 		_overlay.draw_string(fonte, mp + Vector2(16, -10), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+
+
+# ================================================================ alças de tamanho
+## Lados das alças: (x, y, z) com -1/0/1. y = 1 é a alça da altura.
+const _LADOS_ALCA: Array[Vector3] = [
+	Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1),
+	Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0),
+	Vector3(0, 1, 0),
+]
+
+
+func _alca_peca() -> int:
+	if ferramenta != Ferramenta.SELECIONAR or selecao.size() != 1 or camera == null:
+		return -1
+	var d := pecas[selecao[0]]
+	if Catalogo.pecas()[d["id"]].get("especial", "") != "":
+		return -1
+	return selecao[0]
+
+
+## Pontos das alças no mundo (em cima da peça). Vazio sem peça certa selecionada.
+func _alcas_mundo() -> Array:
+	var i := _alca_peca()
+	if i == -1:
+		return []
+	var d := pecas[i]
+	var t := _transform(d)
+	var c := Catalogo.aabb(d["id"], _esc(d))
+	var y := c.end.y
+	var meio := c.get_center()
+	var lista: Array = []
+	for l in _LADOS_ALCA:
+		if l.y > 0.5:
+			lista.append(t * Vector3(meio.x, y + 0.35, meio.z))
+			continue
+		var x := meio.x if l.x == 0 else (c.end.x if l.x > 0 else c.position.x)
+		var z := meio.z if l.z == 0 else (c.end.z if l.z > 0 else c.position.z)
+		lista.append(t * Vector3(x, y, z))
+	return lista
+
+
+func _alca_na_tela(mp: Vector2) -> int:
+	var pts := _alcas_mundo()
+	var melhor := -1
+	var melhor_d := ALCA_RAIO
+	for k in pts.size():
+		if camera.is_position_behind(pts[k]):
+			continue
+		var dist := camera.unproject_position(pts[k]).distance_to(mp)
+		if dist <= melhor_d:
+			melhor_d = dist
+			melhor = k
+	return melhor
+
+
+func _comecar_alca(k: int) -> void:
+	var i := _alca_peca()
+	var d := pecas[i]
+	_marcar()
+	_alca = {"i": i, "lado": _LADOS_ALCA[k], "t": _transform(d), "caixa": Catalogo.aabb(d["id"], _esc(d)),
+		"base": Catalogo.aabb(d["id"]), "esc": _esc(d), "topo": _alcas_mundo()[k].y}
+	if _LADOS_ALCA[k].y > 0.5:
+		_alca["topo"] = (_alca["t"] as Transform3D).origin.y + (_alca["caixa"] as AABB).end.y
+	_arrasto = Arrasto.ALCA
+
+
+func _arrastar_alca(mp: Vector2, sem_ima: bool) -> void:
+	if _alca.is_empty():
+		return
+	var i: int = _alca["i"]
+	var d := pecas[i]
+	var t: Transform3D = _alca["t"]
+	var c: AABB = _alca["caixa"]
+	var base: AABB = _alca["base"]
+	var lado: Vector3 = _alca["lado"]
+	var esc: Vector3 = _alca["esc"]
+	var minimo := maxf(passo, 0.05) if passo > 0.0 else 0.05
+	var origem := camera.project_ray_origin(mp)
+	var dir := camera.project_ray_normal(mp)
+	if lado.y > 0.5:
+		# altura: plano de pé, virado para a câmera
+		var n := Vector3(dir.x, 0, dir.z).normalized()
+		if n.length() < 0.1:
+			return
+		var hit: Variant = Plane(n, n.dot(t.origin)).intersects_ray(origem, dir)
+		if hit == null:
+			return
+		var alt := (hit as Vector3).y - t.origin.y - 0.35 - c.position.y
+		alt = maxf(snappedf(alt, minimo) if passo > 0.0 else alt, minimo)
+		esc.y = alt / maxf(base.size.y, 0.01)
+	else:
+		var hit: Variant = Plane(Vector3.UP, float(_alca["topo"])).intersects_ray(origem, dir)
+		if hit == null:
+			return
+		var q := t.affine_inverse() * (hit as Vector3)
+		var desl_local := Vector3.ZERO
+		for eixo in [0, 2]:
+			var sinal: float = lado[eixo]
+			if sinal == 0.0:
+				continue
+			var fixo: float = c.position[eixo] if sinal > 0 else c.end[eixo]
+			var tam := maxf(sinal * (q[eixo] - fixo), minimo)
+			if passo > 0.0:
+				tam = maxf(snappedf(tam, passo), minimo)
+			var alvo_local := fixo + sinal * tam
+			# ímã: a borda que anda gruda na borda da peça vizinha
+			if ima and not sem_ima:
+				var eixo_mundo := _eixo_mundo(t, eixo)
+				if eixo_mundo != -1:
+					var outro: int = 2 - eixo
+					var p1 := t * _vec_eixo(eixo, alvo_local, outro, c.position[outro])
+					var p2 := t * _vec_eixo(eixo, alvo_local, outro, c.end[outro])
+					var w: float = p1[eixo_mundo * 2]
+					var faixa := Rect2(Vector2(p1.x, p1.z), Vector2.ZERO).expand(Vector2(p2.x, p2.z))
+					var melhor := INF
+					for b in _ima_bordas(faixa.grow(0.01), t.origin.y + c.position.y, t.origin.y + c.end.y, c.size.y < 0.3, [i], eixo_mundo):
+						if absf(b - w) <= IMA_DIST and absf(b - w) < absf(melhor):
+							melhor = b - w
+					if melhor != INF:
+						var sentido := t.basis[eixo][eixo_mundo * 2]
+						var novo := alvo_local + melhor * sentido
+						if sinal * (novo - fixo) >= minimo:
+							alvo_local = novo
+			tam = sinal * (alvo_local - fixo)
+			esc[eixo] = tam / maxf(base.size[eixo], 0.01)
+			# a borda do outro lado fica onde estava
+			var base_fixa: float = base.position[eixo] if sinal > 0 else base.end[eixo]
+			desl_local[eixo] = fixo - base_fixa * esc[eixo]
+		var nova := t * desl_local
+		d["x"] = snappedf(nova.x, 0.0001)
+		d["z"] = snappedf(nova.z, 0.0001)
+	d["sx"] = snappedf(esc.x, 0.0001)
+	d["sy"] = snappedf(esc.y, 0.0001)
+	d["sz"] = snappedf(esc.z, 0.0001)
+	_refazer_no(i)
+	_sujar()
+	estado_mudou.emit()
+
+
+## Com a peça girada de 90 em 90°, o eixo local (0 = x, 2 = z) vira qual eixo do mundo no chão (0 = X, 1 = Z).
+static func _eixo_mundo(t: Transform3D, eixo: int) -> int:
+	var v: Vector3 = t.basis[eixo]
+	if absf(v.x) > 0.99:
+		return 0
+	if absf(v.z) > 0.99:
+		return 1
+	return -1
+
+
+static func _vec_eixo(eixo: int, valor: float, outro: int, valor_outro: float) -> Vector3:
+	var v := Vector3.ZERO
+	v[eixo] = valor
+	v[outro] = valor_outro
+	return v
+
+
+func _desenhar_alcas() -> void:
+	var pts := _alcas_mundo()
+	if pts.is_empty():
+		return
+	var tela: Array[Vector2] = []
+	for p in pts:
+		if camera.is_position_behind(p):
+			return
+		tela.append(camera.unproject_position(p))
+	var amarelo := Color("#F7D154")
+	for k in 4:
+		_overlay.draw_line(tela[k], tela[(k + 1) % 4], Color(1, 0.82, 0.2, 0.7), 1.5)
+	_overlay.draw_line(tela[8], (tela[0] + tela[2]) / 2.0, Color(1, 0.82, 0.2, 0.7), 1.5)
+	var ativa := -1
+	if _arrasto == Arrasto.ALCA and not _alca.is_empty():
+		ativa = _LADOS_ALCA.find(_alca["lado"])
+	for k in tela.size():
+		var destaque := k == _alca_sobre or k == ativa
+		var r := 8.0 if destaque else 6.0
+		var cor := Color.WHITE if destaque else (Color("#7FD8FF") if k == 8 else amarelo)
+		if k < 4:
+			_overlay.draw_rect(Rect2(tela[k] - Vector2(r, r), Vector2(r, r) * 2), cor, true)
+			_overlay.draw_rect(Rect2(tela[k] - Vector2(r, r), Vector2(r, r) * 2), Color(0.1, 0.1, 0.12), false, 1.5)
+		else:
+			_overlay.draw_circle(tela[k], r, Color(0.1, 0.1, 0.12))
+			_overlay.draw_circle(tela[k], r - 1.5, cor)
+	if _arrasto == Arrasto.ALCA and not _alca.is_empty():
+		var d := pecas[int(_alca["i"])]
+		var tam := Catalogo.aabb(d["id"], _esc(d)).size
+		var txt := "%.2f × %.2f × %.2f m" % [tam.x, tam.y, tam.z]
+		var f := ThemeDB.fallback_font
+		var mp := get_viewport().get_mouse_position() + Vector2(18, -12)
+		_overlay.draw_string_outline(f, mp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0.1, 0.1, 0.12))
+		_overlay.draw_string(f, mp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 
 
 # ================================================================ salvar / abrir

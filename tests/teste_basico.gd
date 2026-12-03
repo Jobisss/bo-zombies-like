@@ -372,6 +372,27 @@ func _initialize() -> void:
 	c.escolher_peca("parede")
 	_confere(c._com_ima(Vector3(10, 0, 0)).is_equal_approx(Vector3(10, 0, 0)), "ímã: emenda do piso não puxa a parede")
 	c.limpar()
+	# alças: puxar a borda +X de um piso 2×2 até encostar na parede (ímã) e a borda -X fica parada
+	c.escolher_peca("chao")
+	c.colocar(Vector3(0, 0, 0))
+	c.escolher_peca("parede")
+	c.giro = 90.0
+	c.colocar(Vector3(4.1, 0, 0))
+	c.giro = 0.0
+	c.selecionar([0])
+	_confere(c._alcas_mundo().size() == 9, "piso selecionado mostra 9 alças")
+	var k_dir := Construtor._LADOS_ALCA.find(Vector3(1, 0, 0))
+	c._comecar_alca(k_dir)
+	var alvo_tela := c.camera.unproject_position(Vector3(3.8, c.pecas[0]["y"] + Catalogo.aabb("chao").end.y, 0))
+	c._arrastar_alca(alvo_tela, false)
+	c._fim_esquerdo()
+	var cx_piso := Catalogo.aabb("chao", c._esc(c.pecas[0]))
+	var esq: float = c.pecas[0]["x"] + cx_piso.position.x
+	var dir_piso: float = c.pecas[0]["x"] + cx_piso.end.x
+	_confere(is_equal_approx(esq, -1.0) and absf(dir_piso - 4.0) < 0.02, "alça estica o piso até a parede (%.2f a %.2f)" % [esq, dir_piso])
+	c.desfazer()
+	_confere(is_equal_approx(c.pecas[0]["sx"], 1.0), "esticar pela alça dá para desfazer")
+	c.limpar()
 	main.painel._catalogo.grab_focus()
 	_confere(not c._digitando(), "catálogo clicado não trava o WASD")
 	main.painel._busca.grab_focus()

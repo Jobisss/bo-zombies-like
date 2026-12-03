@@ -31,6 +31,9 @@ T: troca variante · P: conta-gotas (copia a peça sob o mouse)
 SELECIONAR
 Esq: escolhe · Shift+Esq: soma à seleção
 Arrastar a peça: move · arrastar no vazio: caixa de seleção
+ALÇAS (1 peça selecionada): quadrado amarelo = canto, bolinha = borda,
+bolinha azul = altura. Arraste para esticar; o outro lado fica parado.
+O ímã gruda a borda na vizinha. Alt segurado: sem ímã.
 R / Shift+R: gira · Q / E: sobe / desce
 Del ou X: apaga · Ctrl+A: tudo do andar
 Ctrl+C ou Ctrl+D: copia e vira CARIMBO (cada clique
@@ -224,7 +227,7 @@ func _ready() -> void:
 	col.add_child(_empilhar)
 	_ima = CheckBox.new()
 	_ima.text = "Ímã: encosta nas peças vizinhas (J)"
-	_ima.tooltip_text = "A peça gruda na borda ou no canto da peça mais perto (até 30 cm). Ex.: parede encostando em parede fecha o canto."
+	_ima.tooltip_text = "A peça gruda na borda ou no canto da peça mais perto (até 50 cm). Ex.: parede encostando em parede fecha o canto."
 	_ima.focus_mode = Control.FOCUS_NONE
 	_ima.toggled.connect(func(v: bool) -> void:
 		if not _atualizando:
