@@ -173,14 +173,25 @@ ou do piso usado como teto (mesmo escondido no Montador, em qualquer altura), co
 Sem teto em cima, ela gruda num teto imaginário a 2,8 m do andar.
 Selecionada, **Q / E** sobe ou desce.
 
-Como a luz funciona (leve para a GT 710):
-- **Padrão = modo leve**: nenhuma luz de verdade e luz por vértice. A luminária brilha (lente acesa) e deixa um
-  brilho suave onde a luz bate, que é falso e custa 1 draw call para todas.
-- **Luz melhor (por pixel)** e **Luzes acesas** (2, 4 ou 8 mais perto da câmera com luz de verdade) ficam no painel
-  para quem tiver placa mais forte. Na GT 710, deixe desligado.
-- **Brilho no chão das luminárias**: um círculo de luz suave no primeiro lugar que a luz acerta (chão, mesa, balcão ou parede), todas juntas em 1 draw call. Onde bate é calculado só quando o mapa muda.
-- **Dentro de casa**: no teste (F1), quando tem teto em cima de você, o sol e o céu quase não entram e quem ilumina
-  são as luminárias. Fora, volta a luz do dia.
+Como a luz funciona (leve para a GT 710): **luz assada por vértice** (Gouraud, padrão, em ⚙ Opções > Tipo de luz).
+- Não existe nenhuma luz de verdade na cena. A luz de todas as luminárias é calculada **uma vez**, numa thread,
+  em cada vértice das peças, e fica guardada na cor do vértice. Na hora de desenhar, cada pixel só faz cor × luz:
+  o custo é o mesmo com 5 ou 500 luminárias.
+- Paredes e móveis grandes fazem **sombra macia** (2 raios por luminária). Cantos e o chão embaixo de mesas e
+  balcões ficam mais escuros (oclusão), e as peças ganham uma sombra de contato no chão. Vidro, luminárias e
+  peças pequenas não bloqueiam.
+- As caixas e os grafites são subdivididos a cada 75 cm para a luz ter onde ficar. Peças pintadas de preto
+  ainda mostram a forma.
+- Parede iluminada por muitas luminárias somadas não estoura: o branco do grafite continua se destacando do tijolo.
+- Recalcula sozinha um instante depois que você para de mexer no mapa.
+  No mapa do 3º andar (79 luminárias) leva cerca de 3,5 s, sem travar o jogo.
+- **Luz do ambiente**: a claridade dos lugares sem luminária. Mais baixo = noite mais escura e luminárias mais marcadas.
+- Lugar sem nada em cima (área aberta) ganha um pouco de luz do céu.
+- **Noite quente**: a mesma luz assada com ambiente roxo escuro, luminárias âmbar de alcance curto (poças de luz)
+  e brilhos falsos: um cone transparente saindo de cada painel e spot, e um halo virado para a câmera.
+  Todos os brilhos do mapa são uma malha só (1 draw call).
+- **Clássica (luz do Godot)**: o sistema antigo (luz por vértice do Godot, brilho no chão, luzes reais opcionais).
+  Trocar de tipo refaz as peças na hora.
 
 ### Teto de outra cor
 

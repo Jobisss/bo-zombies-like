@@ -1,6 +1,6 @@
 # Estado atual e decisões depois do GDD
 
-Atualizado em 2026-12-03. O GDD original está em [GDD.md](GDD.md). Este arquivo junta o que foi decidido e construído depois dele.
+Atualizado em 2026-12-04. O GDD original está em [GDD.md](GDD.md). Este arquivo junta o que foi decidido e construído depois dele.
 Quando os dois discordam, vale este aqui.
 
 ## Regras que não mudam
@@ -40,7 +40,7 @@ Quando os dois discordam, vale este aqui.
 - Escada que desce abre o terreno sozinha quando o topo fica logo abaixo do chão.
 - WASD funciona mesmo depois de clicar no painel.
 
-**Luz:** modo leve é o padrão (sem luzes reais, cor por vértice). O brilho falso das luminárias cai na primeira coisa que encontra, bem fraco.
+**Luz (2026-12-04): luz assada por vértice (Gouraud).** A primeira versão (grade 3D com 3 faixas duras) foi rejeitada pelo Jobiss. Agora nenhuma luz de verdade: a luz das luminárias, com sombra macia, oclusão nos cantos e céu, é calculada numa thread em cada vértice das peças e guardada na cor do vértice (custo fixo por pixel, ~120 draws no pior ponto do mapa). Foi aprovada por um agente validador de imagens contra a luz clássica em 6 vistas. A luz clássica continua em ⚙ Opções > Tipo de luz.
 
 **Parede perfurada:** mostra uma foto da cidade à noite pelos furos, simulando o lado de fora.
 

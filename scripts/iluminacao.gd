@@ -15,6 +15,11 @@ const FORCA_SPOT := 0.17
 var construtor: Construtor
 var reais := 0
 var circulos := true
+## Com a luz assada ligada este nó não faz nada (nem luz de verdade, nem círculos).
+var desligada := false:
+	set(v):
+		desligada = v
+		_versao = -1
 
 var _pontos: Array = []  # [{t: Transform3D, tipo, alcance, energia, cor, angulo, chao}]
 var _versao := -1
@@ -62,6 +67,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if construtor == null:
+		return
+	if desligada:
+		if _versao != -2:
+			_versao = -2
+			_pontos.clear()
+			_montar_circulos()
+			_escolher_reais()
 		return
 	if construtor.versao != _versao:
 		_versao = construtor.versao

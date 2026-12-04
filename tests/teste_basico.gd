@@ -20,6 +20,8 @@ func _initialize() -> void:
 	await process_frame
 
 	var c: Construtor = main.construtor
+	# os testes antigos conferem os materiais clássicos; a luz assada é testada no fim
+	main.aplicar_tipo_luz("classica", 0.42)
 	_confere(Catalogo.pecas().size() >= 20, "catálogo tem %d peças" % Catalogo.pecas().size())
 	for id in Catalogo.pecas():
 		var no := Catalogo.criar_no(id, 99, true)
@@ -918,6 +920,72 @@ func _initialize() -> void:
 	_confere(Catalogo.aabb("cortina_fechada").position.y < 0.1 and Catalogo.aabb("cortina_aberta").position.y > 1.5, "cortina fechada desce até embaixo, aberta fica enrolada")
 	balcao.free()
 	balcao_tex.free()
+
+	# ---- luz assada (por vértice)
+	main.aplicar_tipo_luz("assada", 0.42)
+	_confere(Catalogo.material(Color.RED) is ShaderMaterial, "luz assada: as peças usam o shader assado")
+	_confere(Catalogo.material_peca("laminado", Color.WHITE) is ShaderMaterial, "luz assada: peça com textura também")
+	_confere(not Catalogo.shader_com_luz(Catalogo.material(Color.WHITE, true)), "luz assada: luminária (emissiva) não recebe luz")
+	var pecas_luz: Array = [
+		{"id": "mesa_grande", "x": 0, "y": 0, "z": 0},
+		{"id": "luz_quadrada", "x": 0, "y": 0, "z": 0},
+		{"id": "parede", "x": 0, "y": 0, "z": 2},
+	]
+	for px in range(-4, 6, 2):
+		for pz in range(-4, 6, 2):
+			pecas_luz.append({"id": "chao", "x": px, "y": 0, "z": pz})
+	c.importar({"pecas": pecas_luz})
+	await process_frame
+	var la: LuzAssada = main.luz_assada
+	var ceu_antes := la.ceu
+	la.ceu = Color.BLACK  # sem teto no teste: o céu clarearia tudo igual
+	var dados_luz := la._coletar()
+	_confere((dados_luz["luzes"] as Array).size() == 1, "luz assada acha a luminária")
+	_confere(int(dados_luz["vertices"]) > 500, "luz assada junta os vértices das peças (%d)" % int(dados_luz["vertices"]))
+	var assado: Dictionary = la._assar(dados_luz)
+	var luzes_t: Array = dados_luz["luzes"]
+	var topo_t: float = (dados_luz["o"] as Vector3).y + (dados_luz["n"] as Vector3i).y * float(dados_luz["c"])
+	var ler := func(p: Vector3, n: Vector3) -> float:
+		var cv: Color = la._luz_vertice(p, n, luzes_t, la.ambiente_cima, la.ambiente_baixo, topo_t)
+		return cv.r * cv.a  # luz × canto escuro, como o shader faz
+	var em_cima: float = ler.call(Vector3(0.1, 0.75, 0.1), Vector3.UP)
+	var embaixo: float = ler.call(Vector3(0.1, 0.05, 0.1), Vector3.UP)
+	var frente: float = ler.call(Vector3(0.1, 1.5, 1.88), Vector3.BACK * -1.0)
+	var atras: float = ler.call(Vector3(0.1, 1.5, 2.12), Vector3.BACK)
+	var chao_frente: float = ler.call(Vector3(0.3, 0.05, 1.4), Vector3.UP)
+	var chao_atras: float = ler.call(Vector3(0.3, 0.05, 3.0), Vector3.UP)
+	print("    luz: mesa %.2f, embaixo %.2f, parede frente %.2f, atrás %.2f, chão frente %.2f, atrás %.2f" % [em_cima, embaixo, frente, atras, chao_frente, chao_atras])
+	_confere(em_cima > embaixo + 0.25, "luz assada: em cima da mesa é claro, embaixo fica na sombra")
+	_confere(frente > atras + 0.15, "luz assada: a face da parede virada para a luminária é mais clara")
+	_confere(chao_frente > chao_atras + 0.15, "luz assada: a parede faz sombra no chão")
+	_confere(embaixo > 0.3, "luz assada: a sombra não fica preta")
+	la.ceu = ceu_antes
+	la._aplicar(assado)
+	_confere(la.ultimo_luzes == 1, "luz assada: terminou o cálculo")
+	var com_cor := 0
+	for no in c._nos:
+		for filho_luz in no.find_children("*", "MeshInstance3D", true, false):
+			var m := filho_luz as MeshInstance3D
+			if m.mesh is ArrayMesh and m.mesh.get_surface_count() > 0:
+				var cs: Variant = m.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+				if cs is PackedColorArray and (cs as PackedColorArray).size() > 0 and (cs as PackedColorArray)[0].a < 0.5:
+					com_cor += 1
+	_confere(com_cor >= 20, "luz assada: as malhas guardam a luz na cor do vértice (%d)" % com_cor)
+	var caixa_sub := BoxMesh.new()
+	caixa_sub.size = Vector3(3, 0.05, 1.5)
+	Catalogo.subdividir(caixa_sub)
+	_confere(caixa_sub.subdivide_width == 4 and caixa_sub.subdivide_depth == 2, "luz assada: caixa grande ganha cortes")
+	# ---- clima "noite quente": mesma luz assada, outras cores, e os brilhos falsos das luminárias
+	main.aplicar_tipo_luz("noite", 0.42)
+	_confere(la.clima == "noite" and la.cor_luz.a > 0.0 and la.ambiente_lado.v < 0.6, "noite quente: ambiente escuro e luminária âmbar")
+	_confere(Catalogo.material(Color.RED) is ShaderMaterial, "noite quente usa a luz assada")
+	main.brilhos.reconstruir()
+	_confere(main.brilhos.visible and main.brilhos.mesh != null and main.brilhos.mesh.get_surface_count() == 1, "noite quente: cones e halos numa malha só")
+	main.aplicar_tipo_luz("assada", 0.42)
+	_confere(la.clima == "dia" and not main.brilhos.visible, "volta para a assada de dia sem os brilhos")
+	main.aplicar_tipo_luz("classica", 0.42)
+	_confere(Catalogo.material(Color.RED) is StandardMaterial3D, "dá para voltar para a luz clássica")
+	c.limpar()
 
 	print("RESULTADO: ", "tudo certo" if _erros == 0 else "%d falha(s)" % _erros)
 	quit(_erros)

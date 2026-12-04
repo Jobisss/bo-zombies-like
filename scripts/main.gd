@@ -18,6 +18,10 @@ var _ajuste: AjusteArmas
 var sol: DirectionalLight3D
 var sombras: Sombras
 var iluminacao: Iluminacao
+var luz_assada: LuzAssada
+## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
+var tipo_luz := "assada"
+var brilhos: Brilhos
 ## Terreno em 0 m (o "chão de fora"). Ganha buracos em cima das escadas que descem para o subsolo.
 var _terreno: MeshInstance3D
 var _terreno_forma: StaticBody3D
@@ -27,6 +31,11 @@ const TAM_TERRENO := 160.0
 
 
 func _ready() -> void:
+	var cfg_luz := ConfigFile.new()
+	cfg_luz.load(OPCOES)
+	tipo_luz = _tipo_valido(cfg_luz.get_value("luz3", "tipo", "assada"))
+	# antes de criar qualquer peça: os materiais nascem do tipo certo
+	Catalogo.definir_luz_assada(tipo_luz != "classica")
 	_criar_ambiente()
 
 	construtor = Construtor.new()
@@ -42,6 +51,14 @@ func _ready() -> void:
 	iluminacao.name = "Iluminacao"
 	iluminacao.construtor = construtor
 	add_child(iluminacao)
+
+	luz_assada = LuzAssada.new()
+	luz_assada.name = "LuzAssada"
+	luz_assada.construtor = construtor
+	add_child(luz_assada)
+	brilhos = Brilhos.new()
+	brilhos.construtor = construtor
+	add_child(brilhos)
 
 	painel = Painel.new()
 	painel.name = "Painel"
@@ -100,6 +117,10 @@ func _ready() -> void:
 		_salvar_opcoes())
 	# "luz2": o padrão mudou para o modo leve (sem luz de verdade, luz por vértice)
 	aplicar_luz(cfg.get_value("luz2", "por_pixel", false), cfg.get_value("luz2", "reais", 0), cfg.get_value("luz2", "circulos", true))
+	painel.pediu_tipo_luz.connect(func(t: String, amb: float) -> void:
+		aplicar_tipo_luz(t, amb)
+		_salvar_opcoes())
+	aplicar_tipo_luz(tipo_luz, cfg.get_value("luz3", "ambiente", 0.42))
 	construtor.estado_mudou.connect(_atualizar_painel)
 
 	_atualizar_painel()
@@ -134,6 +155,16 @@ func _atualizar_dentro(delta: float) -> void:
 	_env.ambient_light_energy = lerpf(AMBIENTE_FORA, AMBIENTE_DENTRO, _dentro)
 
 
+## Visto de baixo (subsolo) o terreno vira teto: os dois lados aparecem.
+func _material_terreno() -> Material:
+	var cor := Color("#E9E4D8")
+	if Catalogo.luz_assada:
+		return Catalogo.material_assado(["DOIS_LADOS"], cor)
+	var mat: StandardMaterial3D = (Catalogo.material(cor) as StandardMaterial3D).duplicate()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
 func _criar_ambiente() -> void:
 	var env := Environment.new()
 	_env = env
@@ -160,9 +191,7 @@ func _criar_ambiente() -> void:
 	_terreno = MeshInstance3D.new()
 	_terreno.name = "Terreno"
 	_terreno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat: StandardMaterial3D = Catalogo.material(Color("#E9E4D8")).duplicate()
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # visto de baixo (subsolo) vira teto
-	_terreno.material_override = mat
+	_terreno.material_override = _material_terreno()
 	add_child(_terreno)
 	_terreno_forma = StaticBody3D.new()
 	_terreno_forma.name = "TerrenoColisao"
@@ -303,13 +332,41 @@ func aplicar_sombras(contato: bool, com_sol: bool) -> void:
 func aplicar_luz(por_pixel: bool, reais: int, circulos: bool) -> void:
 	Catalogo.definir_por_pixel(por_pixel)
 	iluminacao.definir(reais, circulos)
+	iluminacao.desligada = Catalogo.luz_assada
 	painel.definir_luz(por_pixel, reais, circulos)
+
+
+## Assada (dura ou suave) ou clássica. Trocar entre assada e clássica refaz as peças (outros materiais).
+static func _tipo_valido(t: String) -> String:
+	return t if t in ["assada", "noite", "classica"] else "assada"
+
+
+func aplicar_tipo_luz(tipo: String, ambiente: float) -> void:
+	tipo_luz = _tipo_valido(tipo)
+	var assada := tipo_luz != "classica"
+	if assada != Catalogo.luz_assada:
+		Catalogo.definir_luz_assada(assada)
+		construtor.reconstruir_tudo()
+		_terreno.material_override = _material_terreno()
+	iluminacao.desligada = assada
+	var a := clampf(ambiente, 0.05, 1.0)
+	luz_assada.ambiente = a
+	var noite := tipo_luz == "noite"
+	luz_assada.definir_clima("noite" if noite else "dia")
+	brilhos.ligar(noite)
+	_env.background_color = Color("#2A2340") if noite else Color("#CFE8F5")
+	# luz assada: a cor já sai pronta do shader, sem o filtro de cinema (filmic) mexendo nela
+	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if assada else Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_exposure = 1.0 if assada else 1.15
+	painel.definir_tipo_luz(tipo_luz, a)
 
 
 func _salvar_opcoes() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
 	cfg.set_value("luz2", "por_pixel", Catalogo.por_pixel)
+	cfg.set_value("luz3", "tipo", tipo_luz)
+	cfg.set_value("luz3", "ambiente", luz_assada.ambiente)
 	cfg.set_value("luz2", "reais", iluminacao.reais)
 	cfg.set_value("luz2", "circulos", iluminacao.circulos)
 	cfg.set_value("sombras", "contato", sombras.contato)
