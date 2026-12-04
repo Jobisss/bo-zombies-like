@@ -825,6 +825,39 @@ func _initialize() -> void:
 	c.cortar_paredes = true
 	c.limpar()
 
+	# ---------------------------------------------------- clique pelas partes, não pela caixa
+	c.limpar()
+	c.ir_para_andar(0)
+	c.escolher_peca("mesa_grande")
+	c.colocar(Vector3(0, 0, 0))
+	c.escolher_peca("lixeira_pedal")
+	c.colocar(Vector3(2, 0, 0.3))
+	c.vista_3d = true
+	c.camera_livre = false
+	c.alvo = Vector3(2, 0.2, 0.3)
+	c.orbita = 0.0
+	c.inclinacao = deg_to_rad(20)
+	c.distancia = 10.0
+	c.cortar_paredes = false
+	c._posicionar_camera()
+	await process_frame
+	_confere(c.pegar_na_tela(c.camera.unproject_position(Vector3(2, 0.2, 0.3))) == 1, "clique passa embaixo do tampo da mesa e pega a lixeira")
+	_confere(c.pegar_na_tela(c.camera.unproject_position(Vector3(-2, 0.75, 0.5))) == 0, "clique no tampo pega a mesa")
+	# de cima: o tampo tampa a lixeira; clicar de novo no mesmo lugar passa para a de trás
+	c.inclinacao = deg_to_rad(80)
+	c._posicionar_camera()
+	await process_frame
+	var tela_lixo := c.camera.unproject_position(Vector3(2, 0.2, 0.3))
+	c._set_selecao([])
+	var p1 := c.pegar_clique(tela_lixo)
+	c._set_selecao([p1])
+	var p2 := c.pegar_clique(tela_lixo)
+	c._set_selecao([p2])
+	var p3 := c.pegar_clique(tela_lixo)
+	_confere(p1 == 0 and p2 == 1 and p3 == 0, "clicar de novo no mesmo lugar pega a peça de trás e depois volta (%d %d %d)" % [p1, p2, p3])
+	c._set_selecao([])
+	c.cortar_paredes = true
+
 	# ---------------------------------------------------- câmera dentro das salas
 	c.limpar()
 	c.ir_para_andar(0)
