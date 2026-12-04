@@ -137,6 +137,7 @@ enum Arrasto { NADA, PINTAR, APAGAR, PREENCHER, SALA, MOVER, CAIXA, ALCA }
 var _arrasto := Arrasto.NADA
 var _ini_celula := Vector3.ZERO
 var _ini_tela := Vector2.ZERO
+var _ultimo_clique := Vector2(-1000, -1000)
 var _ultima_celula := Vector3(INF, INF, INF)
 var _mover_origens: Array = []
 ## Alças de tamanho (peça selecionada sozinha): cantos e meio das bordas mudam largura/fundo,
@@ -895,6 +896,7 @@ func _raio_pecas(mp: Vector2, sem_pisos: bool = false) -> Dictionary:
 	var dir := camera.project_ray_normal(mp)
 	var res := {"i": -1, "ponto": Vector3.ZERO, "topo": false, "y_topo": 0.0}
 	var melhor_d := INF
+	var todos: Array = []
 	for i in pecas.size():
 		var d := pecas[i]
 		if not _visivel_no_editor(d) or _cortadas.has(i):
@@ -919,10 +921,13 @@ func _raio_pecas(mp: Vector2, sem_pisos: bool = false) -> Dictionary:
 		var dist := mundo.distance_to(origem)
 		if not sem_pisos and d["id"] in ["chao", "laje", "marcador_zona"]:
 			dist += 0.5
+		todos.append([dist, i])
 		if dist < melhor_d:
 			melhor_d = dist
 			res = {"i": i, "ponto": mundo, "topo": (hit as Vector3).y >= caixa.end.y - 0.02,
 				"y_topo": snappedf(d["y"] + float(d.get("alt", 0.0)) + caixa.end.y, 0.001)}
+	todos.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	res["todos"] = todos.map(func(a: Array) -> int: return a[1])
 	return res
 
 ## Raio contra as malhas da peça i, cada uma na sua caixa. Devolve o ponto mais perto (mundo),
@@ -954,6 +959,20 @@ func _raio_partes(i: int, origem: Vector3, dir: Vector3) -> Variant:
 ## Índice da peça sob o ponto da tela (a mais próxima da câmera), ou -1.
 func pegar_na_tela(mp: Vector2) -> int:
 	return _raio_pecas(mp)["i"]
+
+
+## Clique para selecionar: clicar de novo no mesmo lugar, com uma peça só selecionada, passa para
+## a peça de trás (o gaveteiro dentro da mesa, a cadeira atrás do vidro). Volta à primeira no fim.
+func pegar_clique(mp: Vector2) -> int:
+	var r := _raio_pecas(mp)
+	var i: int = r["i"]
+	var todos: Array = r.get("todos", [])
+	if i != -1 and selecao.size() == 1 and mp.distance_to(_ultimo_clique) < 6.0 and todos.size() > 1:
+		var k := todos.find(selecao[0])
+		if k != -1:
+			i = todos[(k + 1) % todos.size()]
+	_ultimo_clique = mp
+	return i
 
 
 
@@ -1050,7 +1069,7 @@ func _inicio_esquerdo(event: InputEventMouseButton) -> void:
 			if k_alca != -1:
 				_comecar_alca(k_alca)
 				return
-			var i := pegar_na_tela(event.position)
+			var i := pegar_clique(event.position)
 			if i == -1:
 				if not event.shift_pressed:
 					_set_selecao([])
