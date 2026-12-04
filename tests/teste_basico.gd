@@ -825,6 +825,26 @@ func _initialize() -> void:
 	c.cortar_paredes = true
 	c.limpar()
 
+	# ---------------------------------------------------- clique pelas partes, não pela caixa
+	c.limpar()
+	c.ir_para_andar(0)
+	c.escolher_peca("mesa_grande")
+	c.colocar(Vector3(0, 0, 0))
+	c.escolher_peca("lixeira_pedal")
+	c.colocar(Vector3(2, 0, 0.3))
+	c.vista_3d = true
+	c.camera_livre = false
+	c.alvo = Vector3(2, 0.2, 0.3)
+	c.orbita = 0.0
+	c.inclinacao = deg_to_rad(20)
+	c.distancia = 10.0
+	c.cortar_paredes = false
+	c._posicionar_camera()
+	await process_frame
+	_confere(c.pegar_na_tela(c.camera.unproject_position(Vector3(2, 0.2, 0.3))) == 1, "clique passa embaixo do tampo da mesa e pega a lixeira")
+	_confere(c.pegar_na_tela(c.camera.unproject_position(Vector3(-2, 0.75, 0.5))) == 0, "clique no tampo pega a mesa")
+	c.cortar_paredes = true
+
 	# ---------------------------------------------------- câmera dentro das salas
 	c.limpar()
 	c.ir_para_andar(0)

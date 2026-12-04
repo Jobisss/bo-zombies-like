@@ -908,6 +908,14 @@ func _raio_pecas(mp: Vector2, sem_pisos: bool = false) -> Dictionary:
 		if hit == null:
 			continue
 		var mundo: Vector3 = t * (hit as Vector3)
+		# a caixa inteira só filtra: quem decide são as partes de verdade. Assim o clique passa
+		# pelo vão entre os pés da mesa e pega o gaveteiro embaixo dela.
+		var parte: Variant = _raio_partes(i, origem, dir)
+		if parte is bool:
+			continue  # tem partes e o raio passou entre elas
+		if parte is Vector3:
+			mundo = parte
+			hit = inv * mundo
 		var dist := mundo.distance_to(origem)
 		if not sem_pisos and d["id"] in ["chao", "laje", "marcador_zona"]:
 			dist += 0.5
@@ -916,6 +924,32 @@ func _raio_pecas(mp: Vector2, sem_pisos: bool = false) -> Dictionary:
 			res = {"i": i, "ponto": mundo, "topo": (hit as Vector3).y >= caixa.end.y - 0.02,
 				"y_topo": snappedf(d["y"] + float(d.get("alt", 0.0)) + caixa.end.y, 0.001)}
 	return res
+
+## Raio contra as malhas da peça i, cada uma na sua caixa. Devolve o ponto mais perto (mundo),
+## false se a peça tem malhas e o raio não acerta nenhuma, ou null se ela não tem malha.
+func _raio_partes(i: int, origem: Vector3, dir: Vector3) -> Variant:
+	if i >= _nos.size() or not is_instance_valid(_nos[i]):
+		return null
+	var achou := false
+	var melhor := INF
+	var ponto := Vector3.ZERO
+	for mi: MeshInstance3D in _nos[i].find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not (mi.visible or mi.has_meta("agrupada")):
+			continue
+		achou = true
+		var inv := mi.global_transform.affine_inverse()
+		var h: Variant = mi.get_aabb().grow(0.01).intersects_ray(inv * origem, inv.basis * dir)
+		if h == null:
+			continue
+		var m: Vector3 = mi.global_transform * (h as Vector3)
+		var dd := m.distance_to(origem)
+		if dd < melhor:
+			melhor = dd
+			ponto = m
+	if not achou:
+		return null
+	return ponto if melhor < INF else false
+
 
 ## Índice da peça sob o ponto da tela (a mais próxima da câmera), ou -1.
 func pegar_na_tela(mp: Vector2) -> int:
