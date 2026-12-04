@@ -1065,6 +1065,8 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled#MODO#;
 #DEFS#
 global uniform float luz_brilho;
+// luz de quem não foi assado (mão e arma do jogador): a luz do lugar onde o jogador está
+global uniform vec3 luz_jogador;
 uniform vec4 cor : source_color = vec4(1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float escala = 1.0;
@@ -1082,7 +1084,7 @@ void vertex() {
 	v_n_local = NORMAL;
 	// alfa 0: luz já assada (guardada pela metade, para caber o estouro até 2x);
 	// alfa 1: peça nova que ainda não foi assada, fica com uma luz neutra
-	v_luz = (COLOR.a < 0.5 ? COLOR.rgb * 2.0 : vec3(0.85)) * luz_brilho;
+	v_luz = (COLOR.a < 0.5 ? COLOR.rgb * 2.0 : luz_jogador) * luz_brilho;
 	// canto escuro (oclusão) guardado no alfa: 0 = nada, 0,5 = preto
 	v_canto = COLOR.a < 0.5 ? 1.0 - COLOR.a * 2.0 : 1.0;
 }
@@ -1171,6 +1173,7 @@ static func registrar_globais_luz() -> void:
 		return
 	_globais_ok = true
 	RenderingServer.global_shader_parameter_add("luz_brilho", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+	RenderingServer.global_shader_parameter_add("luz_jogador", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.85, 0.85, 0.85))
 
 
 ## O material usa a luz assada por vértice (e não é emissivo, que não recebe luz)?

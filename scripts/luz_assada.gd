@@ -273,6 +273,52 @@ var _c := CELULA
 var _esc_amb := 1.0
 
 
+## Luminárias do último cálculo (com o reforço de teto alto), para amostrar a luz num ponto.
+var _luzes_amostra: Array = []
+
+
+## Luz num ponto do mapa, para o que se mexe (mão e arma do jogador), como o "light grid" dos jogos
+## antigos: {"ambiente": Color, "direta": Color, "dir": direção de onde a luz vem}.
+## Só lê a grade quando a thread não está mexendo nela; senão devolve {}.
+func amostrar(p: Vector3) -> Dictionary:
+	if assando() or _solido.is_empty():
+		return {}
+	var amb := (ambiente_cima.lerp(ambiente_lado, 0.5)) * _esc_amb
+	var q := p
+	var aberto := true
+	while q.y < _o.y + _n.y * _c:
+		if _cheio(q):
+			aberto = false
+			break
+		q.y += _c
+	if aberto:
+		amb += ceu * 0.5
+	var direta := Color(0, 0, 0)
+	var dir := Vector3.ZERO
+	for l in _luzes_amostra:
+		var lp: Vector3 = l["pos"]
+		var dv := lp - p
+		var d2 := dv.length_squared()
+		var r: float = float(l["alcance"]) * alcance_extra
+		if d2 > r * r or d2 < 0.0001:
+			continue
+		var ldir := dv / sqrt(d2)
+		var att := (1.0 - d2 / (r * r)) * float(l["energia"]) * forca
+		var ca := -ldir.dot(l["dir"])
+		if l["tipo"] in ["spot", "tela"]:
+			var cc := cos(deg_to_rad(float(l["angulo"])))
+			att *= clampf((ca - cc + 0.1) / 0.2, 0.0, 1.0)
+			att *= forca_spot if l["tipo"] == "spot" else 1.0
+		else:
+			att *= 0.4 + 0.6 * maxf(ca, 0.0)
+		if att < 0.01 or _bloqueado(p, lp - ldir * SAIDA_LUZ):
+			continue
+		var lc: Color = l["cor"] if l["tipo"] == "tela" else Color.WHITE.lerp(cor_luz if cor_luz.a > 0.0 else l["cor"], tom_luz)
+		direta += lc * att
+		dir += ldir * att
+	return {"ambiente": amb, "direta": direta, "dir": dir.normalized() if dir.length() > 0.001 else Vector3.UP}
+
+
 func _cheio(p: Vector3) -> bool:
 	var ix := int(floorf((p.x - _o.x) / _c))
 	var iy := int(floorf((p.y - _o.y) / _c))
@@ -374,7 +420,8 @@ func _assar(d: Dictionary) -> Dictionary:
 				cores[i] = Color(col.r * 0.5, col.g * 0.5, col.b * 0.5, (1.0 - col.a) * 0.5)
 			cores_sup.append(cores)
 		resultado.append(cores_sup)
-	return {"cores": resultado, "malhas": d["malhas"], "luzes": luzes.size(), "vertices": d["vertices"]}
+	return {"cores": resultado, "malhas": d["malhas"], "luzes": luzes.size(), "vertices": d["vertices"],
+		"lista_luzes": luzes}
 
 
 func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_baixo: Color, topo: float) -> Color:
@@ -527,6 +574,7 @@ func _aplicar(r: Dictionary) -> void:
 		if mi.mesh is BoxMesh:
 			mi.set_meta("bloqueia_luz", true)  # continua fazendo sombra depois de virar ArrayMesh
 		mi.mesh = nova
+	_luzes_amostra = r.get("lista_luzes", [])
 	ultimo_ms = Time.get_ticks_msec() - _inicio
 	ultimo_luzes = r["luzes"]
 	ultimo_vertices = r["vertices"]

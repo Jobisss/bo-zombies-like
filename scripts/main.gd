@@ -374,6 +374,56 @@ func _salvar_opcoes() -> void:
 	cfg.save(OPCOES)
 
 
+## Luz na mão e na arma (luz assada): nada disso é assado, porque se mexe. A cada 0,1 s a luz do lugar
+## onde o jogador está é lida da luz assada e vira o ambiente e o "sol" que só eles usam (as peças do
+## mapa não usam luz de verdade). Custo: um punhado de raios por décimo de segundo.
+var _t_mao := 0.0
+var _alvo_mao := {}
+var _amb_mao := Color(0.85, 0.85, 0.85)
+var _dir_mao := Color(0, 0, 0)
+var _vem_mao := Vector3.UP
+var _mao_ligada := false
+
+
+func _atualizar_luz_mao(delta: float) -> void:
+	var ativo := Catalogo.luz_assada and em_teste and jogador != null and jogador.camera != null
+	if not ativo:
+		if _mao_ligada:
+			_mao_ligada = false
+			_alvo_mao = {}
+			sol.rotation_degrees = Vector3(-55, -30, 0)
+			sol.light_energy = 0.7
+			_env.ambient_light_energy = 0.6
+			_env.ambient_light_color = Color(0.86, 0.86, 0.92)
+			sol.light_color = Color.WHITE
+			RenderingServer.global_shader_parameter_set("luz_jogador", Vector3(0.85, 0.85, 0.85))
+		return
+	_t_mao -= delta
+	if _t_mao <= 0.0:
+		_t_mao = 0.1
+		var a := luz_assada.amostrar(jogador.camera.global_position)
+		if not a.is_empty():
+			_alvo_mao = a
+	if _alvo_mao.is_empty():
+		return
+	var k := 1.0 if not _mao_ligada else 1.0 - exp(-8.0 * delta)
+	_mao_ligada = true
+	_amb_mao = _amb_mao.lerp(_alvo_mao["ambiente"], k)
+	_dir_mao = _dir_mao.lerp(_alvo_mao["direta"], k)
+	_vem_mao = _vem_mao.lerp(_alvo_mao["dir"], k).normalized()
+	_env.ambient_light_color = _amb_mao
+	_env.ambient_light_energy = 0.75
+	var m := maxf(_dir_mao.r, maxf(_dir_mao.g, _dir_mao.b))
+	sol.light_color = _dir_mao / m if m > 0.001 else Color.WHITE
+	sol.light_energy = minf(m, 1.6)
+	if absf(_vem_mao.y) < 0.99:
+		sol.look_at(sol.global_position - _vem_mao, Vector3.UP)
+	else:
+		sol.rotation_degrees = Vector3(-89, 0, 0) if _vem_mao.y > 0.0 else Vector3(89, 0, 0)
+	var t := _amb_mao + _dir_mao * 0.6
+	RenderingServer.global_shader_parameter_set("luz_jogador", Vector3(t.r, t.g, t.b))
+
+
 ## Salvamento automático a cada 2 minutos em mapas/_autosave.json (só se mudou algo).
 var _tempo_autosave := 0.0
 
@@ -381,6 +431,7 @@ var _tempo_autosave := 0.0
 func _process(delta: float) -> void:
 	_atualizar_terreno()
 	_atualizar_dentro(delta)
+	_atualizar_luz_mao(delta)  # depois de _atualizar_dentro, que também mexe no sol e no ambiente
 	_tempo_autosave += delta
 	if _tempo_autosave >= 120.0:
 		_tempo_autosave = 0.0
