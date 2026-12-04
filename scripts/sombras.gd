@@ -110,8 +110,16 @@ func _aabb(id: String, esc: Vector3) -> AABB:
 
 
 ## Refaz todas as sombras a partir das peças visíveis do mapa.
+## Alturas (y da base) dos pisos do mapa: a sombra fica em cima deles.
+var _pisos: Array[float] = []
+
+
 func reconstruir() -> void:
 	_versao_feita = construtor.versao
+	_pisos.clear()
+	for p in construtor.pecas:
+		if p["id"] == "chao" and not _pisos.has(float(p["y"])):
+			_pisos.append(float(p["y"]))
 	_espera = INTERVALO
 	_moveis.clear()
 	_transf.clear()
@@ -143,9 +151,11 @@ func reconstruir() -> void:
 		var altura := caixa.end.y - maxf(caixa.position.y, 0.0)
 		var transparente := Catalogo.cor_principal(d["id"], int(d["variante"])).a < 1.0
 		var primeiro := _transf.size()
+		_id_atual_elevada = _elevada(d["id"])
 		if contato:
 			_sombra_contato(centro, eixo_x, eixo_z, meia, altura, transparente)
-		if do_sol:
+		# na luz assada não tem sol dentro do prédio: quem faz a sombra é a luz das luminárias
+		if do_sol and not Catalogo.luz_assada:
 			_sombra_sol(centro, eixo_x, eixo_z, meia, altura * sol_k, sol_dir, transparente)
 		if no is Boneco and (no as Boneco).movel and _transf.size() > primeiro:
 			_moveis.append({"no": no, "primeiro": primeiro, "quantos": _transf.size() - primeiro,
@@ -156,6 +166,32 @@ func reconstruir() -> void:
 		multimesh.set_instance_custom_data(k, _custom[k])
 
 
+## Peça "de mesa": grande e com o tampo (maior parte) longe do chão. Embaixo dela a luz assada já
+## escurece o chão; a mancha de contato fica mais fraca para não escurecer duas vezes.
+var _id_atual_elevada := false
+var _elevadas := {}
+
+
+func _elevada(id: String) -> bool:
+	if not _elevadas.has(id):
+		var partes: Array = Catalogo.pecas()[id].get("partes", [])
+		var maior := 0.0
+		var base := 0.0
+		for parte in partes:
+			var tam: Vector3 = parte["tam"]
+			if tam.x * tam.z > maior:
+				maior = tam.x * tam.z
+				base = (parte["pos"] as Vector3).y - tam.y * 0.5
+		# tem um corpo largo que vai até o chão (balcão, armário)? então não é "de mesa"
+		var corpo_no_chao := false
+		for parte in partes:
+			var tam: Vector3 = parte["tam"]
+			if (parte["pos"] as Vector3).y - tam.y * 0.5 < 0.15 and tam.x * tam.z >= maior * 0.3:
+				corpo_no_chao = true
+		_elevadas[id] = maior >= 1.0 and base > 0.3 and not corpo_no_chao
+	return _elevadas[id]
+
+
 ## Mancha embaixo da peça: um pouco maior que a "pegada", mais escura para peças altas.
 func _sombra_contato(centro: Vector3, ex: Vector3, ez: Vector3, meia: Vector2, altura: float,
 		transparente: bool) -> void:
@@ -163,6 +199,11 @@ func _sombra_contato(centro: Vector3, ex: Vector3, ez: Vector3, meia: Vector2, a
 	var borda := clampf(minf(meia.x, meia.y) * 0.9 + 0.06, 0.08, 0.3)
 	var tam := meia * 2.0 + Vector2(borda, borda) * 1.6
 	var forca := clampf(0.22 + altura * 0.14, 0.22, 0.55) * (0.5 if transparente else 1.0)
+	# na luz assada a mancha é a única sombra das peças pequenas: um pouco mais forte.
+	# As grandes (mesa, balcão) já escurecem o chão na luz assada: mancha mais fraca, senão o
+	# chão embaixo delas escurece duas vezes
+	if Catalogo.luz_assada:
+		forca = forca * 0.6 if _id_atual_elevada else minf(forca * 1.4, 0.7)
 	_add(centro, ex * tam.x, ez * tam.y, Color(tam.x, tam.y, forca, borda))
 
 
@@ -201,6 +242,10 @@ func _add(centro: Vector3, lado_x: Vector3, lado_z: Vector3, c: Color) -> void:
 
 ## Sobe a sombra para cima do piso (chão de 5 cm) quando a peça está apoiada num nível de andar.
 func _altura_sombra(base: float) -> float:
+	# apoiada num piso fora da altura dos andares (mezanino, piso rebaixado): sobe para o topo dele
+	for y_piso in _pisos:
+		if absf(base - y_piso) < 0.01:
+			return y_piso + TOPO_PISO + FOLGA_Y
 	var nivel := roundf(base / Construtor.ALTURA_ANDAR) * Construtor.ALTURA_ANDAR
 	if base >= nivel - 0.001 and base <= nivel + TOPO_PISO + 0.001:
 		return nivel + TOPO_PISO + FOLGA_Y

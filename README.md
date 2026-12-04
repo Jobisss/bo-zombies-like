@@ -173,20 +173,21 @@ ou do piso usado como teto (mesmo escondido no Montador, em qualquer altura), co
 Sem teto em cima, ela gruda num teto imaginário a 2,8 m do andar.
 Selecionada, **Q / E** sobe ou desce.
 
-Como a luz funciona (leve para a GT 710): **luz assada** (padrão, em ⚙ Opções > Tipo de luz).
-- Não existe nenhuma luz de verdade na cena. A luz de todas as luminárias é calculada **uma vez** numa grade 3D
-  do mapa (células de 25 cm, 50 cm de altura) e guardada numa textura pequena. Cada pixel das peças só lê essa
-  textura: o custo é o mesmo com 5 ou 500 luminárias.
-- O cálculo testa se cada célula enxerga a luminária: paredes, mesas, cadeiras e balcões fazem **sombra dura**
-  de verdade no chão e nas paredes. Vidro, luminárias e marcadores não bloqueiam.
-- **Assada, dura**: a luz vira 3 faixas de claridade com borda marcada (estilo desenho).
-  **Assada, suave**: o mesmo cálculo, sem as faixas.
-- Recalcula sozinha (numa thread, sem travar) um instante depois que você para de mexer no mapa.
-  No mapa do 3º andar (79 luminárias) leva cerca de 1,5 s.
-- As faces das peças têm um sombreado fixo (topo claro, lados um pouco mais escuros, embaixo escuro), que dá volume sem luz.
+Como a luz funciona (leve para a GT 710): **luz assada por vértice** (Gouraud, padrão, em ⚙ Opções > Tipo de luz).
+- Não existe nenhuma luz de verdade na cena. A luz de todas as luminárias é calculada **uma vez**, numa thread,
+  em cada vértice das peças, e fica guardada na cor do vértice. Na hora de desenhar, cada pixel só faz cor × luz:
+  o custo é o mesmo com 5 ou 500 luminárias.
+- Paredes e móveis grandes fazem **sombra macia** (2 raios por luminária). Cantos e o chão embaixo de mesas e
+  balcões ficam mais escuros (oclusão), e as peças ganham uma sombra de contato no chão. Vidro, luminárias e
+  peças pequenas não bloqueiam.
+- As caixas e os grafites são subdivididos a cada 75 cm para a luz ter onde ficar. Peças pintadas de preto
+  ainda mostram a forma.
+- Parede iluminada por muitas luminárias somadas não estoura: o branco do grafite continua se destacando do tijolo.
+- Recalcula sozinha um instante depois que você para de mexer no mapa.
+  No mapa do 3º andar (79 luminárias) leva cerca de 3,5 s, sem travar o jogo.
 - **Luz do ambiente**: a claridade dos lugares sem luminária. Mais baixo = noite mais escura e luminárias mais marcadas.
 - Lugar sem nada em cima (área aberta) ganha um pouco de luz do céu.
-- **Clássica (luz do Godot)**: o sistema antigo (luz por vértice, brilho no chão, luzes reais opcionais).
+- **Clássica (luz do Godot)**: o sistema antigo (luz por vértice do Godot, brilho no chão, luzes reais opcionais).
   Trocar de tipo refaz as peças na hora.
 
 ### Teto de outra cor

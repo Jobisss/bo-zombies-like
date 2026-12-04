@@ -1001,6 +1001,7 @@ static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float,
 		var mi := MeshInstance3D.new()
 		var m := BoxMesh.new()
 		m.size = tam
+		subdividir(m)
 		mi.mesh = m
 		mi.position = b[1]
 		mi.material_override = mat
@@ -1046,6 +1047,7 @@ static func _caixa_simples(pai: Node3D, tam: Vector3, pos: Vector3, mat: Materia
 	var mi := MeshInstance3D.new()
 	var m := BoxMesh.new()
 	m.size = tam
+	subdividir(m)
 	mi.mesh = m
 	mi.position = pos
 	mi.material_override = mat
@@ -1053,24 +1055,21 @@ static func _caixa_simples(pai: Node3D, tam: Vector3, pos: Vector3, mat: Materia
 	pai.add_child(mi)
 
 
-## ---------------------------------------------------------------- luz assada
+## ---------------------------------------------------------------- luz assada (por vértice)
 ## Um shader só para todas as peças (variações por #define). Sem luz de verdade: a cor final é
-##   albedo × (ambiente + céu + luz das luminárias lida da grade 3D) × sombreado fixo por face.
-## A luz das luminárias vem em faixas duras (estilo desenho). Tudo isso custa 1 leitura de textura 3D.
+##   albedo × luz do vértice. A luz de cada vértice (ambiente, luminárias com sombra, cantos escuros)
+## é calculada uma vez em luz_assada.gd e guardada na cor do vértice, como nos jogos antigos
+## (PS1, Half-Life). Por pixel só sobra 1 multiplicação: o mais barato possível.
 const _SHADER_ASSADO := """
 shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled#MODO#;
 #DEFS#
-global uniform sampler3D luz_volume : filter_linear, repeat_disable;
-global uniform vec3 luz_origem;
-global uniform vec3 luz_tamanho;
-global uniform vec4 luz_ambiente;
-global uniform vec4 luz_ceu;
-global uniform float luz_faixas;
-global uniform float luz_forca;
+global uniform float luz_brilho;
 uniform vec4 cor : source_color = vec4(1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float escala = 1.0;
+varying vec3 v_luz;
+varying float v_canto;
 varying vec3 v_mundo;
 varying vec3 v_n;
 varying vec3 v_local;
@@ -1081,6 +1080,11 @@ void vertex() {
 	v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	v_local = VERTEX;
 	v_n_local = NORMAL;
+	// alfa 0: luz já assada (guardada pela metade, para caber o estouro até 2x);
+	// alfa 1: peça nova que ainda não foi assada, fica com uma luz neutra
+	v_luz = (COLOR.a < 0.5 ? COLOR.rgb * 2.0 : vec3(0.85)) * luz_brilho;
+	// canto escuro (oclusão) guardado no alfa: 0 = nada, 0,5 = preto
+	v_canto = COLOR.a < 0.5 ? 1.0 - COLOR.a * 2.0 : 1.0;
 }
 
 vec4 triplanar(vec3 p, vec3 n) {
@@ -1089,31 +1093,6 @@ vec4 triplanar(vec3 p, vec3 n) {
 	w /= max(w.x + w.y + w.z, 1e-4);
 	p *= vec3(1.0, -1.0, 1.0);
 	return texture(tex, p.xy) * w.z + texture(tex, p.xz) * w.y + texture(tex, p.zy * vec2(-1.0, 1.0)) * w.x;
-}
-
-vec3 luz(vec3 p, vec3 n) {
-	// lê a grade um pouco à frente da face (assim a face pega a luz do lado de onde é vista)
-	vec3 q = p + n * vec3(0.2, 0.3, 0.2) - luz_origem;
-	vec4 v = texture(luz_volume, vec3(q.x, q.z, q.y) / luz_tamanho.xzy);
-	vec3 l = v.rgb * 2.0;
-	float m = max(max(l.r, l.g), l.b);
-	if (m > 0.001) {
-		// muitas luminárias juntas não estouram: a soma satura devagar até 1
-		float s = 1.0 - exp(-m * 1.3);
-		if (luz_faixas > 0.5) {
-			// faixas duras: 1/f, 2/f... 1, com uma bordinha de 1 pixel para não serrilhar
-			float x = s * luz_faixas + 0.25;
-			float d = fwidth(x) * 0.75 + 1e-4;
-			s = (floor(x) + smoothstep(0.5 - d, 0.5 + d, fract(x) - 0.5) - 0.0) / luz_faixas;
-			s = min(s, 1.0);
-		}
-		l *= s * luz_forca / m;
-	}
-	// sombreado fixo por face: o "volume" das peças sem luz de verdade
-	vec3 n2 = n * n;
-	float face = n2.x * 0.78 + n2.z * 0.88 + n2.y * (n.y > 0.0 ? 1.0 : 0.6);
-	float face_lamp = n2.x * 0.8 + n2.z * 0.8 + n2.y * (n.y > 0.0 ? 1.0 : 0.3);
-	return (luz_ambiente.rgb + luz_ceu.rgb * v.a) * face + l * face_lamp;
 }
 
 void fragment() {
@@ -1127,11 +1106,23 @@ void fragment() {
 #ifdef V_TEX_MUNDO
 	c *= triplanar(v_mundo * escala, v_n);
 #endif
-	vec3 rgb = c.rgb;
+	// preto puro vira "quase preto": com luz por vértice não tem brilho especular para
+	// mostrar a forma, então só as cores bem escuras ganham um piso (degraus e quinas de peça
+	// preta aparecem; as cores claras quase não mudam)
+	vec3 e = 1.0 - c.rgb;
+	vec3 rgb = c.rgb + 0.12 * (e * e) * (e * e);
 #ifndef V_EMISSIVO
-	vec3 n = normalize(v_n);
-	if (!FRONT_FACING) { n = -n; }
-	rgb *= luz(v_mundo, n);
+	rgb *= v_luz;
+	// ombro suave: branco bem iluminado chega perto de 1 devagar, sem virar uma mancha chapada
+	float mx = max(rgb.r, max(rgb.g, rgb.b));
+	if (mx > 0.96) {
+		rgb *= (0.96 + 0.04 * (1.0 - exp((0.96 - mx) / 0.04))) / mx;
+	}
+	// o canto escuro vem depois do ombro: o contato aparece até no chão mais claro
+	rgb *= v_canto;
+#else
+	// luminária acesa: um pouco acima da cor, para brilhar mais que o teto em volta
+	rgb = min(rgb * 1.2, vec3(1.0));
 #endif
 	ALBEDO = rgb;
 #ifdef V_ALPHA
@@ -1179,18 +1170,31 @@ static func registrar_globais_luz() -> void:
 	if _globais_ok:
 		return
 	_globais_ok = true
-	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 1))
-	var vol := ImageTexture3D.new()
-	vol.create(Image.FORMAT_RGBA8, 1, 1, 1, false, [img])
-	var rs := RenderingServer
-	rs.global_shader_parameter_add("luz_volume", rs.GLOBAL_VAR_TYPE_SAMPLER3D, vol)
-	rs.global_shader_parameter_add("luz_origem", rs.GLOBAL_VAR_TYPE_VEC3, Vector3(-1000, -1000, -1000))
-	rs.global_shader_parameter_add("luz_tamanho", rs.GLOBAL_VAR_TYPE_VEC3, Vector3(2000, 2000, 2000))
-	rs.global_shader_parameter_add("luz_ambiente", rs.GLOBAL_VAR_TYPE_COLOR, Color(0.5, 0.5, 0.55))
-	rs.global_shader_parameter_add("luz_ceu", rs.GLOBAL_VAR_TYPE_COLOR, Color(0.35, 0.38, 0.5))
-	rs.global_shader_parameter_add("luz_faixas", rs.GLOBAL_VAR_TYPE_FLOAT, 3.0)
-	rs.global_shader_parameter_add("luz_forca", rs.GLOBAL_VAR_TYPE_FLOAT, 0.72)
+	RenderingServer.global_shader_parameter_add("luz_brilho", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+
+
+## O material usa a luz assada por vértice (e não é emissivo, que não recebe luz)?
+static func shader_com_luz(m: Material) -> bool:
+	if not (m is ShaderMaterial):
+		return false
+	var sh := (m as ShaderMaterial).shader
+	for chave in _shaders_assados:
+		if _shaders_assados[chave] == sh:
+			return not String(chave).contains("EMISSIVO")
+	return false
+
+
+## Caixas grandes ganham cortes a cada ~0,75 m: a luz por vértice precisa de vértices para desenhar
+## a poça de luz no chão e a sombra embaixo da mesa (só na luz assada; a clássica não precisa).
+const PASSO_VERTICE := 0.75
+
+
+static func subdividir(m: BoxMesh) -> void:
+	if not luz_assada:
+		return
+	m.subdivide_width = clampi(int(m.size.x / PASSO_VERTICE), 0, 40)
+	m.subdivide_height = clampi(int(m.size.y / PASSO_VERTICE), 0, 40)
+	m.subdivide_depth = clampi(int(m.size.z / PASSO_VERTICE), 0, 40)
 
 
 ## Troca entre luz assada e clássica. Os materiais são recriados; quem chama refaz as peças.
@@ -1445,8 +1449,13 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			_:
 				var m := BoxMesh.new()
 				m.size = tam
+				subdividir(m)
 				mi.mesh = m
 		mi.position = parte["pos"] * esc_partes
+		# a caixa envolvente desta parte serve de bloqueio na luz assada (a escada não: a caixa dela
+		# é o "bloco" inteiro, e cobriria os degraus)
+		if parte.get("forma", "caixa") != "escada":
+			mi.set_meta("bloqueia_luz", true)
 		if parte.has("giro"):
 			var esc_mi := mi.scale
 			mi.rotation_degrees = parte["giro"]

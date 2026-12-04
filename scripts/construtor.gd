@@ -1808,10 +1808,22 @@ func _por_grafite(no: Node3D, d: Dictionary) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3(0, 0, lado))
-	var cantos := [Vector2(a0, y0), Vector2(a1, y0), Vector2(a1, y1), Vector2(a0, y0), Vector2(a1, y1), Vector2(a0, y1)]
-	for c in cantos:
-		st.set_uv(Vector2((c.x - esq) / w, 1.0 - (c.y - baixo) / h))
-		st.add_vertex(Vector3(c.x * lado, c.y, z))
+	# na luz assada a luz fica nos vértices: o grafite ganha a mesma malha da parede atrás dele
+	# (senão só os 4 cantos, perto do chão e do teto, dariam a luz do desenho inteiro)
+	var nx := 1
+	var ny := 1
+	if Catalogo.luz_assada:
+		nx = clampi(ceili((a1 - a0) / Catalogo.PASSO_VERTICE), 1, 40)
+		ny = clampi(ceili((y1 - y0) / Catalogo.PASSO_VERTICE), 1, 40)
+	for i in nx:
+		for j in ny:
+			var xa := lerpf(a0, a1, float(i) / nx)
+			var xb := lerpf(a0, a1, float(i + 1) / nx)
+			var ya := lerpf(y0, y1, float(j) / ny)
+			var yb := lerpf(y0, y1, float(j + 1) / ny)
+			for c in [Vector2(xa, ya), Vector2(xb, ya), Vector2(xb, yb), Vector2(xa, ya), Vector2(xb, yb), Vector2(xa, yb)]:
+				st.set_uv(Vector2((c.x - esq) / w, 1.0 - (c.y - baixo) / h))
+				st.add_vertex(Vector3(c.x * lado, c.y, z))
 	var mi := MeshInstance3D.new()
 	mi.name = "Grafite"
 	mi.mesh = st.commit()

@@ -15,9 +15,9 @@ signal pediu_vista
 ## Liga/desliga as sombras falsas: contato = mancha embaixo das peças, sol = sombra esticada na direção do sol.
 signal pediu_sombras(contato: bool, sol: bool)
 signal pediu_luz(por_pixel: bool, reais: int, circulos: bool)
-## Tipo de luz: "assada_dura", "assada_suave" ou "classica". ambiente = claridade sem luminária (0 a 1).
+## Tipo de luz: "assada" (por vértice, jogo antigo) ou "classica". ambiente = claridade sem luminária (0 a 1).
 signal pediu_tipo_luz(tipo: String, ambiente: float)
-const TIPOS_LUZ: Array[String] = ["assada_dura", "assada_suave", "classica"]
+const TIPOS_LUZ: Array[String] = ["assada", "classica"]
 
 const LARGURA := 300.0
 const AJUDA := """FERRAMENTAS
@@ -624,10 +624,9 @@ func _ready() -> void:
 	_sombra_sol.toggled.connect(func(_v: bool) -> void: _emitir_sombras())
 	co.add_child(_sombra_sol)
 	_opt_tipo_luz = OptionButton.new()
-	_opt_tipo_luz.add_item("Assada, dura (faixas)")
-	_opt_tipo_luz.add_item("Assada, suave")
+	_opt_tipo_luz.add_item("Assada (jogo antigo)")
 	_opt_tipo_luz.add_item("Clássica (luz do Godot)")
-	_opt_tipo_luz.tooltip_text = "Assada: a luz das luminárias é calculada uma vez, com sombra dura de paredes e móveis,\ne as peças só leem o resultado (muito leve, não importa quantas luminárias).\nRecalcula sozinha um instante depois que você mexe no mapa."
+	_opt_tipo_luz.tooltip_text = "Assada: a luz das luminárias, a sombra de paredes e móveis e os cantos escuros são calculados\numa vez e guardados nos vértices das peças, como nos jogos antigos (muito leve,\nnão importa quantas luminárias). Recalcula sozinha um instante depois que você mexe no mapa."
 	_opt_tipo_luz.focus_mode = Control.FOCUS_NONE
 	_opt_tipo_luz.item_selected.connect(func(_i: int) -> void: _emitir_tipo_luz())
 	co.add_child(_linha("Tipo de luz", _opt_tipo_luz))

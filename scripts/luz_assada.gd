@@ -1,52 +1,79 @@
 class_name LuzAssada
 extends Node
-## Luz assada: nenhuma luz de verdade na cena. A luz das luminárias é calculada uma vez numa grade 3D
-## do mapa (células de 25 cm na horizontal e 50 cm na altura) e guardada numa textura 3D pequena.
-## As peças (shader da luz assada em catalogo.gd) leem essa textura: 1 leitura por pixel, custo fixo,
-## não importa quantas luminárias o mapa tem.
-##
-## O cálculo:
-##   - cada peça vira caixas sólidas na grade (vidro, luminárias e marcadores não bloqueiam);
-##   - para cada luminária, cada célula no alcance recebe luz se um raio da luminária até ela não bater
-##     em nada sólido: sombras duras de paredes, mesas, balcões, sem nenhuma sombra de verdade;
-##   - colunas sem nada em cima recebem a luz do céu (área aberta).
+## Luz assada por vértice, do jeito dos jogos antigos (PS1, Half-Life, Quake 3 nos modelos):
+## nenhuma luz de verdade na cena. Cada vértice de cada peça ganha uma cor de luz calculada uma vez:
+##   - ambiente: mais claro para quem olha para cima, mais escuro para quem olha para baixo;
+##   - cantos escuros: perto de parede, embaixo de mesa e balcão o vértice escurece (oclusão);
+##   - luminárias: cada uma ilumina os vértices no alcance, virados para ela, se nada sólido estiver
+##     no meio (sombra de paredes, mesas, balcões);
+##   - céu: o que não tem nada em cima ganha a luz azulada de fora.
+## O shader (catalogo.gd) só multiplica a cor da peça pela luz do vértice, e a placa de vídeo
+## mistura de um vértice para o outro: gradiente liso, sem "escadinha" e sem custo por pixel.
+## As caixas grandes têm cortes a cada 0,75 m (Catalogo.subdividir) para a luz ter onde desenhar.
 ## Roda numa thread separada e só depois que o mapa para de mudar por um instante: o jogo não trava.
-## O shader transforma a luz em faixas duras (estilo desenho); "faixas = 0" deixa suave.
 
 const CELULA := 0.25
-const CELULA_Y := 0.5
-## As camadas da grade começam no topo do piso (5 cm): o piso não "come" a camada de baixo da sala.
+## As camadas da grade começam no topo do piso (5 cm acima do andar): o piso não "come" a sala.
 const BASE_Y := 0.05
-const MAX_CELULAS := 2_000_000
+const MAX_CELULAS := 3_000_000
 const ESPERA := 0.4  # segundos sem mudar o mapa antes de recalcular
-const PASSO := 0.3  # metros entre os testes do raio de sombra
-const SAIDA := 0.45  # o raio ignora o que está colado na luminária (laje, a própria peça)
-const FORCA := 0.5
-## Luz guardada na textura dividida por isto (a textura vai de 0 a 1).
-const ESCALA := 2.0
+const PASSO := 0.25  # metros entre os testes do raio de sombra
+const SAIDA_LUZ := 0.35  # o raio ignora o que está colado na luminária (laje, a própria peça)
+const SAIDA_VERTICE := 0.3  # e o que está colado no vértice (a própria peça)
+## Peças menores que isto (maior lado, em metros) não fazem sombra de luminária.
+const MIN_BLOQUEIO := 1.0
 const SEM_BLOQUEIO := ["spawn_jogador", "ponto_nascimento", "marcador_zona"]
 
 var construtor: Construtor
-var faixas := 3
-var ambiente := Color(0.42, 0.42, 0.46)
-var ceu := Color(0.16, 0.18, 0.26)
-## Quanto a luz das luminárias clareia no máximo (a soma de várias satura até isso).
-var forca := 0.72
-## Último cálculo: quanto tempo levou (ms) e quantas luminárias.
+## Luz de todo lado (0,1 a 1). Vem do painel ("Luz do ambiente").
+var ambiente := 0.42
+## Cores do ambiente: de cima (teto claro, um pouco frio) e de baixo (chão, mais quente e escuro).
+var ambiente_cima := Color(0.86, 0.86, 0.87)
+## O teto (face virada para baixo) recebe a luz que volta do chão: bem claro, para o painel aceso
+## se destacar sem o teto ficar cinza.
+var ambiente_baixo := Color(0.88, 0.88, 0.89)
+## Paredes (faces em pé): um pouco menos, para dar volume entre chão, parede e teto.
+var ambiente_lado := Color(0.78, 0.78, 0.79)
+var ceu := Color(0.16, 0.18, 0.24)
+## Força das luminárias.
+var forca := 0.5
+## Quanto os cantos escurecem (0 = nada, 1 = preto).
+var oclusao := 0.45
+## O alcance das luminárias no cálculo é maior que o da luz clássica: a poça de luz chega no chão
+## mesmo com teto alto, e a borda dela some devagar.
+const ALCANCE := 1.4
+## Spot de trilho: luz concentrada que lava a parede; mais fraco que o painel, senão a parede
+## com grafite satura e o desenho perde contraste.
+const FORCA_SPOT := 0.25
+## Parede em pé: luz direta até aqui entra inteira; o excesso entra multiplicado por RASPAO_EXCESSO.
+const RASPAO_PAREDE := 0.4
+const RASPAO_EXCESSO := 0.35
+## Altura comum de luminária até o chão (m). Mais alta que isso, a luminária ganha força.
+const ALTURA_NORMAL := 2.75
+## Quanto da cor quente da luminária fica (o resto vira branco): chão branco não vira bege.
+const TOM_LUZ := 0.4
+## Daqui para cima a luz satura devagar até TETO_LUZ (branco não estoura chapado).
+const JOELHO := 1.0
+const TETO_LUZ := 1.4
+## Parede (face em pé) satura antes: parede clara com várias luminárias perto não lava (o grafite
+## branco continua se destacando). Em sala de teto alto o limite sobe junto com a força das luminárias.
+const JOELHO_PAREDE := 0.9
+const TETO_PAREDE := 1.04
+## Último cálculo: quanto tempo levou (ms), quantas luminárias e quantos vértices.
 var ultimo_ms := 0
 var ultimo_luzes := 0
+var ultimo_vertices := 0
 
 var _versao := -1
 var _espera := -1.0
 var _thread: Thread
 var _cancelar := false
 var _inicio := 0
-var _volume: ImageTexture3D
+var _lotes := -1
 
 
 func _ready() -> void:
 	Catalogo.registrar_globais_luz()
-	aplicar_parametros()
 
 
 func _exit_tree() -> void:
@@ -56,8 +83,10 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if construtor == null or not Catalogo.luz_assada:
 		return
-	if construtor.versao != _versao:
+	# juntar as malhas (modo de teste) troca as malhas sem mudar a versão do mapa
+	if construtor.versao != _versao or construtor.qtd_lotes() != _lotes:
 		_versao = construtor.versao
+		_lotes = construtor.qtd_lotes()
 		_espera = ESPERA
 	if _espera > 0.0:
 		_espera -= delta
@@ -75,19 +104,11 @@ func assando() -> bool:
 	return _thread != null or _espera > 0.0
 
 
-## Recalcula já (sem esperar), por exemplo ao abrir um mapa.
+## Recalcula já (sem esperar), por exemplo ao abrir um mapa ou mudar a luz do ambiente.
 func recalcular() -> void:
 	_versao = -1
 
 
-func aplicar_parametros() -> void:
-	RenderingServer.global_shader_parameter_set("luz_ambiente", ambiente)
-	RenderingServer.global_shader_parameter_set("luz_ceu", ceu)
-	RenderingServer.global_shader_parameter_set("luz_faixas", float(faixas))
-	RenderingServer.global_shader_parameter_set("luz_forca", forca)
-
-
-## Espera a thread terminar sem travar: a thread olha _cancelar a cada linha da grade.
 func _parar_thread() -> void:
 	if _thread:
 		_cancelar = true
@@ -106,7 +127,27 @@ func _comecar() -> void:
 	_thread.start(_assar.bind(d), Thread.PRIORITY_LOW)
 
 
-## Junta (na thread principal) as caixas sólidas e as luminárias do mapa inteiro, todos os andares.
+## Quem recebe luz: as malhas das peças (ou os lotes, quando juntas) e o que estiver no grupo "luz_vertice".
+func _alvos() -> Array[MeshInstance3D]:
+	var lista: Array[MeshInstance3D] = []
+	var candidatos: Array = []
+	for no in construtor._nos:
+		if is_instance_valid(no):
+			candidatos.append_array(no.find_children("*", "MeshInstance3D", true, false))
+	var lotes := construtor.get_node_or_null("Lotes")
+	if lotes:
+		candidatos.append_array(lotes.get_children())
+	candidatos.append_array(get_tree().get_nodes_in_group("luz_vertice"))
+	for c in candidatos:
+		var mi := c as MeshInstance3D
+		if mi == null or mi.mesh == null or mi.has_meta("agrupada") or not mi.is_inside_tree():
+			continue
+		if Catalogo.shader_com_luz(mi.material_override):
+			lista.append(mi)
+	return lista
+
+
+## Junta (na thread principal) as caixas sólidas, as luminárias e os vértices de todas as peças.
 func _coletar() -> Dictionary:
 	var caixas := PackedFloat32Array()
 	var luzes: Array = []
@@ -135,31 +176,52 @@ func _coletar() -> Dictionary:
 			var mi := filho as MeshInstance3D
 			if mi.mesh == null or _transparente(mi.material_override):
 				continue
+			# só o que é grande faz sombra de luminária: banqueta, monitor, teclado ficam com a
+			# sombra de contato (sombras.gd). Sombra pequena por vértice vira borrão no chão.
+			if not (mi.mesh is BoxMesh or mi.has_meta("bloqueia_luz")):
+				continue
 			var caixa: AABB = mi.global_transform * mi.get_aabb()
+			if maxf(caixa.size.x, maxf(caixa.size.y, caixa.size.z)) < MIN_BLOQUEIO:
+				continue
 			caixas.append_array([caixa.position.x, caixa.position.y, caixa.position.z, caixa.end.x, caixa.end.y, caixa.end.z])
 			menor = menor.min(caixa.position)
 			maior = maior.max(caixa.end)
 	for l in luzes:
 		menor = menor.min(l["pos"])
 		maior = maior.max(l["pos"])
-	if caixas.is_empty() and luzes.is_empty():
+	# vértices de quem recebe luz (cópias: a thread não mexe nas malhas)
+	var alvos := _alvos()
+	var malhas: Array = []
+	var vertices := 0
+	for mi in alvos:
+		var sup: Array = []
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			sup.append(arr)
+			vertices += (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		malhas.append({"mi": mi, "malha": mi.mesh, "xf": mi.global_transform, "sup": sup,
+			"caixa": mi.global_transform * mi.get_aabb()})
+	if malhas.is_empty():
 		return {}
-	# grade alinhada: camadas começando no topo do piso, 2 células de folga em volta
+	if caixas.is_empty():
+		menor = Vector3.ZERO
+		maior = Vector3.ONE
 	var c := CELULA
 	var ox := floorf(menor.x / c) * c - 2.0 * c
 	var oz := floorf(menor.z / c) * c - 2.0 * c
-	var oy := BASE_Y + floorf((menor.y - BASE_Y) / CELULA_Y) * CELULA_Y - CELULA_Y
+	var oy := BASE_Y + floorf((menor.y - BASE_Y) / c) * c - c
 	var nx := int(ceil((maior.x - ox) / c)) + 2
 	var nz := int(ceil((maior.z - oz) / c)) + 2
-	var ny := int(ceil((maior.y - oy) / CELULA_Y)) + 2
+	var ny := int(ceil((maior.y - oy) / c)) + 2
 	if nx * ny * nz > MAX_CELULAS:
-		# mapa enorme: células maiores na horizontal
-		c *= sqrt(float(nx * ny * nz) / MAX_CELULAS)
+		c *= pow(float(nx * ny * nz) / MAX_CELULAS, 1.0 / 3.0)
 		ox = floorf(menor.x / c) * c - 2.0 * c
 		oz = floorf(menor.z / c) * c - 2.0 * c
 		nx = int(ceil((maior.x - ox) / c)) + 2
 		nz = int(ceil((maior.z - oz) / c)) + 2
-	return {"caixas": caixas, "luzes": luzes, "c": c, "o": Vector3(ox, oy, oz), "n": Vector3i(nx, ny, nz)}
+		ny = int(ceil((maior.y - oy) / c)) + 2
+	return {"caixas": caixas, "luzes": luzes, "c": c, "o": Vector3(ox, oy, oz), "n": Vector3i(nx, ny, nz),
+		"malhas": malhas, "vertices": vertices, "ambiente": ambiente}
 
 
 static func _transparente(m: Material) -> bool:
@@ -171,207 +233,268 @@ static func _transparente(m: Material) -> bool:
 	return false
 
 
-## Roda na thread. Devolve {imagens, origem, tamanho, luzes} ou {} se foi cancelado.
+# ---------------------------------------------------------------- thread
+var _solido := PackedByteArray()
+var _o := Vector3.ZERO
+var _n := Vector3i.ZERO
+var _c := CELULA
+var _esc_amb := 1.0
+
+
+func _cheio(p: Vector3) -> bool:
+	var ix := int(floorf((p.x - _o.x) / _c))
+	var iy := int(floorf((p.y - _o.y) / _c))
+	var iz := int(floorf((p.z - _o.z) / _c))
+	if ix < 0 or iy < 0 or iz < 0 or ix >= _n.x or iy >= _n.y or iz >= _n.z:
+		return false
+	return _solido[(iy * _n.z + iz) * _n.x + ix] != 0
+
+
+## Anda de a até b (em passos de PASSO) e diz se bateu em algo sólido.
+func _bloqueado(a: Vector3, b: Vector3) -> bool:
+	var d := b - a
+	var dist := d.length()
+	if dist < 0.001:
+		return false
+	var passos := int(dist / PASSO) + 1
+	var dp := d / passos
+	var p := a + dp * 0.5
+	for _k in passos:
+		if _cheio(p):
+			return true
+		p += dp
+	return false
+
+
+## Roda na thread. Devolve {cores, ...} ou {} se foi cancelado.
 func _assar(d: Dictionary) -> Dictionary:
-	var c: float = d["c"]
-	var cy := CELULA_Y
-	var o: Vector3 = d["o"]
-	var n: Vector3i = d["n"]
-	var nx := n.x
-	var ny := n.y
-	var nz := n.z
-	var total := nx * ny * nz
-	var solido := PackedByteArray()
-	solido.resize(total)
-	# --- caixas sólidas
+	_c = d["c"]
+	_o = d["o"]
+	_n = d["n"]
+	var c := _c
+	var nx := _n.x
+	var ny := _n.y
+	var nz := _n.z
+	_solido = PackedByteArray()
+	_solido.resize(nx * ny * nz)
 	var cx: PackedFloat32Array = d["caixas"]
 	for k in range(0, cx.size(), 6):
-		var a := _faixa(cx[k], cx[k + 3], o.x, c, nx, true)
-		var b := _faixa(cx[k + 2], cx[k + 5], o.z, c, nz, true)
-		var e := _faixa(cx[k + 1], cx[k + 4], o.y, cy, ny, false)
-		if a.x > a.y or b.x > b.y or e.x > e.y:
-			continue
+		var a := _faixa(cx[k], cx[k + 3], _o.x, c, nx)
+		var b := _faixa(cx[k + 2], cx[k + 5], _o.z, c, nz)
+		var e := _faixa(cx[k + 1], cx[k + 4], _o.y, c, ny)
 		for y in range(e.x, e.y + 1):
 			for z in range(b.x, b.y + 1):
 				var base := (y * nz + z) * nx
 				for x in range(a.x, a.y + 1):
-					solido[base + x] = 1
-	# --- luminárias
-	var luz := PackedFloat32Array()
-	luz.resize(total * 3)
-	var inv_c := 1.0 / c
-	var inv_cy := 1.0 / cy
-	for l in d["luzes"]:
-		var p: Vector3 = l["pos"]
-		var r: float = maxf(float(l["alcance"]), 0.5)
-		var r2 := r * r
-		var cor: Color = l["cor"]
-		var en: float = float(l["energia"]) * FORCA
-		var spot: bool = l["tipo"] == "spot"
-		var dir: Vector3 = l["dir"]
-		var cos_cone := cos(deg_to_rad(float(l["angulo"])))
-		var x0 := clampi(floori((p.x - r - o.x) * inv_c), 0, nx - 1)
-		var x1 := clampi(floori((p.x + r - o.x) * inv_c), 0, nx - 1)
-		var z0 := clampi(floori((p.z - r - o.z) * inv_c), 0, nz - 1)
-		var z1 := clampi(floori((p.z + r - o.z) * inv_c), 0, nz - 1)
-		var y0 := clampi(floori((p.y - r - o.y) * inv_cy), 0, ny - 1)
-		var y1 := clampi(floori((p.y + 0.3 - o.y) * inv_cy), 0, ny - 1)
-		for y in range(y0, y1 + 1):
-			if _cancelar:
-				return {}
-			var dy := o.y + (y + 0.5) * cy - p.y
-			for z in range(z0, z1 + 1):
-				var dz := o.z + (z + 0.5) * c - p.z
-				var dyz := dy * dy + dz * dz
-				if dyz > r2:
-					continue
-				var base := (y * nz + z) * nx
-				for x in range(x0, x1 + 1):
-					var dx := o.x + (x + 0.5) * c - p.x
-					var d2 := dyz + dx * dx
-					if d2 > r2:
-						continue
-					var dist := sqrt(d2)
-					var att := 1.0 - d2 / r2
-					if dist > 0.001:
-						if spot:
-							var ca := (dx * dir.x + dy * dir.y + dz * dir.z) / dist
-							if ca < cos_cone - 0.04:
-								continue
-							att *= clampf((ca - cos_cone + 0.04) / 0.08, 0.0, 1.0)
-						else:
-							# painel de teto: joga mais luz para baixo que para os lados
-							att *= 0.4 + 0.6 * maxf(-dy / dist, 0.0)
-					att *= en
-					if att < 0.01:
-						continue
-					# raio de sombra: da saída da luminária até meia célula antes do alvo
-					var t0 := SAIDA / maxf(dist, 0.001)
-					var t1 := 1.0 - 0.5 * c / maxf(dist, 0.001)
-					var bloqueado := false
-					if t1 > t0:
-						var passos := int((t1 - t0) * dist / PASSO) + 1
-						var dt := (t1 - t0) / passos
-						var t := t0 + dt * 0.5
-						for _k in passos:
-							var ix := int((p.x + dx * t - o.x) * inv_c)
-							var iy := int((p.y + dy * t - o.y) * inv_cy)
-							var iz := int((p.z + dz * t - o.z) * inv_c)
-							if solido[(iy * nz + iz) * nx + ix] != 0:
-								bloqueado = true
-								break
-							t += dt
-					if bloqueado:
-						continue
-					var i3 := (base + x) * 3
-					luz[i3] += cor.r * att
-					luz[i3 + 1] += cor.g * att
-					luz[i3 + 2] += cor.b * att
-	# --- suaviza um pouco (x, z e altura, sem atravessar o que é sólido): a borda das faixas
-	# fica redonda em vez de "escadinha" de célula
-	luz = _suavizar(luz, solido, nx, ny, nz, 1)
-	if _cancelar:
-		return {}
-	luz = _suavizar(luz, solido, nx, ny, nz, nx)
-	if _cancelar:
-		return {}
-	luz = _suavizar(luz, solido, nx, ny, nz, nx * nz)
-	# --- céu: coluna aberta até lá em cima
-	var ceu_col := PackedByteArray()
-	ceu_col.resize(total)
-	for z in nz:
-		for x in nx:
-			var aberto := true
-			for y in range(ny - 1, -1, -1):
-				var i := (y * nz + z) * nx + x
-				if solido[i] != 0:
-					aberto = false
-				ceu_col[i] = 255 if aberto else 0
-	# --- imagens (uma por camada)
-	var imagens: Array[Image] = []
-	for y in ny:
+					_solido[base + x] = 1
+	var luzes: Array = d["luzes"]
+	# luminária em teto alto (recepção, pé-direito duplo) fica mais forte e alcança mais longe,
+	# como um projetista faria: a sala alta não fica mais escura que a baixa
+	for l in luzes:
+		var lp: Vector3 = l["pos"]
+		# altura até o chão: a menor de 5 medidas em volta (um buraco de escada logo embaixo não
+		# conta como "teto alto")
+		var h := 8.0
+		for desvio in [Vector3.ZERO, Vector3(0.75, 0, 0), Vector3(-0.75, 0, 0), Vector3(0, 0, 0.75), Vector3(0, 0, -0.75)]:
+			var hi := 0.0
+			var q: Vector3 = lp + desvio + Vector3.DOWN * SAIDA_LUZ
+			while hi < h and not _cheio(q):
+				q.y -= _c
+				hi += _c
+			h = minf(h, hi)
+		var k := clampf((h + SAIDA_LUZ) / ALTURA_NORMAL, 1.0, 1.6)
+		l["alcance"] = float(l["alcance"]) * k
+		l["energia"] = float(l["energia"]) * k
+		l["k"] = k
+	var esc_amb: float = float(d["ambiente"]) / 0.42
+	var amb_cima := ambiente_cima * esc_amb
+	var amb_baixo := ambiente_baixo * esc_amb
+	_esc_amb = esc_amb
+	var topo := _o.y + ny * c
+	var resultado: Array = []
+	for m in d["malhas"]:
 		if _cancelar:
 			return {}
-		var bytes := PackedByteArray()
-		bytes.resize(nx * nz * 4)
-		for z in nz:
-			var base := (y * nz + z) * nx
-			for x in nx:
-				var i := base + x
-				var j := (z * nx + x) * 4
-				bytes[j] = clampi(int(luz[i * 3] / ESCALA * 255.0), 0, 255)
-				bytes[j + 1] = clampi(int(luz[i * 3 + 1] / ESCALA * 255.0), 0, 255)
-				bytes[j + 2] = clampi(int(luz[i * 3 + 2] / ESCALA * 255.0), 0, 255)
-				bytes[j + 3] = ceu_col[i]
-		imagens.append(Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, bytes))
-	return {"imagens": imagens, "origem": o, "tamanho": Vector3(nx * c, ny * cy, nz * c), "n": n,
-		"luzes": (d["luzes"] as Array).size()}
+		var xf: Transform3D = m["xf"]
+		var nb := xf.basis.inverse().transposed()
+		var caixa: AABB = m["caixa"]
+		# só as luminárias que alcançam esta malha
+		var perto: Array = []
+		for l in luzes:
+			var r: float = float(l["alcance"]) * ALCANCE
+			var q: Vector3 = (l["pos"] as Vector3).clamp(caixa.position, caixa.end)
+			if q.distance_squared_to(l["pos"]) < r * r:
+				perto.append(l)
+		var cores_sup: Array = []
+		for arr in m["sup"]:
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var cores := PackedColorArray()
+			cores.resize(vs.size())
+			for i in vs.size():
+				var p := xf * vs[i]
+				var n := Vector3.UP
+				if i < ns.size():
+					n = (nb * ns[i]).normalized()
+				var col := _luz_vertice(p, n, perto, amb_cima, amb_baixo, topo)
+				# rgb: luz pela metade (cabe até 2x). alfa: o quanto o canto escurece, pela metade
+				# (sempre abaixo de 0,5, que é o sinal de "já assado" para o shader)
+				cores[i] = Color(col.r * 0.5, col.g * 0.5, col.b * 0.5, (1.0 - col.a) * 0.5)
+			cores_sup.append(cores)
+		resultado.append(cores_sup)
+	return {"cores": resultado, "malhas": d["malhas"], "luzes": luzes.size(), "vertices": d["vertices"]}
 
 
-## Média [1 2 1] num eixo (passo 1 = x, passo nx = z), pulando vizinhos sólidos.
-func _suavizar(luz: PackedFloat32Array, solido: PackedByteArray, nx: int, ny: int, nz: int, passo: int) -> PackedFloat32Array:
-	var saida := luz.duplicate()
-	var limite := nx if passo == 1 else (nz if passo == nx else ny)
-	for y in ny:
-		if _cancelar:
-			return saida
-		for z in nz:
-			var base := (y * nz + z) * nx
-			for x in nx:
-				var i := base + x
-				if solido[i] != 0:
-					continue
-				var pos := x if passo == 1 else (z if passo == nx else y)
-				var r := luz[i * 3] * 2.0
-				var g := luz[i * 3 + 1] * 2.0
-				var b := luz[i * 3 + 2] * 2.0
-				var w := 2.0
-				if pos > 0 and solido[i - passo] == 0:
-					var j := (i - passo) * 3
-					r += luz[j]
-					g += luz[j + 1]
-					b += luz[j + 2]
-					w += 1.0
-				if pos < limite - 1 and solido[i + passo] == 0:
-					var j := (i + passo) * 3
-					r += luz[j]
-					g += luz[j + 1]
-					b += luz[j + 2]
-					w += 1.0
-				saida[i * 3] = r / w
-				saida[i * 3 + 1] = g / w
-				saida[i * 3 + 2] = b / w
-	return saida
+func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_baixo: Color, topo: float) -> Color:
+	var t1 := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+	var t2 := n.cross(t1)
+	# ponto de onde o vértice "olha" o mundo: na frente da face. Vértice enterrado em outra peça
+	# (canto de parede com parede, pé de mesa no chão) procura um ponto livre ali perto, senão vira
+	# uma mancha escura que a mistura entre vértices espalha pela face.
+	var fora := p + n * SAIDA_VERTICE
+	var enterrado := _cheio(fora)
+	if enterrado:
+		for desvio in [n * 0.55, n * 0.3 + t1 * 0.35, n * 0.3 - t1 * 0.35, n * 0.3 + t2 * 0.35, n * 0.3 - t2 * 0.35, n * 0.8]:
+			if not _cheio(p + desvio):
+				fora = p + desvio
+				enterrado = false
+				break
+	# --- cantos escuros: pontinhos em volta, na frente da face; quantos caem dentro de algo sólido
+	var cheios := 0.0
+	for amostra in [n * 0.4 + t1 * 0.35, n * 0.4 - t1 * 0.35, n * 0.4 + t2 * 0.35, n * 0.4 - t2 * 0.35]:
+		if _cheio(p + amostra):
+			cheios += 1.0
+	# o que está na frente da face, até 1,2 m (embaixo da mesa, do balcão)
+	var tampa := 0.0
+	var k := 0.4
+	while k < 1.2:
+		if _cheio(fora + n * (k - SAIDA_VERTICE)):
+			tampa = 1.0 - (k - 0.4) / 0.8
+			break
+		k += 0.2
+	var ao := 1.0 - oclusao * clampf(cheios / 4.0 * 0.6 + tampa * 0.7, 0.0, 1.0)
+	if enterrado:
+		ao = 1.0 - oclusao
+	# --- ambiente: chão, paredes e teto, cada um com a sua claridade
+	var lado := ambiente_lado * _esc_amb
+	var col := lado.lerp(amb_cima, n.y) if n.y >= 0.0 else lado.lerp(amb_baixo, -n.y)
+	# --- céu: nada em cima até o topo do mapa
+	if n.y > -0.5:
+		var aberto := true
+		var q := fora
+		while q.y < topo:
+			if _cheio(q):
+				aberto = false
+				break
+			q.y += _c
+		if aberto:
+			col += ceu * (0.5 + 0.5 * n.y)
+	# --- luminárias
+	# média do "teto alto" das luminárias que chegam aqui, pesada pela luz de cada uma:
+	# parede de sala alta pode ficar mais clara
+	var soma_k := 0.0
+	var soma_luz := 0.0
+	var direta := Color(0, 0, 0, 0)
+	for l in luzes:
+		var lp: Vector3 = l["pos"]
+		var dv := lp - p
+		var d2 := dv.length_squared()
+		var r: float = float(l["alcance"]) * ALCANCE
+		if d2 > r * r or d2 < 0.0001:
+			continue
+		var dist := sqrt(d2)
+		var ldir := dv / dist
+		var ndl := n.dot(ldir)
+		# "embrulha" um pouco: a luz passa da borda da face sem cortar seco
+		var lamb := clampf((ndl + 0.3) / 1.3, 0.0, 1.0)
+		if lamb <= 0.0:
+			continue
+		# queda suave (sem elevar ao quadrado): a poça ainda chega no chão de sala de teto alto
+		var f := 1.0 - d2 / (r * r)
+		var att := f * lamb
+		var dir: Vector3 = l["dir"]
+		var ca := -ldir.dot(dir)
+		var spot: bool = l["tipo"] == "spot"
+		if spot:
+			var cc := cos(deg_to_rad(float(l["angulo"])))
+			att *= clampf((ca - cc + 0.1) / 0.2, 0.0, 1.0)
+			att *= FORCA_SPOT
+		else:
+			# painel de teto: joga mais luz para baixo que para os lados, e nada para cima (o teto
+			# em volta da luminária fica na sombra dela: assim o painel aceso se destaca)
+			att *= (0.4 + 0.6 * maxf(ca, 0.0)) * clampf((lp.y - p.y) / 0.4, 0.0, 1.0)
+		att *= float(l["energia"]) * forca
+		if att < 0.004:
+			continue
+		# sombra macia: a luminária é uma placa, testa os cantos dela (spot: 1 raio)
+		var vis := 0.0
+		var saida := lp - ldir * SAIDA_LUZ
+		if spot:
+			vis = 0.0 if _bloqueado(fora, saida) else 1.0
+		else:
+			# 2 cantos opostos da placa: meia-sombra na borda pela metade do custo de 4 raios
+			for canto in [Vector3(0.25, 0, 0.25), Vector3(-0.25, 0, -0.25)]:
+				if not _bloqueado(fora, saida + canto):
+					vis += 0.5
+		if vis <= 0.0:
+			continue
+		var lc: Color = Color.WHITE.lerp(l["cor"], TOM_LUZ)
+		direta += lc * (att * vis)
+		var parte := att * vis
+		soma_k += float(l.get("k", 1.0)) * parte
+		soma_luz += parte
+	# parede em pé: a luz de raspão de UMA luminária entra inteira (coluna, mureta e frente de mesa
+	# ficam brancas); o que passa de RASPAO_PAREDE (várias luminárias somadas, como no mural) entra
+	# pela metade, e o desenho branco continua se destacando do tijolo
+	if absf(n.y) < 0.5:
+		var dm := maxf(direta.r, maxf(direta.g, direta.b))
+		if dm > RASPAO_PAREDE:
+			direta = direta * ((RASPAO_PAREDE + (dm - RASPAO_PAREDE) * RASPAO_EXCESSO) / dm)
+	col += direta
+	# satura devagar pelo brilho (não por canal, que muda a cor): várias luminárias não estouram
+	var m := maxf(col.r, maxf(col.g, col.b))
+	var em_pe := absf(n.y) < 0.5
+	var k_sala := soma_k / soma_luz if soma_luz > 0.001 else 1.0
+	var joelho := JOELHO_PAREDE * k_sala if em_pe else JOELHO
+	var teto := TETO_PAREDE * k_sala if em_pe else TETO_LUZ
+	if m > joelho:
+		var nm := joelho + (teto - joelho) * (1.0 - exp(-(m - joelho) / (teto - joelho)))
+		col = col * (nm / m)
+	# o canto escuro vai à parte (no alfa): o shader escurece depois do ombro, então o contato
+	# aparece até no chão mais iluminado
+	col.a = ao
+	return col
 
 
-## Índices das células que a caixa ocupa num eixo. Caixa fina (menor que a célula; na horizontal,
-## menor que 2 células) ocupa as células em volta do seu centro, para parede fina não deixar a luz passar.
-static func _faixa(mn: float, mx: float, o: float, c: float, n: int, horizontal: bool) -> Vector2i:
-	var meio := (mn + mx) * 0.5
-	var a: int
-	var b: int
-	if horizontal and mx - mn < 2.0 * c:
-		a = floori((meio - c * 0.5 - o) / c)
-		b = floori((meio + c * 0.5 - o) / c)
-	elif mx - mn < c:
-		a = floori((meio - o) / c)
+## Índices das células que a caixa ocupa num eixo: as células cujo centro está dentro da caixa;
+## caixa fina (menor que a célula) ocupa só a célula do seu centro.
+static func _faixa(mn: float, mx: float, o: float, c: float, n: int) -> Vector2i:
+	var a := ceili((mn - o) / c - 0.5)
+	var b := floori((mx - o) / c - 0.5)
+	if a > b:
+		a = floori(((mn + mx) * 0.5 - o) / c)
 		b = a
-	else:
-		# células cujo centro está dentro da caixa
-		a = ceili((mn - o) / c - 0.5)
-		b = floori((mx - o) / c - 0.5)
-		if a > b:
-			a = floori((meio - o) / c)
-			b = a
 	return Vector2i(clampi(a, 0, n - 1), clampi(b, 0, n - 1))
 
 
 func _aplicar(r: Dictionary) -> void:
-	var n: Vector3i = r["n"]
-	_volume = ImageTexture3D.new()
-	_volume.create(Image.FORMAT_RGBA8, n.x, n.z, n.y, false, r["imagens"])
-	RenderingServer.global_shader_parameter_set("luz_volume", _volume)
-	RenderingServer.global_shader_parameter_set("luz_origem", r["origem"])
-	RenderingServer.global_shader_parameter_set("luz_tamanho", r["tamanho"])
+	var malhas: Array = r["malhas"]
+	var cores: Array = r["cores"]
+	for i in malhas.size():
+		var m: Dictionary = malhas[i]
+		var mi: MeshInstance3D = m["mi"] if is_instance_valid(m["mi"]) else null
+		# a peça mudou enquanto a thread calculava: fica para o próximo cálculo
+		if mi == null or mi.mesh != m["malha"]:
+			continue
+		var nova := ArrayMesh.new()
+		var sup: Array = m["sup"]
+		for s in sup.size():
+			var arr: Array = sup[s]
+			arr[Mesh.ARRAY_COLOR] = cores[i][s]
+			nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		if mi.mesh is BoxMesh:
+			mi.set_meta("bloqueia_luz", true)  # continua fazendo sombra depois de virar ArrayMesh
+		mi.mesh = nova
 	ultimo_ms = Time.get_ticks_msec() - _inicio
 	ultimo_luzes = r["luzes"]
+	ultimo_vertices = r["vertices"]

@@ -19,8 +19,8 @@ var sol: DirectionalLight3D
 var sombras: Sombras
 var iluminacao: Iluminacao
 var luz_assada: LuzAssada
-## "assada_dura", "assada_suave" ou "classica" (ver luz_assada.gd)
-var tipo_luz := "assada_dura"
+## "assada" (por vértice, ver luz_assada.gd) ou "classica"
+var tipo_luz := "assada"
 ## Terreno em 0 m (o "chão de fora"). Ganha buracos em cima das escadas que descem para o subsolo.
 var _terreno: MeshInstance3D
 var _terreno_forma: StaticBody3D
@@ -32,7 +32,7 @@ const TAM_TERRENO := 160.0
 func _ready() -> void:
 	var cfg_luz := ConfigFile.new()
 	cfg_luz.load(OPCOES)
-	tipo_luz = cfg_luz.get_value("luz3", "tipo", "assada_dura")
+	tipo_luz = "classica" if cfg_luz.get_value("luz3", "tipo", "assada") == "classica" else "assada"
 	# antes de criar qualquer peça: os materiais nascem do tipo certo
 	Catalogo.definir_luz_assada(tipo_luz != "classica")
 	_criar_ambiente()
@@ -334,17 +334,15 @@ func aplicar_luz(por_pixel: bool, reais: int, circulos: bool) -> void:
 
 ## Assada (dura ou suave) ou clássica. Trocar entre assada e clássica refaz as peças (outros materiais).
 func aplicar_tipo_luz(tipo: String, ambiente: float) -> void:
-	tipo_luz = tipo if tipo in Painel.TIPOS_LUZ else "assada_dura"
+	tipo_luz = "classica" if tipo == "classica" else "assada"
 	var assada := tipo_luz != "classica"
 	if assada != Catalogo.luz_assada:
 		Catalogo.definir_luz_assada(assada)
 		construtor.reconstruir_tudo()
 		_terreno.material_override = _material_terreno()
 	iluminacao.desligada = assada
-	luz_assada.faixas = 3 if tipo_luz == "assada_dura" else 0
 	var a := clampf(ambiente, 0.05, 1.0)
-	luz_assada.ambiente = Color(a, a, a * 1.1)
-	luz_assada.aplicar_parametros()
+	luz_assada.ambiente = a
 	luz_assada.recalcular()
 	# luz assada: a cor já sai pronta do shader, sem o filtro de cinema (filmic) mexendo nela
 	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if assada else Environment.TONE_MAPPER_FILMIC
@@ -357,7 +355,7 @@ func _salvar_opcoes() -> void:
 	cfg.load(OPCOES)
 	cfg.set_value("luz2", "por_pixel", Catalogo.por_pixel)
 	cfg.set_value("luz3", "tipo", tipo_luz)
-	cfg.set_value("luz3", "ambiente", luz_assada.ambiente.r)
+	cfg.set_value("luz3", "ambiente", luz_assada.ambiente)
 	cfg.set_value("luz2", "reais", iluminacao.reais)
 	cfg.set_value("luz2", "circulos", iluminacao.circulos)
 	cfg.set_value("sombras", "contato", sombras.contato)
