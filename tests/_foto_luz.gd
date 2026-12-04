@@ -50,6 +50,9 @@ func _initialize() -> void:
 				await process_frame
 	for k in 10:
 		await process_frame
+	var br: Variant = main.get("brilhos")
+	if br and br.visible:
+		br.reconstruir()  # brilhos (noite): monta agora, sem esperar o mapa parar
 	print("PREPARO_MS ", Time.get_ticks_msec() - t0)
 	if OS.get_environment("SONDA_ESCADA") != "":
 		for i in main.construtor.pecas.size():
