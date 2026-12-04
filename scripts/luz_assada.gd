@@ -41,17 +41,20 @@ var forca := 0.5
 var oclusao := 0.45
 ## O alcance das luminárias no cálculo é maior que o da luz clássica: a poça de luz chega no chão
 ## mesmo com teto alto, e a borda dela some devagar.
-const ALCANCE := 1.4
+var alcance_extra := 1.4
 ## Spot de trilho: luz concentrada que lava a parede; mais fraco que o painel, senão a parede
 ## com grafite satura e o desenho perde contraste.
-const FORCA_SPOT := 0.25
 ## Parede em pé: luz direta até aqui entra inteira; o excesso entra multiplicado por RASPAO_EXCESSO.
 const RASPAO_PAREDE := 0.4
 const RASPAO_EXCESSO := 0.35
 ## Altura comum de luminária até o chão (m). Mais alta que isso, a luminária ganha força.
 const ALTURA_NORMAL := 2.75
 ## Quanto da cor quente da luminária fica (o resto vira branco): chão branco não vira bege.
-const TOM_LUZ := 0.4
+var tom_luz := 0.4
+## Cor das luminárias no clima escolhido (alfa 0 = a cor de cada luminária).
+var cor_luz := Color(1, 1, 1, 0)
+## Força dos spots de trilho.
+var forca_spot := 0.25
 ## Daqui para cima a luz satura devagar até TETO_LUZ (branco não estoura chapado).
 const JOELHO := 1.0
 const TETO_LUZ := 1.4
@@ -60,6 +63,35 @@ const TETO_LUZ := 1.4
 const JOELHO_PAREDE := 0.9
 const TETO_PAREDE := 1.04
 ## Último cálculo: quanto tempo levou (ms), quantas luminárias e quantos vértices.
+## Climas prontos: "dia" (claro e neutro, o padrão) e "noite" (ambiente roxo escuro, luminárias
+## âmbar com poça de luz marcada). Só mudam números: o custo é o mesmo.
+const CLIMAS := {
+	"dia": {"cima": Color(0.86, 0.86, 0.87), "baixo": Color(0.88, 0.88, 0.89), "lado": Color(0.78, 0.78, 0.79),
+		"ceu": Color(0.16, 0.18, 0.24), "forca": 0.5, "alcance": 1.4, "tom": 0.4, "cor": Color(1, 1, 1, 0), "spot": 0.25},
+	"noite": {"cima": Color(0.30, 0.24, 0.38), "baixo": Color(0.30, 0.25, 0.30), "lado": Color(0.42, 0.34, 0.50),
+		"ceu": Color(0.10, 0.08, 0.20), "forca": 0.75, "alcance": 0.6, "tom": 1.0, "cor": Color(1.0, 0.70, 0.38), "spot": 1.0},
+}
+var clima := "dia"
+
+
+## Troca o clima (cores do ambiente e das luminárias) e recalcula.
+func definir_clima(nome: String) -> void:
+	if not CLIMAS.has(nome):
+		nome = "dia"
+	clima = nome
+	var c: Dictionary = CLIMAS[nome]
+	ambiente_cima = c["cima"]
+	ambiente_baixo = c["baixo"]
+	ambiente_lado = c["lado"]
+	ceu = c["ceu"]
+	forca = c["forca"]
+	alcance_extra = c["alcance"]
+	tom_luz = c["tom"]
+	cor_luz = c["cor"]
+	forca_spot = c["spot"]
+	recalcular()
+
+
 var ultimo_ms := 0
 var ultimo_luzes := 0
 var ultimo_vertices := 0
@@ -321,7 +353,7 @@ func _assar(d: Dictionary) -> Dictionary:
 		# só as luminárias que alcançam esta malha
 		var perto: Array = []
 		for l in luzes:
-			var r: float = float(l["alcance"]) * ALCANCE
+			var r: float = float(l["alcance"]) * alcance_extra
 			var q: Vector3 = (l["pos"] as Vector3).clamp(caixa.position, caixa.end)
 			if q.distance_squared_to(l["pos"]) < r * r:
 				perto.append(l)
@@ -399,7 +431,7 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 		var lp: Vector3 = l["pos"]
 		var dv := lp - p
 		var d2 := dv.length_squared()
-		var r: float = float(l["alcance"]) * ALCANCE
+		var r: float = float(l["alcance"]) * alcance_extra
 		if d2 > r * r or d2 < 0.0001:
 			continue
 		var dist := sqrt(d2)
@@ -418,7 +450,7 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 		if spot:
 			var cc := cos(deg_to_rad(float(l["angulo"])))
 			att *= clampf((ca - cc + 0.1) / 0.2, 0.0, 1.0)
-			att *= FORCA_SPOT
+			att *= forca_spot
 		else:
 			# painel de teto: joga mais luz para baixo que para os lados, e nada para cima (o teto
 			# em volta da luminária fica na sombra dela: assim o painel aceso se destaca)
@@ -438,7 +470,7 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 					vis += 0.5
 		if vis <= 0.0:
 			continue
-		var lc: Color = Color.WHITE.lerp(l["cor"], TOM_LUZ)
+		var lc: Color = Color.WHITE.lerp(cor_luz if cor_luz.a > 0.0 else l["cor"], tom_luz)
 		direta += lc * (att * vis)
 		var parte := att * vis
 		soma_k += float(l.get("k", 1.0)) * parte

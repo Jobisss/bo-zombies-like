@@ -187,6 +187,9 @@ Como a luz funciona (leve para a GT 710): **luz assada por vértice** (Gouraud, 
   No mapa do 3º andar (79 luminárias) leva cerca de 3,5 s, sem travar o jogo.
 - **Luz do ambiente**: a claridade dos lugares sem luminária. Mais baixo = noite mais escura e luminárias mais marcadas.
 - Lugar sem nada em cima (área aberta) ganha um pouco de luz do céu.
+- **Noite quente**: a mesma luz assada com ambiente roxo escuro, luminárias âmbar de alcance curto (poças de luz)
+  e brilhos falsos: um cone transparente saindo de cada painel e spot, e um halo virado para a câmera.
+  Todos os brilhos do mapa são uma malha só (1 draw call).
 - **Clássica (luz do Godot)**: o sistema antigo (luz por vértice do Godot, brilho no chão, luzes reais opcionais).
   Trocar de tipo refaz as peças na hora.
 
