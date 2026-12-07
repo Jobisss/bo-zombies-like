@@ -33,7 +33,19 @@ O jogo abre em janela própria e **F11** ou **Alt+Enter** funcionam. Se apertar 
 Eles também estão no catálogo (aba Jogabilidade), então dá para colocar bonecos em qualquer mapa seu.
 
 **Sensação do tiro:** arma na mão com chute e balanço, clarão no cano, tremor de tela, rastro de bala, marcas na parede,
-sangue de desenho, número de dano, hitmarker (branco = corpo, amarelo = cabeça, vermelho = abate) e uma micro pausa no abate com tiro na cabeça.
+sangue reativo (veja abaixo), número de dano, hitmarker (branco = corpo, amarelo = cabeça, vermelho = abate) e uma micro pausa no abate com tiro na cabeça.
+
+### Sangue reativo
+
+Cada acerto calcula a direção do tiro (de onde você está até o ponto onde a bala pegou) e:
+- lança dezenas de gotas que voam para cima e para frente, na direção da bala (umas poucas voltam para o seu lado);
+- cada gota que cai vira uma manchinha no chão; se tem parede logo atrás do zumbi, o sangue gruda nela;
+- deixa uma poça esticada no chão, apontando para longe de você, que cresce na hora. No abate sai o triplo e uma poça grande embaixo do corpo.
+
+No painel **F2** tem **Sangue: 0% a 200%** (0 desliga) e **Confete no lugar do sangue**. Fica salvo no PC (`user://opcoes_sangue.cfg`).
+Leve para a GT 710: as gotas e as manchas são 2 MultiMesh (2 chamadas de desenho no total), sem física de verdade, no máximo 2 raios por acerto,
+até 640 gotas no ar e 512 manchas (as mais velhas somem quando passa disso). O código está em `scripts/sangue.gd`;
+as formas das manchas estão em `dados/sangue/manchas.png`, geradas por `ferramentas/gerar_sangue.py`.
 
 ### Ajustar as armas (F2)
 
