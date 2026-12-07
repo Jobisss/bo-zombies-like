@@ -155,6 +155,14 @@ frigobar preto à esquerda, 3 gavetas no meio e uma porta à direita. A frente �
 Cores: bege acinzentado, cinza claro e branco gelo (a textura do painel também funciona nele).
 Também tem o **Balcão com armário**: igual, mas com uma porta no lugar do frigobar.
 
+### Rack de servidores
+
+Peça nova em **Escritório**: rack 19" de 0,68 × 0,96 × 2 m, com 4 colunas, laterais abertas, fundo perfurado,
+gavetas de servidor (2U, 3U e 4U) com grade, fechadura e uma luzinha pastel cada, porta de vidro com moldura,
+rodinhas e pés niveladores. A frente é o lado da porta. Cores da armação: preto, grafite e branco gelo.
+O **Rack de servidores (aberto)** é igual, mas com a porta aberta para a direita e uma gaveta puxada nos trilhos.
+Fotos de conferência: `tests/_foto_rack.gd` (mesmo uso do `_foto_luz.gd`).
+
 Outros móveis em Escritório: **Mesa de vidro com cavaletes** (1,4 × 0,7 m, cavaletes pretos com 2 prateleiras),
 **Cadeira alta cromada** (encosto alto de gomos, base cromada de 5 rodinhas) e **Cadeira de couro com costura**
 (concha de couro gasto, base de trenó preta). **Ar-condicionado split**: passe o mouse na parede e ele gruda na face dela (veja "Peças de parede").

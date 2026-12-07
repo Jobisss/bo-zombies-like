@@ -282,6 +282,16 @@ static func _montar() -> void:
 			_p(Vector3(0.012, 0.2, 0.012), Vector3(0.07, 0.14, 0), branco),
 		],
 	}
+	_pecas["rack_servidor"] = {
+		"nome": "Rack de servidores", "cat": "Escritório", "solido": true,
+		"variantes": _cores_rack(),
+		"partes": _partes_rack(false),
+	}
+	_pecas["rack_servidor_aberto"] = {
+		"nome": "Rack de servidores (aberto)", "cat": "Escritório", "solido": true,
+		"variantes": _cores_rack(),
+		"partes": _partes_rack(true),
+	}
 	_pecas["mapa_mundi"] = {
 		"nome": "Mapa-múndi com luz verde", "cat": "Escritório", "solido": false, "parede": {"fundo": -0.03, "ancora": 1.8},
 		"partes": [
@@ -785,6 +795,105 @@ static func _partes_balcao(com_frigobar: bool) -> Array:
 	# porta da direita
 	p.append(_p(Vector3(0.56, 0.72, 0.025), Vector3(0.46, 0.48, 0.3125), bege, lam))
 	p.append(_p(Vector3(0.02, 0.26, 0.025), Vector3(0.22, 0.6, 0.338), metal, met))
+	return p
+
+
+static func _cores_rack() -> Array:
+	return [
+		{"nome": "Preto", "cor": Color("#2B2D31")},
+		{"nome": "Grafite", "cor": Color("#4A4E55")},
+		{"nome": "Branco gelo", "cor": Color("#E6E4DF")},
+	]
+
+
+## Rack 19" de servidores (como a foto): armação com 4 colunas, fundo perfurado, gavetas de
+## servidor com grade, fechadura e luzinha pastel, porta de vidro com moldura, rodinhas e pés.
+## aberto = porta girada para a direita e uma gaveta puxada para fora nos trilhos.
+## Frente = +Z. Só as partes da armação trocam de cor (variante).
+static func _partes_rack(aberto: bool) -> Array:
+	var armacao := Color("#2B2D31")
+	var fundo := Color("#3A3D42")
+	var corpo := Color("#2E3035")
+	var frente := Color("#383B41")
+	var grade := Color("#5B6068")
+	var trava := Color("#767C86")
+	var metal := Color("#C4C8CE")
+	var roda := Color("#8E949C")
+	var vidro := Color(0.7, 0.85, 0.95, 0.2)
+	var leds: Array = [Color("#A8E6C3"), Color("#9CC9F2"), Color("#F2B8D2"), Color("#F7E7A1")]
+	var arm := {"var": true}
+	var p: Array = []
+	# base, tampo (sobra um pouco, fica mais "fofo") e as 4 colunas
+	p.append(_p(Vector3(0.64, 0.08, 0.92), Vector3(0, 0.12, 0), armacao, arm))
+	p.append(_p(Vector3(0.68, 0.06, 0.96), Vector3(0, 1.97, 0), armacao, arm))
+	for x in [-0.295, 0.295]:
+		for z in [-0.435, 0.435]:
+			p.append(_p(Vector3(0.05, 1.78, 0.05), Vector3(x, 1.05, z), armacao, arm))
+		# travessas dos lados (o lado é aberto, dá pra ver as gavetas)
+		for y in [0.62, 1.48]:
+			p.append(_p(Vector3(0.035, 0.04, 0.82), Vector3(x, y, 0), armacao, arm))
+		# trilho de parafusar da frente (19")
+		p.append(_p(Vector3(0.035, 1.78, 0.03), Vector3(signf(x) * 0.258, 1.05, 0.36), armacao, arm))
+	# fundo perfurado (furinhos de verdade, sem transparência)
+	p.append(_p(Vector3(0.54, 1.76, 0.02), Vector3(0, 1.05, -0.43), fundo, {"tex": "perfurado", "tex_escala": 3.0, "recorte": true}))
+	# gavetas de servidor, de baixo para cima (altura em metros; 0 = espaço vazio)
+	var alturas: Array = [0.09, 0.09, 0.13, 0.13, 0.18, 0.18, 0.0, 0.18, 0.0, 0.18]
+	var puxada := 7  # a gaveta que sai no rack aberto
+	var y0 := 0.18
+	for i in alturas.size():
+		var h: float = alturas[i]
+		if h <= 0.0:
+			y0 += 0.08
+			continue
+		var dz := 0.3 if (aberto and i == puxada) else 0.0
+		var yc := y0 + h * 0.5
+		p.append(_p(Vector3(0.48, h - 0.006, 0.72), Vector3(0, yc, 0.03 + dz), corpo))
+		p.append(_p(Vector3(0.54, h - 0.008, 0.02), Vector3(0, yc, 0.4 + dz), frente))
+		for gx in [-0.13, 0.13]:
+			p.append(_p(Vector3(0.18, h * 0.62, 0.006), Vector3(gx, yc, 0.413 + dz), grade, {"tex": "perfurado", "tex_escala": 4.0, "recorte": true}))
+		p.append(_p(Vector3(0.05, h * 0.78, 0.008), Vector3(0, yc, 0.414 + dz), trava))
+		p.append(_p(Vector3(0.022, 0.012, 0.022), Vector3(0, yc, 0.424 + dz), metal, {"forma": "cilindro", "giro": Vector3(90, 0, 0)}))
+		p.append(_p(Vector3(0.036, 0.016, 0.006), Vector3(0, y0 + 0.018, 0.42 + dz), leds[i % leds.size()], {"emissivo": true}))
+		if h >= 0.13:
+			for hx in [-0.25, 0.25]:
+				p.append(_p(Vector3(0.018, h * 0.6, 0.03), Vector3(hx, yc, 0.425 + dz), metal, {"tex": "escovado"}))
+		if dz > 0.0:
+			# trilhos aparecendo embaixo da gaveta puxada
+			for rx in [-0.235, 0.235]:
+				p.append(_p(Vector3(0.015, 0.025, 0.5), Vector3(rx, y0 + 0.02, 0.38), metal, {"tex": "escovado"}))
+		y0 += h + 0.004
+	# porta de vidro com moldura (dobradiça na direita; no aberto gira ~100° para fora)
+	var giro := 100.0 if aberto else 0.0
+	var dobradica := Vector3(0.31, 0, 0.475)
+	var porta: Array = [
+		# [tamanho, centro no espaço da porta (x vai da dobradiça para a esquerda), cor, extra]
+		[Vector3(0.06, 1.76, 0.03), Vector3(-0.03, 1.05, 0), armacao, arm],
+		[Vector3(0.06, 1.76, 0.03), Vector3(-0.59, 1.05, 0), armacao, arm],
+		[Vector3(0.5, 0.07, 0.03), Vector3(-0.31, 1.895, 0), armacao, arm],
+		[Vector3(0.5, 0.07, 0.03), Vector3(-0.31, 0.205, 0), armacao, arm],
+		[Vector3(0.52, 1.64, 0.01), Vector3(-0.31, 1.05, 0), vidro, {}],
+		[Vector3(0.035, 0.16, 0.03), Vector3(-0.585, 1.1, 0.025), metal, {"tex": "escovado"}],
+		[Vector3(0.02, 0.025, 0.012), Vector3(-0.585, 1.06, 0.045), leds[0], {"emissivo": true}],
+		[Vector3(0.025, 0.08, 0.04), Vector3(0.005, 1.6, -0.005), metal, {}],
+		[Vector3(0.025, 0.08, 0.04), Vector3(0.005, 0.5, -0.005), metal, {}],
+	]
+	var r := deg_to_rad(giro)
+	for d in porta:
+		var l: Vector3 = d[1]
+		var pos := dobradica + Vector3(l.x * cos(r) + l.z * sin(r), l.y, -l.x * sin(r) + l.z * cos(r))
+		var extra: Dictionary = (d[3] as Dictionary).duplicate()
+		if giro != 0.0:
+			extra["giro"] = Vector3(0, giro, 0)
+		p.append(_p(d[0], pos, d[2], extra))
+	# rodinhas (meio escondidas) e pés niveladores nos cantos
+	for x in [-0.22, 0.22]:
+		for z in [-0.32, 0.32]:
+			p.append(_p(Vector3(0.05, 0.03, 0.05), Vector3(x, 0.065, z), armacao, arm))
+			p.append(_p(Vector3(0.07, 0.035, 0.07), Vector3(x, 0.035, z), roda, {"forma": "cilindro", "giro": Vector3(0, 0, 90)}))
+	for x in [-0.29, 0.29]:
+		for z in [-0.43, 0.43]:
+			p.append(_p(Vector3(0.02, 0.07, 0.02), Vector3(x, 0.045, z), metal, {"forma": "cilindro"}))
+			p.append(_p(Vector3(0.055, 0.015, 0.055), Vector3(x, 0.0075, z), armacao, {"forma": "cilindro"}))
 	return p
 
 
