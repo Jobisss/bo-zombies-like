@@ -421,40 +421,9 @@ func _montar_modelo() -> void:
 	var preto := Color("#2B2D31")
 	var cano_z := -0.3
 	match String(a["id"]):
-		"pistola":
-			_caixa(Vector3(0.05, 0.065, 0.2), Vector3(0, 0, -0.06), cor)
-			_caixa(Vector3(0.045, 0.13, 0.055), Vector3(0, -0.08, 0.02), escuro, -0.25)
-			_caixa(Vector3(0.012, 0.02, 0.012), Vector3(0, 0.042, -0.15), preto)
-			cano_z = -0.17
-		"smg":
-			_caixa(Vector3(0.06, 0.085, 0.3), Vector3(0, 0, -0.08), cor)
-			_caixa(Vector3(0.03, 0.03, 0.12), Vector3(0, 0.01, -0.29), escuro)
-			_caixa(Vector3(0.04, 0.16, 0.05), Vector3(0, -0.11, -0.1), escuro)
-			_caixa(Vector3(0.045, 0.11, 0.05), Vector3(0, -0.08, 0.04), escuro, -0.2)
-			_caixa(Vector3(0.012, 0.03, 0.012), Vector3(0, 0.055, -0.2), preto)
-			cano_z = -0.35
-		"escopeta":
-			_caixa(Vector3(0.07, 0.08, 0.36), Vector3(0, 0, -0.04), cor)
-			_caixa(Vector3(0.045, 0.045, 0.32), Vector3(0, 0.02, -0.38), escuro)
-			_caixa(Vector3(0.06, 0.05, 0.14), Vector3(0, -0.035, -0.32), Color("#C98F5A"))
-			_caixa(Vector3(0.05, 0.12, 0.06), Vector3(0, -0.08, 0.08), escuro, -0.25)
-			_caixa(Vector3(0.012, 0.025, 0.012), Vector3(0, 0.055, -0.5), preto)
-			cano_z = -0.55
-		"rifle":
-			_caixa(Vector3(0.06, 0.095, 0.42), Vector3(0, 0, -0.08), cor)
-			_caixa(Vector3(0.03, 0.03, 0.18), Vector3(0, 0.01, -0.37), escuro)
-			_caixa(Vector3(0.04, 0.18, 0.06), Vector3(0, -0.12, -0.1), escuro, 0.15)
-			_caixa(Vector3(0.05, 0.1, 0.16), Vector3(0, -0.02, 0.18), escuro)
-			_caixa(Vector3(0.03, 0.035, 0.08), Vector3(0, 0.065, -0.05), preto)
-			cano_z = -0.46
-		"cacabug":
-			_caixa(Vector3(0.12, 0.12, 0.38), Vector3(0, -0.01, -0.06), cor)
-			_caixa(Vector3(0.08, 0.08, 0.16), Vector3(0, 0, -0.32), escuro)
-			_caixa(Vector3(0.1, 0.1, 0.02), Vector3(0, 0, -0.38), Color("#A8E6C3"), 0.0, true)
-			_caixa(Vector3(0.1, 0.1, 0.02), Vector3(0, 0, -0.27), Color("#A8E6C3"), 0.0, true)
-			_caixa(Vector3(0.05, 0.12, 0.06), Vector3(0, -0.1, 0.04), escuro, -0.2)
-			_caixa(Vector3(0.016, 0.03, 0.016), Vector3(0, 0.07, -0.2), preto)
-			cano_z = -0.42
+		"escopta":
+			_modelo.add_child(ModeloEscopta.criar())
+			cano_z = ModeloEscopta.CANO_Z
 		_:
 			_caixa(Vector3(0.06, 0.08, 0.3), Vector3(0, 0, -0.08), cor)
 	if _cano.get_parent():

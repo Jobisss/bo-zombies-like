@@ -227,7 +227,7 @@ func _initialize() -> void:
 	await process_frame
 
 	# ---------------------------------------------------- estande de tiro
-	_confere(Armas.carregar().size() == 5, "5 armas no armas.json")
+	_confere(Armas.carregar().size() == 1 and Armas.carregar()[0]["id"] == "escopta", "só a EscoPTa no armas.json")
 	main.abrir_estande()
 	await process_frame
 	await process_frame
@@ -245,6 +245,11 @@ func _initialize() -> void:
 	_confere(alvo != null, "boneco a 5 m existe")
 	at.armas[0]["disp_quadril"] = 0.0
 	at.armas[0]["bloom"] = 0.0
+	# um bago só, para medir o dano de um tiro
+	var bagos_antes: int = at.armas[0]["bagos"]
+	at.armas[0]["bagos"] = 1
+	var pente_cheio: int = at.armas[0]["pente"]
+	var dano_um: float = at.armas[0]["dano"]
 	jg.olhar_para(alvo.global_position + Vector3(0, 0.8, 0))
 	await process_frame
 	await process_frame
@@ -252,19 +257,20 @@ func _initialize() -> void:
 	at._cooldown = 0.0
 	at._disparar()
 	_confere(alvo.vida < antes, "tiro no corpo tira vida (%d -> %d)" % [antes, alvo.vida])
-	_confere(at.pente() == 7, "gastou 1 bala do pente")
+	_confere(at.pente() == pente_cheio - 1, "gastou 1 bala do pente")
 	alvo.vida = Boneco.VIDA_MAX
 	jg.recuo = Vector2.ZERO
 	jg.olhar_para(alvo.global_position + Vector3(0, 1.38, 0))
 	await process_frame
 	await process_frame
 	at._disparar()
-	_confere(is_equal_approx(alvo.vida, Boneco.VIDA_MAX - 80.0), "tiro na cabeça dá dano dobrado (vida %d)" % alvo.vida)
+	_confere(is_equal_approx(alvo.vida, Boneco.VIDA_MAX - dano_um * 2.0), "tiro na cabeça dá dano dobrado (vida %d)" % alvo.vida)
 	var parados: Array = []
 	for b in bonecos:
 		if not b.movel and b.global_position.z > -21.0:
 			parados.append(b)
-	for i in 5:
+	at.armas[0]["bagos"] = bagos_antes
+	for i in at.armas.size():
 		alvo = parados[i % parados.size()]
 		at.trocar_para(i)
 		at._trocando = 0.0
@@ -296,7 +302,7 @@ func _initialize() -> void:
 		await physics_frame
 		if not at.recarregando:
 			break
-	_confere(at.pente() == 8, "recarga enche o pente")
+	_confere(at.pente() == pente_cheio, "recarga enche o pente")
 	jg.alternar_voo()
 	var y0 := jg.global_position.y
 	jg.global_position.y += 3.0
