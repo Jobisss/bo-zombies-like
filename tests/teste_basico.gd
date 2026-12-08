@@ -253,6 +253,80 @@ func _initialize() -> void:
 	at._disparar()
 	_confere(alvo.vida < antes, "tiro no corpo tira vida (%d -> %d)" % [antes, alvo.vida])
 	_confere(at.pente() == 7, "gastou 1 bala do pente")
+	var sg: Sangue = at.sangue
+	_confere(sg != null and sg.acertos >= 1 and sg.gotas_no_ar() > 10, "tiro solta sangue (%d gotas no ar)" % (sg.gotas_no_ar() if sg else 0))
+	var dir_tiro := (alvo.global_position - jg.global_position) * Vector3(1, 0, 1)
+	for i in 200:
+		sg._mover_gotas(1.0 / 60.0)
+		sg._crescer(1.0 / 60.0)
+	_confere(sg.gotas_no_ar() == 0 and sg.manchas_no_mapa() > 3, "gotas caem e viram manchas (%d)" % sg.manchas_no_mapa())
+	var media := Vector3.ZERO
+	for i in sg.manchas_no_mapa():
+		media += sg.centro_da_mancha(i)
+	media /= sg.manchas_no_mapa()
+	_confere((media - alvo.global_position).dot(dir_tiro) > 0.0, "o sangue vai na direção do tiro, para longe do jogador")
+	_confere(absf(media.y - alvo.global_position.y) < 0.1, "manchas ficam no chão")
+	# o sangue sai na direção da bala, não para cima
+	sg.limpar()
+	var o_tiro := jg.global_position + Vector3(0, 1.6, 0)
+	var p_tiro := alvo.global_position + Vector3(0, 1.0, 0)
+	sg.acerto(o_tiro, p_tiro, 1.0)
+	var vm := Vector3.ZERO
+	for i in sg.gotas_no_ar():
+		vm += sg._vel[i]
+	vm /= maxi(sg.gotas_no_ar(), 1)
+	var dir_bala := (p_tiro - o_tiro).normalized()
+	_confere(vm.normalized().dot(dir_bala) > 0.85 and vm.y < vm.length() * 0.3, "gotas saem na direção da bala, sem subir demais (vel média %s)" % vm)
+	sg.limpar()
+	var intens := Sangue.intensidade
+	Sangue.intensidade = 0.0
+	var acertos_antes := sg.acertos
+	sg.acerto(jg.global_position, alvo.global_position + Vector3(0, 0.8, 0))
+	_confere(sg.acertos == acertos_antes, "sangue em 0% desliga")
+	Sangue.intensidade = intens
+	for i in 30:
+		sg.acerto(jg.global_position, alvo.global_position + Vector3(0, 0.8, 0), 4.0, true, true)
+	_confere(sg.gotas_no_ar() <= Sangue.MAX_GOTAS and sg.manchas_no_mapa() <= Sangue.MAX_MANCHAS, "sangue respeita o limite (%d gotas, %d manchas)" % [sg.gotas_no_ar(), sg.manchas_no_mapa()])
+	# paredes que davam problema: coluna fina atrás do zumbi e parede de raspão do lado
+	sg.limpar()
+	var obst: Array[StaticBody3D] = []
+	for cfg in [[Vector3(0.35, 2.5, 0.35), Vector3(0, 1.25, -6.6), 0.0], [Vector3(0.1, 2.5, 4.0), Vector3(0.45, 1.25, -6.5), 15.0]]:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = cfg[0]
+		cs.shape = bx
+		sb.add_child(cs)
+		jg.get_parent().add_child(sb)
+		sb.global_position = cfg[1]
+		sb.rotation_degrees.y = cfg[2]
+		obst.append(sb)
+	await physics_frame
+	await physics_frame
+	for i in 12:
+		sg.acerto(jg.global_position + Vector3(0, 1.6, 0), alvo.global_position + Vector3(0, 1.0, -0.15), 4.0, i % 2 == 0, i % 3 == 0, alvo.corpos_rids())
+	for i in 200:
+		sg._mover_gotas(1.0 / 60.0)
+	# nenhuma mancha pode ficar no ar: tem que ter chão ou parede encostado nela
+	var espaco_t := jg.get_world_3d().direct_space_state
+	var soltas := 0
+	for i in sg.manchas_no_mapa():
+		var cm := sg.centro_da_mancha(i)
+		var encostada := false
+		# centro a até 3 cm de uma superfície (pode estar bem na quina de uma coluna)
+		for off in [Vector3.ZERO, Vector3(0.03, 0, 0), Vector3(-0.03, 0, 0), Vector3(0, 0, 0.03), Vector3(0, 0, -0.03)]:
+			for d in [Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+				var qq := PhysicsRayQueryParameters3D.create(cm + off - d * 0.1, cm + off + d * 0.1)
+				if not espaco_t.intersect_ray(qq).is_empty():
+					encostada = true
+					break
+		if not encostada:
+			soltas += 1
+	_confere(soltas == 0, "nenhuma mancha de sangue fica no ar (%d soltas de %d)" % [soltas, sg.manchas_no_mapa()])
+	for sb in obst:
+		sb.queue_free()
+	sg.limpar()
+	alvo.vida = Boneco.VIDA_MAX
 	alvo.vida = Boneco.VIDA_MAX
 	jg.recuo = Vector2.ZERO
 	jg.olhar_para(alvo.global_position + Vector3(0, 1.38, 0))

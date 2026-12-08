@@ -63,7 +63,7 @@ var _part_i := 0
 var _marcas: Array[MeshInstance3D] = []
 var _marca_i := 0
 var _mat_marca: StandardMaterial3D
-var _mat_poca: StandardMaterial3D
+var sangue: Sangue
 var _tracos: Array[MeshInstance3D] = []
 var _tracos_t: Array[float] = []
 var _traco_i := 0
@@ -288,8 +288,7 @@ func _disparar() -> void:
 		_numero_dano(info["ponto"], int(dano), info["cabeca"], matou)
 		if matou:
 			abates += 1
-			_sangue(info["ponto"], 40, 1.6)
-			_poca(boneco.global_position)
+			_sangue(origem, info["ponto"], info["forca"], info["cabeca"], true, boneco)
 			_tocar("morte")
 			acertou.emit("morte", int(dano))
 			if info["cabeca"]:
@@ -331,11 +330,12 @@ func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: 
 			var cabeca: bool = col.get_meta("parte") == "cabeca"
 			var d := dano * (2.0 if cabeca else 1.0)
 			if not alvos.has(boneco):
-				alvos[boneco] = {"dano": 0.0, "cabeca": false, "ponto": r["position"]}
+				alvos[boneco] = {"dano": 0.0, "cabeca": false, "ponto": r["position"], "forca": 0.0}
 			alvos[boneco]["dano"] += d
 			alvos[boneco]["cabeca"] = alvos[boneco]["cabeca"] or cabeca
+			alvos[boneco]["forca"] += 1.0
 			if com_efeito:
-				_sangue(r["position"], 14 if cabeca else 8, 1.0)
+				_sangue(r["position"] - dir, r["position"], 1.0, cabeca, false, boneco)
 			excluir.append_array(boneco.corpos_rids())
 			origem = r["position"]
 			dano *= 0.5
@@ -363,7 +363,7 @@ func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary) -> v
 			continue
 		var dist := boneco.centro().distance_to(ponto)
 		if dist <= raio:
-			alvos[boneco] = {"dano": dano * (1.0 - 0.5 * dist / raio), "cabeca": false, "ponto": boneco.centro()}
+			alvos[boneco] = {"dano": dano * (1.0 - 0.5 * dist / raio), "cabeca": false, "ponto": boneco.centro(), "forca": 2.0}
 
 
 func facada() -> void:
@@ -384,14 +384,14 @@ func facada() -> void:
 	if col and col.has_meta("boneco"):
 		var boneco: Boneco = col.get_meta("boneco")
 		var matou := boneco.levar_dano(FACA_DANO)
-		_sangue(r["position"], 20, 1.2)
+		_sangue(cam.global_position, r["position"], 1.5, false, false, boneco)
 		_numero_dano(r["position"], int(FACA_DANO), false, matou)
 		_trauma = minf(_trauma + 0.25, 1.0)
 		ultimo_dano = int(FACA_DANO)
 		ultimo_cabeca = false
 		if matou:
 			abates += 1
-			_poca(boneco.global_position)
+			_sangue(cam.global_position, r["position"], 1.5, false, true, boneco)
 			_tocar("morte")
 			acertou.emit("morte", int(FACA_DANO))
 			_hitstop(0.06)
@@ -579,7 +579,9 @@ func _criar_efeitos() -> void:
 		_particulas.append(p)
 
 	_mat_marca = _mat_redondo(Color("#3A3D42"))
-	_mat_poca = _mat_redondo(COR_SANGUE)
+	sangue = Sangue.new()
+	sangue.ignorar([jogador.get_rid()] as Array[RID] if jogador else [] as Array[RID])
+	_efeitos.add_child(sangue)
 	for i in 32:
 		var mi := MeshInstance3D.new()
 		mi.mesh = QuadMesh.new()
@@ -648,16 +650,10 @@ func _proxima_particula() -> CPUParticles3D:
 	return p
 
 
-func _sangue(ponto: Vector3, qtd: int, forca: float) -> void:
-	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
-		return
-	var p := _proxima_particula()
-	p.global_position = ponto
-	p.color = COR_SANGUE
-	p.amount = qtd
-	p.initial_velocity_min = 1.5 * forca
-	p.initial_velocity_max = 4.5 * forca
-	p.restart()
+## Sangue reativo: usa a direção do tiro (origem -> ponto). Ver scripts/sangue.gd.
+func _sangue(origem: Vector3, ponto: Vector3, forca: float, cabeca: bool, morte: bool, boneco: Boneco) -> void:
+	if is_instance_valid(sangue):
+		sangue.acerto(origem, ponto, maxf(forca, 1.0), cabeca, morte, boneco.corpos_rids())
 
 
 func _poeira(ponto: Vector3, normal: Vector3) -> void:
@@ -687,12 +683,6 @@ func _colocar_marca(ponto: Vector3, normal: Vector3, tam: float, mat: Material) 
 
 func _marca(ponto: Vector3, normal: Vector3) -> void:
 	_colocar_marca(ponto, normal, 0.07, _mat_marca)
-
-
-func _poca(pos: Vector3) -> void:
-	var p := pos
-	p.y = 0.0
-	_colocar_marca(p + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.3, 0.3)), Vector3.UP, randf_range(0.9, 1.3), _mat_poca)
 
 
 func _traco(de: Vector3, ate: Vector3) -> void:
