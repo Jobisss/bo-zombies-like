@@ -2,6 +2,12 @@ class_name Armas
 extends RefCounted
 ## Lê e salva os números das armas (dados/armas.json). O painel F2 mexe nesses números ao vivo.
 
+const NOME_PISTOLA := "Pistola RD"
+const COR_PISTOLA := "#517B61"
+const NOME_METRALHAPING := "Metralhaping"
+const COR_METRALHAPING := "#355E9B"
+const DADOS_PADRAO := "res://dados/armas.json"
+
 ## [chave, nome no painel, mínimo, máximo, passo]
 const AJUSTAVEIS: Array = [
 	["dano", "Dano", 1, 500, 1],
@@ -29,21 +35,36 @@ static func _caminho() -> String:
 	var usuario := OS.get_user_data_dir().path_join("armas.json")
 	if FileAccess.file_exists(usuario):
 		return usuario
-	return "res://dados/armas.json"
+	return DADOS_PADRAO
 
 
 static func carregar() -> Array:
-	var texto := FileAccess.get_file_as_string(_caminho())
-	var dados: Variant = JSON.parse_string(texto)
+	var caminho := _caminho()
+	var lista := _ler(caminho)
+	if lista.is_empty():
+		push_warning("armas.json não encontrado ou inválido; usando pistola padrão")
+		lista.append(_completar({"id": "pistola", "nome": NOME_PISTOLA}))
+	elif not OS.has_feature("editor") and caminho != DADOS_PADRAO:
+		_acrescentar_armas_novas(lista)
+	return lista
+
+
+static func _ler(caminho: String) -> Array:
+	var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string(caminho))
 	var lista: Array = []
 	if dados is Array:
 		for a in dados:
 			if a is Dictionary:
 				lista.append(_completar(a))
-	if lista.is_empty():
-		push_warning("armas.json não encontrado ou inválido; usando pistola padrão")
-		lista.append(_completar({"id": "pistola", "nome": "Pistola"}))
 	return lista
+
+
+static func _acrescentar_armas_novas(lista: Array) -> void:
+	var ids := lista.map(func(a: Dictionary) -> String: return a["id"])
+	for arma in _ler(DADOS_PADRAO):
+		if arma["id"] in ["lutogun", "biatrix"] and not ids.has(arma["id"]):
+			lista.append(arma)
+			ids.append(arma["id"])
 
 
 static func _completar(a: Dictionary) -> Dictionary:
@@ -55,6 +76,16 @@ static func _completar(a: Dictionary) -> Dictionary:
 		"explosao": 0.0, "cor": "#F2B8D2", "som": "pistola",
 	}
 	base.merge(a, true)
+	if base["id"] == "pistola":
+		if not a.has("nome") or base["nome"] in ["Pistola Pombo", "Pistola"]:
+			base["nome"] = NOME_PISTOLA
+		if String(base["cor"]).to_upper() in ["#F2B8D2", "#68C497"]:
+			base["cor"] = COR_PISTOLA
+	elif base["id"] == "smg":
+		if not a.has("nome") or base["nome"] == "Fura-Fila":
+			base["nome"] = NOME_METRALHAPING
+		if not a.has("cor") or String(base["cor"]).to_upper() == "#A8E6C3":
+			base["cor"] = COR_METRALHAPING
 	for k in ["pente", "reserva", "bagos", "penetracao"]:
 		base[k] = int(base[k])
 	return base

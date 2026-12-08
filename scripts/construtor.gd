@@ -96,6 +96,7 @@ var _giro_txt_t := 0.0
 ## Altura onde a peça vai pousar agora (mostrada no rodapé).
 var altura_pouso := 0.0
 var pecas: Array[Dictionary] = []
+var estilo_ps1 := false
 var selecao: Array[int] = []
 ## true quando há mudança não salva.
 var sujo := false
@@ -290,6 +291,7 @@ static func _por_teto(no: Node3D, id: String, esc: Vector3, cor_hex: String) -> 
 	mi.mesh = m
 	mi.position = Vector3(caixa.get_center().x, caixa.position.y - 0.004, caixa.get_center().z)
 	mi.material_override = Catalogo.material(Color(cor_hex))
+	mi.set_meta("luz_ignorar_caixa", true)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	no.add_child(mi)
 
@@ -550,7 +552,7 @@ func buracos_no_terreno() -> Array:
 		if d["y"] > -0.01:
 			continue
 		var caixa := Catalogo.aabb(d["id"], _esc(d))
-		if d["id"] == "escada":
+		if Catalogo.pecas()[d["id"]].get("colisao", "") == "rampa":
 			# fura quando quem está no topo da escada bateria a cabeça no terreno (topo a menos de
 			# FOLGA_CABECA abaixo do 0). Escada inteira lá embaixo, entre dois subsolos: não fura.
 			if d["y"] + caixa.end.y < -FOLGA_CABECA:
@@ -1298,7 +1300,11 @@ func refazer() -> void:
 ## Refaz todos os nós das peças (por exemplo depois de trocar o tipo de luz, que troca os materiais).
 func reconstruir_tudo() -> void:
 	var sel := selecao.duplicate()
+	var tinha_edicao := sujo
+	var aguardava_autosave := sujo_auto
 	_restaurar(pecas.duplicate(true))
+	sujo = tinha_edicao
+	sujo_auto = aguardava_autosave
 	_set_selecao(sel)
 
 
@@ -1874,13 +1880,14 @@ func _por_grafite(no: Node3D, d: Dictionary) -> void:
 			var xb := lerpf(a0, a1, float(i + 1) / nx)
 			var ya := lerpf(y0, y1, float(j) / ny)
 			var yb := lerpf(y0, y1, float(j + 1) / ny)
-			for c in [Vector2(xa, ya), Vector2(xb, ya), Vector2(xb, yb), Vector2(xa, ya), Vector2(xb, yb), Vector2(xa, yb)]:
+			for c in [Vector2(xa, ya), Vector2(xb, yb), Vector2(xb, ya), Vector2(xa, ya), Vector2(xa, yb), Vector2(xb, yb)]:
 				st.set_uv(Vector2((c.x - esq) / w, 1.0 - (c.y - baixo) / h))
 				st.add_vertex(Vector3(c.x * lado, c.y, z))
 	var mi := MeshInstance3D.new()
 	mi.name = "Grafite"
 	mi.mesh = st.commit()
 	mi.material_override = Catalogo.material_grafite(d["grafite"])
+	mi.set_meta("luz_ignorar_caixa", true)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	no.add_child(mi)
 
@@ -2187,7 +2194,7 @@ func usar_carimbo() -> void:
 		_fantasma_grupo.queue_free()
 	_fantasma_grupo = Node3D.new()
 	for d in grupo:
-		var no := Catalogo.criar_no(d["id"], d["variante"], false, _esc(d), _cor_ou_null(d["cor"]))
+		var no := Catalogo.criar_no(d["id"], d["variante"], false, _esc(d), _cor_ou_null(d["cor"]), d["textura"], d["degraus"])
 		no.position = Vector3(d["x"], d["y"] + float(d.get("alt", 0.0)), d["z"])
 		no.rotation.y = deg_to_rad(d["giro"])
 		for mi in no.find_children("*", "MeshInstance3D", true, false):
@@ -2723,12 +2730,16 @@ func _desenhar_alcas() -> void:
 
 # ================================================================ salvar / abrir
 func exportar() -> Dictionary:
-	return {"versao": 2, "pecas": pecas}
+	var dados := {"versao": 2, "pecas": pecas}
+	if estilo_ps1:
+		dados["ambientacao"] = "ps1_pastel"
+	return dados
 
 
 func importar(dados: Dictionary) -> int:
 	_set_selecao([])
 	_limpar_nos()
+	estilo_ps1 = dados.get("ambientacao", "") == "ps1_pastel"
 	var lista: Array = dados.get("pecas", [])
 	for item in lista:
 		if item is Dictionary and Catalogo.pecas().has(String(item.get("id", ""))):

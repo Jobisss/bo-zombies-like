@@ -6,17 +6,20 @@ extends MeshInstance3D
 
 const ESPERA := 0.4
 ## Cone do painel: quanto desce e o quanto abre embaixo (metros).
-const CONE_ALTURA := 1.7
-const CONE_ABRE := 0.55
+const CONE_ALTURA := 2.3
+const CONE_ABRE := 0.75
 ## Cone do spot.
-const SPOT_COMPRIMENTO := 1.1
-const SPOT_RAIO := 0.28
+const SPOT_COMPRIMENTO := 1.6
+const SPOT_RAIO := 0.4
 ## Força do brilho no topo do cone e do halo.
 const FORCA_CONE := 0.11
 const FORCA_SPOT := 0.07
 const HALO_PAINEL := 0.75
 const HALO_SPOT := 0.22
 const FORCA_HALO := 0.35
+## Halo das telas (monitores): menor e mais fraco que o da luminária.
+const HALO_TELA := 0.6
+const FORCA_TELA := 0.3
 
 const _SHADER := """
 shader_type spatial;
@@ -51,6 +54,7 @@ void fragment() {
 var construtor: Construtor
 var cor := Color(1.0, 0.78, 0.48)
 var _versao := -1
+var _maior_halo := 0.0
 var _espera := -1.0
 
 
@@ -87,17 +91,25 @@ func reconstruir() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 0
+	_maior_halo = 0.0
 	for i in construtor._nos.size():
 		var no := construtor._nos[i]
 		if not is_instance_valid(no) or not no.is_inside_tree() or not no.is_visible_in_tree():
 			continue
-		if not Catalogo.pecas()[construtor.pecas[i]["id"]].has("luzes"):
+		var def: Dictionary = Catalogo.pecas()[construtor.pecas[i]["id"]]
+		if not (def.has("luzes") or def.has("luz_tela")):
 			continue
 		for filho in no.get_children():
 			if not (filho is Node3D and filho.has_meta("tipo")):
 				continue
 			var t: Transform3D = (filho as Node3D).global_transform
-			if String(filho.get_meta("tipo", "omni")) == "spot":
+			var tipo := String(filho.get_meta("tipo", "omni"))
+			if tipo == "tela":
+				# a tela não tem cone: só um halo frio e fraco na frente dela
+				var tam := float(filho.get_meta("tam", 1.0))
+				_maior_halo = maxf(_maior_halo, HALO_TELA * tam)
+				_halo(st, t.origin - t.basis.z.normalized() * 0.08, HALO_TELA * tam, filho.get_meta("cor", Color.WHITE), FORCA_TELA)
+			elif tipo == "spot":
 				_cone_spot(st, t.origin, (-t.basis.z).normalized())
 				_halo(st, t.origin, HALO_SPOT)
 			else:
@@ -110,12 +122,14 @@ func reconstruir() -> void:
 	var am := st.commit()
 	# o halo se abre além dos vértices (no shader): a caixa de recorte cresce para ele não sumir na borda
 	# (extra_cull_margin derruba o Godot 4.3 no modo Compatibility)
-	am.custom_aabb = am.get_aabb().grow(HALO_PAINEL + 0.1)
+	am.custom_aabb = am.get_aabb().grow(maxf(HALO_PAINEL, _maior_halo) + 0.1)
 	mesh = am
 
 
-func _vert(st: SurfaceTool, p: Vector3, nrm: Vector3, a: float, uv := Vector2.ZERO, uv2 := Vector2.ZERO) -> void:
-	st.set_color(Color(cor.r, cor.g, cor.b, a))
+func _vert(st: SurfaceTool, p: Vector3, nrm: Vector3, a: float, uv := Vector2.ZERO, uv2 := Vector2.ZERO, c := Color(-1, 0, 0)) -> void:
+	if c.r < 0.0:
+		c = cor
+	st.set_color(Color(c.r, c.g, c.b, a))
 	st.set_normal(nrm)
 	st.set_uv(uv)
 	st.set_uv2(uv2)
@@ -164,7 +178,7 @@ func _cone_spot(st: SurfaceTool, p: Vector3, d: Vector3) -> void:
 
 
 ## Quadrado que o shader abre de frente para a câmera (UV2.x = 1 marca halo, UV2.y = tamanho).
-func _halo(st: SurfaceTool, c: Vector3, tam: float) -> void:
+func _halo(st: SurfaceTool, c: Vector3, tam: float, cor_h := Color(-1, 0, 0), forca := FORCA_HALO) -> void:
 	var q := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]
 	for uv in q:
-		_vert(st, c, Vector3.BACK, FORCA_HALO, uv, Vector2(1.0, tam))
+		_vert(st, c, Vector3.BACK, forca, uv, Vector2(1.0, tam), cor_h)

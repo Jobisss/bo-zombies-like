@@ -1,0 +1,795 @@
+{
+	"versao": 1,
+	"pecas": [
+		{
+			"id": "chao",
+			"x": -5.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -5.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -5.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -5.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -5.0,
+			"y": 0.0,
+			"z": 4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -3.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -3.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -3.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -3.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -3.0,
+			"y": 0.0,
+			"z": 4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -1.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -1.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -1.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -1.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": -1.0,
+			"y": 0.0,
+			"z": 4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 1.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 1.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 1.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 1.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 1.0,
+			"y": 0.0,
+			"z": 4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 3.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 3.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 3.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 3.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 3.0,
+			"y": 0.0,
+			"z": 4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 5.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 5.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 5.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 5.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "chao",
+			"x": 5.0,
+			"y": 0.0,
+			"z": 4.0,
+			"rot": 0,
+			"variante": 1,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -5.0,
+			"y": 0.0,
+			"z": -5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -3.0,
+			"y": 0.0,
+			"z": -5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -1.0,
+			"y": 0.0,
+			"z": -5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 1.0,
+			"y": 0.0,
+			"z": -5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 3.0,
+			"y": 0.0,
+			"z": -5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 5.0,
+			"y": 0.0,
+			"z": -5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -5.0,
+			"y": 0.0,
+			"z": 5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "janela_emparedada",
+			"x": -3.0,
+			"y": 0.0,
+			"z": 5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -1.0,
+			"y": 0.0,
+			"z": 5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "porta_vidro",
+			"x": 1.0,
+			"y": 0.0,
+			"z": 5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 3.0,
+			"y": 0.0,
+			"z": 5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 5.0,
+			"y": 0.0,
+			"z": 5.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -6.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 6.0,
+			"y": 0.0,
+			"z": -4.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -6.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 6.0,
+			"y": 0.0,
+			"z": -2.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -6.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 6.0,
+			"y": 0.0,
+			"z": 0.0,
+			"rot": 1,
+			"variante": 2,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -6.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 6.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": -6.0,
+			"y": 0.0,
+			"z": 4.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "parede",
+			"x": 6.0,
+			"y": 0.0,
+			"z": 4.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "mesa_grande",
+			"x": 0.0,
+			"y": 0.0,
+			"z": -3.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "monitor",
+			"x": -3.0,
+			"y": 0.75,
+			"z": -3.5,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "teclado",
+			"x": -3.0,
+			"y": 0.75,
+			"z": -2.8,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "cadeira",
+			"x": -3.0,
+			"y": 0.0,
+			"z": -1.7,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "monitor",
+			"x": -1.0,
+			"y": 0.75,
+			"z": -3.5,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "teclado",
+			"x": -1.0,
+			"y": 0.75,
+			"z": -2.8,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "cadeira",
+			"x": -1.0,
+			"y": 0.0,
+			"z": -1.7,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "monitor",
+			"x": 1.0,
+			"y": 0.75,
+			"z": -3.5,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "teclado",
+			"x": 1.0,
+			"y": 0.75,
+			"z": -2.8,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "cadeira",
+			"x": 1.0,
+			"y": 0.0,
+			"z": -1.7,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "monitor",
+			"x": 3.0,
+			"y": 0.75,
+			"z": -3.5,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "teclado",
+			"x": 3.0,
+			"y": 0.75,
+			"z": -2.8,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "cadeira",
+			"x": 3.0,
+			"y": 0.0,
+			"z": -1.7,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "torre_pc",
+			"x": 5.0,
+			"y": 0.0,
+			"z": -3.6,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "samambaia",
+			"x": 5.0,
+			"y": 0.0,
+			"z": -0.5,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "garrafa_cafe",
+			"x": 4.0,
+			"y": 0.75,
+			"z": -3.2,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "bancada",
+			"x": -4.0,
+			"y": 0.0,
+			"z": 3.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "roteador",
+			"x": -4.0,
+			"y": 0.9,
+			"z": 3.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "cafe_maquina",
+			"x": -5.0,
+			"y": 0.0,
+			"z": 1.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 2000,
+			"rotulo": "Expresso"
+		},
+		{
+			"id": "bau_gato",
+			"x": 4.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 950,
+			"rotulo": ""
+		},
+		{
+			"id": "arma_parede",
+			"x": 2.0,
+			"y": 0.0,
+			"z": -4.8,
+			"rot": 0,
+			"variante": 0,
+			"preco": 1000,
+			"rotulo": "Fura-Fila"
+		},
+		{
+			"id": "barricada",
+			"x": -3.0,
+			"y": 0.0,
+			"z": 4.8,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "porta_paga",
+			"x": 6.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 1,
+			"variante": 0,
+			"preco": 750,
+			"rotulo": "Corredor"
+		},
+		{
+			"id": "marcador_zona",
+			"x": -4.0,
+			"y": 0.0,
+			"z": -1.0,
+			"rot": 0,
+			"variante": 3,
+			"preco": 0,
+			"rotulo": "Recepção"
+		},
+		{
+			"id": "ponto_nascimento",
+			"x": -3.0,
+			"y": 0.0,
+			"z": 6.2,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": "Recepção"
+		},
+		{
+			"id": "interfone",
+			"x": 0.0,
+			"y": 0.0,
+			"z": -4.85,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		},
+		{
+			"id": "spawn_jogador",
+			"x": 0.0,
+			"y": 0.0,
+			"z": 2.0,
+			"rot": 0,
+			"variante": 0,
+			"preco": 0,
+			"rotulo": ""
+		}
+	]
+}

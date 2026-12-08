@@ -1029,7 +1029,7 @@ func atualizar() -> void:
 	_corte.set_pressed_no_signal(construtor.cortar_paredes)
 
 	var qtd: Dictionary = def.get("qtd", {})
-	_linha_degraus.visible = id == "escada" or not qtd.is_empty()
+	_linha_degraus.visible = def.get("colisao", "") == "rampa" or not qtd.is_empty()
 	if _linha_degraus.visible:
 		var n: int = p.get("degraus", 12)
 		(_linha_degraus.get_child(0) as Label).text = String(qtd.get("rotulo", "Degraus"))
@@ -1038,7 +1038,7 @@ func atualizar() -> void:
 				else "Quantos degraus a escada tem, no tamanho que ela estiver"
 		_spin_degraus.value = n
 		if qtd.is_empty():
-			var alt: float = Catalogo.aabb("escada").size.y * (p["escala"] as Vector3).y
+			var alt: float = Catalogo.aabb(id).size.y * (p["escala"] as Vector3).y
 			_txt_degrau.text = "%d cm cada" % roundi(alt / n * 100.0)
 		else:
 			_txt_degrau.text = "em %.1f m" % (Catalogo.aabb(id).size.x * (p["escala"] as Vector3).x)

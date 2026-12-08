@@ -10,8 +10,26 @@ signal arma_trocada
 signal acertou(tipo: String, dano: int)
 
 const POS_QUADRIL := Vector3(0.17, -0.16, -0.36)
+const POS_QUADRIL_RD := Vector3(0.207, -0.139, -0.35)
+const POS_QUADRIL_METRALHAPING := Vector3(0.196, -0.169, -0.34)
+const POS_QUADRIL_BIATRIX := Vector3(0.246, -0.205, -0.39)
 const POS_MIRA := Vector3(0.0, -0.052, -0.26)
+const POS_MIRA_METRALHAPING := Vector3(0.0, -0.091, -0.34)
+const POS_MIRA_BIATRIX := Vector3(0.0, -0.165, -0.39)
+const MODELOS := {
+	"pistola": preload("res://scenes/pistola_rd.tscn"),
+	"smg": preload("res://scenes/metralhaping.tscn"),
+	"lutogun": preload("res://scenes/lutogun.tscn"),
+	"biatrix": preload("res://scenes/biatrix.tscn"),
+}
+const NOMES_LUTOGUN := ["Kevin", "Yasmin", "Paulinho", "Mariana", "Ana",
+	"Gotinski", "Pietra", "Ana", "Daniel", "Mike"]
+const MaosArma = preload("res://scripts/maos_arma.gd")
+const EfeitoEstojos = preload("res://scripts/efeito_estojos.gd")
+const EnergiaBiatrix = preload("res://scripts/energia_biatrix.gd")
+const GIRO_QUADRIL := 17.0
 const ESCALA_MAO := 0.75
+const ESCALA_METRALHAPING := 0.96
 const FOV_NORMAL := 80.0
 const FOV_MIRA := 58.0
 const TEMPO_MIRA := 0.14
@@ -20,6 +38,8 @@ const FACA_DANO := 150.0
 const FACA_ALCANCE := 2.2
 const FACA_ESPERA := 0.6
 const COR_SANGUE := Color("#E8243B")
+const COR_BIATRIX := Color("#74FF38")
+const COR_CLARAO := Color(1, 0.85, 0.6)
 
 var jogador: Jogador
 var armas: Array = []
@@ -39,6 +59,7 @@ var _cooldown := 0.0
 var _buffer := 0.0
 var _gatilho_antes := false
 var _tempo_recarga := 0.0
+var _duracao_passo_recarga := 0.0
 var _trocando := 0.0
 var _faca_cd := 0.0
 var _faca_anim := 0.0
@@ -52,19 +73,26 @@ var _ruido := FastNoiseLite.new()
 var _tiro_n := 0
 
 var _modelo: Node3D
+var _maos: MaosArma
+var _nome_lutogun_i := 0
+var _visores_lutogun: Array[Label3D] = []
+var _energia_biatrix: EnergiaBiatrix
 var _cano: Marker3D
 var _flash: MeshInstance3D
 var _luz: OmniLight3D
 var _flash_t := 0.0
 
 var _efeitos: Node3D
+var _estojos: EfeitoEstojos
 var _particulas: Array[CPUParticles3D] = []
 var _part_i := 0
 var _marcas: Array[MeshInstance3D] = []
 var _marca_i := 0
 var _mat_marca: StandardMaterial3D
-var _mat_poca: StandardMaterial3D
+var sangue: Sangue
 var _tracos: Array[MeshInstance3D] = []
+var _mat_traco: StandardMaterial3D
+var _mat_traco_biatrix: StandardMaterial3D
 var _tracos_t: Array[float] = []
 var _traco_i := 0
 var _sons: Array[AudioStreamPlayer] = []
@@ -176,7 +204,8 @@ func recarregar() -> void:
 	if m["reserva"] <= 0 and not municao_infinita:
 		return
 	recarregando = true
-	_tempo_recarga = float(a["recarga"])
+	_duracao_passo_recarga = float(a["recarga"])
+	_tempo_recarga = _duracao_passo_recarga
 	_tocar("recarga_sai")
 
 
@@ -191,7 +220,8 @@ func _terminar_recarga_passo() -> void:
 	m["pente"] += qtd
 	_tocar("recarga_entra")
 	if a["por_cartucho"] and m["pente"] < int(a["pente"]) and (m["reserva"] > 0 or municao_infinita):
-		_tempo_recarga = float(a["recarga"])
+		_duracao_passo_recarga = float(a["recarga"])
+		_tempo_recarga = _duracao_passo_recarga
 	else:
 		recarregando = false
 
@@ -253,7 +283,9 @@ func _process(delta: float) -> void:
 # ------------------------------------------------------------------- tiro
 func _disparar() -> void:
 	var a := arma()
+	var biatrix: bool = a["id"] == "biatrix"
 	_cooldown = 60.0 / maxf(float(a["rpm"]), 1.0)
+	_maos.bater(_cooldown)
 	municao[indice]["pente"] -= 1
 	_tiro_n += 1
 
@@ -268,14 +300,15 @@ func _disparar() -> void:
 		var ang := sqrt(randf()) * disp
 		var phi := randf() * TAU
 		var dir := (base * Vector3(sin(ang) * cos(phi), sin(ang) * sin(phi), -cos(ang))).normalized()
-		var ponto := _raio(origem, dir, float(a["alcance"]), float(a["dano"]), int(a["penetracao"]), alvos, b < 4)
+		var ponto := _raio(origem, dir, float(a["alcance"]), float(a["dano"]), int(a["penetracao"]), alvos, b < 4, biatrix)
 		if primeiro_ponto == null:
 			primeiro_ponto = ponto
-		if b == 0 and (_tiro_n % 3 == 1 or bagos > 1):
-			_traco(_cano.global_position, ponto)
+		if b == 0 and (biatrix or _tiro_n % 3 == 1 or bagos > 1):
+			_traco(_cano.global_position, ponto, biatrix)
 
 	if float(a["explosao"]) > 0.0 and primeiro_ponto != null:
-		_explodir(primeiro_ponto, float(a["explosao"]), float(a["dano"]), alvos)
+		var cor_impacto := COR_BIATRIX if biatrix else Color("#F7E7A1")
+		_explodir(primeiro_ponto, float(a["explosao"]), float(a["dano"]), alvos, cor_impacto)
 
 	# aplica o dano somado por boneco (escopeta soma os bagos num número só)
 	var matou_cabeca := false
@@ -288,8 +321,10 @@ func _disparar() -> void:
 		_numero_dano(info["ponto"], int(dano), info["cabeca"], matou)
 		if matou:
 			abates += 1
-			_sangue(info["ponto"], 40, 1.6)
-			_poca(boneco.global_position)
+			if a["id"] == "lutogun":
+				_nome_lutogun_i = (_nome_lutogun_i + 1) % NOMES_LUTOGUN.size()
+				_atualizar_visores_lutogun()
+			_sangue(origem, info["ponto"], info["forca"], info["cabeca"], true, boneco)
 			_tocar("morte")
 			acertou.emit("morte", int(dano))
 			if info["cabeca"]:
@@ -308,15 +343,22 @@ func _disparar() -> void:
 	_kick += float(a["chute"])
 	_kick_lado = randf_range(-1.0, 1.0)
 	_trauma = minf(_trauma + float(a["tremor"]) * lerpf(1.0, 0.6, mira_t), 1.0)
-	_flash_t = 0.04
+	_flash_t = 0.09 if biatrix else 0.04
+	(_flash.material_override as StandardMaterial3D).albedo_color = COR_BIATRIX if biatrix else Color.WHITE
+	_luz.light_color = COR_BIATRIX if biatrix else COR_CLARAO
 	_flash.rotation.z = randf() * TAU
 	var esc := 0.7 + float(a["dano"]) * float(a["bagos"]) / 250.0
 	_flash.scale = Vector3.ONE * clampf(esc, 0.7, 2.2) * randf_range(0.85, 1.15)
+	if biatrix:
+		_energia_biatrix.disparar()
+	else:
+		_estojos.ejetar(String(a["id"]), _modelo.global_transform, base)
 	_tocar(String(a["som"]), randf_range(0.95, 1.05))
 
 
 ## Lança um raio. Devolve o ponto final. Acertos em bonecos vão para "alvos".
-func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: int, alvos: Dictionary, com_efeito: bool) -> Vector3:
+func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: int,
+		alvos: Dictionary, com_efeito: bool, parar_no_alvo := false) -> Vector3:
 	var espaco := get_world_3d().direct_space_state
 	var excluir: Array[RID] = [jogador.get_rid()]
 	var fim := origem + dir * alcance
@@ -331,11 +373,14 @@ func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: 
 			var cabeca: bool = col.get_meta("parte") == "cabeca"
 			var d := dano * (2.0 if cabeca else 1.0)
 			if not alvos.has(boneco):
-				alvos[boneco] = {"dano": 0.0, "cabeca": false, "ponto": r["position"]}
+				alvos[boneco] = {"dano": 0.0, "cabeca": false, "ponto": r["position"], "forca": 0.0}
 			alvos[boneco]["dano"] += d
 			alvos[boneco]["cabeca"] = alvos[boneco]["cabeca"] or cabeca
+			alvos[boneco]["forca"] += 1.0
 			if com_efeito:
-				_sangue(r["position"], 14 if cabeca else 8, 1.0)
+				_sangue(r["position"] - dir, r["position"], 1.0, cabeca, false, boneco)
+			if parar_no_alvo and passo == penetra:
+				return r["position"]
 			excluir.append_array(boneco.corpos_rids())
 			origem = r["position"]
 			dano *= 0.5
@@ -347,12 +392,12 @@ func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: 
 	return fim
 
 
-func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary) -> void:
+func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary, cor: Color) -> void:
 	_trauma = minf(_trauma + 0.35, 1.0)
 	_tocar("explosao", randf_range(0.95, 1.05))
 	var p := _proxima_particula()
 	p.global_position = ponto
-	p.color = Color("#F7E7A1")
+	p.color = cor
 	p.amount = 40
 	p.initial_velocity_min = 3.0
 	p.initial_velocity_max = 7.0
@@ -363,7 +408,7 @@ func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary) -> v
 			continue
 		var dist := boneco.centro().distance_to(ponto)
 		if dist <= raio:
-			alvos[boneco] = {"dano": dano * (1.0 - 0.5 * dist / raio), "cabeca": false, "ponto": boneco.centro()}
+			alvos[boneco] = {"dano": dano * (1.0 - 0.5 * dist / raio), "cabeca": false, "ponto": boneco.centro(), "forca": 2.0}
 
 
 func facada() -> void:
@@ -384,14 +429,14 @@ func facada() -> void:
 	if col and col.has_meta("boneco"):
 		var boneco: Boneco = col.get_meta("boneco")
 		var matou := boneco.levar_dano(FACA_DANO)
-		_sangue(r["position"], 20, 1.2)
+		_sangue(cam.global_position, r["position"], 1.5, false, false, boneco)
 		_numero_dano(r["position"], int(FACA_DANO), false, matou)
 		_trauma = minf(_trauma + 0.25, 1.0)
 		ultimo_dano = int(FACA_DANO)
 		ultimo_cabeca = false
 		if matou:
 			abates += 1
-			_poca(boneco.global_position)
+			_sangue(cam.global_position, r["position"], 1.5, false, true, boneco)
 			_tocar("morte")
 			acertou.emit("morte", int(FACA_DANO))
 			_hitstop(0.06)
@@ -411,60 +456,58 @@ func _hitstop(dur: float) -> void:
 func _montar_modelo() -> void:
 	if _modelo:
 		_modelo.queue_free()
+	_visores_lutogun.clear()
+	_energia_biatrix = null
+	var a := arma()
+	var id := String(a["id"])
 	_modelo = Node3D.new()
 	_modelo.name = "ArmaNaMao"
-	_modelo.scale = Vector3.ONE * ESCALA_MAO
+	_modelo.scale = Vector3.ONE * (ESCALA_METRALHAPING if id == "smg" else ESCALA_MAO)
 	add_child(_modelo)
-	var a := arma()
+	_modelo.position = POS_QUADRIL + Vector3(0, -0.3, 0)
 	var cor := Color(String(a["cor"]))
-	var escuro := Color("#4A4E57")
-	var preto := Color("#2B2D31")
-	var cano_z := -0.3
-	match String(a["id"]):
-		"pistola":
-			_caixa(Vector3(0.05, 0.065, 0.2), Vector3(0, 0, -0.06), cor)
-			_caixa(Vector3(0.045, 0.13, 0.055), Vector3(0, -0.08, 0.02), escuro, -0.25)
-			_caixa(Vector3(0.012, 0.02, 0.012), Vector3(0, 0.042, -0.15), preto)
-			cano_z = -0.17
-		"smg":
-			_caixa(Vector3(0.06, 0.085, 0.3), Vector3(0, 0, -0.08), cor)
-			_caixa(Vector3(0.03, 0.03, 0.12), Vector3(0, 0.01, -0.29), escuro)
-			_caixa(Vector3(0.04, 0.16, 0.05), Vector3(0, -0.11, -0.1), escuro)
-			_caixa(Vector3(0.045, 0.11, 0.05), Vector3(0, -0.08, 0.04), escuro, -0.2)
-			_caixa(Vector3(0.012, 0.03, 0.012), Vector3(0, 0.055, -0.2), preto)
-			cano_z = -0.35
-		"escopeta":
-			_caixa(Vector3(0.07, 0.08, 0.36), Vector3(0, 0, -0.04), cor)
-			_caixa(Vector3(0.045, 0.045, 0.32), Vector3(0, 0.02, -0.38), escuro)
-			_caixa(Vector3(0.06, 0.05, 0.14), Vector3(0, -0.035, -0.32), Color("#C98F5A"))
-			_caixa(Vector3(0.05, 0.12, 0.06), Vector3(0, -0.08, 0.08), escuro, -0.25)
-			_caixa(Vector3(0.012, 0.025, 0.012), Vector3(0, 0.055, -0.5), preto)
-			cano_z = -0.55
-		"rifle":
-			_caixa(Vector3(0.06, 0.095, 0.42), Vector3(0, 0, -0.08), cor)
-			_caixa(Vector3(0.03, 0.03, 0.18), Vector3(0, 0.01, -0.37), escuro)
-			_caixa(Vector3(0.04, 0.18, 0.06), Vector3(0, -0.12, -0.1), escuro, 0.15)
-			_caixa(Vector3(0.05, 0.1, 0.16), Vector3(0, -0.02, 0.18), escuro)
-			_caixa(Vector3(0.03, 0.035, 0.08), Vector3(0, 0.065, -0.05), preto)
-			cano_z = -0.46
-		"cacabug":
-			_caixa(Vector3(0.12, 0.12, 0.38), Vector3(0, -0.01, -0.06), cor)
-			_caixa(Vector3(0.08, 0.08, 0.16), Vector3(0, 0, -0.32), escuro)
-			_caixa(Vector3(0.1, 0.1, 0.02), Vector3(0, 0, -0.38), Color("#A8E6C3"), 0.0, true)
-			_caixa(Vector3(0.1, 0.1, 0.02), Vector3(0, 0, -0.27), Color("#A8E6C3"), 0.0, true)
-			_caixa(Vector3(0.05, 0.12, 0.06), Vector3(0, -0.1, 0.04), escuro, -0.2)
-			_caixa(Vector3(0.016, 0.03, 0.016), Vector3(0, 0.07, -0.2), preto)
-			cano_z = -0.42
+	var pos_cano := Vector3(0, 0.01, -0.3)
+	var apoio_movel: Node3D
+	match id:
+		"pistola", "smg", "lutogun", "biatrix":
+			var cena: PackedScene = MODELOS[id]
+			var vista := cena.instantiate() as Node3D
+			_modelo.add_child(vista)
+			var boca := vista.get_node("Boca") as Marker3D
+			pos_cano = boca.position
+			var carcaca := vista.get_node("Carcaca") as MeshInstance3D
+			var pintura := carcaca.material_override as StandardMaterial3D
+			if not pintura.albedo_color.is_equal_approx(cor):
+				pintura = pintura.duplicate()
+				pintura.albedo_color = cor
+				pintura.emission = cor
+				carcaca.material_override = pintura
+			if id == "lutogun":
+				_visores_lutogun.assign([vista.get_node("VisorEsquerdo"), vista.get_node("VisorDireito")])
+				_atualizar_visores_lutogun()
+			if id == "biatrix":
+				_energia_biatrix = vista.get_node("Energia") as EnergiaBiatrix
+		"escopta":
+			_modelo.add_child(ModeloEscopta.criar())
+			pos_cano = Vector3(0, 0.022, ModeloEscopta.CANO_Z)
 		_:
 			_caixa(Vector3(0.06, 0.08, 0.3), Vector3(0, 0, -0.08), cor)
 	if _cano.get_parent():
 		_cano.get_parent().remove_child(_cano)
-	_cano.position = Vector3(0, 0.01, cano_z)
+	_cano.position = pos_cano
 	_modelo.add_child(_cano)
-	_modelo.position = POS_QUADRIL + Vector3(0, -0.3, 0)
+	_maos = MaosArma.new()
+	_maos.name = "Maos"
+	_modelo.add_child(_maos)
+	_maos.montar(id, apoio_movel)
 
 
-func _caixa(t: Vector3, p: Vector3, cor: Color, inclina: float = 0.0, brilha: bool = false) -> void:
+func _atualizar_visores_lutogun() -> void:
+	for visor in _visores_lutogun:
+		visor.text = NOMES_LUTOGUN[_nome_lutogun_i]
+
+
+func _caixa(t: Vector3, p: Vector3, cor: Color, inclina: float = 0.0, brilha: bool = false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var m := BoxMesh.new()
 	m.size = t
@@ -474,6 +517,7 @@ func _caixa(t: Vector3, p: Vector3, cor: Color, inclina: float = 0.0, brilha: bo
 	mi.material_override = Catalogo.material(cor, brilha)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_modelo.add_child(mi)
+	return mi
 
 
 func _animar_modelo(dt: float, suave: float) -> void:
@@ -485,14 +529,24 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	var bob := Vector3(sin(_bob) * 0.012, -absf(cos(_bob)) * 0.01, 0) * mov * mult
 	var respira := Vector3(0, sin(_t * 1.6) * 0.002, 0) * mult
 	var sway := Vector3(-_sway.x, _sway.y, 0) * 0.00012 * mult
-	var pos := POS_QUADRIL.lerp(POS_MIRA, suave) + bob + respira + sway
+	var id: String = arma()["id"]
+	var pos_quadril := POS_QUADRIL_RD if id == "pistola" else POS_QUADRIL
+	if id == "smg":
+		pos_quadril = POS_QUADRIL_METRALHAPING
+	var pos_mira := POS_MIRA_METRALHAPING if id == "smg" else POS_MIRA
+	if id == "biatrix":
+		pos_quadril = POS_QUADRIL_BIATRIX
+		pos_mira = POS_MIRA_BIATRIX
+	var pos := pos_quadril.lerp(pos_mira, suave) + bob + respira + sway
 	pos.z += _kick
 	pos.x += _kick * _kick_lado * 0.2
 	var rot := Vector3(_kick * 3.0, -_sway.x * 0.0008 * mult, _kick * _kick_lado * 0.5)
+	rot.y += deg_to_rad(GIRO_QUADRIL) * (1.0 - suave)
+	var progresso_recarga := 0.0
 	if recarregando:
-		pos.y -= 0.06
-		rot.x -= 0.5
-		rot.z += 0.4
+		progresso_recarga = 1.0 - _tempo_recarga / maxf(_duracao_passo_recarga, 0.001)
+		pos.y -= _maos.queda_recarga()
+		rot += _maos.giro_recarga()
 	if _trocando > 0.0:
 		pos.y -= 0.3 * (_trocando / TEMPO_TROCA)
 	if _faca_anim > 0.0:
@@ -502,6 +556,7 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		rot.y += 0.8 * k
 	_modelo.position = _modelo.position.lerp(pos, 1.0 - exp(-28.0 * dt))
 	_modelo.rotation = _modelo.rotation.lerp(rot, 1.0 - exp(-22.0 * dt))
+	_maos.atualizar(dt, recarregando, progresso_recarga)
 
 
 func _atualizar_tremor(dt: float) -> void:
@@ -539,7 +594,7 @@ func _criar_flash() -> void:
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash.visible = false
 	_luz = OmniLight3D.new()
-	_luz.light_color = Color(1, 0.85, 0.6)
+	_luz.light_color = COR_CLARAO
 	_luz.omni_range = 5.0
 	_luz.light_energy = 0.0
 	_luz.shadow_enabled = false
@@ -552,6 +607,9 @@ func _criar_efeitos() -> void:
 	_efeitos.name = "EfeitosDoTiro"
 	# fica no mundo, fora da câmera, para as marcas não andarem junto com o jogador
 	(jogador.get_parent() if jogador else get_tree().current_scene).add_child.call_deferred(_efeitos)
+	_estojos = EfeitoEstojos.new()
+	_estojos.name = "Estojos"
+	_efeitos.add_child(_estojos)
 
 	var cubinho := BoxMesh.new()
 	cubinho.size = Vector3(0.05, 0.05, 0.05)
@@ -579,7 +637,9 @@ func _criar_efeitos() -> void:
 		_particulas.append(p)
 
 	_mat_marca = _mat_redondo(Color("#3A3D42"))
-	_mat_poca = _mat_redondo(COR_SANGUE)
+	sangue = Sangue.new()
+	sangue.ignorar([jogador.get_rid()] as Array[RID] if jogador else [] as Array[RID])
+	_efeitos.add_child(sangue)
 	for i in 32:
 		var mi := MeshInstance3D.new()
 		mi.mesh = QuadMesh.new()
@@ -588,17 +648,19 @@ func _criar_efeitos() -> void:
 		_efeitos.add_child(mi)
 		_marcas.append(mi)
 
-	var mat_t := StandardMaterial3D.new()
-	mat_t.albedo_color = Color(1, 0.95, 0.7, 0.8)
-	mat_t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat_t.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_mat_traco = StandardMaterial3D.new()
+	_mat_traco.albedo_color = Color(1, 0.95, 0.7, 0.8)
+	_mat_traco.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_traco.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_traco.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_mat_traco_biatrix = _mat_traco.duplicate()
+	_mat_traco_biatrix.albedo_color = COR_BIATRIX
 	var caixa_t := BoxMesh.new()
 	caixa_t.size = Vector3(0.012, 0.012, 1.0)
 	for i in 6:
 		var t := MeshInstance3D.new()
 		t.mesh = caixa_t
-		t.material_override = mat_t
+		t.material_override = _mat_traco
 		t.visible = false
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_efeitos.add_child(t)
@@ -631,6 +693,7 @@ func _atualizar_efeitos(dt: float) -> void:
 	_flash_t -= dt
 	_flash.visible = _flash_t > 0.0
 	_luz.light_energy = 1.5 if _flash_t > 0.0 else 0.0
+	_estojos.atualizar(dt, jogador.camera.global_basis)
 	for i in _tracos.size():
 		if _tracos_t[i] > 0.0:
 			_tracos_t[i] -= dt
@@ -648,16 +711,10 @@ func _proxima_particula() -> CPUParticles3D:
 	return p
 
 
-func _sangue(ponto: Vector3, qtd: int, forca: float) -> void:
-	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
-		return
-	var p := _proxima_particula()
-	p.global_position = ponto
-	p.color = COR_SANGUE
-	p.amount = qtd
-	p.initial_velocity_min = 1.5 * forca
-	p.initial_velocity_max = 4.5 * forca
-	p.restart()
+## Sangue reativo: usa a direção do tiro (origem -> ponto). Ver scripts/sangue.gd.
+func _sangue(origem: Vector3, ponto: Vector3, forca: float, cabeca: bool, morte: bool, boneco: Boneco) -> void:
+	if is_instance_valid(sangue):
+		sangue.acerto(origem, ponto, maxf(forca, 1.0), cabeca, morte, boneco.corpos_rids())
 
 
 func _poeira(ponto: Vector3, normal: Vector3) -> void:
@@ -689,25 +746,21 @@ func _marca(ponto: Vector3, normal: Vector3) -> void:
 	_colocar_marca(ponto, normal, 0.07, _mat_marca)
 
 
-func _poca(pos: Vector3) -> void:
-	var p := pos
-	p.y = 0.0
-	_colocar_marca(p + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.3, 0.3)), Vector3.UP, randf_range(0.9, 1.3), _mat_poca)
-
-
-func _traco(de: Vector3, ate: Vector3) -> void:
+func _traco(de: Vector3, ate: Vector3, biatrix := false) -> void:
 	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
 		return
 	var comp := de.distance_to(ate)
 	if comp < 1.0:
 		return
 	var t := _tracos[_traco_i]
-	_tracos_t[_traco_i] = 0.05
+	_tracos_t[_traco_i] = 0.12 if biatrix else 0.05
 	_traco_i = (_traco_i + 1) % _tracos.size()
 	var meio := (de + ate) * 0.5
 	var cima := Vector3.RIGHT if absf((ate - de).normalized().y) > 0.99 else Vector3.UP
 	t.global_transform = Transform3D(Basis.looking_at(ate - de, cima), meio)
-	t.scale = Vector3(1, 1, comp)
+	var largura := 1.65 if biatrix else 1.0
+	t.material_override = _mat_traco_biatrix if biatrix else _mat_traco
+	t.scale = Vector3(largura, largura, comp)
 	t.visible = true
 
 

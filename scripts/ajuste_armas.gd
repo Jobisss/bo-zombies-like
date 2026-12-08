@@ -59,6 +59,7 @@ func _ready() -> void:
 		if atirador:
 			atirador.municao_infinita = v)
 	col.add_child(_infinita)
+	_montar_sangue(col)
 
 	for item in Armas.AJUSTAVEIS:
 		var chave: String = item[0]
@@ -91,6 +92,36 @@ func _ready() -> void:
 	_aviso.custom_minimum_size = Vector2(LARGURA - 30, 0)
 	_aviso.add_theme_color_override("font_color", Color(0.4, 0.9, 0.5))
 	col.add_child(_aviso)
+
+
+## Sangue: quantidade (0 = desligado, 200% = o dobro) e modo confete. Fica salvo no PC.
+func _montar_sangue(col: VBoxContainer) -> void:
+	Sangue.carregar_opcoes()
+	var nome := Label.new()
+	nome.add_theme_font_size_override("font_size", 13)
+	col.add_child(nome)
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 2.0
+	s.step = 0.1
+	s.custom_minimum_size = Vector2(0, 18)
+	var rotulo := func(v: float) -> void:
+		nome.text = "Sangue: %d%%%s" % [roundi(v * 100.0), " (desligado)" if v <= 0.0 else ""]
+	s.value = Sangue.intensidade
+	rotulo.call(s.value)
+	s.value_changed.connect(func(v: float) -> void:
+		Sangue.intensidade = v
+		rotulo.call(v)
+		Sangue.salvar_opcoes())
+	col.add_child(s)
+	var confete := CheckBox.new()
+	confete.text = "Confete no lugar do sangue"
+	confete.button_pressed = Sangue.confete
+	confete.toggled.connect(func(v: bool) -> void:
+		Sangue.confete = v
+		Sangue.salvar_opcoes())
+	col.add_child(confete)
+	col.add_child(HSeparator.new())
 
 
 func ligar(p: Atirador) -> void:

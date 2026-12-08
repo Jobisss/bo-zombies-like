@@ -1,0 +1,310 @@
+extends Node3D
+## Luvas de primeira pessoa. Os perfis usam o mesmo espaço local do modelo da arma.
+
+const FORA := Vector3(-0.19, -0.40, 0.10)
+const PERFIS := {
+	"pistola": {
+		"direita": Vector3(0, -0.078, 0.018), "apoio": FORA,
+		"recarga": Vector3(-0.014, -0.142, 0.038), "buscar": FORA, "giro_apoio": 0.9,
+		"pose": Vector3(-0.35, 0.10, 0.52), "queda": 0.025,
+	},
+	"smg": {
+		"direita": Vector3(0, -0.079, 0.034), "apoio": Vector3(-0.008, -0.045, -0.218),
+		"recarga": Vector3(-0.021, -0.146, -0.10), "buscar": Vector3(-0.10, -0.31, -0.015),
+		"giro_apoio": 0.98, "pose": Vector3(-0.42, 0.16, 0.28), "queda": 0.03,
+	},
+	"lutogun": {
+		"direita": Vector3(0, -0.104, 0.056), "apoio": Vector3(-0.009, -0.066, -0.223),
+		"recarga": Vector3(-0.018, -0.147, -0.111), "buscar": Vector3(-0.16, -0.30, -0.064),
+		"giro_apoio": 1.02, "pose": Vector3(-0.31, 0.18, 0.38), "queda": 0.032,
+	},
+	"escopeta": {
+		"direita": Vector3(0, -0.080, 0.074), "apoio": Vector3(-0.012, -0.057, -0.317),
+		"recarga": Vector3(-0.004, -0.077, -0.047), "buscar": Vector3(-0.09, -0.31, -0.024),
+		"giro_apoio": 1.05, "pose": Vector3(-0.30, 0.14, 0.60), "queda": 0.018,
+	},
+	"escopta": {
+		"direita": Vector3(0, -0.075, 0.085), "apoio": Vector3(-0.012, -0.062, -0.345),
+		"recarga": Vector3(-0.004, -0.077, -0.100), "buscar": Vector3(-0.09, -0.31, -0.024),
+		"giro_apoio": 1.05, "pose": Vector3(-0.30, 0.14, 0.60), "queda": 0.018,
+	},
+	"rifle": {
+		"direita": Vector3(0, -0.081, 0.119), "apoio": Vector3(-0.01, -0.050, -0.242),
+		"recarga": Vector3(-0.020, -0.150, -0.104), "buscar": Vector3(-0.20, -0.23, -0.043),
+		"giro_apoio": 1.11, "pose": Vector3(-0.26, -0.12, 0.40), "queda": 0.035,
+	},
+	"cacabug": {
+		"direita": Vector3(0, -0.098, 0.033), "apoio": Vector3(-0.018, -0.089, -0.236),
+		"recarga": Vector3(-0.066, -0.009, -0.156), "buscar": Vector3(-0.24, -0.20, -0.17),
+		"giro_apoio": 1.28, "pose": Vector3(-0.15, 0.28, 0.40), "queda": 0.04,
+	},
+	"biatrix": {
+		"direita": Vector3(0, -0.134, -0.017), "apoio": Vector3(-0.012, -0.139, -0.272),
+		"recarga": Vector3(-0.077, -0.057, 0.095), "buscar": Vector3(-0.19, -0.36, -0.04),
+		"giro_apoio": 0.47, "pose": Vector3(-0.28, 0.40, 0.44), "queda": 0.042,
+	},
+}
+
+const GRAFITE := Color("#4C4D53")
+const VINCO := Color("#3D3E44")
+const PELE := Color("#AB7962")
+const MANGA := Color("#4B5059")
+const BARRA := Color("#3D4149")
+const PUNHO := Color("#77795D")
+const ANEL_PALMA := [
+	Vector2(-1.00, -0.50), Vector2(-0.67, -1.00), Vector2(0.66, -1.00), Vector2(1.00, -0.53),
+	Vector2(1.00, 0.49), Vector2(0.59, 1.00), Vector2(-0.61, 1.00), Vector2(-1.00, 0.54),
+]
+const OMBRO_DIREITO := Vector3(0.39, -0.45, -0.18)
+const OMBRO_ESQUERDO := Vector3(-0.21, -0.45, -0.18)
+
+static var _malhas_mao: Dictionary = {}
+static var _malhas_antebraco: Dictionary = {}
+static var _malhas_manga: Dictionary = {}
+static var _malhas_barra: Dictionary = {}
+static var _materiais: Dictionary = {}
+static var _malha_punho: ArrayMesh
+
+var _perfil: Dictionary
+var _direita: Node3D
+var _esquerda: Node3D
+var _antebraco_direito: MeshInstance3D
+var _antebraco_esquerdo: MeshInstance3D
+var _punho_direita: MeshInstance3D
+var _punho_esquerda: MeshInstance3D
+var _apoio_movel: Node3D
+var _apoio_reposo := Vector3.ZERO
+var _duracao_ciclo := 0.0
+var _tempo_ciclo := 0.0
+
+
+func montar(id: String, apoio_movel: Node3D) -> void:
+	_perfil = PERFIS.get(id, PERFIS["pistola"])
+	_apoio_movel = apoio_movel
+	if _apoio_movel:
+		_apoio_reposo = _apoio_movel.position
+	_preparar_malhas()
+	_direita = _criar_mao("Direita", 1)
+	_esquerda = _criar_mao("Esquerda", -1)
+	_antebraco_direito = _criar_antebraco("AntebracoDireito", 1)
+	_antebraco_esquerdo = _criar_antebraco("AntebracoEsquerdo", -1)
+	_punho_direita = _malha("PunhoDireito", _malha_punho, PUNHO, self)
+	_punho_esquerda = _malha("PunhoEsquerdo", _malha_punho, PUNHO, self)
+	_direita.position = _perfil["direita"]
+	_direita.rotation = Vector3(-0.25, 0.0, -0.15)
+	_esquerda.position = _perfil["apoio"]
+	atualizar(0.0, false, 0.0)
+
+
+func bater(intervalo: float) -> void:
+	if _apoio_movel:
+		_duracao_ciclo = minf(0.31, intervalo * 0.9)
+		_tempo_ciclo = _duracao_ciclo
+
+
+func giro_recarga() -> Vector3:
+	return _perfil["pose"]
+
+
+func queda_recarga() -> float:
+	return _perfil["queda"]
+
+
+func atualizar(delta: float, recarregando: bool, progresso: float) -> void:
+	var apoio: Vector3 = _perfil["apoio"]
+	var giro := Vector3(-0.22, -0.06, float(_perfil["giro_apoio"]))
+	if _apoio_movel:
+		_tempo_ciclo = maxf(0.0, _tempo_ciclo - delta)
+		var fase := 1.0 - _tempo_ciclo / maxf(_duracao_ciclo, 0.001)
+		var curso := 0.072 * smoothstep(0.1, 0.47, fase) * (1.0 - smoothstep(0.47, 1.0, fase))
+		var deslocamento := Vector3.BACK * curso
+		_apoio_movel.position = _apoio_reposo + deslocamento
+		apoio += deslocamento
+
+	var uma_mao: bool = _perfil["apoio"] == FORA
+	var destino := apoio
+	if recarregando:
+		var buscar: Vector3 = _perfil["buscar"]
+		var contato: Vector3 = _perfil["recarga"]
+		destino = apoio.lerp(buscar, smoothstep(0.0, 0.30, progresso))
+		destino = destino.lerp(contato, smoothstep(0.32, 0.78, progresso))
+		destino = destino.lerp(apoio, smoothstep(0.86, 1.0, progresso))
+		giro.z = lerpf(giro.z, 0.32, smoothstep(0.20, 0.76, progresso) * (1.0 - smoothstep(0.85, 1.0, progresso)))
+	var acompanha := 1.0 - exp(-65.0 * delta) if delta > 0.0 else 1.0
+	_esquerda.position = _esquerda.position.lerp(destino, acompanha)
+	_esquerda.rotation = _esquerda.rotation.lerp(giro, acompanha)
+	var mostrar_esquerda := not uma_mao or recarregando or _esquerda.position.distance_squared_to(FORA) > 0.0025
+	_esquerda.visible = mostrar_esquerda
+	_antebraco_esquerdo.visible = mostrar_esquerda
+	_punho_esquerda.visible = mostrar_esquerda
+	# A arma gira na recarga, mas as mangas continuam vindo da câmera.
+	var camera_para_arma := (get_parent() as Node3D).transform.affine_inverse()
+	_ligar_antebraco(_direita, _antebraco_direito, _punho_direita, camera_para_arma * OMBRO_DIREITO, 1.0)
+	if mostrar_esquerda:
+		_ligar_antebraco(_esquerda, _antebraco_esquerdo, _punho_esquerda, camera_para_arma * OMBRO_ESQUERDO, -1.0)
+
+
+func _ligar_antebraco(mao: Node3D, antebraco: MeshInstance3D, punho: MeshInstance3D, ombro: Vector3, lado: float) -> void:
+	var pulso := mao.transform * Vector3(lado * 0.037, -0.034, 0.066)
+	var eixo := pulso - ombro
+	var y := eixo.normalized()
+	var x := y.cross(Vector3.BACK).normalized()
+	var z := x.cross(y)
+	antebraco.transform = Transform3D(Basis(x, eixo, z), ombro.lerp(pulso, 0.5))
+	punho.transform = Transform3D(Basis(x, y, z), pulso)
+
+
+func _criar_mao(nome: String, lado: int) -> Node3D:
+	var no := Node3D.new()
+	no.name = nome
+	add_child(no)
+	var meshes: Array = _malhas_mao[lado]
+	_malha("Luva", meshes[0], GRAFITE, no)
+	_malha("Dobras", meshes[1], VINCO, no)
+	return no
+
+
+func _criar_antebraco(nome: String, lado: int) -> MeshInstance3D:
+	var braco := _malha(nome, _malhas_antebraco[lado], PELE, self)
+	_malha("Manga", _malhas_manga[lado], MANGA, braco)
+	_malha("BarraDaManga", _malhas_barra[lado], BARRA, braco)
+	return braco
+
+
+static func _preparar_malhas() -> void:
+	if _malha_punho:
+		return
+	var eixo_manga := Basis(Vector3.RIGHT, -PI * 0.5)
+	_malha_punho = _unir_aneis([
+		_anel(Vector3(0, 0, -0.027), Vector2(0.044, 0.035), eixo_manga),
+		_anel(Vector3(0, 0, -0.020), Vector2(0.048, 0.037), eixo_manga),
+		_anel(Vector3(0, 0, 0.001), Vector2(0.043, 0.035), eixo_manga),
+		_anel(Vector3(0, 0, 0.007), Vector2(0.039, 0.031), eixo_manga),
+	], Vector3.UP)
+	for lado: int in [-1, 1]:
+		_malhas_antebraco[lado] = _antebraco(lado, eixo_manga)
+		_malhas_manga[lado] = _manga(lado, eixo_manga)
+		_malhas_barra[lado] = _barra_da_manga(lado, eixo_manga)
+		var luva := SurfaceTool.new()
+		var dobras := SurfaceTool.new()
+		luva.begin(Mesh.PRIMITIVE_TRIANGLES)
+		dobras.begin(Mesh.PRIMITIVE_TRIANGLES)
+		luva.append_from(_palma(lado), 0, Transform3D.IDENTITY)
+
+		# Polegar com duas facetas largas e dedos em camadas na parte visível da luva.
+		_parte(luva, Vector3(0.041, 0.033, 0.053),
+			Vector3(-lado * 0.026, 0.022, 0.031), Vector3(-0.16, lado * 0.28, -lado * 0.33))
+		_parte(luva, Vector3(0.035, 0.030, 0.040),
+			Vector3(-lado * 0.041, 0.016, 0.009), Vector3(0.28, lado * 0.34, -lado * 0.20))
+		for i in 4:
+			var altura := 0.019 - i * 0.021
+			_parte(dobras, Vector3(0.082 - i * 0.007, 0.020, 0.030),
+				Vector3(-lado * 0.008, altura, -0.039 + i * 0.003),
+				Vector3(-0.14, lado * (0.16 + i * 0.045), -lado * 0.07))
+			_parte(luva, Vector3(0.027 - i * 0.002, 0.017, 0.023),
+				Vector3(-lado * (0.041 - i * 0.003), altura, -0.030 + i * 0.004),
+				Vector3(-0.09, lado * 0.42, -lado * 0.10))
+
+		# Painel de tecido no dorso com uma dobra discreta perto do punho.
+		_parte(dobras, Vector3(0.010, 0.042, 0.048),
+			Vector3(lado * 0.073, -0.006, 0.022), Vector3(-0.27, -lado * 0.13, lado * 0.10))
+		_malhas_mao[lado] = [luva.commit(), dobras.commit()]
+
+
+static func _antebraco(lado: int, eixo: Basis) -> ArrayMesh:
+	# Do cotovelo ao pulso, a barriga do antebraço curva para fora.
+	# As seções achatadas fazem o dorso e a lateral lerem como planos diferentes.
+	return _unir_aneis([
+		_anel(Vector3(-lado * 0.004, 0.020, -0.50), Vector2(0.078, 0.055), eixo),
+		_anel(Vector3(lado * 0.012, 0.010, -0.32), Vector2(0.092, 0.065), eixo),
+		_anel(Vector3(lado * 0.026, -0.002, -0.12), Vector2(0.099, 0.065), eixo),
+		_anel(Vector3(lado * 0.026, -0.016, 0.09), Vector2(0.087, 0.058), eixo),
+		_anel(Vector3(lado * 0.018, -0.016, 0.26), Vector2(0.069, 0.048), eixo),
+		_anel(Vector3(lado * 0.007, -0.008, 0.40), Vector2(0.049, 0.037), eixo),
+		_anel(Vector3(0, 0, 0.50), Vector2(0.039, 0.030), eixo),
+	], Vector3.UP)
+
+
+static func _manga(lado: int, eixo: Basis) -> ArrayMesh:
+	# A folga e as mudanças de direção são próprias do tecido, por fora do braço.
+	return _unir_aneis([
+		_anel(Vector3(-lado * 0.005, 0.021, -0.51), Vector2(0.090, 0.068), eixo),
+		_anel(Vector3(lado * 0.014, 0.015, -0.32), Vector2(0.113, 0.082), eixo, lado * 0.025),
+		_anel(Vector3(lado * 0.033, -0.007, -0.13), Vector2(0.119, 0.082), eixo, -lado * 0.020),
+		_anel(Vector3(lado * 0.032, -0.019, 0.07), Vector2(0.099, 0.071), eixo),
+		_anel(Vector3(lado * 0.027, -0.022, 0.19), Vector2(0.090, 0.064), eixo, -lado * 0.025),
+		_anel(Vector3(lado * 0.027, -0.025, 0.24), Vector2(0.083, 0.058), eixo, -lado * 0.018),
+		_anel(Vector3(lado * 0.017, -0.016, 0.32), Vector2(0.075, 0.053), eixo, lado * 0.022),
+		_anel(Vector3(lado * 0.009, -0.009, 0.38), Vector2(0.058, 0.045), eixo, lado * 0.012),
+	], Vector3.UP, false)
+
+
+static func _barra_da_manga(lado: int, eixo: Basis) -> ArrayMesh:
+	# A borda dobra para dentro, deixando o pulso aparente antes da luva.
+	return _unir_aneis([
+		_anel(Vector3(lado * 0.009, -0.009, 0.38), Vector2(0.058, 0.045), eixo, lado * 0.012),
+		_anel(Vector3(lado * 0.007, -0.008, 0.39), Vector2(0.060, 0.047), eixo, lado * 0.012),
+		_anel(Vector3(lado * 0.004, -0.005, 0.423), Vector2(0.054, 0.042), eixo, lado * 0.012),
+		_anel(Vector3(lado * 0.004, -0.005, 0.432), Vector2(0.046, 0.035), eixo, lado * 0.012),
+	], Vector3.UP, false)
+
+
+static func _palma(lado: int) -> ArrayMesh:
+	return _unir_aneis([
+		_anel(Vector3(lado * 0.019, 0.002, -0.041), Vector2(0.048, 0.043)),
+		_anel(Vector3(lado * 0.025, -0.008, -0.018), Vector2(0.056, 0.054)),
+		_anel(Vector3(lado * 0.031, -0.015, 0.036), Vector2(0.051, 0.046)),
+		_anel(Vector3(lado * 0.036, -0.034, 0.070), Vector2(0.033, 0.034)),
+	], Vector3.BACK)
+
+
+static func _unir_aneis(secoes: Array[PackedVector3Array], eixo: Vector3, fechar: bool = true) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lados := ANEL_PALMA.size()
+	for s in range(secoes.size() - 1):
+		var a: PackedVector3Array = secoes[s]
+		var b: PackedVector3Array = secoes[s + 1]
+		for i in lados:
+			var j := (i + 1) % lados
+			var n := (a[j] - a[i]).cross(b[i] - a[i]).normalized()
+			Catalogo._tri(st, a[i], a[j], b[j], n, n, n)
+			Catalogo._tri(st, a[i], b[j], b[i], n, n, n)
+	if fechar:
+		var primeiro: PackedVector3Array = secoes.front()
+		var ultimo: PackedVector3Array = secoes.back()
+		for i in range(1, lados - 1):
+			Catalogo._tri(st, primeiro[0], primeiro[i], primeiro[i + 1], -eixo, -eixo, -eixo)
+			Catalogo._tri(st, ultimo[0], ultimo[i], ultimo[i + 1], eixo, eixo, eixo)
+	st.index()
+	return st.commit()
+
+
+static func _anel(centro: Vector3, raio: Vector2, orientacao: Basis = Basis.IDENTITY, inclinacao: float = 0.0) -> PackedVector3Array:
+	var vertices := PackedVector3Array()
+	for p: Vector2 in ANEL_PALMA:
+		vertices.append(orientacao * (centro + Vector3(p.x * raio.x, p.y * raio.y, inclinacao * p.x)))
+	return vertices
+
+
+static func _parte(lote: SurfaceTool, tamanho: Vector3, posicao: Vector3, giro: Vector3) -> void:
+	lote.append_from(Catalogo._malha_perfil(tamanho), 0, Transform3D(Basis.from_euler(giro), posicao))
+
+
+func _malha(nome: String, mesh: Mesh, cor: Color, pai: Node3D) -> MeshInstance3D:
+	if not _materiais.has(cor):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = cor
+		mat.roughness = 0.94
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		mat.emission_enabled = true
+		mat.emission = cor
+		mat.emission_energy_multiplier = 0.25
+		_materiais[cor] = mat
+	var no := MeshInstance3D.new()
+	no.name = nome
+	no.mesh = mesh
+	no.material_override = _materiais[cor]
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(no)
+	return no
