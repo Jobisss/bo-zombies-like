@@ -43,7 +43,7 @@ var _vel := PackedVector3Array()
 var _vida := PackedFloat32Array()
 var _tam := PackedFloat32Array()
 var _chao := PackedFloat32Array()  # altura do chão embaixo do acerto
-var _parede := []  # Plane ou null: parede atrás do zumbi
+var _parede := []  # null ou [Plane, ponto onde o raio bateu]: parede atrás do zumbi
 var _cor := PackedColorArray()
 var _mancha := PackedByteArray()  # 1 = deixa mancha quando cair
 
@@ -234,8 +234,10 @@ func acerto(origem: Vector3, ponto: Vector3, forca: float = 1.0, cabeca: bool = 
 	var parede: Variant = null
 	if not r.is_empty():
 		var n: Vector3 = r["normal"]
-		if absf(n.y) < 0.6:  # é parede, não chão
-			parede = Plane(n, r["position"])
+		var col: Object = r["collider"]
+		# só vale parede de verdade, virada para o jogador (nada de outro zumbi nem parede de raspão)
+		if absf(n.y) < 0.6 and n.dot(-dir) > 0.4 and not (col and col.has_meta("boneco")):
+			parede = [Plane(n, r["position"]), r["position"]]
 			var tam_p := (0.55 if cabeca else 0.4) * (1.6 if morte else 1.0) * sqrt(forca)
 			var dist: float = ponto.distance_to(r["position"])
 			_mancha_parede(r["position"], n, dir, tam_p * lerpf(1.2, 0.7, dist / alcance_parede), dist / 9.0)
@@ -292,6 +294,35 @@ func _soltar(p: Vector3, v: Vector3, tam: float, chao_y: float, parede: Variant,
 	_mancha[i] = 1 if deixa_mancha else 0
 
 
+## Onde o caminho de "de" até "ate" bate numa parede: [ponto, normal] ou null. Ignora zumbis.
+func _parede_em(de: Vector3, ate: Vector3) -> Variant:
+	var q := PhysicsRayQueryParameters3D.create(de, ate, 0xFFFFFFFF, _excluir)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if r.is_empty():
+		return null
+	var col: Object = r["collider"]
+	if col and col.has_meta("boneco"):
+		return null
+	if absf((r["normal"] as Vector3).y) > 0.6:
+		return null
+	return [r["position"], r["normal"]]
+
+
+## Altura do chão embaixo de p (null se não tem nada perto). Ignora zumbis.
+func _chao_em(p: Vector3, perto_de: float) -> Variant:
+	var de := Vector3(p.x, maxf(p.y, perto_de) + 0.4, p.z)
+	var q := PhysicsRayQueryParameters3D.create(de, Vector3(p.x, perto_de - 3.0, p.z), 0xFFFFFFFF, _excluir)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if r.is_empty():
+		return null
+	var col: Object = r["collider"]
+	if col and col.has_meta("boneco"):
+		return null
+	if (r["normal"] as Vector3).y < 0.6:
+		return null
+	return r["position"].y
+
+
 func _cor_nova() -> Color:
 	if confete:
 		return CONFETE[randi() % CONFETE.size()]
@@ -319,14 +350,38 @@ func _mover_gotas(dt: float) -> void:
 		var p := _pos[i] + v * dt
 		_vida[i] -= dt
 		var caiu := p.y <= _chao[i]
+		if caiu and _mancha[i] == 1:
+			# o chão foi medido embaixo do zumbi; longe dali pode ser outra altura (mesa,
+			# degrau, buraco). Confere com 1 raio só nas gotas que deixam mancha.
+			var chao_aqui: Variant = _chao_em(p, _chao[i])
+			if chao_aqui == null:
+				_mancha[i] = 0  # sem chão por perto: cai sem deixar mancha
+			elif absf(chao_aqui - _chao[i]) > 0.03:
+				_chao[i] = chao_aqui
+				caiu = p.y <= _chao[i]
 		var bateu := false
 		var plano: Variant = _parede[i]
-		if plano != null and (plano as Plane).distance_to(p) < 0.0:
-			bateu = true
+		if plano != null and (plano[0] as Plane).distance_to(p) < 0.0:
+			var pl0: Plane = plano[0]
+			# só gruda indo contra a parede e perto de onde o raio bateu (o plano é infinito,
+			# a parede não): fora disso a gota segue voando e esquece a parede
+			if v.dot(pl0.normal) < 0.0 and pl0.project(p).distance_to(plano[1]) < 1.2:
+				bateu = true
+				if _mancha[i] == 1:
+					# confere com 1 raio se a parede existe mesmo ali (coluna fina, quina...)
+					var onde: Variant = _parede_em(_pos[i], p + v.normalized() * 0.15)
+					if onde == null:
+						bateu = false
+						_parede[i] = null
+					else:
+						_parede[i] = [Plane(onde[1], onde[0]), onde[0]]
+						plano = _parede[i]
+			else:
+				_parede[i] = null
 		if caiu or bateu or _vida[i] <= 0.0:
 			if _mancha[i] == 1:
 				if bateu:
-					var pl := plano as Plane
+					var pl: Plane = plano[0]
 					_mancha_parede(pl.project(p), pl.normal, v.normalized(), _tam[i] * randf_range(4.0, 7.0), 0.0, _cor[i])
 				elif caiu:
 					var hv := Vector3(v.x, 0.0, v.z)

@@ -275,6 +275,44 @@ func _initialize() -> void:
 	for i in 30:
 		sg.acerto(jg.global_position, alvo.global_position + Vector3(0, 0.8, 0), 4.0, true, true)
 	_confere(sg.gotas_no_ar() <= Sangue.MAX_GOTAS and sg.manchas_no_mapa() <= Sangue.MAX_MANCHAS, "sangue respeita o limite (%d gotas, %d manchas)" % [sg.gotas_no_ar(), sg.manchas_no_mapa()])
+	# paredes que davam problema: coluna fina atrás do zumbi e parede de raspão do lado
+	sg.limpar()
+	var obst: Array[StaticBody3D] = []
+	for cfg in [[Vector3(0.35, 2.5, 0.35), Vector3(0, 1.25, -6.6), 0.0], [Vector3(0.1, 2.5, 4.0), Vector3(0.45, 1.25, -6.5), 15.0]]:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = cfg[0]
+		cs.shape = bx
+		sb.add_child(cs)
+		jg.get_parent().add_child(sb)
+		sb.global_position = cfg[1]
+		sb.rotation_degrees.y = cfg[2]
+		obst.append(sb)
+	await physics_frame
+	await physics_frame
+	for i in 12:
+		sg.acerto(jg.global_position + Vector3(0, 1.6, 0), alvo.global_position + Vector3(0, 1.0, -0.15), 4.0, i % 2 == 0, i % 3 == 0, alvo.corpos_rids())
+	for i in 200:
+		sg._mover_gotas(1.0 / 60.0)
+	# nenhuma mancha pode ficar no ar: tem que ter chão ou parede encostado nela
+	var espaco_t := jg.get_world_3d().direct_space_state
+	var soltas := 0
+	for i in sg.manchas_no_mapa():
+		var cm := sg.centro_da_mancha(i)
+		var encostada := false
+		# centro a até 3 cm de uma superfície (pode estar bem na quina de uma coluna)
+		for off in [Vector3.ZERO, Vector3(0.03, 0, 0), Vector3(-0.03, 0, 0), Vector3(0, 0, 0.03), Vector3(0, 0, -0.03)]:
+			for d in [Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+				var qq := PhysicsRayQueryParameters3D.create(cm + off - d * 0.1, cm + off + d * 0.1)
+				if not espaco_t.intersect_ray(qq).is_empty():
+					encostada = true
+					break
+		if not encostada:
+			soltas += 1
+	_confere(soltas == 0, "nenhuma mancha de sangue fica no ar (%d soltas de %d)" % [soltas, sg.manchas_no_mapa()])
+	for sb in obst:
+		sb.queue_free()
 	sg.limpar()
 	alvo.vida = Boneco.VIDA_MAX
 	alvo.vida = Boneco.VIDA_MAX
