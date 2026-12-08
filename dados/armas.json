@@ -123,5 +123,30 @@
 		"explosao": 3.0,
 		"cor": "#9CC9F2",
 		"som": "cacabug"
+	},
+	{
+		"id": "escopta",
+		"nome": "EscoPTa",
+		"modo": "semi",
+		"dano": 28,
+		"rpm": 75,
+		"pente": 5,
+		"reserva": 35,
+		"recarga": 0.55,
+		"por_cartucho": true,
+		"bagos": 9,
+		"disp_quadril": 5.5,
+		"disp_mira": 3.5,
+		"bloom": 0,
+		"recuo_v": 5.5,
+		"recuo_h": 1.3,
+		"recuperacao": 6,
+		"chute": 0.1,
+		"tremor": 0.5,
+		"alcance": 28,
+		"penetracao": 0,
+		"explosao": 0,
+		"cor": "#E5484D",
+		"som": "escopeta"
 	}
 ]

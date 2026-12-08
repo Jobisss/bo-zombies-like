@@ -440,6 +440,9 @@ func _montar_modelo() -> void:
 			_caixa(Vector3(0.05, 0.12, 0.06), Vector3(0, -0.08, 0.08), escuro, -0.25)
 			_caixa(Vector3(0.012, 0.025, 0.012), Vector3(0, 0.055, -0.5), preto)
 			cano_z = -0.55
+		"escopta":
+			_modelo.add_child(ModeloEscopta.criar())
+			cano_z = ModeloEscopta.CANO_Z
 		"rifle":
 			_caixa(Vector3(0.06, 0.095, 0.42), Vector3(0, 0, -0.08), cor)
 			_caixa(Vector3(0.03, 0.03, 0.18), Vector3(0, 0.01, -0.37), escuro)

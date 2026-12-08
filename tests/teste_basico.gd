@@ -227,7 +227,7 @@ func _initialize() -> void:
 	await process_frame
 
 	# ---------------------------------------------------- estande de tiro
-	_confere(Armas.carregar().size() == 5, "5 armas no armas.json")
+	_confere(Armas.carregar().size() == 6, "6 armas no armas.json")
 	main.abrir_estande()
 	await process_frame
 	await process_frame
@@ -264,7 +264,7 @@ func _initialize() -> void:
 	for b in bonecos:
 		if not b.movel and b.global_position.z > -21.0:
 			parados.append(b)
-	for i in 5:
+	for i in 6:
 		alvo = parados[i % parados.size()]
 		at.trocar_para(i)
 		at._trocando = 0.0

@@ -42,7 +42,7 @@ volta do recuo, chute da arma, tremor da tela, alcance, atravessar bonecos e rai
 Mexa nos controles e atire na hora para sentir. **Salvar armas** grava em `dados/armas.json`.
 Se quiser me mandar os números para eu ajustar junto, é só mandar esse arquivo.
 
-As 5 armas: Pistola Pombo, Fura-Fila (submetralhadora), Escopeta da Copa, Rifle Firmware e Caça-Bug (explode).
+As 6 armas: Pistola Pombo, Fura-Fila (submetralhadora), Escopeta da Copa, Rifle Firmware, Caça-Bug (explode) e EscoPTa (escopeta de bomba vermelha com estrelas, tecla 6). O modelo da EscoPTa fica em `scripts/modelo_escopta.gd`: uma malha só com 4 cores, cerca de 460 triângulos.
 Os modelos na mão são provisórios (caixas). Os sons são provisórios, gerados por `ferramentas/gerar_sons.py`; troque qualquer `.wav` em `dados/sons/` mantendo o nome.
 
 ## Controles do Montador
