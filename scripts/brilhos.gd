@@ -11,8 +11,11 @@ const CONE_ABRE := 0.55
 ## Cone do spot.
 const SPOT_COMPRIMENTO := 1.1
 const SPOT_RAIO := 0.28
+## Lados dos cones (redondos: mais lados = mais liso; 12 lados são 24 triângulos por luminária).
+const LADOS_PAINEL := 12
+const LADOS_SPOT := 10
 ## Força do brilho no topo do cone e do halo.
-const FORCA_CONE := 0.11
+const FORCA_CONE := 0.15
 const FORCA_SPOT := 0.07
 const HALO_PAINEL := 0.75
 const HALO_SPOT := 0.22
@@ -43,8 +46,11 @@ void fragment() {
 		float r = 1.0 - clamp(length(v_canto), 0.0, 1.0);
 		a *= r * r;
 	} else {
-		// lado do cone visto de raspão some (borda macia, sem linha dura)
-		a *= abs(dot(NORMAL, VIEW));
+		// lado do cone visto de raspão some (borda macia, sem linha dura). As normais são
+		// redondas (de cada vértice, não de cada face): o cone vira um volume liso, sem facetas.
+		a *= pow(abs(dot(normalize(NORMAL), VIEW)), 1.3);
+		// com a câmera dentro ou colada no cone, ele some devagar (não vira uma parede de luz)
+		a *= smoothstep(0.4, 1.8, length(VERTEX));
 	}
 	ALBEDO = COLOR.rgb;
 	ALPHA = a;
@@ -138,43 +144,37 @@ func _vert(st: SurfaceTool, p: Vector3, nrm: Vector3, a: float, uv := Vector2.ZE
 
 ## Tronco de pirâmide de 4 lados, do painel até perto do chão, sumindo para baixo.
 func _cone_painel(st: SurfaceTool, topo: Vector3) -> void:
-	var h0 := 0.28
-	var h1 := h0 + CONE_ABRE
 	var y0 := topo.y - 0.03
 	var y1 := y0 - CONE_ALTURA
-	var cantos := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
-	for k in 4:
-		var a: Vector2 = cantos[k]
-		var b: Vector2 = cantos[(k + 1) % 4]
-		var ta := Vector3(topo.x + a.x * h0, y0, topo.z + a.y * h0)
-		var tb := Vector3(topo.x + b.x * h0, y0, topo.z + b.y * h0)
-		var ba := Vector3(topo.x + a.x * h1, y1, topo.z + a.y * h1)
-		var bb := Vector3(topo.x + b.x * h1, y1, topo.z + b.y * h1)
-		var meio := (a + b) * 0.5
-		var nrm := Vector3(meio.x, 0.35, meio.y).normalized()
-		for v in [[ta, FORCA_CONE], [tb, FORCA_CONE], [bb, 0.0], [ta, FORCA_CONE], [bb, 0.0], [ba, 0.0]]:
-			_vert(st, v[0], nrm, v[1])
+	_cone(st, Vector3(topo.x, y0, topo.z), Vector3(topo.x, y1, topo.z), 0.3, 0.3 + CONE_ABRE, FORCA_CONE, LADOS_PAINEL)
 
 
-## Cone de 6 lados ao longo da direção do spot.
+## Cone ao longo da direção do spot.
 func _cone_spot(st: SurfaceTool, p: Vector3, d: Vector3) -> void:
+	_cone(st, p, p + d * SPOT_COMPRIMENTO, 0.05, SPOT_RAIO, FORCA_SPOT, LADOS_SPOT)
+
+
+## Cone redondo de a (raio r0, brilho forca) até b (raio r1, brilho 0). Cada vértice leva a
+## normal que aponta para fora do eixo: a luz muda lisa em volta, sem facetas.
+func _cone(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, forca: float, lados: int) -> void:
+	var d := (b - a).normalized()
 	var t1 := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
 	var t2 := d.cross(t1)
-	var r0 := 0.05
-	var fim := p + d * SPOT_COMPRIMENTO
-	var lados := 6
+	# a parede do cone inclina: a normal leva um pouco do eixo
+	var incl := (r1 - r0) / maxf(a.distance_to(b), 0.01)
 	for k in lados:
 		var a0 := TAU * k / lados
 		var a1 := TAU * (k + 1) / lados
 		var da := t1 * cos(a0) + t2 * sin(a0)
 		var db := t1 * cos(a1) + t2 * sin(a1)
-		var nrm := (da + db).normalized()
-		var ta := p + da * r0
-		var tb := p + db * r0
-		var ba := fim + da * SPOT_RAIO
-		var bb := fim + db * SPOT_RAIO
-		for v in [[ta, FORCA_SPOT], [tb, FORCA_SPOT], [bb, 0.0], [ta, FORCA_SPOT], [bb, 0.0], [ba, 0.0]]:
-			_vert(st, v[0], nrm, v[1])
+		var na := (da - d * incl).normalized()
+		var nb := (db - d * incl).normalized()
+		var ta := a + da * r0
+		var tb := a + db * r0
+		var ba := b + da * r1
+		var bb := b + db * r1
+		for v in [[ta, na, forca], [tb, nb, forca], [bb, nb, 0.0], [ta, na, forca], [bb, nb, 0.0], [ba, na, 0.0]]:
+			_vert(st, v[0], v[1], v[2])
 
 
 ## Quadrado que o shader abre de frente para a câmera (UV2.x = 1 marca halo, UV2.y = tamanho).

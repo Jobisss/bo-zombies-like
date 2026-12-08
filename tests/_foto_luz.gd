@@ -64,7 +64,13 @@ func _initialize() -> void:
 	var la: Node = main.get_node_or_null("LuzAssada")
 	if la and tipo != "classica":
 		print("ASSADA ms=%d luzes=%d vertices=%d" % [la.ultimo_ms, la.ultimo_luzes, la.ultimo_vertices])
-	for v in VISTAS:
+	var vistas: Array = VISTAS
+	# VISTAS=arquivo.json com [["nome", [x,y,z], [x,y,z]], ...] troca as vistas (para outros mapas)
+	if OS.get_environment("VISTAS") != "":
+		vistas = []
+		for v in JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("VISTAS"))):
+			vistas.append([v[0], Vector3(v[1][0], v[1][1], v[1][2]), Vector3(v[2][0], v[2][1], v[2][2])])
+	for v in vistas:
 		cam.global_position = v[1]
 		cam.look_at(v[2])
 		cam.make_current()

@@ -1189,7 +1189,7 @@ static func shader_com_luz(m: Material) -> bool:
 
 ## Caixas grandes ganham cortes a cada ~0,75 m: a luz por vértice precisa de vértices para desenhar
 ## a poça de luz no chão e a sombra embaixo da mesa (só na luz assada; a clássica não precisa).
-const PASSO_VERTICE := 0.75
+const PASSO_VERTICE := 0.5
 
 
 static func subdividir(m: BoxMesh) -> void:
