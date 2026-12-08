@@ -34,7 +34,7 @@ func _ready() -> void:
 	_ajuda.add_theme_font_size_override("font_size", 14)
 	_ajuda.add_theme_color_override("font_outline_color", Color(0.1, 0.1, 0.12))
 	_ajuda.add_theme_constant_override("outline_size", 4)
-	_ajuda.text = "Esq: atirar | Dir: mirar | R: recarregar | F: faca | 1-6 ou roda: trocar arma\nF2: ajustar armas | N: voo livre (Espaço sobe, Ctrl desce) | Esc ou F1: voltar ao Montador"
+	_ajuda.text = "Esq: atirar | Dir: mirar | R: recarregar | F: faca | 1-9 ou roda: trocar arma\nF2: ajustar armas | N: voo livre (Espaço sobe, Ctrl desce) | Esc ou F1: voltar ao Montador"
 	add_child(_ajuda)
 
 
