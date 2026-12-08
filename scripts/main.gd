@@ -21,6 +21,8 @@ var sol: DirectionalLight3D
 var sombras: Sombras
 var iluminacao: Iluminacao
 var luz_assada: LuzAssada
+## Portas, cadeiras e monitores que se mexem no modo de teste (ver interativos.gd).
+var interativos: Interativos
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -543,6 +545,11 @@ func abrir_estande() -> void:
 func _entrar_no_teste() -> void:
 	em_teste = true
 	construtor.set_ativo(false)
+	interativos = Interativos.new()
+	interativos.name = "Interativos"
+	interativos.sombras = sombras
+	add_child(interativos)
+	interativos.preparar(construtor)  # fecha as portas antes de juntar as malhas
 	construtor.agrupar_malhas(true)
 	iluminacao._versao = -1
 	painel.visible = false
@@ -554,6 +561,7 @@ func _entrar_no_teste() -> void:
 	jogador.position = construtor.posicao_inicio()
 	jogador.rotation.y = construtor.giro_inicio()
 	jogador.pediu_sair.connect(_esc_no_teste)
+	interativos.ligar(jogador)
 	atirador = Atirador.new()
 	atirador.name = "Atirador"
 	atirador.configurar(jogador)
@@ -608,6 +616,10 @@ func _sair_do_teste() -> void:
 		jogador = null
 		atirador = null
 	construtor.agrupar_malhas(false)
+	if interativos:
+		interativos.desligar()  # as peças que mexeram voltam para o lugar
+		interativos.queue_free()
+		interativos = null
 	iluminacao._versao = -1
 	construtor.set_ativo(true)
 	painel.visible = true

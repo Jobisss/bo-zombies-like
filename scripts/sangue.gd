@@ -14,6 +14,8 @@ extends Node3D
 
 const ATLAS := "res://dados/sangue/manchas.png"
 const OPCOES := "user://opcoes_sangue.cfg"
+## Sangue gruda só no mapa parado: não em porta nem em objeto solto (interativos.gd), que se mexem.
+const MASCARA_MAPA := 0xFFFFFFFF & ~(Interativos.CAMADA_OBJETO | Interativos.CAMADA_PORTA)
 const MAX_GOTAS := 640
 const MAX_MANCHAS := 512
 const GRAVIDADE := 15.0
@@ -221,7 +223,7 @@ func acerto(origem: Vector3, ponto: Vector3, forca: float = 1.0, cabeca: bool = 
 	# 1) chão embaixo do acerto
 	var chao_y := ponto.y - 1.5
 	var tem_chao := false
-	var q := PhysicsRayQueryParameters3D.create(ponto + Vector3.UP * 0.1, ponto + Vector3.DOWN * 6.0, 0xFFFFFFFF, excluir)
+	var q := PhysicsRayQueryParameters3D.create(ponto + Vector3.UP * 0.1, ponto + Vector3.DOWN * 6.0, MASCARA_MAPA, excluir)
 	var r := espaco.intersect_ray(q)
 	if not r.is_empty():
 		chao_y = r["position"].y
@@ -229,7 +231,7 @@ func acerto(origem: Vector3, ponto: Vector3, forca: float = 1.0, cabeca: bool = 
 
 	# 2) parede atrás do zumbi, na direção do tiro
 	var alcance_parede := 3.5 if morte else 2.6
-	q = PhysicsRayQueryParameters3D.create(ponto, ponto + dir * alcance_parede, 0xFFFFFFFF, excluir)
+	q = PhysicsRayQueryParameters3D.create(ponto, ponto + dir * alcance_parede, MASCARA_MAPA, excluir)
 	r = espaco.intersect_ray(q)
 	var parede: Variant = null
 	if not r.is_empty():
@@ -302,7 +304,7 @@ func _soltar(p: Vector3, v: Vector3, tam: float, chao_y: float, parede: Variant,
 
 ## Onde o caminho de "de" até "ate" bate numa parede: [ponto, normal] ou null. Ignora zumbis.
 func _parede_em(de: Vector3, ate: Vector3) -> Variant:
-	var q := PhysicsRayQueryParameters3D.create(de, ate, 0xFFFFFFFF, _excluir)
+	var q := PhysicsRayQueryParameters3D.create(de, ate, MASCARA_MAPA, _excluir)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if r.is_empty():
 		return null
@@ -317,7 +319,7 @@ func _parede_em(de: Vector3, ate: Vector3) -> Variant:
 ## Altura do chão embaixo de p (null se não tem nada perto). Ignora zumbis.
 func _chao_em(p: Vector3, perto_de: float) -> Variant:
 	var de := Vector3(p.x, maxf(p.y, perto_de) + 0.4, p.z)
-	var q := PhysicsRayQueryParameters3D.create(de, Vector3(p.x, perto_de - 3.0, p.z), 0xFFFFFFFF, _excluir)
+	var q := PhysicsRayQueryParameters3D.create(de, Vector3(p.x, perto_de - 3.0, p.z), MASCARA_MAPA, _excluir)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if r.is_empty():
 		return null

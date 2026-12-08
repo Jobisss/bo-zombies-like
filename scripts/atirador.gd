@@ -384,6 +384,13 @@ func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: 
 			excluir.append_array(boneco.corpos_rids())
 			origem = r["position"]
 			dano *= 0.5
+		elif col and col.has_meta("interativo"):
+			# porta, monitor, cadeira...: leva o empurrão do tiro (interativos.gd); sem furo de bala,
+			# porque o furo ficaria flutuando quando o objeto sai voando
+			var tela: bool = col.get_meta("interativo").levar_tiro(col, r["position"], dir, dano)
+			if com_efeito or tela:
+				_poeira(r["position"], r["normal"], Color("#BFE6FF") if tela else Color("#E9E4D8"), 16 if tela else 6)
+			return r["position"]
 		else:
 			if com_efeito:
 				_poeira(r["position"], r["normal"])
@@ -402,6 +409,7 @@ func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary, cor:
 	p.initial_velocity_min = 3.0
 	p.initial_velocity_max = 7.0
 	p.restart()
+	get_tree().call_group("interativos", "explosao", ponto, raio, dano)
 	for b in get_tree().get_nodes_in_group("bonecos"):
 		var boneco := b as Boneco
 		if boneco == null or alvos.has(boneco) or boneco.morto or not boneco.is_visible_in_tree():
@@ -426,7 +434,10 @@ func facada() -> void:
 	if r.is_empty():
 		return
 	var col: Object = r["collider"]
-	if col and col.has_meta("boneco"):
+	if col and col.has_meta("interativo"):
+		col.get_meta("interativo").levar_tiro(col, r["position"], dir, FACA_DANO)
+		_trauma = minf(_trauma + 0.15, 1.0)
+	elif col and col.has_meta("boneco"):
 		var boneco: Boneco = col.get_meta("boneco")
 		var matou := boneco.levar_dano(FACA_DANO)
 		_sangue(cam.global_position, r["position"], 1.5, false, false, boneco)
@@ -717,14 +728,14 @@ func _sangue(origem: Vector3, ponto: Vector3, forca: float, cabeca: bool, morte:
 		sangue.acerto(origem, ponto, maxf(forca, 1.0), cabeca, morte, boneco.corpos_rids())
 
 
-func _poeira(ponto: Vector3, normal: Vector3) -> void:
+func _poeira(ponto: Vector3, normal: Vector3, cor := Color("#E9E4D8"), qtd := 6) -> void:
 	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
 		return
 	var p := _proxima_particula()
 	p.global_position = ponto + normal * 0.02
 	p.direction = normal
-	p.color = Color("#E9E4D8")
-	p.amount = 6
+	p.color = cor
+	p.amount = qtd
 	p.lifetime = 0.35
 	p.restart()
 

@@ -1276,6 +1276,8 @@ static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float,
 	for b in batente:
 		_caixa_simples(no, b[0], b[1], material(cor_batente))
 	var dobradica := Node3D.new()
+	dobradica.name = "Dobradica"  # no modo de teste vira porta de verdade (interativos.gd)
+	dobradica.set_meta("folha_porta", true)
 	dobradica.position = Vector3(x0 + 0.06, y0 + (0.06 if y0 > 0.01 else 0.0), -D / 2.0 + 0.02)
 	dobradica.rotation_degrees.y = 70.0  # abre para o lado de -Z
 	no.add_child(dobradica)
@@ -1978,6 +1980,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 		# é o "bloco" inteiro, e cobriria os degraus)
 		if parte.get("forma", "caixa") != "escada":
 			mi.set_meta("bloqueia_luz", true)
+		if parte.get("emissivo", false) or parte.get("face", "") == "monitor":
+			mi.set_meta("tela", true)  # monitor: apaga quando leva tiro (interativos.gd)
 		if parte.has("giro"):
 			var esc_mi := mi.scale
 			mi.rotation_degrees = parte["giro"]

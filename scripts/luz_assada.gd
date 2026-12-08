@@ -828,14 +828,18 @@ func _aplicar(r: Dictionary) -> void:
 	for i in malhas.size():
 		var m: Dictionary = malhas[i]
 		var mi: MeshInstance3D = m["mi"] if is_instance_valid(m["mi"]) else null
+		# lote de onde saiu uma peça que se mexe (interativos.gd): recebe a luz e esconde a peça de novo
+		var ocultas: Array = mi.get_meta("faixas_ocultas", []) if mi else []
 		# a peça mudou enquanto a thread calculava: fica para o próximo cálculo
-		if mi == null or mi.mesh != m["malha"]:
+		if mi == null or (mi.mesh != m["malha"] and ocultas.is_empty()):
 			continue
 		var nova := ArrayMesh.new()
 		var sup: Array = m["sup"]
 		for s in sup.size():
 			var arr: Array = sup[s]
 			arr[Mesh.ARRAY_COLOR] = cores[i][s]
+			if not ocultas.is_empty():
+				Construtor.ocultar_faixas(arr, ocultas)
 			nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		if mi.mesh is BoxMesh:
 			mi.set_meta("bloqueia_luz", true)  # continua fazendo sombra depois de virar ArrayMesh

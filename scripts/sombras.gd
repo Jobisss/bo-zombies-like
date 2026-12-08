@@ -63,6 +63,9 @@ var _grade: Dictionary = {}
 var _receptores_grandes: Array[int] = []
 var _terreno: Array[Rect2] = []
 var _moveis: Array[int] = []
+## Peças do mapa interativo (interativos.gd): no modo de teste a sombra delas é feita lá (manchinha que
+## anda junto), então ficam de fora daqui.
+var soltas: Dictionary = {}
 var _malha_moveis: MeshInstance3D
 var _recortes := 0
 
@@ -122,6 +125,8 @@ func reconstruir() -> void:
 	var st := _nova_malha()
 	for i in construtor.pecas.size():
 		var no: Node3D = construtor._nos[i]
+		if soltas.has(i):
+			continue
 		if Boneco.ativos and no is Boneco and no.movel:
 			_moveis.append(i)
 		else:
