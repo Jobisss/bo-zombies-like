@@ -979,6 +979,22 @@ func _initialize() -> void:
 	main.aplicar_tipo_luz("noite", 0.42)
 	_confere(la.clima == "noite" and la.cor_luz.a > 0.0 and la.ambiente_lado.v < 0.6, "noite quente: ambiente escuro e luminária âmbar")
 	_confere(Catalogo.material(Color.RED) is ShaderMaterial, "noite quente usa a luz assada")
+	la.ceu = Color.BLACK
+	var dados_noite := la._coletar()
+	var noite_assada: Dictionary = la._assar(dados_noite)
+	var todas_noite: Array = noite_assada["lista_luzes"]
+	var rebotes := todas_noite.filter(func(l: Dictionary) -> bool: return l["tipo"] == "rebote")
+	_confere(rebotes.size() > 0 and int(noite_assada["luzes"]) == 1, "noite quente: a luz rebate no chão e nos móveis (%d rebotes)" % rebotes.size())
+	var chao_noite: Array[float] = []
+	for k in 17:
+		# chão em linha reta, do lado aberto (sem a parede)
+		var cv: Color = la._luz_vertice(Vector3(0.1, 0.05, -1.0 - k * 0.5), Vector3.UP, todas_noite, la.ambiente_cima, la.ambiente_baixo, topo_t)
+		chao_noite.append(cv.r)
+	_confere(chao_noite[6] > chao_noite[16] + 0.03, "noite quente: a luz ainda chega a 4 m da luminária (%.2f > %.2f)" % [chao_noite[6], chao_noite[16]])
+	var luz_n: Dictionary = (dados_noite["luzes"] as Array)[0]
+	var raio_n := la._raio(luz_n)
+	_confere(la._queda(pow(raio_n * 0.95, 2.0), raio_n, luz_n) < 0.01, "noite quente: a luz some devagar, sem borda cortada")
+	la.ceu = LuzAssada.CLIMAS["noite"]["ceu"]
 	main.brilhos.reconstruir()
 	_confere(main.brilhos.visible and main.brilhos.mesh != null and main.brilhos.mesh.get_surface_count() == 1, "noite quente: cones e halos numa malha só")
 	main.aplicar_tipo_luz("assada", 0.42)

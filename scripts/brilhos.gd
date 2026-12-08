@@ -6,11 +6,11 @@ extends MeshInstance3D
 
 const ESPERA := 0.4
 ## Cone do painel: quanto desce e o quanto abre embaixo (metros).
-const CONE_ALTURA := 1.7
-const CONE_ABRE := 0.55
+const CONE_ALTURA := 2.3
+const CONE_ABRE := 0.75
 ## Cone do spot.
-const SPOT_COMPRIMENTO := 1.1
-const SPOT_RAIO := 0.28
+const SPOT_COMPRIMENTO := 1.6
+const SPOT_RAIO := 0.4
 ## Força do brilho no topo do cone e do halo.
 const FORCA_CONE := 0.11
 const FORCA_SPOT := 0.07

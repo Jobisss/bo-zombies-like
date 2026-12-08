@@ -6,6 +6,8 @@ extends Node
 ##   - cantos escuros: perto de parede, embaixo de mesa e balcão o vértice escurece (oclusão);
 ##   - luminárias: cada uma ilumina os vértices no alcance, virados para ela, se nada sólido estiver
 ##     no meio (sombra de paredes, mesas, balcões);
+##   - luz rebatida (noite): onde a luminária bate no chão ou na parede nasce uma luz fraca e larga, que
+##     clareia o teto, os cantos e a sala do lado (passa pelo vidro);
 ##   - céu: o que não tem nada em cima ganha a luz azulada de fora.
 ## O shader (catalogo.gd) só multiplica a cor da peça pela luz do vértice, e a placa de vídeo
 ## mistura de um vértice para o outro: gradiente liso, sem "escadinha" e sem custo por pixel.
@@ -67,10 +69,27 @@ const TETO_PAREDE := 1.04
 ## âmbar com poça de luz marcada). Só mudam números: o custo é o mesmo.
 const CLIMAS := {
 	"dia": {"cima": Color(0.86, 0.86, 0.87), "baixo": Color(0.88, 0.88, 0.89), "lado": Color(0.78, 0.78, 0.79),
-		"ceu": Color(0.16, 0.18, 0.24), "forca": 0.5, "alcance": 1.4, "tom": 0.4, "cor": Color(1, 1, 1, 0), "spot": 0.25},
+		"ceu": Color(0.16, 0.18, 0.24), "forca": 0.5, "alcance": 1.4, "tom": 0.4, "cor": Color(1, 1, 1, 0), "spot": 0.25, "meia": 0.0, "rebote": 0.0},
 	"noite": {"cima": Color(0.30, 0.24, 0.38), "baixo": Color(0.30, 0.25, 0.30), "lado": Color(0.42, 0.34, 0.50),
-		"ceu": Color(0.10, 0.08, 0.20), "forca": 0.75, "alcance": 0.6, "tom": 1.0, "cor": Color(1.0, 0.70, 0.38), "spot": 1.0},
+		"ceu": Color(0.10, 0.08, 0.20), "forca": 0.68, "alcance": 1.6, "tom": 1.0, "cor": Color(1.0, 0.70, 0.38), "spot": 1.35, "meia": 1.7, "rebote": 0.26},
 }
+## Queda da luz. 0 = curva antiga (1 - d²/r²). Maior que 0: queda natural, a luz cai pela metade a esta
+## distância (m) e depois some bem devagar até o alcance, sem borda cortada.
+var meia_luz := 0.0
+## Quanto da luz que bate no chão e nas paredes volta para a sala (0 = nada).
+var rebote := 0.0
+## Cor do que rebate (madeira e parede rosada), alcance (m) e tamanho da mancha (m).
+const COR_REBOTE := Color(1.0, 0.78, 0.62)
+const ALCANCE_REBOTE := 8.0
+const MEIA_REBOTE := 2.2
+## Rebotes mais perto que isto (m) e na mesma face viram um só.
+const JUNTA_REBOTE := 1.5
+## Quanto da luz de um lado do tecido aparece do outro lado (cortina).
+const TRANSLUCIDO := 0.8
+## Vértices por tarefa: o cálculo é dividido entre os núcleos do processador.
+const LOTE_VERTICES := 192
+## Luz mais fraca que isto nem é calculada (queda natural).
+const CORTE := 0.01
 var clima := "dia"
 
 
@@ -89,6 +108,8 @@ func definir_clima(nome: String) -> void:
 	tom_luz = c["tom"]
 	cor_luz = c["cor"]
 	forca_spot = c["spot"]
+	meia_luz = c["meia"]
+	rebote = c["rebote"]
 	recalcular()
 
 
@@ -183,6 +204,7 @@ func _alvos() -> Array[MeshInstance3D]:
 func _coletar() -> Dictionary:
 	var caixas := PackedFloat32Array()
 	var luzes: Array = []
+	var tecidos := {}
 	var menor := Vector3(INF, INF, INF)
 	var maior := Vector3(-INF, -INF, -INF)
 	for i in construtor._nos.size():
@@ -191,6 +213,12 @@ func _coletar() -> Dictionary:
 			continue
 		var id: String = construtor.pecas[i]["id"]
 		var def: Dictionary = Catalogo.pecas()[id]
+		if id.begins_with("cortina_"):
+			for filho in no.find_children("*", "MeshInstance3D", true, false):
+				# só o pano (a peça grande); o cano e a barra são opacos
+				var cx: AABB = (filho as MeshInstance3D).global_transform * (filho as MeshInstance3D).get_aabb()
+				if cx.size.y > 0.3:
+					tecidos[filho] = cx.grow(0.02)
 		if def.has("luzes"):
 			for filho in no.get_children():
 				if filho is Node3D and filho.has_meta("tipo"):
@@ -231,8 +259,11 @@ func _coletar() -> Dictionary:
 			var arr := mi.mesh.surface_get_arrays(s)
 			sup.append(arr)
 			vertices += (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-		malhas.append({"mi": mi, "malha": mi.mesh, "xf": mi.global_transform, "sup": sup,
-			"caixa": mi.global_transform * mi.get_aabb()})
+		var caixa_mi: AABB = mi.global_transform * mi.get_aabb()
+		var tecido := false
+		for cx in tecidos.values():
+			tecido = tecido or caixa_mi.intersects(cx)
+		malhas.append({"mi": mi, "malha": mi.mesh, "xf": mi.global_transform, "sup": sup, "tecido": tecido})
 	if malhas.is_empty():
 		return {}
 	if caixas.is_empty():
@@ -253,7 +284,7 @@ func _coletar() -> Dictionary:
 		nz = int(ceil((maior.z - oz) / c)) + 2
 		ny = int(ceil((maior.y - oy) / c)) + 2
 	return {"caixas": caixas, "luzes": luzes, "c": c, "o": Vector3(ox, oy, oz), "n": Vector3i(nx, ny, nz),
-		"malhas": malhas, "vertices": vertices, "ambiente": ambiente}
+		"malhas": malhas, "vertices": vertices, "ambiente": ambiente, "tecidos": tecidos.values()}
 
 
 static func _transparente(m: Material) -> bool:
@@ -271,6 +302,69 @@ var _o := Vector3.ZERO
 var _n := Vector3i.ZERO
 var _c := CELULA
 var _esc_amb := 1.0
+
+
+## Até onde a luz chega (m). O rebote já nasce com o alcance certo.
+func _raio(l: Dictionary) -> float:
+	if l["tipo"] == "rebote":
+		return l["alcance"]
+	return float(l["alcance"]) * alcance_extra
+
+
+## Quanto da luz sobra à distância (ao quadrado) d2. r = alcance.
+func _queda(d2: float, r: float, l: Dictionary) -> float:
+	var x := d2 / (r * r)
+	if meia_luz <= 0.0:
+		return 1.0 - x
+	# luminária de teto alto ("k") espalha mais: a metade fica mais longe
+	var meia := MEIA_REBOTE if l["tipo"] == "rebote" else meia_luz * float(l.get("k", 1.0))
+	var janela := 1.0 - x * x
+	return janela * janela / (1.0 + d2 / (meia * meia))
+
+
+## Onde a luz das luminárias bate (chão, parede, mesa) nasce uma luz fraca virada para a sala: é o que
+## clareia o teto e os cantos. 5 raios por painel, 1 por spot; os que caem juntos viram um só.
+func _criar_rebotes(luzes: Array) -> Array:
+	var grupos := {}
+	for l in luzes:
+		var dirs: Array = [l["dir"]]
+		var parte := rebote * float(l["energia"])
+		if l["tipo"] == "spot":
+			parte *= forca_spot * 0.3  # facho estreito: pouca luz no total
+		else:
+			dirs = [Vector3.DOWN, Vector3(1, -0.8, 0), Vector3(-1, -0.8, 0), Vector3(0, -0.8, 1), Vector3(0, -0.8, -1)]
+			parte /= dirs.size()
+		for d in dirs:
+			var dir: Vector3 = (d as Vector3).normalized()
+			var p: Vector3 = (l["pos"] as Vector3) + dir * SAIDA_LUZ
+			var passo := dir * 0.125
+			var andou := 0.0
+			while andou < 9.0 and not _cheio(p):
+				p += passo
+				andou += 0.125
+			if andou <= 0.0 or andou >= 9.0:
+				continue
+			var antes := p - passo
+			var n := -dir
+			for eixo in 3:
+				var q := antes
+				q[eixo] = p[eixo]
+				if _cheio(q):
+					n = Vector3.ZERO
+					n[eixo] = -signf(dir[eixo])
+					break
+			var lugar := antes + n * 0.3
+			if _cheio(lugar):
+				lugar = antes
+			var chave := [Vector3i((lugar / JUNTA_REBOTE).floor()), Vector3i(n.round())]
+			var e := parte / (1.0 + andou * andou / 36.0)
+			if grupos.has(chave):
+				var g: Dictionary = grupos[chave]
+				g["energia"] += e
+			else:
+				grupos[chave] = {"pos": lugar, "dir": n, "tipo": "rebote", "alcance": ALCANCE_REBOTE,
+					"energia": e, "cor": COR_REBOTE, "angulo": 90.0, "k": 1.0}
+	return grupos.values()
 
 
 func _cheio(p: Vector3) -> bool:
@@ -291,6 +385,20 @@ func _bloqueado(a: Vector3, b: Vector3) -> bool:
 	var passos := int(dist / PASSO) + 1
 	var dp := d / passos
 	var p := a + dp * 0.5
+	# caminho rápido (o raio inteiro dentro da grade): sem chamar função a cada passo
+	var g := (p - _o) / _c
+	var gd := dp / _c
+	var gf := g + gd * (passos - 1)
+	var mn := g.min(gf)
+	var mx := g.max(gf)
+	if mn.x >= 0.0 and mn.y >= 0.0 and mn.z >= 0.0 and mx.x < _n.x - 0.01 and mx.y < _n.y - 0.01 and mx.z < _n.z - 0.01:
+		var nx := _n.x
+		var nz := _n.z
+		for _k in passos:
+			if _solido[(int(g.y) * nz + int(g.z)) * nx + int(g.x)] != 0:
+				return true
+			g += gd
+		return false
 	for _k in passos:
 		if _cheio(p):
 			return true
@@ -343,38 +451,93 @@ func _assar(d: Dictionary) -> Dictionary:
 	var amb_baixo := ambiente_baixo * esc_amb
 	_esc_amb = esc_amb
 	var topo := _o.y + ny * c
+	var todas := luzes.duplicate()
+	if rebote > 0.0:
+		todas.append_array(_criar_rebotes(luzes))
+	# até onde cada luz ainda faz diferença (passou disso, nem entra na conta)
+	for l in todas:
+		var rl := _raio(l)
+		var util := rl
+		if meia_luz > 0.0:
+			var pico := float(l["energia"]) * forca * (forca_spot if l["tipo"] == "spot" else 1.0)
+			while util > 0.5 and pico * _queda(util * util, rl, l) < CORTE:
+				util -= 0.25
+			util = minf(util + 0.25, rl)
+		l["util2"] = util * util
+	# divide os vértices em tarefas e espalha pelos núcleos (sobram 2 para o jogo não engasgar)
+	var tarefas: Array = []
+	var malhas: Array = d["malhas"]
+	var tecidos: Array = d.get("tecidos", [])
+	for im in malhas.size():
+		var sup: Array = malhas[im]["sup"]
+		for s in sup.size():
+			var total := (sup[s][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			for ini in range(0, total, LOTE_VERTICES):
+				tarefas.append([im, s, ini, mini(ini + LOTE_VERTICES, total)])
+	var saida: Array = []
+	saida.resize(tarefas.size())
+	var fazer := func(k: int) -> void:
+		if not _cancelar:
+			saida[k] = _assar_parte(malhas, tarefas[k], todas, tecidos, amb_cima, amb_baixo, topo)
+	if not tarefas.is_empty():
+		var grupo := WorkerThreadPool.add_group_task(fazer, tarefas.size(), maxi(OS.get_processor_count() - 2, 1), false, "luz assada")
+		WorkerThreadPool.wait_for_group_task_completion(grupo)
+	if _cancelar:
+		return {}
 	var resultado: Array = []
-	for m in d["malhas"]:
-		if _cancelar:
-			return {}
-		var xf: Transform3D = m["xf"]
-		var nb := xf.basis.inverse().transposed()
-		var caixa: AABB = m["caixa"]
-		# só as luminárias que alcançam esta malha
-		var perto: Array = []
-		for l in luzes:
-			var r: float = float(l["alcance"]) * alcance_extra
-			var q: Vector3 = (l["pos"] as Vector3).clamp(caixa.position, caixa.end)
-			if q.distance_squared_to(l["pos"]) < r * r:
-				perto.append(l)
+	for m in malhas:
 		var cores_sup: Array = []
-		for arr in m["sup"]:
-			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-			var cores := PackedColorArray()
-			cores.resize(vs.size())
-			for i in vs.size():
-				var p := xf * vs[i]
-				var n := Vector3.UP
-				if i < ns.size():
-					n = (nb * ns[i]).normalized()
-				var col := _luz_vertice(p, n, perto, amb_cima, amb_baixo, topo)
-				# rgb: luz pela metade (cabe até 2x). alfa: o quanto o canto escurece, pela metade
-				# (sempre abaixo de 0,5, que é o sinal de "já assado" para o shader)
-				cores[i] = Color(col.r * 0.5, col.g * 0.5, col.b * 0.5, (1.0 - col.a) * 0.5)
-			cores_sup.append(cores)
+		for _s in m["sup"]:
+			cores_sup.append(PackedColorArray())
 		resultado.append(cores_sup)
-	return {"cores": resultado, "malhas": d["malhas"], "luzes": luzes.size(), "vertices": d["vertices"]}
+	for k in tarefas.size():
+		var junta: PackedColorArray = resultado[tarefas[k][0]][tarefas[k][1]]
+		junta.append_array(saida[k])
+		resultado[tarefas[k][0]][tarefas[k][1]] = junta
+	return {"cores": resultado, "malhas": malhas, "luzes": luzes.size(), "vertices": d["vertices"],
+		"lista_luzes": todas}
+
+
+## Uma tarefa: a luz de um pedaço dos vértices de uma malha (roda em qualquer núcleo).
+func _assar_parte(malhas: Array, t: Array, luzes: Array, tecidos: Array, amb_cima: Color, amb_baixo: Color, topo: float) -> PackedColorArray:
+	var m: Dictionary = malhas[t[0]]
+	var arr: Array = m["sup"][t[1]]
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var xf: Transform3D = m["xf"]
+	var nb := xf.basis.inverse().transposed()
+	var ini: int = t[2]
+	var fim: int = t[3]
+	var caixa := AABB(xf * vs[ini], Vector3.ZERO)
+	for i in range(ini + 1, fim):
+		caixa = caixa.expand(xf * vs[i])
+	# só as luminárias e as cortinas que alcançam este pedaço
+	var perto: Array = []
+	for l in luzes:
+		var q: Vector3 = (l["pos"] as Vector3).clamp(caixa.position, caixa.end)
+		if q.distance_squared_to(l["pos"]) < float(l["util2"]):
+			perto.append(l)
+	var panos: Array = []
+	if meia_luz > 0.0 and m.get("tecido", false):
+		panos = tecidos
+	var cores := PackedColorArray()
+	cores.resize(fim - ini)
+	for i in range(ini, fim):
+		var p := xf * vs[i]
+		var n := Vector3.UP
+		if i < ns.size():
+			n = (nb * ns[i]).normalized()
+		var col := _luz_vertice(p, n, perto, amb_cima, amb_baixo, topo)
+		for pano: AABB in panos:
+			if pano.has_point(p):
+				# tecido: a luz que bate do outro lado atravessa um pouco (a cortina acende por trás)
+				var outro := _luz_vertice(p, -n, perto, amb_cima, amb_baixo, topo) * TRANSLUCIDO
+				col = Color(maxf(col.r, outro.r), maxf(col.g, outro.g), maxf(col.b, outro.b), col.a)
+				break
+		# rgb: luz pela metade (cabe até 2x). alfa: o quanto o canto escurece, pela metade
+		# (sempre abaixo de 0,5, que é o sinal de "já assado" para o shader)
+		cores[i - ini] = Color(col.r * 0.5, col.g * 0.5, col.b * 0.5, (1.0 - col.a) * 0.5)
+	return cores
 
 
 func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_baixo: Color, topo: float) -> Color:
@@ -427,13 +590,14 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 	var soma_k := 0.0
 	var soma_luz := 0.0
 	var direta := Color(0, 0, 0, 0)
+	var natural := meia_luz > 0.0
 	for l in luzes:
 		var lp: Vector3 = l["pos"]
 		var dv := lp - p
 		var d2 := dv.length_squared()
-		var r: float = float(l["alcance"]) * alcance_extra
-		if d2 > r * r or d2 < 0.0001:
+		if d2 > float(l["util2"]) or d2 < 0.0001:
 			continue
+		var r := _raio(l)
 		var dist := sqrt(d2)
 		var ldir := dv / dist
 		var ndl := n.dot(ldir)
@@ -441,13 +605,14 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 		var lamb := clampf((ndl + 0.3) / 1.3, 0.0, 1.0)
 		if lamb <= 0.0:
 			continue
-		# queda suave (sem elevar ao quadrado): a poça ainda chega no chão de sala de teto alto
-		var f := 1.0 - d2 / (r * r)
-		var att := f * lamb
+		var att := _queda(d2, r, l) * lamb
 		var dir: Vector3 = l["dir"]
 		var ca := -ldir.dot(dir)
 		var spot: bool = l["tipo"] == "spot"
-		if spot:
+		var volta: bool = l["tipo"] == "rebote"
+		if volta:
+			att *= 0.25 + 0.75 * maxf(ca, 0.0)
+		elif spot:
 			var cc := cos(deg_to_rad(float(l["angulo"])))
 			att *= clampf((ca - cc + 0.1) / 0.2, 0.0, 1.0)
 			att *= forca_spot
@@ -456,13 +621,20 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 			# em volta da luminária fica na sombra dela: assim o painel aceso se destaca)
 			att *= (0.4 + 0.6 * maxf(ca, 0.0)) * clampf((lp.y - p.y) / 0.4, 0.0, 1.0)
 		att *= float(l["energia"]) * forca
+		if natural:
+			# o restinho da cauda não vale um raio; desconta para não aparecer degrau
+			att -= CORTE
 		if att < 0.004:
 			continue
 		# sombra macia: a luminária é uma placa, testa os cantos dela (spot: 1 raio)
 		var vis := 0.0
 		var saida := lp - ldir * SAIDA_LUZ
-		if spot:
+		if volta:
+			vis = 0.0 if _bloqueado(fora, lp) else 1.0
+		elif spot:
 			vis = 0.0 if _bloqueado(fora, saida) else 1.0
+		elif natural and att < 0.06:
+			vis = 0.0 if _bloqueado(fora, saida) else 1.0  # longe e fraca: 1 raio basta
 		else:
 			# 2 cantos opostos da placa: meia-sombra na borda pela metade do custo de 4 raios
 			for canto in [Vector3(0.25, 0, 0.25), Vector3(-0.25, 0, -0.25)]:
@@ -470,7 +642,7 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 					vis += 0.5
 		if vis <= 0.0:
 			continue
-		var lc: Color = Color.WHITE.lerp(cor_luz if cor_luz.a > 0.0 else l["cor"], tom_luz)
+		var lc: Color = l["cor"] if volta else Color.WHITE.lerp(cor_luz if cor_luz.a > 0.0 else l["cor"], tom_luz)
 		direta += lc * (att * vis)
 		var parte := att * vis
 		soma_k += float(l.get("k", 1.0)) * parte
