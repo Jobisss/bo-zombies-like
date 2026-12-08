@@ -187,6 +187,12 @@ Como a luz funciona (leve para a GT 710): **luz assada por vértice** (Gouraud, 
 - O cálculo usa vários núcleos do processador (sobram 2 para o jogo). A noite quente faz mais contas e demora mais.
 - Recalcula sozinha um instante depois que você para de mexer no mapa.
   No mapa do 3º andar (79 luminárias) leva cerca de 3,5 s, sem travar o jogo.
+  No Montador espera 1 s parado e **não recalcula enquanto você arrasta** (alça de tamanho, mover, pintar).
+  Se o mapa mudar no meio de um cálculo, o cálculo velho é largado sem esperar por ele (antes o jogo travava aí).
+- **Calcular a luz no Montador** (caixinha embaixo de "Luz do ambiente"): desligada, a luz só é calculada quando
+  você entra para testar (F1). No Montador as peças novas ficam com uma luz neutra. Bem mais leve para montar.
+- **Luz rebatida (Noite quente)** (caixinha): desligada, a noite fica um pouco mais seca e o cálculo bem mais rápido.
+  As duas caixinhas ficam gravadas em `user://opcoes.cfg`.
 - **Luz do ambiente**: a claridade dos lugares sem luminária. Mais baixo = noite mais escura e luminárias mais marcadas.
 - Lugar sem nada em cima (área aberta) ganha um pouco de luz do céu.
 - **Noite quente**: a mesma luz assada com ambiente roxo escuro e luminárias âmbar. A luz cai de forma natural

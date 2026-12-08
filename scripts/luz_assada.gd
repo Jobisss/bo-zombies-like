@@ -123,10 +123,78 @@ var _thread: Thread
 var _cancelar := false
 var _inicio := 0
 var _lotes := -1
+## O mapa mudou enquanto a thread calculava: quando ela terminar, calcula de novo.
+var _pendente := false
+
+## Opções do Montador (painel, "Sombras e luz"), gravadas em user://opcoes.cfg:
+## - no_montador: calcula a luz também no modo de edição. Desligado, a luz só é calculada
+##   quando você entra para testar (F1); no Montador as peças novas ficam com uma luz neutra.
+## - com_rebote: a luz rebatida (a parte mais pesada da Noite quente).
+var no_montador := true
+var com_rebote := true
+const OPCOES := "user://opcoes.cfg"
+## No Montador espera mais antes de recalcular (arrastar, girar, ajustar várias peças seguidas).
+const ESPERA_MONTADOR := 1.0
 
 
 func _ready() -> void:
 	Catalogo.registrar_globais_luz()
+	var cfg := ConfigFile.new()
+	cfg.load(OPCOES)
+	no_montador = cfg.get_value("luz_montador", "calcular", true)
+	com_rebote = cfg.get_value("luz_montador", "rebote", true)
+	_montar_opcoes.call_deferred()
+
+
+## Põe as duas caixinhas no painel, embaixo de "Luz do ambiente" (só aparecem com a luz assada).
+func _montar_opcoes() -> void:
+	var painel: Node = get_parent().get("painel") if get_parent() else null
+	var caixa: Variant = painel.get("_caixa_assada") if painel else null
+	if not (caixa is VBoxContainer):
+		return
+	var c1 := CheckBox.new()
+	c1.text = "Calcular a luz no Montador"
+	c1.tooltip_text = "Desligado: a luz só é calculada quando você entra para testar (F1).\nNo Montador as peças novas ficam com uma luz neutra. Bem mais leve para montar o mapa."
+	c1.focus_mode = Control.FOCUS_NONE
+	c1.button_pressed = no_montador
+	c1.toggled.connect(func(v: bool) -> void:
+		no_montador = v
+		_gravar_opcoes()
+		if v:
+			recalcular())
+	(caixa as VBoxContainer).add_child(c1)
+	var c2 := CheckBox.new()
+	c2.text = "Luz rebatida (Noite quente)"
+	c2.tooltip_text = "A luz que bate no chão e nas paredes volta fraquinha para a sala e passa pelo vidro.\nDesligado: a luz fica um pouco mais seca e o cálculo fica bem mais rápido."
+	c2.focus_mode = Control.FOCUS_NONE
+	c2.button_pressed = com_rebote
+	c2.toggled.connect(func(v: bool) -> void:
+		com_rebote = v
+		_gravar_opcoes()
+		recalcular())
+	(caixa as VBoxContainer).add_child(c2)
+
+
+func _gravar_opcoes() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(OPCOES)
+	cfg.set_value("luz_montador", "calcular", no_montador)
+	cfg.set_value("luz_montador", "rebote", com_rebote)
+	cfg.save(OPCOES)
+
+
+## No Montador (não testando).
+func _editando() -> bool:
+	return construtor.ativo
+
+
+## Arrastando algo no Montador (alça de tamanho, mover, pintar, apagar): não calcula no meio.
+func _arrastando() -> bool:
+	if not _editando():
+		return false
+	var a: Variant = construtor.get("_arrasto")
+	return (a is int and a != 0) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
+		or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 
 
 func _exit_tree() -> void:
@@ -136,25 +204,41 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if construtor == null or not Catalogo.luz_assada:
 		return
+	# a thread terminou: pega o resultado (não trava: ela já acabou)
+	if _thread and _thread.is_started() and not _thread.is_alive():
+		var r: Variant = _thread.wait_to_finish()
+		_thread = null
+		_cancelar = false
+		if r is Dictionary and not (r as Dictionary).is_empty() and not _pendente:
+			_aplicar(r)
+		if _pendente:
+			_pendente = false
+			_espera = maxf(_espera, 0.05)
+	# Montador com a luz desligada: não calcula; ao entrar para testar a versão é outra e calcula
+	if _editando() and not no_montador:
+		_espera = -1.0
+		return
 	# juntar as malhas (modo de teste) troca as malhas sem mudar a versão do mapa
 	if construtor.versao != _versao or construtor.qtd_lotes() != _lotes:
 		_versao = construtor.versao
 		_lotes = construtor.qtd_lotes()
-		_espera = ESPERA
+		_espera = ESPERA_MONTADOR if _editando() else ESPERA
+		# o cálculo que está rodando já ficou velho: avisa para ele parar (sem esperar por ele)
+		if _thread:
+			_cancelar = true
+			_pendente = true
 	if _espera > 0.0:
+		if _arrastando():
+			_espera = maxf(_espera, ESPERA_MONTADOR * 0.5)
+			return
 		_espera -= delta
-		if _espera <= 0.0:
+		if _espera <= 0.0 and _thread == null:
 			_comecar()
-	if _thread and _thread.is_started() and not _thread.is_alive():
-		var r: Variant = _thread.wait_to_finish()
-		_thread = null
-		if r is Dictionary and not (r as Dictionary).is_empty():
-			_aplicar(r)
 
 
 ## Está calculando agora (para o painel mostrar "assando a luz...").
 func assando() -> bool:
-	return _thread != null or _espera > 0.0
+	return _thread != null or _espera > 0.0 or _pendente
 
 
 ## Recalcula já (sem esperar), por exemplo ao abrir um mapa ou mudar a luz do ambiente.
@@ -171,7 +255,11 @@ func _parar_thread() -> void:
 
 
 func _comecar() -> void:
-	_parar_thread()
+	if _thread:
+		# ainda calculando o anterior: pede para parar e começa quando ele terminar (sem travar o jogo)
+		_cancelar = true
+		_pendente = true
+		return
 	var d := _coletar()
 	if d.is_empty():
 		return
@@ -452,7 +540,7 @@ func _assar(d: Dictionary) -> Dictionary:
 	_esc_amb = esc_amb
 	var topo := _o.y + ny * c
 	var todas := luzes.duplicate()
-	if rebote > 0.0:
+	if rebote > 0.0 and com_rebote:
 		todas.append_array(_criar_rebotes(luzes))
 	# até onde cada luz ainda faz diferença (passou disso, nem entra na conta)
 	for l in todas:

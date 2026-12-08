@@ -994,6 +994,22 @@ func _initialize() -> void:
 	var luz_n: Dictionary = (dados_noite["luzes"] as Array)[0]
 	var raio_n := la._raio(luz_n)
 	_confere(la._queda(pow(raio_n * 0.95, 2.0), raio_n, luz_n) < 0.01, "noite quente: a luz some devagar, sem borda cortada")
+	# luz rebatida desligada no painel: sem rebotes
+	la.com_rebote = false
+	var sem_rebote: Array = la._assar(la._coletar())["lista_luzes"]
+	la.com_rebote = true
+	_confere(sem_rebote.filter(func(l: Dictionary) -> bool: return l["tipo"] == "rebote").is_empty(), "luz rebatida desligada: nenhum rebote")
+	# Montador com a luz desligada: não começa cálculo nenhum enquanto edita
+	var montador_antes: bool = la.no_montador
+	la.no_montador = false
+	c.set_ativo(true)
+	la.recalcular()
+	la._process(5.0)
+	la._process(5.0)
+	_confere(la._thread == null and not la.assando(), "luz desligada no Montador: não calcula enquanto edita")
+	la.no_montador = montador_antes
+	var caixinhas: Array = main.painel._caixa_assada.find_children("*", "CheckBox", true, false)
+	_confere(caixinhas.size() >= 2, "painel: caixinhas da luz no Montador e da luz rebatida (%d)" % caixinhas.size())
 	la.ceu = LuzAssada.CLIMAS["noite"]["ceu"]
 	main.brilhos.reconstruir()
 	_confere(main.brilhos.visible and main.brilhos.mesh != null and main.brilhos.mesh.get_surface_count() == 1, "noite quente: cones e halos numa malha só")
