@@ -42,7 +42,7 @@ volta do recuo, chute da arma, tremor da tela, alcance, atravessar bonecos e rai
 Mexa nos controles e atire na hora para sentir. **Salvar armas** grava em `dados/armas.json`.
 Se quiser me mandar os números para eu ajustar junto, é só mandar esse arquivo.
 
-Arma atual: só a EscoPTa (escopeta de bomba vermelha com estrelas). As armas antigas feitas de caixinhas (Pistola Pombo, Fura-Fila, Escopeta da Copa, Rifle Firmware e Caça-Bug) saíram; novas armas entram com modelo próprio. O modelo da EscoPTa fica em `scripts/modelo_escopta.gd`: uma malha só com 4 cores, cerca de 460 triângulos.
+Arma atual: só a EscoPTa (escopeta de bomba vermelha com estrelas). As armas antigas feitas de caixinhas (Pistola Pombo, Fura-Fila, Escopeta da Copa, Rifle Firmware e Caça-Bug) saíram; novas armas entram com modelo próprio. O modelo da EscoPTa fica em `scripts/modelo_escopta.gd`: uma malha só com 4 cores, cerca de 1.300 triângulos, com cantos chanfrados e cano, tubo e bomba redondos.
 Os modelos na mão são provisórios (caixas). Os sons são provisórios, gerados por `ferramentas/gerar_sons.py`; troque qualquer `.wav` em `dados/sons/` mantendo o nome.
 
 ## Controles do Montador
