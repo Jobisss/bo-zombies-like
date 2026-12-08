@@ -1126,7 +1126,9 @@ void fragment() {
 #endif
 	ALBEDO = rgb;
 #ifdef V_ALPHA
-	ALPHA = c.a;
+	// vidro: de frente quase some (dá para ver a luz do outro lado), de lado reflete mais
+	float lado = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
+	ALPHA = c.a < 0.5 ? c.a * mix(0.3, 1.5, lado * lado * lado) : c.a;
 #endif
 #ifdef V_RECORTE
 	ALPHA = c.a;
