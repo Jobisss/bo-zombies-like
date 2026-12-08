@@ -266,6 +266,18 @@ func _initialize() -> void:
 	media /= sg.manchas_no_mapa()
 	_confere((media - alvo.global_position).dot(dir_tiro) > 0.0, "o sangue vai na direção do tiro, para longe do jogador")
 	_confere(absf(media.y - alvo.global_position.y) < 0.1, "manchas ficam no chão")
+	# o sangue sai na direção da bala, não para cima
+	sg.limpar()
+	var o_tiro := jg.global_position + Vector3(0, 1.6, 0)
+	var p_tiro := alvo.global_position + Vector3(0, 1.0, 0)
+	sg.acerto(o_tiro, p_tiro, 1.0)
+	var vm := Vector3.ZERO
+	for i in sg.gotas_no_ar():
+		vm += sg._vel[i]
+	vm /= maxi(sg.gotas_no_ar(), 1)
+	var dir_bala := (p_tiro - o_tiro).normalized()
+	_confere(vm.normalized().dot(dir_bala) > 0.85 and vm.y < vm.length() * 0.3, "gotas saem na direção da bala, sem subir demais (vel média %s)" % vm)
+	sg.limpar()
 	var intens := Sangue.intensidade
 	Sangue.intensidade = 0.0
 	var acertos_antes := sg.acertos

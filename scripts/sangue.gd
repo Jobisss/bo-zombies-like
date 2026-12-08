@@ -247,15 +247,21 @@ func acerto(origem: Vector3, ponto: Vector3, forca: float = 1.0, cabeca: bool = 
 	var qtd := int((130.0 if morte else (65.0 if cabeca else 42.0)) * k)
 	var velocidade := (1.35 if morte else 1.0) * (1.15 if cabeca else 1.0)
 	var lado := plano.cross(Vector3.UP)
+	var cima_dir := lado.cross(dir).normalized()  # "para cima" visto pela bala
 	for i in qtd:
-		var para_tras := randf() < 0.15  # respingo de entrada, voltando para o jogador ver
+		var para_tras := randf() < 0.08  # respingo de entrada, voltando um pouco para o jogador
 		var d: Vector3
 		if para_tras:
-			d = -dir * randf_range(0.5, 1.6)
+			d = -dir * randf_range(0.5, 1.4)
+			d.y += randf_range(0.0, 0.8)
 		else:
-			d = dir * randf_range(2.0, 6.5)
-		d += lado * randf_range(-1.6, 1.6)
-		d.y += randf_range(1.2, 4.5) * (1.3 if cabeca else 1.0)
+			# jato em cone fechado em volta da direção da bala (a maioria bem reta,
+			# uma parte abre mais), com só um tiquinho de subida
+			var abre := deg_to_rad(randf_range(0.0, 14.0) if randf() < 0.7 else randf_range(14.0, 32.0))
+			var giro := randf() * TAU
+			var desvio := lado * cos(giro) + cima_dir * sin(giro)
+			d = (dir * cos(abre) + desvio * sin(abre)) * randf_range(4.0, 10.0)
+			d.y += randf_range(0.0, 0.9)
 		var tam := randf_range(0.03, 0.08) * (1.3 if morte else 1.0)
 		if para_tras:
 			tam *= 0.7
