@@ -105,10 +105,7 @@ func reconstruir() -> void:
 			var t: Transform3D = (filho as Node3D).global_transform
 			var tipo := String(filho.get_meta("tipo", "omni"))
 			if tipo == "tela":
-				# a tela não tem cone: só um halo frio e fraco na frente dela
-				var tam := float(filho.get_meta("tam", 1.0))
-				_maior_halo = maxf(_maior_halo, HALO_TELA * tam)
-				_halo(st, t.origin - t.basis.z.normalized() * 0.08, HALO_TELA * tam, filho.get_meta("cor", Color.WHITE), FORCA_TELA)
+				continue  # o halo da tela anda com o monitor: é feito ao vivo em telas.gd
 			elif tipo == "spot":
 				_cone_spot(st, t.origin, (-t.basis.z).normalized())
 				_halo(st, t.origin, HALO_SPOT)

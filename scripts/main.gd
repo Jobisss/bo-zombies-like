@@ -32,6 +32,7 @@ var loja: Loja
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
+var telas: Telas
 ## Terreno em 0 m (o "chão de fora"). Ganha buracos em cima das escadas que descem para o subsolo.
 var _terreno: MeshInstance3D
 var _terreno_forma: StaticBody3D
@@ -71,6 +72,12 @@ func _ready() -> void:
 	brilhos = Brilhos.new()
 	brilhos.construtor = construtor
 	add_child(brilhos)
+	telas = Telas.new()
+	telas.name = "Telas"
+	telas.construtor = construtor
+	telas.luz_assada = luz_assada
+	telas.brilhos = brilhos
+	add_child(telas)
 
 	painel = Painel.new()
 	painel.name = "Painel"

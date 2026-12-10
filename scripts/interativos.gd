@@ -479,6 +479,7 @@ func levar_tiro(col: Object, ponto: Vector3, dir: Vector3, dano: float) -> bool:
 	_limitar(corpo)
 	if o["def"].get("tela", false) and not o["quebrou"]:
 		o["quebrou"] = true
+		(o["no"] as Node3D).set_meta("tela_apagada", true)  # a luz dela some (telas.gd)
 		for mi in (o["no"] as Node3D).find_children("*", "MeshInstance3D", true, false):
 			if mi.has_meta("tela"):
 				(mi as MeshInstance3D).material_override = _mat_quebrada

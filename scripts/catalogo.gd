@@ -1341,6 +1341,10 @@ render_mode unshaded, fog_disabled, shadows_disabled#MODO#;
 global uniform float luz_brilho;
 // luz de quem não foi assado (mão e arma do jogador): a luz do lugar onde o jogador está
 global uniform vec3 luz_jogador;
+// telas dos monitores acesas perto da câmera (telas.gd): por linha, pos+alcance, direção+cos do
+// cone, cor já com a força (alfa 1 = queda ao quadrado). Ao vivo: a luz anda com o monitor.
+global uniform sampler2D luz_telas : filter_nearest;
+global uniform int luz_telas_n;
 uniform vec4 cor : source_color = vec4(1.0);
 #ifdef V_NEAREST
 uniform sampler2D tex : source_color, filter_nearest_mipmap, repeat_enable;
@@ -1365,6 +1369,26 @@ void vertex() {
 	v_luz = (COLOR.a < 0.5 ? COLOR.rgb * 2.0 : luz_jogador) * luz_brilho;
 	// canto escuro (oclusão) guardado no alfa: 0 = nada, 0,5 = preto
 	v_canto = COLOR.a < 0.5 ? 1.0 - COLOR.a * 2.0 : 1.0;
+#ifndef V_EMISSIVO
+	for (int i = 0; i < luz_telas_n; i++) {
+		vec4 a = texelFetch(luz_telas, ivec2(0, i), 0);
+		vec3 dv = a.xyz - v_mundo;
+		float d2 = dot(dv, dv);
+		if (d2 > a.w * a.w || d2 < 1e-6) {
+			continue;
+		}
+		vec4 b = texelFetch(luz_telas, ivec2(1, i), 0);
+		vec4 c = texelFetch(luz_telas, ivec2(2, i), 0);
+		vec3 l = dv * inversesqrt(d2);
+		float lamb = clamp((dot(v_n, l) + 0.3) / 1.3, 0.0, 1.0);
+		float q = 1.0 - d2 / (a.w * a.w);
+		q = c.a > 0.5 ? q * q : q;
+		float cone = clamp((-dot(l, b.xyz) - b.w + 0.1) / 0.2, 0.0, 1.0);
+		// sombra barata: a tela não ilumina o que está bem abaixo dela (chão debaixo da mesa)
+		float baixo = clamp((0.85 - (a.y - v_mundo.y)) / 0.25, 0.0, 1.0);
+		v_luz += c.rgb * (q * lamb * cone * baixo) * luz_brilho;
+	}
+#endif
 }
 
 vec4 triplanar(vec3 p, vec3 n) {
@@ -1453,6 +1477,7 @@ static func registrar_globais_luz() -> void:
 	_globais_ok = true
 	RenderingServer.global_shader_parameter_add("luz_brilho", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	RenderingServer.global_shader_parameter_add("luz_jogador", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.85, 0.85, 0.85))
+	Telas.registrar()
 
 
 ## O material usa a luz assada por vértice (e não é emissivo, que não recebe luz)?

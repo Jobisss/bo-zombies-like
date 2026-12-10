@@ -310,6 +310,8 @@ func _coletar() -> Dictionary:
 		if def.has("luzes") or def.has("luz_tela"):
 			for filho in no.get_children():
 				if filho is Node3D and filho.has_meta("tipo"):
+					if String(filho.get_meta("tipo")) == "tela":
+						continue  # a tela do monitor ilumina ao vivo (telas.gd): ele voa com tiro
 					var m := filho as Node3D
 					var t := m.global_transform
 					luzes.append({
