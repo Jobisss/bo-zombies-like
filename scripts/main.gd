@@ -28,6 +28,7 @@ var interativos: Interativos
 var progressao: Progressao
 ## Ondas de criaturas da Estase (horda.gd, zumbi.gd, modelo_zumbi.gd).
 var horda: Horda
+var loja: Loja
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -564,6 +565,7 @@ func _entrar_no_teste() -> void:
 	add_child(interativos)
 	interativos.preparar(construtor)  # fecha as portas antes de juntar as malhas
 	Progressao.esconder_marcadores(construtor)  # marcadores do Montador não vão para os lotes
+	Loja.esconder(construtor)  # caixa de munição e kit médico viram modelos próprios
 	construtor.agrupar_malhas(true)
 	iluminacao._versao = -1
 	painel.visible = false
@@ -592,6 +594,14 @@ func _entrar_no_teste() -> void:
 	horda.name = "Horda"
 	add_child(horda)
 	horda.ligar(construtor, jogador, progressao, interativos, get_node("Hud") as CanvasLayer, luz_assada)
+	# sobrevivência (mapa com pontos de nascimento): começa só com a pistola, munição infinita;
+	# o resto se compra na parede. No estande e em mapas sem criaturas, todas as armas.
+	if not progressao.nascimentos.is_empty():
+		atirador.comecar_sobrevivencia()
+	loja = Loja.new()
+	loja.name = "Loja"
+	add_child(loja)
+	loja.ligar(construtor, jogador, atirador, progressao, horda, get_node("Hud") as CanvasLayer)
 	if construtor.estilo_ps1:
 		if _tela_ps1 == null:
 			_tela_ps1 = TelaPS1.new()
@@ -645,6 +655,10 @@ func _sair_do_teste() -> void:
 		interativos.desligar()  # as peças que mexeram voltam para o lugar
 		interativos.queue_free()
 		interativos = null
+	if loja:
+		loja.desligar()
+		loja.queue_free()
+		loja = null
 	if horda:
 		horda.desligar()
 		horda.queue_free()

@@ -1,12 +1,13 @@
 class_name Horda
 extends Node3D
 ## Ondas de criaturas da Estase no modo de teste (regras do documento de game design):
-##   onda 1 = 6 criaturas com 150 de vida; depois 6 + 3 × onda, +100 de vida por onda;
+##   onda 1 = 6 criaturas com 100 de vida; depois 6 + 3 × onda, +40 de vida por onda (vida_onda);
 ##   no máximo 24 vivas ao mesmo tempo; da onda 5 em diante metade dos Errantes corre;
 ##   Corredor a partir da onda 5, Pesado a partir da 8, Gotejador a partir da 10.
 ## As criaturas nascem nos "Pontos de nascimento" das áreas já liberadas (Progressao), de
 ## preferência fora da vista do jogador, e andam pela malha de navegação feita aqui (refeita
-## quando uma área abre). Patada tira vida do jogador; a vida volta sozinha depois de 3 s.
+## quando uma área abre). Patada tira vida do jogador; a vida volta sozinha (até 60) depois de 4 s;
+## o resto só com kit médico (Loja). A barra de vida fica embaixo à esquerda (HudVida).
 ## Se ela zera o jogador "cai", volta ao início e a onda recomeça.
 ## Teclas no teste: H liga/desliga as ondas, Z faz nascer uma criatura de cada tipo (em ciclo).
 
@@ -14,8 +15,10 @@ signal onda_mudou(n: int)
 
 const MAX_VIVOS := 24
 const VIDA_JOGADOR := 100.0
-const REGEN_ESPERA := 3.0
-const REGEN_VEL := 45.0
+## A vida volta sozinha só até REGEN_ATE (devagar); acima disso, só com kit médico.
+const REGEN_ESPERA := 4.0
+const REGEN_VEL := 12.0
+const REGEN_ATE := 60.0
 const TEMPO_ENTRE_ONDAS := 8.0
 const PRIMEIRA_ESPERA := 4.0
 const TEMPO_CAIDO := 3.0
@@ -52,6 +55,7 @@ var _ciclo := 0
 var _txt_onda: Label
 var _anuncio: Label
 var _vinheta: TextureRect
+var _hud_vida: HudVida
 var _fonte := SystemFont.new()
 
 
@@ -83,7 +87,7 @@ func desligar() -> void:
 	vivos.clear()
 	if is_instance_valid(jogador):
 		jogador.lento = 0.0
-	for n in [_txt_onda, _anuncio, _vinheta]:
+	for n in [_txt_onda, _anuncio, _vinheta, _hud_vida]:
 		if is_instance_valid(n):
 			n.queue_free()
 
@@ -147,8 +151,14 @@ static func tamanho_onda(n: int) -> int:
 	return 6 if n <= 1 else 6 + 3 * n
 
 
+## Vida da criatura comum: 100 na onda 1, +40 por onda até a 10 (460); depois +6% por onda.
+## (Antes era +100 por onda: a onda 8 já tinha 850 e ficava impossível só com a pistola.)
 static func vida_onda(n: int) -> float:
-	return 150.0 + 100.0 * float(maxi(n - 1, 0))
+	n = maxi(n, 1)
+	var v := 100.0 + 40.0 * float(mini(n, 10) - 1)
+	if n > 10:
+		v *= pow(1.06, float(n - 10))
+	return v
 
 
 func _proxima_onda() -> void:
@@ -227,6 +237,15 @@ func ferir_jogador(dano: float, _quem: Node3D) -> void:
 	jogador.rolagem = 0.06 * (1.0 if randf() < 0.5 else -1.0)
 	if vida_jogador <= 0.0:
 		_cair()
+
+
+## Kit médico: devolve vida (até o máximo). Devolve quanto curou.
+func curar(qtd: float) -> float:
+	if _caido > 0.0:
+		return 0.0
+	var antes := vida_jogador
+	vida_jogador = minf(vida_jogador + qtd, VIDA_JOGADOR)
+	return vida_jogador - antes
 
 
 func _cair() -> void:
@@ -339,8 +358,8 @@ func _vida_e_tela(delta: float) -> void:
 		if _caido <= 0.0:
 			_levantar()
 	_t_dano += delta
-	if _t_dano > REGEN_ESPERA and vida_jogador < VIDA_JOGADOR and _caido <= 0.0:
-		vida_jogador = minf(vida_jogador + REGEN_VEL * delta, VIDA_JOGADOR)
+	if _t_dano > REGEN_ESPERA and vida_jogador < REGEN_ATE and _caido <= 0.0:
+		vida_jogador = minf(vida_jogador + REGEN_VEL * delta, REGEN_ATE)
 	_flash_dano = maxf(_flash_dano - delta * 2.5, 0.0)
 	if is_instance_valid(_vinheta):
 		var falta := 1.0 - vida_jogador / VIDA_JOGADOR
@@ -484,6 +503,10 @@ func _montar_hud(hud: CanvasLayer) -> void:
 	_vinheta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vinheta.visible = false
 	hud.add_child(_vinheta)
+	_hud_vida = HudVida.new()
+	_hud_vida.name = "Vida"
+	_hud_vida.horda = self
+	hud.add_child(_hud_vida)
 	_txt_onda = Label.new()
 	_txt_onda.name = "Onda"
 	_txt_onda.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)

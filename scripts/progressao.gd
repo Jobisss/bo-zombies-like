@@ -18,7 +18,8 @@ signal area_liberada(nome: String)
 const INICIO := "Início"
 const PONTOS_INICIAIS := 500
 const PONTOS_ACERTO := 10
-const PONTOS_ABATE := 100
+const PONTOS_ABATE := 60
+const PONTOS_ABATE_CABECA := 100
 const DIST_USAR := 2.4  # m da porta para aparecer o aviso
 const TEMPO_ABRIR := 0.8
 const MARCADORES := ["ponto_nascimento", "spawn_jogador", "marcador_zona"]
@@ -27,6 +28,7 @@ var construtor: Construtor
 var jogador: Jogador
 var pontos := PONTOS_INICIAIS
 var liberadas: Dictionary = {INICIO: true}
+var atirador: Atirador
 ## [{i, no, area, preco, aberta}]
 var portas: Array = []
 ## [{i, pos, area, boneco}]
@@ -54,7 +56,7 @@ static func esconder_marcadores(c: Construtor) -> void:
 			c._nos[i].visible = false
 
 
-func ligar(c: Construtor, j: Jogador, atirador: Atirador, hud: CanvasLayer) -> void:
+func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 	construtor = c
 	jogador = j
 	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
@@ -75,6 +77,7 @@ func ligar(c: Construtor, j: Jogador, atirador: Atirador, hud: CanvasLayer) -> v
 				no.visible = false  # marcador do Montador: no jogo não aparece
 			"spawn_jogador", "marcador_zona":
 				no.visible = false
+	atirador = at
 	if atirador:
 		atirador.acertou.connect(_ao_acertar)
 	_montar_hud(hud)
@@ -124,7 +127,11 @@ func dar_pontos(qtd: int) -> void:
 
 
 func _ao_acertar(tipo: String, _dano: int) -> void:
-	dar_pontos(PONTOS_ABATE if tipo == "morte" else PONTOS_ACERTO)
+	if tipo == "morte":
+		var cabeca: bool = is_instance_valid(atirador) and atirador.ultimo_cabeca
+		dar_pontos(PONTOS_ABATE_CABECA if cabeca else PONTOS_ABATE)
+	else:
+		dar_pontos(PONTOS_ACERTO)
 
 
 ## Tenta abrir a porta (paga com os pontos). Devolve true se abriu.

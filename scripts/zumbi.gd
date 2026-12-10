@@ -21,7 +21,7 @@ const TEMPO_AFUNDAR := 2.5
 const DADOS := {
 	Tipo.ERRANTE: {"vida": 1.0, "vel": 1.35, "dano": 34.0, "passo": 5.2},
 	Tipo.CORREDOR: {"vida": 0.6, "vel": 4.3, "dano": 25.0, "passo": 13.0},
-	Tipo.PESADO: {"vida": 3.0, "vel": 1.15, "dano": 55.0, "passo": 4.0},
+	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
 	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 1.45, "dano": 30.0, "passo": 5.0},
 }
 
@@ -279,7 +279,14 @@ func _atualizar_luz(delta: float) -> void:
 	_t_luz = 0.25 + randf() * 0.1
 	if luz == null or not Catalogo.luz_assada:
 		return
-	var a := luz.amostrar(global_position + Vector3(0, 1.0, 0))
+	aplicar_luz(_mat, global_position + Vector3(0, 1.0, 0))
+
+
+## Lê a luz assada no ponto e passa para o material (shader de Zumbi.shader()). Os itens da Loja usam também.
+static func aplicar_luz(mat: ShaderMaterial, ponto: Vector3) -> void:
+	if luz == null or not Catalogo.luz_assada:
+		return
+	var a := luz.amostrar(ponto)
 	if a.is_empty():
 		return
 	# mesma conta da luz da mão do jogador (main._atualizar_luz_mao), com teto para não estourar
@@ -291,11 +298,11 @@ func _atualizar_luz(delta: float) -> void:
 	var md := maxf(dc.x, maxf(dc.y, dc.z))
 	if md > 0.001:
 		dc = dc / md * minf(md, 1.6) * 0.3
-	_mat.set_shader_parameter("luz_amb", amb.max(Vector3(0.35, 0.35, 0.38)))
-	_mat.set_shader_parameter("luz_cor", dc)
+	mat.set_shader_parameter("luz_amb", amb.max(Vector3(0.35, 0.35, 0.38)))
+	mat.set_shader_parameter("luz_cor", dc)
 	var d: Vector3 = a["dir"]
 	if d.length() > 0.01:
-		_mat.set_shader_parameter("luz_dir", d)
+		mat.set_shader_parameter("luz_dir", d)
 
 
 ## Animação procedural: passo balançado nas perninhas, braços para a frente, cabeça mole,

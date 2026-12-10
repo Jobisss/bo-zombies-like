@@ -124,7 +124,7 @@ func _tipo_reserva(arma: Dictionary) -> Reserva:
 
 
 func _texto_reserva(tipo: Reserva, capacidade: int) -> String:
-	if atirador.municao_infinita:
+	if atirador.infinita():
 		return "∞"
 	var balas := atirador.reserva()
 	if tipo != Reserva.PENTE:

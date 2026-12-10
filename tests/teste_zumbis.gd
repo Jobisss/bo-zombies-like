@@ -114,7 +114,7 @@ func _initialize() -> void:
 	_confere(h.onda == 1 and h.faltam + h.vivos.size() == 6, "onda 1 tem 6 criaturas (%d)" % (h.faltam + h.vivos.size()))
 	await create_timer(3.0).timeout
 	_confere(h.vivos.size() >= 1, "criaturas da onda nascem no ponto (%d vivas)" % h.vivos.size())
-	_confere(Horda.tamanho_onda(4) == 18 and Horda.vida_onda(3) == 350.0, "contas da onda (tamanho e vida)")
+	_confere(Horda.tamanho_onda(4) == 18 and Horda.vida_onda(3) == 180.0, "contas da onda (tamanho e vida)")
 
 	# ---- jogador cai e levanta
 	h.ferir_jogador(999.0, null)

@@ -440,10 +440,34 @@ static func _montar() -> void:
 	}
 	_pecas["arma_parede"] = {
 		"nome": "Arma na parede", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": -0.025, "ancora": 1.3},
-		"preco_padrao": 1000, "rotulo_padrao": "Fura-Fila",
+		"preco_padrao": 1000, "rotulo_padrao": "LutoGun",
+		# rótulo = nome (ou id) da arma; no jogo a arma de verdade aparece pendurada (loja.gd)
 		"partes": [
-			_p(Vector3(1.1, 1.0, 0.05), Vector3(0, 1.3, 0), azul),
-			_p(Vector3(0.7, 0.12, 0.01), Vector3(0, 1.3, 0.03), branco, {"emissivo": true}),
+			_p(Vector3(1.1, 0.84, 0.05), Vector3(0, 1.3, 0), azul),
+			_p(Vector3(1.18, 0.06, 0.07), Vector3(0, 1.75, 0.005), Color("#5B6E8C")),
+			_p(Vector3(1.18, 0.06, 0.07), Vector3(0, 0.85, 0.005), Color("#5B6E8C")),
+			_p(Vector3(0.06, 0.84, 0.07), Vector3(-0.56, 1.3, 0.005), Color("#5B6E8C")),
+			_p(Vector3(0.06, 0.84, 0.07), Vector3(0.56, 1.3, 0.005), Color("#5B6E8C")),
+			_p(Vector3(0.92, 0.12, 0.012), Vector3(0, 0.99, 0.03), amarelo),
+			_p(Vector3(0.03, 0.08, 0.03), Vector3(-0.22, 1.22, 0.05), branco, {"forma": "cilindro", "giro": Vector3(90, 0, 0)}),
+			_p(Vector3(0.03, 0.08, 0.03), Vector3(0.22, 1.22, 0.05), branco, {"forma": "cilindro", "giro": Vector3(90, 0, 0)}),
+		],
+	}
+	# no jogo estas duas viram os modelos de ModeloItens (loja.gd); aqui no Montador é o rascunho
+	_pecas["caixa_municao"] = {
+		"nome": "Caixa de munição", "cat": "Jogabilidade", "solido": true,
+		"partes": [
+			_p(Vector3(0.62, 0.27, 0.34), Vector3(0, 0.135, 0), Color("#86AE7F")),
+			_p(Vector3(0.64, 0.044, 0.36), Vector3(0, 0.292, 0), Color("#5F8259")),
+			_p(Vector3(0.3, 0.075, 0.01), Vector3(0, 0.12, 0.172), amarelo),
+		],
+	}
+	_pecas["kit_medico"] = {
+		"nome": "Kit médico", "cat": "Jogabilidade", "solido": true,
+		"partes": [
+			_p(Vector3(0.46, 0.15, 0.32), Vector3(0, 0.075, 0), Color("#F4EEE6")),
+			_p(Vector3(0.17, 0.012, 0.055), Vector3(0, 0.155, 0), vermelho),
+			_p(Vector3(0.055, 0.012, 0.17), Vector3(0, 0.155, 0), vermelho),
 		],
 	}
 	_pecas["bau_gato"] = {

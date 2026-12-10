@@ -47,6 +47,10 @@ var municao: Array = []
 var indice := 0
 var bloqueado := false
 var municao_infinita := false
+## Armas que o jogador tem. No modo sobrevivência começa só com a pistola (munição infinita);
+## as outras são compradas na parede (Loja). Fora dele, tem todas.
+var possui: Array[bool] = []
+var sobrevivencia := false
 
 var mira_t := 0.0
 var bloom := 0.0
@@ -109,6 +113,7 @@ func _ready() -> void:
 	armas = Armas.carregar()
 	for a in armas:
 		municao.append({"pente": a["pente"], "reserva": a["reserva"]})
+		possui.append(true)
 
 	_cano = Marker3D.new()
 	_criar_flash()
@@ -133,6 +138,66 @@ func _exit_tree() -> void:
 
 func arma() -> Dictionary:
 	return armas[indice]
+
+
+## Munição infinita na arma atual (painel F2, ou a pistola no modo sobrevivência).
+func infinita(i: int = -1) -> bool:
+	if i < 0:
+		i = indice
+	return municao_infinita or (sobrevivencia and armas[i]["id"] == "pistola")
+
+
+func indice_de(id: String) -> int:
+	for i in armas.size():
+		if armas[i]["id"] == id:
+			return i
+	return -1
+
+
+## Índices das armas que o jogador tem, na ordem das teclas.
+func donas() -> Array[int]:
+	var l: Array[int] = []
+	for i in armas.size():
+		if possui[i]:
+			l.append(i)
+	return l
+
+
+## Começa a partida: só a pistola, com munição infinita.
+func comecar_sobrevivencia() -> void:
+	sobrevivencia = true
+	municao_infinita = false  # o painel F2 liga a reserva infinita; aqui só a pistola é infinita
+	var p := maxi(indice_de("pistola"), 0)
+	for i in armas.size():
+		possui[i] = i == p
+		municao[i] = {"pente": int(armas[i]["pente"]), "reserva": int(armas[i]["reserva"])}
+	indice = -1
+	trocar_para(p)
+
+
+## Ganha (ou compra) a arma: vem cheia e já vai para a mão.
+func dar_arma(i: int) -> void:
+	possui[i] = true
+	municao[i] = {"pente": int(armas[i]["pente"]), "reserva": int(armas[i]["reserva"])}
+	trocar_para(i)
+
+
+## Falta munição em alguma arma que o jogador tem?
+func precisa_municao(i: int = -1) -> bool:
+	for k in (donas() if i < 0 else [i]):
+		if infinita(k):
+			continue
+		if municao[k]["reserva"] < int(armas[k]["reserva"]) or municao[k]["pente"] < int(armas[k]["pente"]):
+			return true
+	return false
+
+
+## Enche a reserva (e o pente) das armas que o jogador tem; i >= 0 enche só aquela.
+func encher_municao(i: int = -1) -> void:
+	for k in (donas() if i < 0 else [i]):
+		municao[k]["reserva"] = int(armas[k]["reserva"])
+		if k != indice or not recarregando:
+			municao[k]["pente"] = int(armas[k]["pente"])
 
 
 func pente() -> int:
@@ -161,10 +226,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_sway += event.relative
 	elif event is InputEventMouseButton and event.pressed:
+		var lista := donas()
+		var pos := maxi(lista.find(indice), 0)
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			trocar_para((indice + armas.size() - 1) % armas.size())
+			trocar_para(lista[(pos + lista.size() - 1) % lista.size()])
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			trocar_para((indice + 1) % armas.size())
+			trocar_para(lista[(pos + 1) % lista.size()])
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_R:
@@ -172,13 +239,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F:
 				facada()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+				# tecla N = N-ésima arma que o jogador tem
 				var i: int = event.keycode - KEY_1
-				if i < armas.size():
-					trocar_para(i)
+				var lista := donas()
+				if i < lista.size():
+					trocar_para(lista[i])
 
 
 func trocar_para(i: int) -> void:
 	if i == indice and _modelo != null:
+		return
+	if i >= 0 and i < possui.size() and not possui[i]:
 		return
 	indice = clampi(i, 0, armas.size() - 1)
 	recarregando = false
@@ -201,7 +272,7 @@ func recarregar() -> void:
 	var m: Dictionary = municao[indice]
 	if recarregando or _trocando > 0.0 or m["pente"] >= int(a["pente"]):
 		return
-	if m["reserva"] <= 0 and not municao_infinita:
+	if m["reserva"] <= 0 and not infinita():
 		return
 	recarregando = true
 	_duracao_passo_recarga = float(a["recarga"])
@@ -214,12 +285,12 @@ func _terminar_recarga_passo() -> void:
 	var m: Dictionary = municao[indice]
 	var falta: int = int(a["pente"]) - m["pente"]
 	var qtd := 1 if a["por_cartucho"] else falta
-	if not municao_infinita:
+	if not infinita():
 		qtd = mini(qtd, m["reserva"])
 		m["reserva"] -= qtd
 	m["pente"] += qtd
 	_tocar("recarga_entra")
-	if a["por_cartucho"] and m["pente"] < int(a["pente"]) and (m["reserva"] > 0 or municao_infinita):
+	if a["por_cartucho"] and m["pente"] < int(a["pente"]) and (m["reserva"] > 0 or infinita()):
 		_duracao_passo_recarga = float(a["recarga"])
 		_tempo_recarga = _duracao_passo_recarga
 	else:

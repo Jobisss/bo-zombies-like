@@ -143,6 +143,7 @@ func atualizar() -> void:
 	if atirador == null:
 		return
 	_atualizando = true
+	_infinita.set_pressed_no_signal(atirador.municao_infinita)
 	var a := atirador.arma()
 	_escolha.select(atirador.indice)
 	_modo.select(0 if a["modo"] == "semi" else 1)
