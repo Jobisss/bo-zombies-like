@@ -15,7 +15,7 @@ extends Node3D
 const ATLAS := "res://dados/sangue/manchas.png"
 const OPCOES := "user://opcoes_sangue.cfg"
 ## Sangue gruda só no mapa parado: não em porta nem em objeto solto (interativos.gd), que se mexem.
-const MASCARA_MAPA := 0xFFFFFFFF & ~(Interativos.CAMADA_OBJETO | Interativos.CAMADA_PORTA)
+const MASCARA_MAPA := 0xFFFFFFFF & ~(Interativos.CAMADA_OBJETO | Interativos.CAMADA_PORTA | Zumbi.CAMADA)
 const MAX_GOTAS := 640
 const MAX_MANCHAS := 512
 const GRAVIDADE := 15.0

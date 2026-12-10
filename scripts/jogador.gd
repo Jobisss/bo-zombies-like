@@ -21,6 +21,8 @@ var recuo := Vector2.ZERO
 var rolagem := 0.0
 ## Multiplicador de velocidade (mirando anda mais devagar).
 var mult_vel := 1.0
+## Segundos que o jogador ainda fica lento (poça de gosma do Gotejador).
+var lento := 0.0
 var voando := false
 ## Quando true, ignora o mouse (painel de ajuste aberto).
 var travado := false
@@ -101,6 +103,9 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var vel := (VEL_CORRER if correndo else VEL_ANDAR) * mult_vel
+	if lento > 0.0:
+		lento -= delta
+		vel *= 0.5
 	var dir := (transform.basis * Vector3(v.x, 0, v.y)).normalized()
 	velocity.x = dir.x * vel
 	velocity.z = dir.z * vel

@@ -369,7 +369,7 @@ func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: 
 			return fim
 		var col: Object = r["collider"]
 		if col and col.has_meta("boneco"):
-			var boneco: Boneco = col.get_meta("boneco")
+			var boneco: Variant = col.get_meta("boneco")
 			var cabeca: bool = col.get_meta("parte") == "cabeca"
 			var d := dano * (2.0 if cabeca else 1.0)
 			if not alvos.has(boneco):
@@ -411,10 +411,10 @@ func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary, cor:
 	p.restart()
 	get_tree().call_group("interativos", "explosao", ponto, raio, dano)
 	for b in get_tree().get_nodes_in_group("bonecos"):
-		var boneco := b as Boneco
-		if boneco == null or alvos.has(boneco) or boneco.morto or not boneco.is_visible_in_tree():
+		var boneco: Variant = b
+		if boneco == null or not boneco.has_method("levar_dano") or alvos.has(boneco) or boneco.morto or not boneco.is_visible_in_tree():
 			continue
-		var dist := boneco.centro().distance_to(ponto)
+		var dist: float = boneco.centro().distance_to(ponto)
 		if dist <= raio:
 			alvos[boneco] = {"dano": dano * (1.0 - 0.5 * dist / raio), "cabeca": false, "ponto": boneco.centro(), "forca": 2.0}
 
@@ -438,8 +438,8 @@ func facada() -> void:
 		col.get_meta("interativo").levar_tiro(col, r["position"], dir, FACA_DANO)
 		_trauma = minf(_trauma + 0.15, 1.0)
 	elif col and col.has_meta("boneco"):
-		var boneco: Boneco = col.get_meta("boneco")
-		var matou := boneco.levar_dano(FACA_DANO)
+		var boneco: Variant = col.get_meta("boneco")
+		var matou: bool = boneco.levar_dano(FACA_DANO)
 		_sangue(cam.global_position, r["position"], 1.5, false, false, boneco)
 		_numero_dano(r["position"], int(FACA_DANO), false, matou)
 		_trauma = minf(_trauma + 0.25, 1.0)
@@ -723,7 +723,7 @@ func _proxima_particula() -> CPUParticles3D:
 
 
 ## Sangue reativo: usa a direção do tiro (origem -> ponto). Ver scripts/sangue.gd.
-func _sangue(origem: Vector3, ponto: Vector3, forca: float, cabeca: bool, morte: bool, boneco: Boneco) -> void:
+func _sangue(origem: Vector3, ponto: Vector3, forca: float, cabeca: bool, morte: bool, boneco: Variant) -> void:
 	if is_instance_valid(sangue):
 		sangue.acerto(origem, ponto, maxf(forca, 1.0), cabeca, morte, boneco.corpos_rids())
 

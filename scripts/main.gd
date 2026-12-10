@@ -26,6 +26,8 @@ var luz_assada: LuzAssada
 var interativos: Interativos
 ## Áreas trancadas que vão sendo compradas com pontos, e pontos de nascimento ativos (progressao.gd).
 var progressao: Progressao
+## Ondas de criaturas da Estase (horda.gd, zumbi.gd, modelo_zumbi.gd).
+var horda: Horda
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -583,8 +585,13 @@ func _entrar_no_teste() -> void:
 	_ajuste.ligar(atirador)
 	progressao = Progressao.new()
 	progressao.name = "Progressao"
+	progressao.com_bonecos = false  # as criaturas de verdade (Horda) nascem nos pontos
 	add_child(progressao)
 	progressao.ligar(construtor, jogador, atirador, get_node("Hud") as CanvasLayer)
+	horda = Horda.new()
+	horda.name = "Horda"
+	add_child(horda)
+	horda.ligar(construtor, jogador, progressao, interativos, get_node("Hud") as CanvasLayer, luz_assada)
 	if construtor.estilo_ps1:
 		if _tela_ps1 == null:
 			_tela_ps1 = TelaPS1.new()
@@ -638,6 +645,10 @@ func _sair_do_teste() -> void:
 		interativos.desligar()  # as peças que mexeram voltam para o lugar
 		interativos.queue_free()
 		interativos = null
+	if horda:
+		horda.desligar()
+		horda.queue_free()
+		horda = null
 	if progressao:
 		progressao.desligar()  # portas pagas voltam, marcadores reaparecem
 		progressao.queue_free()

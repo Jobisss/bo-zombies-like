@@ -60,6 +60,8 @@ const LARGURA_MAX_PORTA := 1.3
 
 var construtor: Construtor
 var jogador: CharacterBody3D
+## Outros corpos que abrem porta andando contra ela (as criaturas da Horda).
+var empurradores: Array = []
 ## Sombras falsas: a sombra do objeto que saiu do lugar passa a andar com ele.
 var sombras: Sombras
 
@@ -536,13 +538,21 @@ func _empurrar_porta(p: Dictionary, dir: Vector3, com_tiro: bool) -> void:
 
 
 func _portas_fisica(delta: float) -> void:
-	var pe := jogador.global_position if is_instance_valid(jogador) else Vector3(INF, INF, INF)
-	var vel := jogador.velocity if is_instance_valid(jogador) else Vector3.ZERO
+	var quem: Array = []
+	if is_instance_valid(jogador):
+		quem.append(jogador)
+	for e in empurradores:
+		if is_instance_valid(e):
+			quem.append(e)
 	for p in _portas:
 		var no: Node3D = p["no"]
 		var piv: Node3D = p["piv"]
 		var perto := false
-		if pe.distance_squared_to(piv.global_position) < 9.0:
+		for corpo in quem:
+			var pe: Vector3 = corpo.global_position
+			if pe.distance_squared_to(piv.global_position) >= 9.0:
+				continue
+			var vel: Vector3 = corpo.velocity
 			var inv := no.global_transform.affine_inverse()
 			var loc := inv * pe
 			var vloc := no.global_transform.basis.inverse() * vel
@@ -550,7 +560,7 @@ func _portas_fisica(delta: float) -> void:
 			var x1: float = x0 + float(p["s"]) * float(p["largura"])
 			var dentro := loc.x > minf(x0, x1) - 0.3 and loc.x < maxf(x0, x1) + 0.3 and loc.y > piv.position.y - 1.0 and loc.y < piv.position.y + 2.5
 			var dz := loc.z - piv.position.z
-			perto = dentro and absf(dz) < 1.8
+			perto = perto or (dentro and absf(dz) < 1.8)
 			# andando contra a porta (ou colado nela): abre para o outro lado
 			if dentro and absf(dz) < 1.25 and (dz * vloc.z < -0.3 or absf(dz) < 0.5):
 				_empurrar_porta(p, no.global_transform.basis * Vector3(0, 0, -signf(dz)), false)

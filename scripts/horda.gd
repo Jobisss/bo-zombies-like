@@ -1,0 +1,512 @@
+class_name Horda
+extends Node3D
+## Ondas de criaturas da Estase no modo de teste (regras do documento de game design):
+##   onda 1 = 6 criaturas com 150 de vida; depois 6 + 3 × onda, +100 de vida por onda;
+##   no máximo 24 vivas ao mesmo tempo; da onda 5 em diante metade dos Errantes corre;
+##   Corredor a partir da onda 5, Pesado a partir da 8, Gotejador a partir da 10.
+## As criaturas nascem nos "Pontos de nascimento" das áreas já liberadas (Progressao), de
+## preferência fora da vista do jogador, e andam pela malha de navegação feita aqui (refeita
+## quando uma área abre). Patada tira vida do jogador; a vida volta sozinha depois de 3 s.
+## Se ela zera o jogador "cai", volta ao início e a onda recomeça.
+## Teclas no teste: H liga/desliga as ondas, Z faz nascer uma criatura de cada tipo (em ciclo).
+
+signal onda_mudou(n: int)
+
+const MAX_VIVOS := 24
+const VIDA_JOGADOR := 100.0
+const REGEN_ESPERA := 3.0
+const REGEN_VEL := 45.0
+const TEMPO_ENTRE_ONDAS := 8.0
+const PRIMEIRA_ESPERA := 4.0
+const TEMPO_CAIDO := 3.0
+const MAX_POCAS := 40
+const VIDA_POCA := 8.0
+const RAIO_POCA := 0.42
+const LENTO_POCA := 3.0
+
+var construtor: Construtor
+var jogador: Jogador
+var progressao: Progressao
+var interativos: Interativos
+var onda := 0
+var faltam := 0
+var vivos: Array[Zumbi] = []
+var nav_pronta := false
+var ligada := true
+var vida_jogador := VIDA_JOGADOR
+## [{pos, t, esc}]
+var pocas: Array = []
+
+var _t_dano := 99.0
+var _t_spawn := 0.0
+var _t_pausa := PRIMEIRA_ESPERA
+var _caido := 0.0
+var _flash_dano := 0.0
+var _regiao: NavigationRegion3D
+var _navmesh: NavigationMesh
+var _assando := false
+var _de_novo := false
+var _sombras: MultiMeshInstance3D
+var _mm_pocas: MultiMeshInstance3D
+var _ciclo := 0
+var _txt_onda: Label
+var _anuncio: Label
+var _vinheta: TextureRect
+var _fonte := SystemFont.new()
+
+
+func ligar(c: Construtor, j: Jogador, prog: Progressao, inter: Interativos, hud: CanvasLayer, luz: LuzAssada) -> void:
+	construtor = c
+	jogador = j
+	progressao = prog
+	interativos = inter
+	Zumbi.luz = luz
+	jogador.collision_mask |= Zumbi.CAMADA
+	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
+	_fonte.font_weight = 800
+	_montar_hud(hud)
+	_montar_sombras()
+	_montar_pocas()
+	_montar_nav()
+	if progressao:
+		progressao.area_liberada.connect(func(_a: String) -> void: _assar())
+	if progressao == null or progressao.nascimentos.is_empty():
+		ligada = false  # mapa sem pontos de nascimento: nada de ondas
+	_atualizar_hud()
+
+
+func desligar() -> void:
+	for z in get_tree().get_nodes_in_group("zumbis"):
+		z.queue_free()
+	vivos.clear()
+	if is_instance_valid(jogador):
+		jogador.lento = 0.0
+	for n in [_txt_onda, _anuncio, _vinheta]:
+		if is_instance_valid(n):
+			n.queue_free()
+
+
+# ------------------------------------------------------------------ malha de navegação
+func _montar_nav() -> void:
+	var mapa := get_world_3d().navigation_map
+	NavigationServer3D.map_set_cell_size(mapa, 0.15)
+	NavigationServer3D.map_set_cell_height(mapa, 0.1)
+	_navmesh = NavigationMesh.new()
+	_navmesh.cell_size = 0.15
+	_navmesh.cell_height = 0.1
+	_navmesh.agent_radius = 0.3
+	_navmesh.agent_height = 1.4
+	_navmesh.agent_max_climb = 0.4
+	_navmesh.agent_max_slope = 50.0
+	_navmesh.region_min_size = 4.0
+	_navmesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	_navmesh.geometry_collision_mask = 1
+	# só em volta do prédio (o terreno lá fora não acaba nunca)
+	var caixa := AABB()
+	var primeira := true
+	for d in construtor.pecas:
+		if String(d["id"]) in ["ponto_nascimento", "spawn_jogador", "porta_paga"]:
+			var p := Vector3(d["x"], d["y"], d["z"])
+			caixa = AABB(p, Vector3.ZERO) if primeira else caixa.expand(p)
+			primeira = false
+	if not primeira:
+		caixa = caixa.grow(14.0)
+		_navmesh.filter_baking_aabb = caixa
+	_regiao = NavigationRegion3D.new()
+	_regiao.name = "Navegacao"
+	add_child(_regiao)
+	_assar()
+
+
+func _assar() -> void:
+	if _assando:
+		_de_novo = true
+		return
+	_assando = true
+	var fonte := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(_navmesh, fonte, construtor.raiz_mapa)
+	NavigationServer3D.bake_from_source_geometry_data_async(_navmesh, fonte, func() -> void: _assou.call_deferred())
+
+
+func _assou() -> void:
+	_assando = false
+	if not is_inside_tree():
+		return
+	_regiao.navigation_mesh = null
+	_regiao.navigation_mesh = _navmesh
+	nav_pronta = true
+	if _de_novo:
+		_de_novo = false
+		_assar()
+
+
+# ------------------------------------------------------------------ ondas
+static func tamanho_onda(n: int) -> int:
+	return 6 if n <= 1 else 6 + 3 * n
+
+
+static func vida_onda(n: int) -> float:
+	return 150.0 + 100.0 * float(maxi(n - 1, 0))
+
+
+func _proxima_onda() -> void:
+	onda += 1
+	faltam = tamanho_onda(onda)
+	_t_spawn = 0.5
+	_anunciar("Onda %d" % onda)
+	_atualizar_hud()
+	onda_mudou.emit(onda)
+
+
+func _sortear_tipo() -> Array:
+	var r := randf()
+	if onda >= 10 and r < 0.12:
+		return [ModeloZumbi.Tipo.GOTEJADOR, false]
+	if onda >= 8 and r < 0.24:
+		return [ModeloZumbi.Tipo.PESADO, false]
+	if onda >= 5 and r < 0.38:
+		return [ModeloZumbi.Tipo.CORREDOR, true]
+	return [ModeloZumbi.Tipo.ERRANTE, onda >= 5 and randf() < 0.5]
+
+
+## Ponto de nascimento ativo, longe e fora da vista do jogador (se der).
+func _escolher_ponto(longe_min: float = 7.0) -> Dictionary:
+	if progressao == null:
+		return {}
+	var ativos := progressao.pontos_ativos()
+	if ativos.is_empty():
+		return {}
+	var olho := jogador.camera.global_position
+	var espaco := get_world_3d().direct_space_state
+	var bons: Array = []
+	var resto: Array = []
+	for n in ativos:
+		var p: Vector3 = n["pos"]
+		var dist := p.distance_to(jogador.global_position)
+		if dist < longe_min:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(olho, p + Vector3(0, 1.0, 0), 1)
+		var escondido := not espaco.intersect_ray(q).is_empty()
+		(bons if escondido else resto).append([dist, n])
+	var lista := bons if not bons.is_empty() else resto
+	if lista.is_empty():
+		return ativos.pick_random()
+	lista.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return lista[randi() % mini(3, lista.size())][1]
+
+
+func nascer(tipo: int, corre: bool, pos: Vector3, giro: float = 0.0) -> Zumbi:
+	var z := Zumbi.new(tipo)
+	z.horda = self
+	z.alvo = jogador
+	z.configurar(vida_onda(maxi(onda, 1)), corre)
+	add_child(z)
+	z.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3))
+	z.rotation.y = giro
+	vivos.append(z)
+	if interativos:
+		interativos.empurradores.append(z)
+	return z
+
+
+func criatura_morreu(z: Zumbi) -> void:
+	vivos.erase(z)
+	if interativos:
+		interativos.empurradores.erase(z)
+	_atualizar_hud()
+
+
+func ferir_jogador(dano: float, _quem: Node3D) -> void:
+	if _caido > 0.0 or jogador.voando:
+		return
+	vida_jogador -= dano
+	_t_dano = 0.0
+	_flash_dano = 1.0
+	jogador.rolagem = 0.06 * (1.0 if randf() < 0.5 else -1.0)
+	if vida_jogador <= 0.0:
+		_cair()
+
+
+func _cair() -> void:
+	vida_jogador = 0.0
+	_caido = TEMPO_CAIDO
+	jogador.travado = true
+	_anunciar("Você caiu!")
+
+
+func _levantar() -> void:
+	for z in vivos.duplicate():
+		z.queue_free()
+	vivos.clear()
+	if interativos:
+		interativos.empurradores.clear()
+	pocas.clear()
+	vida_jogador = VIDA_JOGADOR
+	jogador.travado = false
+	jogador.lento = 0.0
+	jogador.velocity = Vector3.ZERO
+	jogador.global_position = construtor.posicao_inicio()
+	jogador.rotation.y = construtor.giro_inicio()
+	faltam = tamanho_onda(maxi(onda, 1))  # a onda recomeça
+	_t_pausa = 2.0
+	_anunciar("Onda %d de novo" % maxi(onda, 1))
+
+
+func alternar() -> void:
+	ligada = not ligada
+	if not ligada:
+		for z in vivos.duplicate():
+			z.queue_free()
+		vivos.clear()
+		if interativos:
+			interativos.empurradores.clear()
+	else:
+		_t_pausa = 1.0
+	_anunciar("Ondas ligadas" if ligada else "Ondas desligadas (H liga)")
+	_atualizar_hud()
+
+
+# ------------------------------------------------------------------ cada quadro
+func _process(delta: float) -> void:
+	if not is_instance_valid(jogador):
+		return
+	vivos = vivos.filter(func(z: Zumbi) -> bool: return is_instance_valid(z) and not z.morto)
+	_vida_e_tela(delta)
+	_atualizar_sombras()
+	_atualizar_pocas(delta)
+	if not ligada or _caido > 0.0:
+		return
+	if faltam <= 0 and vivos.is_empty():
+		_t_pausa -= delta
+		if _t_pausa <= 0.0:
+			_t_pausa = TEMPO_ENTRE_ONDAS
+			_proxima_onda()
+		return
+	if faltam > 0 and vivos.size() < MAX_VIVOS:
+		_t_spawn -= delta
+		if _t_spawn <= 0.0:
+			_t_spawn = maxf(2.0 - onda * 0.12, 0.5)
+			var n := _escolher_ponto()
+			if not n.is_empty():
+				var t := _sortear_tipo()
+				nascer(t[0], t[1], n["pos"], n.get("giro", 0.0))
+				faltam -= 1
+				_atualizar_hud()
+
+
+func _physics_process(_delta: float) -> void:
+	# o Pesado abre caminho empurrando as outras criaturas
+	for p in vivos:
+		if p.tipo != ModeloZumbi.Tipo.PESADO:
+			continue
+		for o in vivos:
+			if o == p:
+				continue
+			var d := o.global_position - p.global_position
+			d.y = 0.0
+			if d.length() < 1.1 and d.length() > 0.01:
+				o.empurrao = d.normalized() * 2.2
+
+
+func _vida_e_tela(delta: float) -> void:
+	if _caido > 0.0:
+		_caido -= delta
+		if _caido <= 0.0:
+			_levantar()
+	_t_dano += delta
+	if _t_dano > REGEN_ESPERA and vida_jogador < VIDA_JOGADOR and _caido <= 0.0:
+		vida_jogador = minf(vida_jogador + REGEN_VEL * delta, VIDA_JOGADOR)
+	_flash_dano = maxf(_flash_dano - delta * 2.5, 0.0)
+	if is_instance_valid(_vinheta):
+		var falta := 1.0 - vida_jogador / VIDA_JOGADOR
+		_vinheta.modulate.a = clampf(falta * 0.75 + _flash_dano * 0.4, 0.0, 1.0)
+		_vinheta.visible = _vinheta.modulate.a > 0.01
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	match event.keycode:
+		KEY_H:
+			alternar()
+		KEY_Z:
+			var n := _escolher_ponto(3.0)
+			var pos: Vector3
+			if n.is_empty():
+				pos = jogador.global_position - jogador.global_basis.z * 5.0
+			else:
+				pos = n["pos"]
+			var t := _ciclo % 4
+			_ciclo += 1
+			nascer(t, t == ModeloZumbi.Tipo.CORREDOR, pos)
+			_anunciar(ModeloZumbi.NOMES[t])
+
+
+# ------------------------------------------------------------------ poças do Gotejador
+func soltar_poca(pos: Vector3, esc: float) -> void:
+	if pocas.size() >= MAX_POCAS:
+		pocas.pop_front()
+	pocas.append({"pos": pos + Vector3(0, 0.025, 0), "t": VIDA_POCA, "esc": esc * randf_range(0.85, 1.2), "giro": randf() * TAU})
+
+
+func _atualizar_pocas(delta: float) -> void:
+	var pe := jogador.global_position
+	var mm := _mm_pocas.multimesh
+	var i := 0
+	for p in pocas:
+		p["t"] -= delta
+	pocas = pocas.filter(func(p: Dictionary) -> bool: return p["t"] > 0.0)
+	for p in pocas:
+		var pos: Vector3 = p["pos"]
+		var k: float = clampf(p["t"] / 1.0, 0.0, 1.0) * float(p["esc"])  # some encolhendo no fim
+		k *= clampf((VIDA_POCA - p["t"]) / 0.4, 0.2, 1.0)  # e abre ao cair
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, p["giro"]).scaled(Vector3(k, 1, k)), pos))
+		i += 1
+		if Vector2(pe.x - pos.x, pe.z - pos.z).length() < RAIO_POCA * k + 0.2 and absf(pe.y - pos.y) < 0.5 and not jogador.voando:
+			jogador.lento = LENTO_POCA
+	mm.visible_instance_count = i
+
+
+func _montar_pocas() -> void:
+	var m := CylinderMesh.new()
+	m.top_radius = RAIO_POCA
+	m.bottom_radius = RAIO_POCA
+	m.height = 0.012
+	m.radial_segments = 10
+	m.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = ModeloZumbi.GOSMA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = m
+	mm.instance_count = MAX_POCAS
+	mm.visible_instance_count = 0
+	_mm_pocas = MultiMeshInstance3D.new()
+	_mm_pocas.name = "Pocas"
+	_mm_pocas.multimesh = mm
+	_mm_pocas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_mm_pocas)
+
+
+# ------------------------------------------------------------------ sombra "bolha" (1 draw call)
+func _montar_sombras() -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.13, 0.1, 0.18, 0.55))
+	g.set_color(1, Color(0.13, 0.1, 0.18, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = 64
+	tex.height = 64
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var q := PlaneMesh.new()
+	q.size = Vector2(1, 1)
+	q.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = q
+	mm.instance_count = MAX_VIVOS + 16
+	mm.visible_instance_count = 0
+	_sombras = MultiMeshInstance3D.new()
+	_sombras.name = "SombrasCriaturas"
+	_sombras.multimesh = mm
+	_sombras.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sombras)
+
+
+func _atualizar_sombras() -> void:
+	var mm := _sombras.multimesh
+	var i := 0
+	for z in get_tree().get_nodes_in_group("zumbis"):
+		if i >= mm.instance_count:
+			break
+		var zz := z as Zumbi
+		if zz == null or not zz.is_inside_tree() or zz.so_visual:
+			continue
+		var t := 1.0 if not zz.morto else 1.6
+		var e := zz.escala() * t * 0.95
+		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(e, 1, e)), zz.global_position + Vector3(0, 0.03, 0)))
+		i += 1
+	mm.visible_instance_count = i
+
+
+# ------------------------------------------------------------------ HUD
+func _montar_hud(hud: CanvasLayer) -> void:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+	g.colors = PackedColorArray([Color(0.9, 0.2, 0.25, 0.0), Color(0.9, 0.2, 0.25, 0.0), Color(0.8, 0.1, 0.18, 0.8)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 128
+	tex.height = 128
+	_vinheta = TextureRect.new()
+	_vinheta.name = "VinhetaDano"
+	_vinheta.texture = tex
+	_vinheta.stretch_mode = TextureRect.STRETCH_SCALE
+	_vinheta.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vinheta.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_vinheta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vinheta.visible = false
+	hud.add_child(_vinheta)
+	_txt_onda = Label.new()
+	_txt_onda.name = "Onda"
+	_txt_onda.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_txt_onda.offset_left = -260
+	_txt_onda.offset_right = -18
+	_txt_onda.offset_top = 46
+	_txt_onda.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_estilo(_txt_onda, 20, Color("#C9F2B4"))
+	hud.add_child(_txt_onda)
+	_anuncio = Label.new()
+	_anuncio.name = "AnuncioOnda"
+	_anuncio.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_anuncio.offset_left = -400
+	_anuncio.offset_right = 400
+	_anuncio.offset_top = 110
+	_anuncio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_estilo(_anuncio, 48, Color("#FFF0CF"))
+	_anuncio.modulate.a = 0.0
+	hud.add_child(_anuncio)
+
+
+func _estilo(l: Label, tam: int, cor: Color) -> void:
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", _fonte)
+	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_color_override("font_color", cor)
+	l.add_theme_color_override("font_outline_color", Color("#211C2B"))
+	l.add_theme_constant_override("outline_size", 10)
+
+
+func _anunciar(txt: String) -> void:
+	if not is_instance_valid(_anuncio):
+		return
+	_anuncio.text = txt
+	var tw := _anuncio.create_tween()
+	_anuncio.modulate.a = 0.0
+	_anuncio.scale = Vector2.ONE
+	tw.tween_property(_anuncio, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(1.6)
+	tw.tween_property(_anuncio, "modulate:a", 0.0, 0.6)
+
+
+func _atualizar_hud() -> void:
+	if not is_instance_valid(_txt_onda):
+		return
+	if not ligada:
+		_txt_onda.text = "Ondas desligadas (H)"
+	elif onda == 0:
+		_txt_onda.text = "Prepare-se..."
+	else:
+		_txt_onda.text = "Onda %d  ·  faltam %d" % [onda, faltam + vivos.size()]

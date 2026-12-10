@@ -65,7 +65,7 @@ func _initialize() -> void:
 	_confere(pr.areas() == ["Início", "Copa"], "áreas: Início e Copa (%s)" % str(pr.areas()))
 	_confere(pr.pontos == Progressao.PONTOS_INICIAIS, "começa com %d pontos" % Progressao.PONTOS_INICIAIS)
 	_confere(pr.pontos_ativos().size() == 1, "só o ponto de nascimento do Início está ativo")
-	_confere(pr.get_children().filter(func(n: Node) -> bool: return n is Boneco).size() == 1, "um monstro de treino no ponto ativo")
+	_confere(main.horda != null and main.horda.ligada, "a horda usa os pontos de nascimento (ondas ligadas)")
 	var espaco: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	_confere(not _livre(espaco, Vector3(0, 1.2, -1), Vector3(0, 1.2, 1)), "porta paga fechada bloqueia a passagem")
 	_confere(not _livre(espaco, Vector3(4, 1.2, -3), Vector3(4, 1.2, -1)), "divisória de vidro larga é sólida")
@@ -94,7 +94,6 @@ func _initialize() -> void:
 	_confere(_livre(espaco, Vector3(0, 1.2, -1), Vector3(0, 1.2, 1)), "porta aberta deixa passar")
 	_confere(not c._nos[i_porta].visible, "a porta afundou e sumiu")
 	_confere(pr.pontos_ativos().size() == 2, "ponto de nascimento da Copa ficou ativo")
-	_confere(pr.get_children().filter(func(n: Node) -> bool: return n is Boneco).size() == 2, "nasceu o monstro de treino da Copa")
 	_confere(pr._aviso.visible == false, "sem porta fechada perto, o aviso some")
 
 	# ---- sair do teste
