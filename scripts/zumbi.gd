@@ -69,6 +69,13 @@ var _rot_base: Array[Quaternion] = []
 var _pos_base: Array[Vector3] = []
 var _esc := 1.0
 var _t_poca := 0.0
+## Escalada (mesa, balcão, móvel baixo): tempo dentro do pulo, de onde e para onde.
+var _escalando := -1.0
+var _esc_de := Vector3.ZERO
+var _esc_ate := Vector3.ZERO
+var _t_escalar := 0.0
+const TEMPO_ESCALAR := 0.65
+const ALTURA_ESCALAR := 1.25
 
 
 static func malha(t: int) -> ArrayMesh:
@@ -309,7 +316,7 @@ func _animar(delta: float) -> void:
 	_pose(Osso.RAIZ, Vector3(0, absf(s) * 0.045 * anda, 0),
 		Vector3(_flinch * 0.5, sin(_fase) * 0.12 * anda, s * balanco * anda))
 	# tronco: inclina para a frente (corredor bem mais), segura o balanço
-	var incl := 0.08 + (0.26 if corre else 0.0)
+	var incl := 0.08 + (0.26 if corre else 0.0) + (0.35 if _escalando >= 0.0 else 0.0)
 	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch, 0, -s * balanco * 0.55 * anda))
 	# cabeça mole
 	var mole := sin(_t * 1.3 + _fase * 0.25) * 0.12
@@ -328,7 +335,9 @@ func _animar(delta: float) -> void:
 			ry = -0.2 * lado
 		else:
 			rx = -0.12 + sin(_t * 2.1 + lado) * 0.1 + c2 * 0.05
-		if _ataque >= 0.0:
+		if _escalando >= 0.0:
+			rx = 1.25  # mãos apoiadas lá em cima
+		elif _ataque >= 0.0:
 			# patada: levanta (0 a 0,3 s) e desce com tudo (0,3 a 0,5 s)
 			var k := _ataque
 			var lev := lerpf(0.0, 0.95, clampf(k / 0.3, 0.0, 1.0)) if k < 0.3 else lerpf(0.95, -0.75, clampf((k - 0.3) / 0.2, 0.0, 1.0))
@@ -363,16 +372,22 @@ func _physics_process(delta: float) -> void:
 			velocity.z = 0.0
 			move_and_slide()
 		return
+	if _escalando >= 0.0:
+		_animar_escalada(delta)
+		return
+	_t_escalar = maxf(_t_escalar - delta, 0.0)
 	if not is_on_floor():
 		velocity.y -= GRAVIDADE * delta
 	else:
 		velocity.y = 0.0
 	var dir := Vector3.ZERO
+	var acima := 0.0  # quanto o jogador está mais alto (em cima de mesa, balcão...)
 	var dist := INF
 	if _nascendo <= 0.0 and is_instance_valid(alvo):
 		var alvo_p := alvo.global_position
 		var plano := Vector2(alvo_p.x - global_position.x, alvo_p.z - global_position.z)
 		dist = plano.length()
+		acima = alvo_p.y - global_position.y
 		var mesmo_andar := absf(alvo_p.y - global_position.y) < 1.3
 		if dist < 1.6 and mesmo_andar:
 			dir = Vector3(plano.x, 0, plano.y).normalized()  # pertinho: vai direto
@@ -380,7 +395,7 @@ func _physics_process(delta: float) -> void:
 			dir = _rumo(alvo_p, delta)
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
-		if _ataque < 0.0 and dist < ALCANCE_PATADA and mesmo_andar and _espera_ataque <= 0.0:
+		if _ataque < 0.0 and dist < ALCANCE_PATADA and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0:
 			_ataque = 0.0
 			_ataque_acertou = false
 		if _ataque >= 0.0:
@@ -395,7 +410,7 @@ func _physics_process(delta: float) -> void:
 	var vel := velocidade()
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada
-	if dist < 0.75:
+	if dist < 0.75 and acima < 0.4:
 		vel = 0.0  # não empurra o jogador para dentro da parede
 	if _t_desvio > 0.0:
 		_t_desvio -= delta
@@ -418,6 +433,10 @@ func _physics_process(delta: float) -> void:
 				horda.soltar_poca(global_position, _esc)
 	if no_chao and dir.length() > 0.1 and andou < vel * delta * 0.5:
 		_subir_degrau(dir * maxf(vel * delta, 0.05))
+		# bateu em mesa/móvel: escala se o jogador está lá em cima ou se empacou
+		if _t_escalar <= 0.0 and ((acima > 0.3 and dist < 4.0) or _preso > 0.5):
+			_t_escalar = 0.4
+			_tentar_escalar(dir)
 	# vira para onde anda (ou para o jogador quando ataca)
 	var olhar := dir
 	if dist < 2.0 and is_instance_valid(alvo):
@@ -439,6 +458,67 @@ func _physics_process(delta: float) -> void:
 			_t_desvio = 0.7
 
 
+## Sobe em cima do que está na frente (até ALTURA_ESCALAR), se lá em cima tem onde pisar.
+func _tentar_escalar(dir: Vector3) -> bool:
+	var d := Vector3(dir.x, 0, dir.z).normalized()
+	# recua um pouco antes de medir: a criatura pode estar com a cabeça embaixo do tampo da mesa
+	var base := global_transform
+	var recuo := d * -0.4
+	if not test_move(base, recuo):
+		base = base.translated(recuo)
+	else:
+		recuo = Vector3.ZERO
+	var frente := d * 0.6 - recuo
+	# o jogador em cima da mesa não pode contar como "parede" na medição
+	var jog: PhysicsBody3D = alvo as PhysicsBody3D if is_instance_valid(alvo) else null
+	if jog:
+		add_collision_exception_with(jog)
+	var ok := _medir_escalada(base, frente)
+	if jog:
+		remove_collision_exception_with(jog)
+	return ok
+
+
+func _medir_escalada(base: Transform3D, frente: Vector3) -> bool:
+	for h in [0.6, 0.85, 1.05, ALTURA_ESCALAR]:
+		if test_move(base, Vector3(0, h, 0)):
+			return false  # teto baixo
+		var alto := base.translated(Vector3(0, h, 0))
+		if test_move(alto, frente):
+			continue  # ainda é parede nessa altura
+		var pouso := KinematicCollision3D.new()
+		if not test_move(alto.translated(frente), Vector3(0, -h - 0.1, 0), pouso):
+			return false  # do outro lado é buraco
+		if pouso.get_normal().y < 0.7:
+			return false
+		var subida: float = h - pouso.get_travel().length()
+		if subida < DEGRAU * 0.8:
+			return false  # é só degrau (o _subir_degrau cuida)
+		_esc_de = global_position
+		_esc_ate = base.origin + frente + Vector3(0, subida + 0.02, 0)
+		_escalando = 0.0
+		_ataque = -1.0
+		velocity = Vector3.ZERO
+		return true
+	return false
+
+
+func _animar_escalada(delta: float) -> void:
+	_escalando += delta
+	var t := clampf(_escalando / TEMPO_ESCALAR, 0.0, 1.0)
+	# primeiro sobe (braços apoiados em cima), depois passa a perna para a frente
+	var sobe := ease(clampf(t / 0.6, 0.0, 1.0), 0.5)
+	var vai := ease(clampf((t - 0.25) / 0.75, 0.0, 1.0), 1.6)
+	var p := _esc_de.lerp(_esc_ate, vai)
+	p.y = lerpf(_esc_de.y, _esc_ate.y + 0.04, sobe)
+	global_position = p
+	if t >= 1.0:
+		_escalando = -1.0
+		velocity = Vector3.ZERO
+		_ultimo_pos = global_position
+		_preso = 0.0
+
+
 ## Direção do próximo trecho do caminho até o alvo (malha de navegação da Horda; sem ela, reto).
 func _rumo(alvo_p: Vector3, delta: float) -> Vector3:
 	var pronto: bool = horda != null and horda.get("nav_pronta") == true
@@ -450,6 +530,10 @@ func _rumo(alvo_p: Vector3, delta: float) -> Vector3:
 		var prox := _agente.get_next_path_position()
 		var d := prox - global_position
 		d.y = 0.0
+		# o caminho não chega nele (jogador em cima de mesa, balcão...): perto, vai reto e escala
+		var perto := Vector2(alvo_p.x - global_position.x, alvo_p.z - global_position.z).length() < 6.0
+		if perto and _agente.get_final_position().distance_to(alvo_p) > 1.0 and absf(alvo_p.y - global_position.y) < 1.6:
+			d = Vector3.ZERO
 		if d.length() > 0.05:
 			return d.normalized()
 	var r := alvo_p - global_position
