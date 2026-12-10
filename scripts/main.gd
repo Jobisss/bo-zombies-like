@@ -16,6 +16,7 @@ var _dica: Label
 var _aviso_hud: Label
 var _tela_ps1: TelaPS1
 var _hud_tiro: HudTiro
+var _medidor: Label
 var _ajuste: AjusteArmas
 var sol: DirectionalLight3D
 var sombras: Sombras
@@ -80,10 +81,10 @@ func _ready() -> void:
 	_hud_tiro.name = "HudTiro"
 	_hud_tiro.visible = false
 	hud.add_child(_hud_tiro)
-	var medidor := Label.new()
-	medidor.set_script(load("res://scripts/medidor.gd"))
-	medidor.name = "Medidor"
-	hud.add_child(medidor)
+	_medidor = Label.new()
+	_medidor.set_script(load("res://scripts/medidor.gd"))
+	_medidor.name = "Medidor"
+	hud.add_child(_medidor)
 	_dica = Label.new()
 	_dica.text = "Esc ou F1: voltar ao Montador | WASD: andar | Shift: correr | Espaço: pular"
 	_dica.position = Vector2(12, 8)
@@ -485,6 +486,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_fechar_ajuste()
 			else:
 				_abrir_ajuste()
+		elif event.keycode == KEY_F3 and em_teste:
+			_medidor.visible = not _medidor.visible
 		elif event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
 			alternar_tela_cheia()
 		elif event.keycode == KEY_S and (event.ctrl_pressed or event.meta_pressed) and not em_teste:
@@ -567,6 +570,7 @@ func _entrar_no_teste() -> void:
 	atirador.configurar(jogador)
 	jogador.camera.add_child(atirador)
 	_hud_tiro.ligar(atirador)
+	_medidor.hide()
 	_ajuste.ligar(atirador)
 	if construtor.estilo_ps1:
 		if _tela_ps1 == null:
@@ -609,6 +613,7 @@ func _sair_do_teste() -> void:
 	Boneco.ativos = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_hud_tiro.desligar()
+	_medidor.show()
 	if _tela_ps1:
 		_tela_ps1.desligar()
 	if jogador:

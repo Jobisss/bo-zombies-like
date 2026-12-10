@@ -1,0 +1,105 @@
+extends SceneTree
+## Renderiza os modelos reais em ícones. Rodar com Godot em modo gráfico.
+## godot --path . -s res://ferramentas/gerar_icones_armas_hud.gd
+
+const PASTA := "res://dados/hud"
+const SAIDA := Vector2i(94, 36)
+const PALETAS := {
+	"pistola": Color("#9DDDBC"), "smg": Color("#92D0F5"), "lutogun": Color("#C1A2CD"),
+	"biatrix": Color("#B4E88F"), "escopta": Color("#FFAAAA"),
+}
+const CONTORNO := Color("#292433")
+
+
+func _initialize() -> void:
+	call_deferred("_gerar")
+
+
+func _gerar() -> void:
+	var erro := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(PASTA))
+	if erro != OK:
+		quit(erro)
+		return
+	var vista := SubViewport.new()
+	vista.size = Vector2i(480, 240)
+	vista.own_world_3d = true
+	vista.transparent_bg = true
+	vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vista)
+	var ambiente := WorldEnvironment.new()
+	ambiente.environment = Environment.new()
+	ambiente.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	ambiente.environment.ambient_light_color = Color.WHITE
+	ambiente.environment.ambient_light_energy = 0.86
+	vista.add_child(ambiente)
+	var luz := DirectionalLight3D.new()
+	luz.rotation_degrees = Vector3(-35, -64, 8)
+	luz.light_energy = 0.75
+	vista.add_child(luz)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	vista.add_child(camera)
+	camera.make_current()
+	for id: String in PALETAS:
+		var modelo := ModeloEscopta.criar() if id == "escopta" else (Atirador.MODELOS[id] as PackedScene).instantiate() as Node3D
+		var energia := modelo.get_node_or_null("Energia")
+		if energia:
+			energia.free()
+		vista.add_child(modelo)
+		var limites := _limites(modelo)
+		var centro := limites.get_center()
+		camera.position = centro + Vector3(-1.2, 0.17, -0.21)
+		camera.look_at(centro)
+		camera.size = maxf(limites.size.z * 0.61, limites.size.y * 1.2)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var foto := vista.get_texture().get_image()
+		var icone := _pintar(foto, PALETAS[id])
+		if icone == null:
+			push_error("A captura do ícone ficou vazia: " + id)
+			quit(ERR_CANT_CREATE)
+			return
+		erro = icone.save_png(PASTA.path_join(id + ".png"))
+		if erro != OK:
+			quit(erro)
+			return
+		print("Ícone salvo: ", id)
+		vista.remove_child(modelo)
+		modelo.queue_free()
+	quit()
+
+
+func _limites(modelo: Node3D) -> AABB:
+	if modelo is MeshInstance3D:
+		return modelo.get_aabb()
+	var malhas := modelo.find_children("*", "MeshInstance3D", true, false)
+	var caixa := AABB()
+	for malha: MeshInstance3D in malhas:
+		var local := modelo.global_transform.affine_inverse() * malha.global_transform * malha.get_aabb()
+		caixa = caixa.merge(local) if caixa.has_volume() else local
+	return caixa
+
+
+func _pintar(foto: Image, destaque: Color) -> Image:
+	var corte := foto.get_used_rect()
+	if not corte.has_area():
+		return null
+	var rosto := foto.get_region(corte)
+	var escala := minf(float(SAIDA.x - 4) / corte.size.x, float(SAIDA.y - 4) / corte.size.y)
+	var tamanho := Vector2i(Vector2(corte.size) * escala)
+	rosto.resize(tamanho.x, tamanho.y, Image.INTERPOLATE_LANCZOS)
+	var icone := Image.create_empty(SAIDA.x, SAIDA.y, false, Image.FORMAT_RGBA8)
+	var inicio := (SAIDA - tamanho) / 2
+	var tom_escuro := destaque.lerp(CONTORNO, 0.64)
+	for y in tamanho.y:
+		for x in tamanho.x:
+			if rosto.get_pixel(x, y).a >= 0.36:
+				for offset in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					icone.set_pixelv(inicio + Vector2i(x, y) + offset, CONTORNO)
+	for y in tamanho.y:
+		for x in tamanho.x:
+			var cor := rosto.get_pixel(x, y)
+			if cor.a >= 0.36:
+				var luz := clampf(snappedf((cor.v - 0.13) * 1.55, 0.2), 0.0, 1.0)
+				icone.set_pixelv(inicio + Vector2i(x, y), tom_escuro.lerp(destaque, luz))
+	return icone

@@ -33,6 +33,11 @@ func _ready() -> void:
 	var titulo := Label.new()
 	titulo.text = "Ajuste das armas (F2)"
 	col.add_child(titulo)
+	var ajuda := Label.new()
+	ajuda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ajuda.text = "Clique esquerdo para atirar, direito para mirar, R para recarregar e F para usar a faca.\nUse os números ou a roda para trocar de arma. N ativa o voo livre. F3 alterna o medidor. Esc ou F1 volta ao Montador."
+	ajuda.add_theme_font_size_override("font_size", 13)
+	col.add_child(ajuda)
 	_escolha = OptionButton.new()
 	_escolha.item_selected.connect(func(i: int) -> void:
 		if atirador:
