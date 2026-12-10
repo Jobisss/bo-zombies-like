@@ -429,11 +429,32 @@ func _mancha_chao(centro: Vector3, frente: Vector3, tam: Vector2, celula: int, a
 	if frente.length_squared() < 0.0001:
 		frente = Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
 	frente = frente.normalized()
-	_camada = (_camada + 1) % 40
 	var lado := frente.cross(Vector3.UP).normalized()
+	# poça grande não pode passar da borda (mesa, degrau, beirada): encolhe até caber
+	if tam.x > 0.25:
+		var k := 1.0
+		for tentativa in 4:
+			if _apoiada(centro, frente * tam.x * k * 0.42, lado * tam.y * k * 0.42):
+				break
+			k *= 0.6
+		if k < 0.13:
+			return  # nem pequena cabe (beirada fina): sem poça
+		tam *= k
+	_camada = (_camada + 1) % 40
 	# QuadMesh fica em pé (plano XY): X = rastro do desenho, Y = lado, Z = normal (para cima)
 	var t := Transform3D(Basis(frente * tam.x, lado * tam.y, Vector3.UP), centro + Vector3.UP * (0.006 + _camada * 0.0004))
 	_nova_mancha(t, celula, atraso, duracao, cor)
+
+
+## Todo o contorno da poça (8 pontos) tem chão na mesma altura do centro?
+func _apoiada(centro: Vector3, eixo_a: Vector3, eixo_b: Vector3) -> bool:
+	for k in 8:
+		var a := TAU * k / 8.0
+		var p := centro + eixo_a * cos(a) + eixo_b * sin(a)
+		var y: Variant = _chao_em(p + Vector3.UP * 0.05, centro.y)
+		if y == null or absf(float(y) - centro.y) > 0.06:
+			return false
+	return true
 
 
 func _mancha_parede(ponto: Vector3, normal: Vector3, dir: Vector3, tam: float, atraso: float, cor: Variant = null) -> void:

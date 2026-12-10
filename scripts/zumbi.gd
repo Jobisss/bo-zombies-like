@@ -108,7 +108,11 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 	name = "Zumbi"
 	_esc = float(ModeloZumbi.parametros(tipo)["escala"])
 	collision_layer = CAMADA
-	collision_mask = 1 | 4 | CAMADA  # mapa, portas (empurra) e as outras criaturas
+	# só o mapa. A folha das portas não segura a criatura (ela travava na porta aberta): a porta
+	# abre sozinha quando a criatura chega (Interativos.empurradores). Entre elas também não há
+	# batida dura (travavam em bolo na porta): a Horda afasta uma da outra com um empurrão macio,
+	# e assim elas fazem fila para passar em espaço apertado.
+	collision_mask = 1
 	floor_snap_length = DEGRAU
 	floor_max_angle = deg_to_rad(55.0)
 	safe_margin = 0.02
@@ -142,7 +146,7 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 	var p := ModeloZumbi.parametros(tipo)
 	_forma = CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = maxf(0.3, float((p["corpo"] as Vector3).x) * 1.05) * _esc
+	cap.radius = minf(maxf(0.28, float((p["corpo"] as Vector3).x) * 1.05) * _esc, 0.32)  # passa nas portas de 0,9 m (malha de navegação com raio 0,3)
 	cap.height = maxf(0.98 * _esc, cap.radius * 2.0 + 0.05)
 	_forma.shape = cap
 	_forma.position.y = cap.height * 0.5
@@ -397,7 +401,7 @@ func _physics_process(delta: float) -> void:
 		_t_desvio -= delta
 		dir = (dir + _desvio * 1.5).normalized()
 	var alvo_v := dir * vel + empurrao
-	empurrao = empurrao.move_toward(Vector3.ZERO, delta * 6.0)
+	empurrao = empurrao.move_toward(Vector3.ZERO, delta * 10.0)
 	velocity.x = move_toward(velocity.x, alvo_v.x, delta * 14.0)
 	velocity.z = move_toward(velocity.z, alvo_v.z, delta * 14.0)
 	var no_chao := is_on_floor()

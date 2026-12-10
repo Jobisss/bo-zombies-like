@@ -69,7 +69,9 @@ func ligar(c: Construtor, j: Jogador, prog: Progressao, inter: Interativos, hud:
 	_montar_pocas()
 	_montar_nav()
 	if progressao:
-		progressao.area_liberada.connect(func(_a: String) -> void: _assar())
+		# refaz a malha só depois que a porta paga afundou (antes disso ela ainda tranca a passagem)
+		progressao.area_liberada.connect(func(_a: String) -> void:
+			get_tree().create_timer(Progressao.TEMPO_ABRIR + 0.4).timeout.connect(_assar))
 	if progressao == null or progressao.nascimentos.is_empty():
 		ligada = false  # mapa sem pontos de nascimento: nada de ondas
 	_atualizar_hud()
@@ -295,17 +297,40 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	# o Pesado abre caminho empurrando as outras criaturas
-	for p in vivos:
-		if p.tipo != ModeloZumbi.Tipo.PESADO:
-			continue
-		for o in vivos:
-			if o == p:
+	# empurrão macio entre as criaturas (não colidem entre si): ninguém fica dentro do outro e,
+	# numa porta, quem está atrás espera a vez em vez de travar todo mundo.
+	# O Pesado empurra mais forte e não é empurrado pelos menores.
+	var n := vivos.size()
+	for a in n:
+		var za := vivos[a]
+		var pa := za.global_position
+		for b in range(a + 1, n):
+			var zb := vivos[b]
+			var d := zb.global_position - pa
+			if absf(d.y) > 1.2:
 				continue
-			var d := o.global_position - p.global_position
 			d.y = 0.0
-			if d.length() < 1.1 and d.length() > 0.01:
-				o.empurrao = d.normalized() * 2.2
+			var minimo := 0.34 * (za.escala() + zb.escala())
+			var dist := d.length()
+			if dist >= minimo:
+				continue
+			var dir := d / dist if dist > 0.01 else Vector3(randf() - 0.5, 0, randf() - 0.5).normalized()
+			var forca := (minimo - dist) / minimo * 4.0
+			var pesa_a := za.tipo == ModeloZumbi.Tipo.PESADO
+			var pesa_b := zb.tipo == ModeloZumbi.Tipo.PESADO
+			# quem está mais longe do jogador cede mais (fila: o da frente segue andando)
+			var ja := za.global_position.distance_squared_to(jogador.global_position)
+			var jb := zb.global_position.distance_squared_to(jogador.global_position)
+			var cede_a := 0.7 if ja > jb else 0.3
+			if pesa_a and not pesa_b:
+				cede_a = 0.0
+			elif pesa_b and not pesa_a:
+				cede_a = 1.0
+			za.empurrao -= dir * forca * cede_a
+			zb.empurrao += dir * forca * (1.0 - cede_a)
+	for z in vivos:
+		if z.empurrao.length() > 3.5:
+			z.empurrao = z.empurrao.normalized() * 3.5
 
 
 func _vida_e_tela(delta: float) -> void:
