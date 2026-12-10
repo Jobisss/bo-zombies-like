@@ -1785,7 +1785,13 @@ func _criar_no_de(d: Dictionary) -> Node3D:
 
 # ================================================================ agrupar (menos draw calls)
 ## Tamanho do quadrado (m) de cada lote: lotes menores deixam o Godot cortar o que está fora da tela.
-const TAM_LOTE := 16.0
+## (era 16 m: o escritório caía em 4 quadrados e cada material virava 4 desenhos; o mapa todo cabe
+## em 64 m e a GT 710 aguenta os triângulos, o que pesa nela é o número de desenhos)
+const TAM_LOTE := 64.0
+## Os lotes também são separados por andar (faixa de 3 m): no teste só aparecem o andar do jogador e
+## os vizinhos (ver mostrar_andares_perto). Do 3º andar não dá para ver o térreo, então nem desenha.
+var _lotes_andar: Dictionary = {}  # MeshInstance3D -> faixa
+var _faixa_visivel := 999
 var _lotes: Node3D
 ## Onde cada malha escondida está dentro dos lotes: id da MeshInstance -> [[lote, início, qtd], ...]
 ## (um item por superfície). Serve para tirar do lote só a peça que começou a se mexer.
@@ -1799,6 +1805,7 @@ var _lotes_sujos: Dictionary = {}
 func agrupar_malhas(ligar: bool) -> void:
 	_faixas_lote.clear()
 	_lotes_sujos.clear()
+	_lotes_andar.clear()
 	if _lotes:
 		_lotes.queue_free()
 		_lotes = null
@@ -1831,7 +1838,8 @@ func agrupar_malhas(ligar: bool) -> void:
 				var formato := ""
 				for k in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
 					formato += "1" if arr[k] != null and arr[k].size() > 0 else "0"
-				var chave := "%d_%d_%d_%s" % [mat.get_instance_id(), floori(p.x / TAM_LOTE), floori(p.z / TAM_LOTE), formato]
+				var faixa := faixa_andar(float(pecas[i]["y"]))
+				var chave := "%d_%d_%d_%s_%d" % [mat.get_instance_id(), floori(p.x / TAM_LOTE), floori(p.z / TAM_LOTE), formato, faixa]
 				if not grupos.has(chave):
 					var st := SurfaceTool.new()
 					st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1853,6 +1861,8 @@ func agrupar_malhas(ligar: bool) -> void:
 		lote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_lotes.add_child(lote)
 		lote_de[chave] = lote
+		_lotes_andar[lote] = int(String(chave).get_slice("_", 4))
+	_faixa_visivel = 999
 	for id_mi in faixas:
 		var lista: Array = []
 		for f in faixas[id_mi]:
@@ -1922,6 +1932,31 @@ func _refazer_lotes_sujos() -> void:
 		nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mi.mesh = nova
 	_lotes_sujos.clear()
+
+
+## Andar (faixa de 3 m) de uma altura: 9,0 m (3º andar) = 3; 8,0 m (anexo meio andar abaixo) = 2.
+static func faixa_andar(y: float) -> int:
+	return floori((y + 0.5) / ALTURA_ANDAR)
+
+
+## No teste: mostra só os lotes do andar onde o jogador está e dos andares logo acima e abaixo.
+func mostrar_andares_perto(y_jogador: float) -> void:
+	var f := faixa_andar(y_jogador)
+	if f == _faixa_visivel:
+		return
+	_faixa_visivel = f
+	for lote in _lotes_andar:
+		if is_instance_valid(lote):
+			(lote as Node3D).visible = absi(int(_lotes_andar[lote]) - f) <= 1
+
+
+func mostrar_todos_andares() -> void:
+	if _faixa_visivel == 999:
+		return
+	_faixa_visivel = 999
+	for lote in _lotes_andar:
+		if is_instance_valid(lote):
+			(lote as Node3D).visible = true
 
 
 func qtd_lotes() -> int:

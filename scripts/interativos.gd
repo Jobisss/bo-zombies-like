@@ -55,6 +55,8 @@ const PORTA_ABERTA := 100.0  # graus
 const PORTA_VEL_ABRIR := 330.0  # graus/s
 const PORTA_VEL_FECHAR := 110.0
 const PORTA_ESPERA := 2.5  # s sem ninguém perto antes de fechar
+## Porta de vidro mais larga que isto (escala X) é uma divisória: fica fechada e sólida.
+const LARGURA_MAX_PORTA := 1.3
 
 var construtor: Construtor
 var jogador: CharacterBody3D
@@ -92,6 +94,10 @@ func preparar(c: Construtor) -> void:
 			continue
 		var id: String = c.pecas[i]["id"]
 		var piv: Node3D = null
+		if id == "porta_vidro" and float(c.pecas[i].get("sx", 1.0)) > LARGURA_MAX_PORTA:
+			# "porta" esticada (5 m) = divisória de vidro: não abre e não deixa passar
+			_parede_de_vidro(i, no)
+			continue
 		if id == "porta_vidro":
 			piv = _separar_folha(no, _maior_vidro(no))
 		elif id == "porta_branca_copa":
@@ -103,6 +109,22 @@ func preparar(c: Construtor) -> void:
 		piv.rotation.y = 0.0  # começa fechada
 		_refazer[i] = true
 		_portas.append({"i": i, "no": no, "piv": piv})
+
+
+func _parede_de_vidro(i: int, no: Node3D) -> void:
+	var caixa := Catalogo.aabb("porta_vidro", construtor._esc(construtor.pecas[i]))
+	var corpo := StaticBody3D.new()
+	corpo.name = "VidroSolido"
+	corpo.collision_layer = 1
+	corpo.collision_mask = 0
+	var forma := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(caixa.size.x, caixa.size.y, maxf(caixa.size.z, 0.1))
+	forma.shape = bx
+	forma.position = caixa.get_center()
+	corpo.add_child(forma)
+	no.add_child(corpo)
+	_refazer[i] = true  # ao sair do teste a peça é refeita sem o corpo
 
 
 ## Chamado DEPOIS de juntar as malhas: cria os corpos (parados) dos objetos e das portas.

@@ -24,6 +24,8 @@ var iluminacao: Iluminacao
 var luz_assada: LuzAssada
 ## Portas, cadeiras e monitores que se mexem no modo de teste (ver interativos.gd).
 var interativos: Interativos
+## Áreas trancadas que vão sendo compradas com pontos, e pontos de nascimento ativos (progressao.gd).
+var progressao: Progressao
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -450,6 +452,12 @@ var _tempo_autosave := 0.0
 
 
 func _process(delta: float) -> void:
+	if em_teste and jogador:
+		# voando dá para sair do prédio: aí mostra tudo
+		if jogador.voando:
+			construtor.mostrar_todos_andares()
+		else:
+			construtor.mostrar_andares_perto(jogador.global_position.y)
 	_atualizar_terreno()
 	_atualizar_dentro(delta)
 	_atualizar_luz_mao(delta)  # depois do "dentro": na luz assada a mão manda no sol e no ambiente
@@ -553,6 +561,7 @@ func _entrar_no_teste() -> void:
 	interativos.sombras = sombras
 	add_child(interativos)
 	interativos.preparar(construtor)  # fecha as portas antes de juntar as malhas
+	Progressao.esconder_marcadores(construtor)  # marcadores do Montador não vão para os lotes
 	construtor.agrupar_malhas(true)
 	iluminacao._versao = -1
 	painel.visible = false
@@ -572,6 +581,10 @@ func _entrar_no_teste() -> void:
 	_hud_tiro.ligar(atirador)
 	_medidor.hide()
 	_ajuste.ligar(atirador)
+	progressao = Progressao.new()
+	progressao.name = "Progressao"
+	add_child(progressao)
+	progressao.ligar(construtor, jogador, atirador, get_node("Hud") as CanvasLayer)
 	if construtor.estilo_ps1:
 		if _tela_ps1 == null:
 			_tela_ps1 = TelaPS1.new()
@@ -625,6 +638,10 @@ func _sair_do_teste() -> void:
 		interativos.desligar()  # as peças que mexeram voltam para o lugar
 		interativos.queue_free()
 		interativos = null
+	if progressao:
+		progressao.desligar()  # portas pagas voltam, marcadores reaparecem
+		progressao.queue_free()
+		progressao = null
 	iluminacao._versao = -1
 	construtor.set_ativo(true)
 	painel.visible = true
