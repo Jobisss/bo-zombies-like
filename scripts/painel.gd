@@ -382,10 +382,16 @@ func _ready() -> void:
 	for nome in Catalogo.NOMES_ABERTURA:
 		_opt_abertura.add_item(nome)
 	_opt_abertura.focus_mode = Control.FOCUS_NONE
-	_opt_abertura.tooltip_text = "Abre um vão na parede (dá para passar). Porta: aparece entreaberta, não bloqueia."
+	_opt_abertura.tooltip_text = "Abre um vão na parede (dá para passar). Porta: aparece entreaberta, não bloqueia. Janela: fechada, com vidro."
 	_opt_abertura.item_selected.connect(func(i: int) -> void:
-		_mudou("abertura", {"tipo": Catalogo.TIPOS_ABERTURA[i]}))
-	_caixa_abertura.add_child(_linha("Porta/vão", _opt_abertura))
+		var t: String = Catalogo.TIPOS_ABERTURA[i]
+		if t.begins_with("janela") and _spin_ab_y.value < 0.3:
+			_mudou("abertura", {"tipo": t, "w": 1.2, "h": 1.1, "y": 1.0})  # janela já nasce na altura certa
+		elif (t == "porta" or t == "vidro") and _spin_ab_y.value >= 0.3:
+			_mudou("abertura", {"tipo": t, "w": 0.9, "h": 2.1, "y": 0.0})
+		else:
+			_mudou("abertura", {"tipo": t}))
+	_caixa_abertura.add_child(_linha("Porta/janela", _opt_abertura))
 	_caixa_ab_medidas = VBoxContainer.new()
 	var linha_ab := HBoxContainer.new()
 	_spin_ab_w = _spin_metros(0.3, 20.0, "Largura do vão")
@@ -418,8 +424,8 @@ func _ready() -> void:
 	linha_y.add_child(b_vao_sobe)
 	_caixa_ab_medidas.add_child(_linha("Do chão", linha_y))
 	var linha_pre := HBoxContainer.new()
-	for pr in [["Porta 0,9", 0.9, 2.1], ["Dupla 1,6", 1.6, 2.1], ["Passagem 1,2", 1.2, 2.4]]:
-		var bp := _botao(pr[0], func() -> void: _mudou("abertura", {"w": pr[1], "h": pr[2]}))
+	for pr in [["Porta 0,9", 0.9, 2.1, 0.0], ["Dupla 1,6", 1.6, 2.1, 0.0], ["Passagem 1,2", 1.2, 2.4, 0.0], ["Janela 1,2", 1.2, 1.1, 1.0]]:
+		var bp := _botao(pr[0], func() -> void: _mudou("abertura", {"w": pr[1], "h": pr[2], "y": pr[3]}))
 		bp.tooltip_text = "%.1f × %.1f m" % [pr[1], pr[2]]
 		linha_pre.add_child(bp)
 	_caixa_ab_medidas.add_child(linha_pre)

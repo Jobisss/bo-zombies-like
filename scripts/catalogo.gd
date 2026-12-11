@@ -1233,8 +1233,10 @@ static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte
 ## Vão na parede (com ou sem porta). A parede vira 3 caixas (esquerda, direita e em cima do vão),
 ## no tamanho real (não estica com a escala), e a colisão também: dá para passar pelo buraco.
 ## tipo: "vao" (só o buraco), "porta" (porta branca entreaberta) ou "vidro" (porta de vidro entreaberta).
-const TIPOS_ABERTURA: Array[String] = ["", "vao", "porta", "vidro"]
-const NOMES_ABERTURA: Array[String] = ["Nenhum (parede inteira)", "Vão (só o buraco)", "Porta branca", "Porta de vidro"]
+## Janelas ("janela", "janela_aluminio", "janela_grade"): vão suspenso fechado por vidro (não deixa passar).
+const TIPOS_ABERTURA: Array[String] = ["", "vao", "porta", "vidro", "janela", "janela_aluminio", "janela_grade"]
+const NOMES_ABERTURA: Array[String] = ["Nenhum (parede inteira)", "Vão (só o buraco)", "Porta branca", "Porta de vidro",
+	"Janela de madeira", "Janela de alumínio", "Janela de madeira com grade"]
 
 
 static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float, altura: float, desl: float, com_colisao: bool, do_chao: float = 0.0) -> void:
@@ -1289,6 +1291,9 @@ static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float,
 			corpo.add_child(forma)
 	if tipo == "vao":
 		return
+	if tipo.begins_with("janela"):
+		_janela(no, corpo, tipo, cx, y0, w, h, D)
+		return
 	# batente (moldura) e folha da porta entreaberta (não bloqueia a passagem)
 	var cor_batente := Color("#E9E6DF") if tipo == "porta" else Color("#1E1F22")
 	var batente := [
@@ -1316,6 +1321,66 @@ static func abrir_vao(no: Node3D, escala: Vector3, tipo: String, largura: float,
 		_caixa_simples(dobradica, Vector3(0.05, fh, 0.04), Vector3(0.025, fh / 2.0, 0), material(Color("#1E1F22")))
 		_caixa_simples(dobradica, Vector3(0.05, fh, 0.04), Vector3(fw - 0.025, fh / 2.0, 0), material(Color("#1E1F22")))
 		_caixa_simples(dobradica, Vector3(0.03, minf(0.5, fh * 0.5), 0.06), Vector3(fw - 0.1, minf(1.0, fh * 0.5), 0), material(Color("#C9CDD3")))
+
+
+## Janela estilo PS1 dentro do vão: batente, peitoril, vidro e caixilhos (madeira, alumínio ou com grade).
+static func _janela(no: Node3D, corpo: StaticBody3D, tipo: String, cx: float, y0: float, w: float, h: float, D: float) -> void:
+	var aluminio := tipo == "janela_aluminio"
+	var c_moldura := Color("#C3C8CE") if aluminio else Color("#8A5A3A")
+	var c_caixilho := Color("#AEB4BB") if aluminio else Color("#9E6A42")
+	var m_moldura := material(c_moldura)
+	var m_caixilho := material(c_caixilho)
+	var y1 := y0 + h
+	var e := 0.06  # batente
+	for b in [
+		[Vector3(e, h, D + 0.02), Vector3(cx - w / 2.0 + e / 2.0, y0 + h / 2.0, 0)],
+		[Vector3(e, h, D + 0.02), Vector3(cx + w / 2.0 - e / 2.0, y0 + h / 2.0, 0)],
+		[Vector3(w, e, D + 0.02), Vector3(cx, y1 - e / 2.0, 0)],
+		[Vector3(w, e, D + 0.02), Vector3(cx, y0 + e / 2.0, 0)],
+	]:
+		_caixa_simples(no, b[0], b[1], m_moldura)
+	# peitoril para fora (+Z) e para dentro, um pouco mais largo que o vão
+	_caixa_simples(no, Vector3(w + 0.12, 0.04, D + 0.12), Vector3(cx, y0 - 0.01, 0), material(c_moldura.lightened(0.1)))
+	var iw := w - 2.0 * e
+	var ih := h - 2.0 * e
+	var yc := y0 + h / 2.0
+	var vidro := Color(0.62, 0.8, 0.86, 0.4) if aluminio else Color(0.72, 0.86, 0.95, 0.35)
+	if aluminio:
+		# duas folhas de correr, uma na frente da outra
+		for k in 2:
+			var z := 0.02 if k == 0 else -0.02
+			var x := cx - iw / 4.0 + k * iw / 2.0
+			var fw := iw / 2.0 + 0.02
+			_caixa_simples(no, Vector3(fw - 0.06, ih - 0.06, 0.008), Vector3(x, yc, z), material(vidro))
+			for s in [-1.0, 1.0]:
+				_caixa_simples(no, Vector3(0.035, ih, 0.03), Vector3(x + s * (fw / 2.0 - 0.0175), yc, z), m_caixilho)
+				_caixa_simples(no, Vector3(fw, 0.035, 0.03), Vector3(x, yc + s * (ih / 2.0 - 0.0175), z), m_caixilho)
+		_caixa_simples(no, Vector3(0.015, 0.1, 0.02), Vector3(cx - 0.05, yc, 0.045), material(Color("#3A3D42")))  # puxador
+	else:
+		# duas folhas de abrir, cada uma com 4 quadros (cruz de madeira)
+		_caixa_simples(no, Vector3(iw, ih, 0.008), Vector3(cx, yc, 0), material(vidro))
+		_caixa_simples(no, Vector3(0.06, ih, 0.05), Vector3(cx, yc, 0), m_caixilho)
+		for s in [-1.0, 1.0]:
+			_caixa_simples(no, Vector3(0.03, ih, 0.035), Vector3(cx + s * iw / 4.0, yc, 0), m_caixilho)
+		_caixa_simples(no, Vector3(iw, 0.03, 0.035), Vector3(cx, yc, 0), m_caixilho)
+		_caixa_simples(no, Vector3(0.02, 0.06, 0.03), Vector3(cx + 0.045, yc - 0.06, 0.035), material(Color("#C9B35A")))  # tranqueta
+	if tipo == "janela_grade":
+		var ferro := material(Color("#2E2E33"))
+		var zg := D / 2.0 + 0.03
+		var n := maxi(int(round(iw / 0.12)), 2)
+		for k in n + 1:
+			var x := cx - iw / 2.0 + k * iw / n
+			_caixa_simples(no, Vector3(0.016, ih + 0.04, 0.016), Vector3(x, yc, zg), ferro)
+		for s in [-1.0, 0.0, 1.0]:
+			_caixa_simples(no, Vector3(iw + 0.04, 0.03, 0.01), Vector3(cx, yc + s * (ih / 2.0 - 0.02), zg + 0.012), ferro)
+	if corpo:
+		# janela fechada: ninguém passa (nem o jogador, nem as criaturas)
+		var forma := CollisionShape3D.new()
+		var caixa := BoxShape3D.new()
+		caixa.size = Vector3(w, h, 0.08)
+		forma.shape = caixa
+		forma.position = Vector3(cx, yc, 0)
+		corpo.add_child(forma)
 
 
 static func _caixa_simples(pai: Node3D, tam: Vector3, pos: Vector3, mat: Material) -> void:
