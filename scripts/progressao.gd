@@ -36,8 +36,6 @@ var portas: Array = []
 var nascimentos: Array = []
 ## Bonecos de treino que fazem papel de monstro (um por ponto ativo).
 var com_bonecos := true
-## Mundo embaralhado (mundo_embaralhado.gd), quando o mapa tem cômodos gerados.
-var mundo: MundoEmbaralhado
 
 var _aviso: Label
 var _placar: HudPontos
@@ -112,9 +110,6 @@ func desligar() -> void:
 
 ## Pontos de nascimento das áreas liberadas (onde os monstros podem nascer agora).
 func pontos_ativos() -> Array:
-	# mundo embaralhado: os monstros nascem no cômodo em que o jogador está
-	if mundo != null and is_instance_valid(mundo) and mundo.ativo:
-		return mundo.pontos_de_nascimento()
 	return nascimentos.filter(func(n: Dictionary) -> bool: return liberadas.has(n["area"]))
 
 
