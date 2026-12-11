@@ -29,6 +29,14 @@ var travado := false
 
 var _inclinacao := 0.0
 var _forma: CollisionShape3D
+## Anti-trava: último lugar firme onde o jogador esteve (de pé no chão, sem nada dentro dele).
+## Se ele cair muito abaixo disso ou ficar preso dentro de parede/piso, volta para lá.
+const QUEDA_MAX := 4.0
+const PRESO_MAX := 0.6
+var _seguro := Vector3.INF
+var _t_seguro := 0.0
+var _t_preso := 0.0
+var _q_preso: PhysicsShapeQueryParameters3D
 
 
 func _ready() -> void:
@@ -65,6 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func alternar_voo() -> void:
 	voando = not voando
 	_forma.disabled = voando
+	_seguro = Vector3.INF
 	velocity = Vector3.ZERO
 
 
@@ -116,11 +125,51 @@ func _physics_process(delta: float) -> void:
 	var no_chao := is_on_floor() and velocity.y <= 0.0
 	var antes := global_position
 	move_and_slide()
+	_anti_trava(delta)
 	# andou bem menos do que queria (bateu num degrau): tenta subir
 	if no_chao and dir.length() > 0.1:
 		var andou := Vector2(global_position.x - antes.x, global_position.z - antes.z).length()
 		if andou < vel * delta * 0.5:
 			_subir_degrau(Vector3(dir.x, 0, dir.z) * vel * delta)
+
+
+## Guarda o último lugar firme e devolve o jogador para lá se ele cair por um buraco do mapa
+## (mais de QUEDA_MAX abaixo) ou ficar preso dentro de alguma coisa por mais de PRESO_MAX segundos.
+func _anti_trava(delta: float) -> void:
+	if _q_preso == null:
+		var c := CapsuleShape3D.new()
+		c.radius = 0.28  # um pouco menor que a cápsula: encostar em parede não conta
+		c.height = 1.4  # começa 25 cm acima do pé: degrau e escada íngreme não contam
+		_q_preso = PhysicsShapeQueryParameters3D.new()
+		_q_preso.shape = c
+		_q_preso.collision_mask = 1
+		_q_preso.exclude = [get_rid()]
+	_q_preso.transform = Transform3D(Basis(), global_position + Vector3(0, 0.95, 0))
+	var dentro := not get_world_3d().direct_space_state.intersect_shape(_q_preso, 1).is_empty()
+	_t_preso = _t_preso + delta if dentro else 0.0
+	if is_on_floor() and not dentro and get_floor_normal().y > 0.7:
+		_t_seguro += delta
+		if _t_seguro > 0.25 or _seguro == Vector3.INF:
+			_seguro = global_position
+			_t_seguro = 0.0
+	if _seguro == Vector3.INF:
+		return
+	if _t_preso > PRESO_MAX or global_position.y < _seguro.y - QUEDA_MAX:
+		voltar_ao_seguro()
+
+
+## Esquece o lugar firme (teletransporte de propósito: começo de jogo, morte, voo).
+func esquecer_seguro() -> void:
+	_seguro = Vector3.INF
+	_t_preso = 0.0
+
+
+func voltar_ao_seguro() -> void:
+	if _seguro == Vector3.INF:
+		return
+	global_position = _seguro + Vector3(0, 0.05, 0)
+	velocity = Vector3.ZERO
+	_t_preso = 0.0
 
 
 ## Se tem um degrau baixo (até DEGRAU) logo à frente, sobe o jogador para cima dele.

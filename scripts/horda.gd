@@ -267,6 +267,7 @@ func _levantar() -> void:
 	jogador.lento = 0.0
 	jogador.velocity = Vector3.ZERO
 	jogador.global_position = construtor.posicao_inicio()
+	jogador.esquecer_seguro()
 	jogador.rotation.y = construtor.giro_inicio()
 	faltam = tamanho_onda(maxi(onda, 1))  # a onda recomeça
 	_t_pausa = 2.0
