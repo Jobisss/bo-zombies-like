@@ -457,6 +457,20 @@ func _apoiada(centro: Vector3, eixo_a: Vector3, eixo_b: Vector3) -> bool:
 	return true
 
 
+## Todo o contorno da mancha (8 pontos) tem parede no mesmo plano do centro?
+func _apoiada_parede(ponto: Vector3, normal: Vector3, eixo_a: Vector3, eixo_b: Vector3) -> bool:
+	var espaco := get_world_3d().direct_space_state
+	var pl := Plane(normal, ponto)
+	for k in 8:
+		var a := TAU * k / 8.0
+		var p := ponto + eixo_a * cos(a) + eixo_b * sin(a)
+		var q := PhysicsRayQueryParameters3D.create(p + normal * 0.08, p - normal * 0.08, MASCARA_MAPA, _excluir)
+		var r := espaco.intersect_ray(q)
+		if r.is_empty() or (r["normal"] as Vector3).dot(normal) < 0.9 or absf(pl.distance_to(r["position"])) > 0.04:
+			return false
+	return true
+
+
 func _mancha_parede(ponto: Vector3, normal: Vector3, dir: Vector3, tam: float, atraso: float, cor: Variant = null) -> void:
 	# o rastro segue a bala, "escorrendo" pela parede
 	var ao_longo := dir - normal * dir.dot(normal)
@@ -464,6 +478,16 @@ func _mancha_parede(ponto: Vector3, normal: Vector3, dir: Vector3, tam: float, a
 		ao_longo = Vector3.DOWN - normal * Vector3.DOWN.dot(normal)
 	ao_longo = ao_longo.normalized()
 	var outro := normal.cross(ao_longo).normalized()
+	# mancha não pode passar da quina (coluna, batente, fim da parede): encolhe até caber
+	if tam > 0.12:
+		var k := 1.0
+		for tentativa in 4:
+			if _apoiada_parede(ponto, normal, ao_longo * tam * 1.3 * k * 0.42, outro * tam * k * 0.42):
+				break
+			k *= 0.6
+		if k < 0.13:
+			return  # nem pequena cabe (quina fina): sem mancha
+		tam *= k
 	_camada = (_camada + 1) % 40
 	var t := Transform3D(Basis(ao_longo * tam * 1.3, outro * tam, normal), ponto + normal * (0.008 + _camada * 0.0004))
 	_nova_mancha(t, _sortear(CEL_DIRECIONAL) if tam > 0.25 else _sortear(CEL_GOTAS), atraso, 0.1, cor)

@@ -48,6 +48,7 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
 	tipo_luz = _tipo_valido(cfg.get_value("luz3", "tipo", "assada"))
+	TelaPS1.altura = int(cfg.get_value("tela", "altura", 720))
 	# antes de criar qualquer peça: os materiais nascem do tipo certo
 	Catalogo.definir_luz_assada(tipo_luz != "classica")
 	_criar_ambiente()
@@ -125,6 +126,12 @@ func _ready() -> void:
 	painel.pediu_testar.connect(alternar_teste)
 	painel.pediu_tela_cheia.connect(alternar_tela_cheia)
 	painel.pediu_estande.connect(abrir_estande)
+	painel.definir_nitidez(TelaPS1.altura)
+	painel.pediu_nitidez.connect(func(a: int) -> void:
+		TelaPS1.altura = a
+		if _tela_ps1:
+			_tela_ps1.definir_altura(a)
+		_salvar_opcoes())
 	painel.pediu_andar.connect(func(d: int) -> void: construtor.ir_para_andar(construtor.andar() + d))
 	painel.pediu_vista.connect(construtor.alternar_vista)
 	painel.pediu_sombras.connect(func(c: bool, s: bool) -> void:
@@ -408,6 +415,7 @@ func _salvar_opcoes() -> void:
 	cfg.set_value("luz2", "circulos", iluminacao.circulos)
 	cfg.set_value("sombras", "contato", sombras.contato)
 	cfg.set_value("sombras", "sol", sombras.do_sol)
+	cfg.set_value("tela", "altura", TelaPS1.altura)
 	cfg.save(OPCOES)
 
 

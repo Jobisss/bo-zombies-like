@@ -10,6 +10,10 @@ signal pediu_limpar
 signal pediu_testar
 signal pediu_tela_cheia
 signal pediu_estande
+signal pediu_nitidez(altura: int)
+
+const TelaPS1Script = preload("res://scripts/tela_ps1.gd")
+var _opt_nitidez: OptionButton
 signal pediu_andar(delta: int)
 signal pediu_vista
 ## Liga/desliga as sombras falsas: contato = mancha embaixo das peças, sol = sombra esticada na direção do sol.
@@ -676,6 +680,13 @@ func _ready() -> void:
 	co.add_child(_linha("Luzes acesas", _opt_luz_reais))
 	co = _caixa_classica.get_parent() as VBoxContainer
 	co.add_child(_titulo_secao("Outros"))
+	_opt_nitidez = OptionButton.new()
+	for n in TelaPS1Script.NOMES_ALTURA:
+		_opt_nitidez.add_item(n)
+	_opt_nitidez.tooltip_text = "Resolução em que o mundo é desenhado no estilo PS1 (o HUD fica sempre nítido).\nMais linhas = mais fácil de enxergar; um pouco mais pesado na placa de vídeo"
+	_opt_nitidez.focus_mode = Control.FOCUS_NONE
+	_opt_nitidez.item_selected.connect(func(i: int) -> void: pediu_nitidez.emit(TelaPS1Script.ALTURAS[i]))
+	co.add_child(_linha("Nitidez", _opt_nitidez))
 	var linha3 := HBoxContainer.new()
 	linha3.add_child(_botao("Estande de tiro", func() -> void: pediu_estande.emit()))
 	linha3.add_child(_botao("Tela cheia (F11)", func() -> void: pediu_tela_cheia.emit()))
@@ -1157,3 +1168,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			if j.visible:
 				j.visible = false
 				get_viewport().set_input_as_handled()
+
+
+func definir_nitidez(altura: int) -> void:
+	var i := TelaPS1Script.ALTURAS.find(altura)
+	if _opt_nitidez and i >= 0:
+		_opt_nitidez.select(i)

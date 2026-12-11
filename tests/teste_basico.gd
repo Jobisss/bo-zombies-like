@@ -324,6 +324,23 @@ func _initialize() -> void:
 		if not encostada:
 			soltas += 1
 	_confere(soltas == 0, "nenhuma mancha de sangue fica no ar (%d soltas de %d)" % [soltas, sg.manchas_no_mapa()])
+	# mancha de parede não pode passar da quina da coluna (pedaço esticado no ar)
+	# (sem tela o MultiMesh não guarda nada: olha o tamanho final de cada mancha ainda crescendo)
+	var na_quina := 0
+	var de_parede := 0
+	for cr in sg._crescendo:
+		var tf: Transform3D = cr[1]
+		var nz := tf.basis.z.normalized()
+		if absf(nz.y) > 0.6:
+			continue
+		de_parede += 1
+		for cq: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			var pc: Vector3 = tf.origin + tf.basis.x * 0.42 * cq.x + tf.basis.y * 0.42 * cq.y
+			var qq := PhysicsRayQueryParameters3D.create(pc + nz * 0.1, pc - nz * 0.1)
+			if espaco_t.intersect_ray(qq).is_empty():
+				na_quina += 1
+				break
+	_confere(na_quina == 0, "mancha de parede não sobra para fora da quina (%d de %d)" % [na_quina, de_parede])
 	for sb in obst:
 		sb.queue_free()
 	sg.limpar()

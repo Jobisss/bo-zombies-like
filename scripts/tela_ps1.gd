@@ -1,7 +1,11 @@
 extends CanvasLayer
 ## Renderiza só o mundo em baixa resolução. O HUD continua no viewport principal.
 
-const ALTURA := 360
+## Altura (em pixels) em que o mundo é desenhado. 360 = PS1 de verdade; 0 = resolução cheia da tela.
+## O jogador escolhe em F2 > Outros > Nitidez (main guarda em user://opcoes.cfg).
+const ALTURAS := [360, 540, 720, 0]
+const NOMES_ALTURA := ["PS1 (360 linhas)", "Média (540)", "HD (720)", "Cheia (tela toda)"]
+static var altura := 720
 const COR_PALETIZADA := """
 shader_type canvas_item;
 render_mode unshaded;
@@ -48,6 +52,7 @@ func _ready() -> void:
 	_tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_tela.hide()
 	_visor_principal.size_changed.connect(_redimensionar)
+	get_window().size_changed.connect(_redimensionar)
 	set_process(false)
 
 
@@ -81,9 +86,18 @@ func _exit_tree() -> void:
 		_visor_principal.disable_3d = _desabilitado_antes
 
 
+func definir_altura(a: int) -> void:
+	altura = a
+	_redimensionar()
+
+
 func _redimensionar() -> void:
-	var tamanho := _visor_principal.get_visible_rect().size
-	var escala := minf(1.0, ALTURA / maxf(1.0, tamanho.y))
+	# tamanho de verdade da janela em pixels (com stretch canvas_items o rect visível fica em 1280x720)
+	var tamanho := Vector2(get_window().size)
+	var rect := _visor_principal.get_visible_rect().size
+	if rect.y > 0.0 and absf(tamanho.x / maxf(tamanho.y, 1.0) - rect.x / rect.y) > 0.01:
+		tamanho = Vector2(tamanho.y * rect.x / rect.y, tamanho.y)
+	var escala := 1.0 if altura <= 0 else minf(1.0, altura / maxf(1.0, tamanho.y))
 	_visor.size = Vector2i((tamanho * escala).round()).max(Vector2i(2, 2))
 
 
