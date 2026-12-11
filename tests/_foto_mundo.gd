@@ -23,7 +23,7 @@ func _initialize() -> void:
 	m.embaralhar(5)
 	var n := 0
 	for l in m.lados:
-		if not l["nova"] or n >= 3: continue
+		if not l["nova"] or n >= 4: continue
 		var b: Vector3 = l["porta"]
 		var d: Vector3 = l["dir"]
 		j.global_position = b + d * 3.2
@@ -31,8 +31,32 @@ func _initialize() -> void:
 		j.camera.rotation.x = -0.05
 		for k in 8: await process_frame
 		root.get_texture().get_image().save_png(saida.path_join("porta_nova_%d.png" % n))
+		if n == 0:  # de lado e aberta
+			var lado := Vector3(-d.z, 0, d.x)
+			j.global_position = b + d * 1.6 + lado * 1.4
+			j.look_at(Vector3(b.x, j.global_position.y, b.z), Vector3.UP)
+			for k in 6: await process_frame
+			root.get_texture().get_image().save_png(saida.path_join("porta_nova_lado.png"))
+			(l["no"].get_node("Dobradica") as Node3D).rotation.y = deg_to_rad(-100)
+			j.global_position = b + d * 2.6
+			j.look_at(Vector3(b.x, j.global_position.y, b.z), Vector3.UP)
+			for k in 6: await process_frame
+			root.get_texture().get_image().save_png(saida.path_join("porta_nova_aberta.png"))
+			(l["no"].get_node("Dobradica") as Node3D).rotation.y = 0
 		print("FOTO porta nova em ", m.nome_do_comodo(l["room"]))
 		n += 1
+	# porta do mapa embaralhada (luz no batente)
+	for l in m.lados:
+		if l["nova"]: continue
+		var pt: Dictionary = m.portas[m._membro_mais_perto(int(l["grupo"]), l["pos"])]
+		if pt["tipo"] != "vao_porta": continue
+		var c := Vector3(pt["c"][0], pt["c"][1], pt["c"][2])
+		j.global_position = c + (l["dir"] as Vector3) * 3.0
+		j.look_at(Vector3(c.x, j.global_position.y, c.z), Vector3.UP)
+		for k in 6: await process_frame
+		root.get_texture().get_image().save_png(saida.path_join("porta_mapa.png"))
+		print("FOTO porta do mapa ", pt["peca"], " c=", c, " larg=", pt["larg"], " jog=", j.global_position)
+		break
 	# boss
 	m.ativo = false
 	var galpao := -1

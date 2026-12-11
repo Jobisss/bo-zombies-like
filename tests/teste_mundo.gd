@@ -15,6 +15,7 @@ func _initialize() -> void:
 	main._entrar_no_teste()
 	var j: Jogador = main.jogador
 	var m: MundoEmbaralhado = main.mundo
+	var mask0 := j.collision_mask
 	ok(m != null, "mapa tem cômodos: mundo ligado")
 	if m == null:
 		quit(); return
@@ -30,7 +31,7 @@ func _initialize() -> void:
 	m.embaralhar(999)
 	ok(a != str(m.destino), "outra semente gera outro mundo")
 	# dá para chegar em todo cômodo a partir do começo
-	for s in [1, 2, 3, 77, 4242]:
+	for s in range(1, 31):
 		m.embaralhar(s)
 		var viz := {}
 		for i in m.lados.size():
@@ -81,6 +82,7 @@ func _initialize() -> void:
 		ok(j.global_position.distance_to(alvo["pos"]) < 1.5 and m.comodo_atual == alvo["room"], "passar pela porta de %s leva para %s (%s)" % [m.nome_do_comodo(l["room"]), m.nome_do_comodo(alvo["room"]), j.global_position])
 		feito = true
 		break
+	j.collision_mask = mask0
 	ok(feito, "achou porta do mapa para testar")
 	# porta nova
 	for k in 40: await physics_frame
@@ -89,15 +91,31 @@ func _initialize() -> void:
 		var l: Dictionary = m.lados[i]
 		if not l["nova"] or not m.destino.has(i): continue
 		var alvo: Dictionary = m.lados[m.destino[i]]
-		j.global_position = (l["porta"] as Vector3) + (l["dir"] as Vector3) * 0.9 + Vector3(0, 0.05, 0)
+		j.global_position = (l["porta"] as Vector3) + (l["dir"] as Vector3) * 1.3 + Vector3(0, 0.05, 0)
 		j.esquecer_seguro()
-		for k in 3: await physics_frame
-		j.global_position = (l["porta"] as Vector3) + (l["dir"] as Vector3) * 0.3 + Vector3(0, 0.05, 0)
+		j.look_at(Vector3(l["porta"].x, j.global_position.y, l["porta"].z), Vector3.UP)
+		j.camera.rotation.x = 0.0
 		for k in 4: await physics_frame
-		ok(j.global_position.distance_to(alvo["pos"]) < 1.5, "porta nova em %s leva para %s" % [m.nome_do_comodo(l["room"]), m.nome_do_comodo(alvo["room"])])
+		ok(m._porta_perto == i and m._aviso.visible, "perto da porta nova aparece \"E: abrir a porta\"")
+		var ev := InputEventKey.new(); ev.keycode = KEY_E; ev.pressed = true
+		m._unhandled_input(ev)
+		ok(j.global_position.distance_to(alvo["pos"]) > 1.5, "não teleporta na hora: a porta abre primeiro")
+		for k in 60: await physics_frame
+		ok(j.global_position.distance_to(alvo["pos"]) < 1.5, "porta nova em %s leva para %s (%s, alvo %s)" % [m.nome_do_comodo(l["room"]), m.nome_do_comodo(alvo["room"]), j.global_position, alvo["pos"]])
 		feito = true
 		break
 	ok(feito, "tem porta nova")
+	# porta nova fica em parede de verdade: atrás dela tem parede, na frente tem chão livre
+	var esp := j.get_world_3d().direct_space_state
+	var ruins := 0
+	var novas := 0
+	for l in m.lados:
+		if not l["nova"]: continue
+		novas += 1
+		var f: Vector3 = l["porta"]; var dn: Vector3 = l["dir"]
+		var r := esp.intersect_ray(PhysicsRayQueryParameters3D.create(f + dn * 0.3 + Vector3(0, 1, 0), f - dn * 0.3 + Vector3(0, 1, 0), 1))
+		if r.is_empty(): ruins += 1
+	ok(novas >= 5 and ruins == 0, "portas novas encostadas em parede (%d portas, %d soltas)" % [novas, ruins])
 	# monstros nascem no cômodo atual
 	var pts: Array = main.progressao.pontos_ativos()
 	ok(not pts.is_empty() and pts.all(func(p: Dictionary) -> bool: return m.comodo_em(p["pos"]) == m.comodo_atual or p["area"] == "porta"), "monstros nascem no cômodo em que o jogador está (%d pontos)" % pts.size())
@@ -116,7 +134,7 @@ func _initialize() -> void:
 	j.esquecer_seguro()
 	for k in 20: await physics_frame
 	ok(m.boss != null and is_instance_valid(m.boss) and m.boss.vida >= 3000.0, "entrar no galpão acorda o boss")
-	j.collision_mask = 1 | 4
+	j.collision_mask = mask0
 	if m.boss:
 		for k in 90: await physics_frame  # nascendo: ainda não leva dano
 		m.boss.levar_dano(1e6)
