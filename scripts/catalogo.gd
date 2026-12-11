@@ -5,7 +5,7 @@ extends RefCounted
 ## Quando os assets finais ficarem prontos, só é preciso trocar as "partes" de uma peça
 ## por um modelo .glb: o resto do Montador continua igual.
 
-const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Jogabilidade"]
+const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Marcenaria", "Veículos", "Jogabilidade"]
 const ModelosCopa = preload("res://scripts/modelos_copa.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 
@@ -274,6 +274,7 @@ static func _montar() -> void:
 	}
 	_montar_mobiliario_refinado(preto, cinza_escuro)
 	_montar_equipamentos_audio()
+	PecasExtras.montar(_pecas)
 	_pecas.merge(ModelosCopa.pecas(_p))
 	_pecas["cadeira_cromada"] = {
 		"nome": "Cadeira alta cromada", "cat": "Escritório", "solido": false,
@@ -1582,6 +1583,9 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	m.shading_mode = _sombreamento()
 	if nome == "mesa_audio":
 		imagem_face = _textura_mesa_audio()
+	elif nome == "noc":
+		imagem_face = PecasExtras.textura_noc()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "teclado":
 		imagem_face = Image.create_empty(256, 96, false, Image.FORMAT_RGB8)
 		imagem_face.fill(Color("#2B2D31"))
@@ -1816,6 +1820,21 @@ static func _malha_perfil(tam: Vector3, base_estreita: bool = false) -> ArrayMes
 	return st.commit()
 
 
+## Peça "perfil": silhueta vista de lado (pontos z, y relativos ao centro da parte, no tamanho
+## original) puxada na largura tam.x. Usada nos carros. Escala junto com a peça.
+static func _malha_perfil_lateral(pts: Array, tam: Vector3, tam_base: Vector3, chanfro: float) -> ArrayMesh:
+	var ez := tam.z / maxf(tam_base.z, 0.0001)
+	var ey := tam.y / maxf(tam_base.y, 0.0001)
+	var lista: Array = []
+	for q in pts:
+		var v: Vector2 = q
+		lista.append(Vector2(v.x * ez, v.y * ey))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	ModeloEscopta._perfil(st, lista, tam.x * 0.5, chanfro)
+	return st.commit()
+
+
 static func _malha_lente(raio: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1945,9 +1964,12 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 	var luzes: Array = def.get("luzes", [])
 	if def.has("luz_tela"):
 		# Fonte fraca à frente da tela, usada só no cálculo da luz assada.
+		# telão: "luz_tela_k" = {alcance, energia, tam} multiplica a luz de monitor comum
+		var k: Dictionary = def.get("luz_tela_k", {})
+		var e_tela := maxf(escala.x, escala.y)
 		luzes = [{"pos": def["luz_tela"], "dir": Vector3(0, -0.42, 1), "tipo": "tela",
-			"alcance": 1.25 * maxf(escala.x, escala.y), "energia": 0.6, "angulo": 64.0, "cor": Color("#A6D7FF"),
-			"tam": maxf(escala.x, escala.y)}]
+			"alcance": 1.25 * e_tela * float(k.get("alcance", 1.0)), "energia": 0.6 * float(k.get("energia", 1.0)),
+			"angulo": 64.0, "cor": Color("#A6D7FF"), "tam": e_tela * float(k.get("tam", 1.0))}]
 	var esc_partes := escala
 	if def.get("gerar", "") == "trilho":
 		# o trilho cresce com a largura; os spots não esticam, só se espalham
@@ -1979,6 +2001,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				var m := QuadMesh.new()
 				m.size = Vector2(tam.x, tam.y)
 				mi.mesh = m
+			"perfil":
+				mi.mesh = _malha_perfil_lateral(parte["pts"], tam, parte["tam"], parte.get("chanfro", 0.0))
 			"teclado":
 				mi.mesh = _malha_teclado(tam)
 				mi.rotation_degrees.x = -90.0
@@ -2029,7 +2053,7 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 		# é o "bloco" inteiro, e cobriria os degraus)
 		if parte.get("forma", "caixa") != "escada":
 			mi.set_meta("bloqueia_luz", true)
-		if parte.get("emissivo", false) or parte.get("face", "") == "monitor":
+		if parte.get("emissivo", false) or parte.get("face", "") in ["monitor", "noc"]:
 			mi.set_meta("tela", true)  # monitor: apaga quando leva tiro (interativos.gd)
 		if parte.has("giro"):
 			var esc_mi := mi.scale
@@ -2076,6 +2100,18 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				Vector3(-hx, t.y, -hz), Vector3(hx, t.y, -hz),
 			])
 			forma.shape = cv
+			corpo.add_child(forma)
+		raiz.add_child(corpo)
+	elif com_colisao and def.has("colisoes"):
+		# várias caixas (carros: capô + cabine; não dá para subir num "telhado" invisível)
+		var corpo := StaticBody3D.new()
+		for c in def["colisoes"]:
+			var cx: AABB = c
+			var forma := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = cx.size * escala
+			forma.shape = box
+			forma.position = cx.get_center() * escala
 			corpo.add_child(forma)
 		raiz.add_child(corpo)
 	elif com_colisao and def.get("solido", false):
