@@ -1839,6 +1839,10 @@ func agrupar_malhas(ligar: bool) -> void:
 				for k in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
 					formato += "1" if arr[k] != null and arr[k].size() > 0 else "0"
 				var faixa := faixa_andar(float(pecas[i]["y"]))
+				if Catalogo.pecas()[pecas[i]["id"]].get("teto", false):
+					# laje = teto de quem está embaixo e piso de quem está em cima: fica na faixa de baixo,
+					# assim aparece para os dois andares (galpão alto: teto a 9,7 m sobre piso de 3,8 m)
+					faixa -= 1
 				var chave := "%d_%d_%d_%s_%d" % [mat.get_instance_id(), floori(p.x / TAM_LOTE), floori(p.z / TAM_LOTE), formato, faixa]
 				if not grupos.has(chave):
 					var st := SurfaceTool.new()

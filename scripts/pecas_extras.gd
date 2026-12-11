@@ -250,6 +250,41 @@ static func _marcenaria(pecas: Dictionary) -> void:
 	pecas["barril_serragem"] = {"nome": "Barril de serragem com vassoura", "cat": cat, "solido": true,
 		"colisoes": [AABB(Vector3(-0.26, 0, -0.26), Vector3(0.52, 0.78, 0.52))], "partes": _barril_serragem()}
 	pecas["estante_latas"] = {"nome": "Estante de metal com latas", "cat": cat, "solido": true, "partes": _estante_latas()}
+	# galpão: treliça de madeira e luminária pendente (grudam no teto, como as luminárias)
+	pecas["trelica_galpao"] = {"nome": "Treliça de madeira do galpão (22 m, teto)", "cat": cat, "solido": false,
+		"no_teto": true, "partes": _trelica(22.0, 0.9)}
+	pecas["luz_galpao"] = {
+		"nome": "Luminária de galpão pendente (cabo 3 m)", "cat": "Iluminação", "solido": false, "no_teto": true,
+		"variantes": [{"nome": "Verde", "cor": VERDE_MAQ_ESC}, {"nome": "Preta", "cor": PRETO}, {"nome": "Laranja", "cor": LARANJA}],
+		"partes": [
+			_p(Vector3(0.012, 3.0, 0.012), Vector3(0, 1.3, 0), PRETO, {"forma": "cilindro", "radiais": 4}),
+			_p(Vector3(0.08, 0.06, 0.08), Vector3(0, -0.2, 0), METAL_ESC, {"forma": "cilindro"}),
+			_p(Vector3(0.5, 0.2, 0.5), Vector3(0, -0.33, 0), VERDE_MAQ_ESC, {"forma": "cilindro", "raio_topo": 0.25, "radiais": 12, "var": true}),
+			_p(Vector3(0.16, 0.12, 0.16), Vector3(0, -0.45, 0), Color("#FFF1D0"), {"forma": "esfera", "emissivo": true}),
+		],
+		"luzes": [{"pos": Vector3(0, -0.55, 0), "tipo": "omni", "alcance": 9.0, "energia": 1.9, "cor": Color("#FFE2B8")}],
+	}
+
+
+## Treliça plana (banzo de cima e de baixo, montantes e diagonais), de comprimento "vao" ao longo de X.
+## O banzo de cima encosta no teto (topo em y = 2,8, como as luminárias).
+static func _trelica(vao: float, alto: float) -> Array:
+	var p: Array = []
+	var c := ESCURA
+	var y1 := 2.8 - 0.06
+	var y0 := y1 - alto
+	p.append(_p(Vector3(vao, 0.12, 0.14), Vector3(0, y1, 0), c))
+	p.append(_p(Vector3(vao, 0.12, 0.14), Vector3(0, y0, 0), c))
+	var n := int(round(vao / 2.0))
+	var passo := vao / n
+	for i in n + 1:
+		var x := -vao / 2.0 + i * passo
+		p.append(_p(Vector3(0.1, alto, 0.1), Vector3(x, (y0 + y1) / 2.0, 0), c.lightened(0.08)))
+		if i < n:
+			var a := Vector3(x, y0, 0) if i % 2 == 0 else Vector3(x, y1, 0)
+			var b := Vector3(x + passo, y1, 0) if i % 2 == 0 else Vector3(x + passo, y0, 0)
+			p.append(_barra(a, b, Vector2(0.08, 0.08), c.lightened(0.04)))
+	return p
 
 
 static func _bancada() -> Array:

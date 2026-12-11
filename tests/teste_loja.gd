@@ -103,10 +103,15 @@ func _initialize() -> void:
 	# sair e voltar não quebra (rascunhos voltam no Montador)
 	main._sair_do_teste()
 	await process_frame
+	# (só as do andar que o Montador mostra; as de cima ficam cortadas de propósito)
 	var visiveis := 0
+	var esperadas := 0
 	for i in main.construtor.pecas.size():
-		if main.construtor.pecas[i]["id"] in Loja.IDS_ITENS and main.construtor._nos[i].visible:
-			visiveis += 1
-	ok(visiveis == caixas.size() + kits.size(), "caixas e kits voltam a aparecer no Montador")
+		var d: Dictionary = main.construtor.pecas[i]
+		if d["id"] in Loja.IDS_ITENS and main.construtor._visivel_no_editor(d):
+			esperadas += 1
+			if main.construtor._nos[i].visible:
+				visiveis += 1
+	ok(esperadas > 0 and visiveis == esperadas, "caixas e kits voltam a aparecer no Montador (%d de %d)" % [visiveis, esperadas])
 	print("TESTE LOJA: ", "PASSOU" if falhas == 0 else "FALHOU (%d)" % falhas)
 	quit(1 if falhas > 0 else 0)
