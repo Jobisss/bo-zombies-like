@@ -4,8 +4,8 @@ extends RefCounted
 ## chibi, cabeça grandona verde com o cérebro à mostra, cabelo lilás espetado, olhos de bolinha,
 ## boca aberta com dentinho e língua, pontos (costura) e curativo no rosto, camisa creme rasgada,
 ## gravata azul, crachá no cordão lilás, calça amarela de perninhas gordinhas, sapato marrom
-## e manchas de sangue. Variantes: Corredor (menor, com fone), Pesado (maior, largo, bravo)
-## e Gotejador (gosma verde escorrendo).
+## e manchas de sangue. O Corredor usa fones e roupa violeta, o Pesado usa ombreiras
+## de trabalho e o Gotejador usa um avental manchado de gosma.
 ##
 ## Tudo numa malha só, com a cor no vértice e faces chapadas (low-poly como na arte):
 ## 1 draw call por criatura, ~1.200 triângulos. A malha tem pesos de esqueleto (1 osso por vértice)
@@ -19,14 +19,12 @@ enum Osso { RAIZ, TRONCO, CABECA, BRACO_E, BRACO_D, PERNA_E, PERNA_D }
 const NOMES_OSSOS := ["raiz", "tronco", "cabeca", "braco_e", "braco_d", "perna_e", "perna_d"]
 
 const PELE := Color("#B7DCA0")
-const PELE_ESCURA := Color("#9CC98A")
 const CABELO := Color("#C9A2D8")
 const CEREBRO := Color("#F2A3A6")
-const CEREBRO_ESCURO := Color("#DE8790")
-const CAMISA := Color("#F3E5CF")
-const GRAVATA := Color("#8EAEE3")
-const CALCA := Color("#F2D27C")
-const SAPATO := Color("#8F6656")
+const CAMISAS := [Color("#F3E5CF"), Color("#B8A4D5"), Color("#706E78"), Color("#789381")]
+const CALCAS := [Color("#D7B26B"), Color("#5F527F"), Color("#756356"), Color("#586D64")]
+const CALCADOS := [Color("#79554B"), Color("#E5D9DA"), Color("#504B51"), Color("#454D47")]
+const GRAVATA := Color("#527FBD")
 const SANGUE := Color("#E5484D")
 const OLHO := Color("#3A2E33")
 const BOCA := Color("#8E3A4C")
@@ -36,9 +34,11 @@ const CURATIVO := Color("#EECDA8")
 const COSTURA := Color("#9A4855")
 const CRACHA := Color("#F4EEF9")
 const CORDAO := Color("#B48ED0")
-const GOSMA := Color("#BFE68C")
-const FONE := Color("#F3E5CF")
-const FONE_CONCHA := Color("#B999DA")
+const GOSMA := Color("#ACE34E")
+const FONE := Color("#F3D6A4")
+const FONE_CONCHA := Color("#5D427C")
+const AVENTAL := Color("#3D6356")
+const LONA := Color("#D2A174")
 
 
 ## Medidas de cada tipo (antes da escala geral).
@@ -120,31 +120,40 @@ func _montar(tipo: int) -> ArrayMesh:
 	for v in _ossos_globais(tipo):
 		g.append(v / _e)  # a escala do tipo entra só no fim (_v)
 	var c: Vector3 = p["corpo"]
+	var cb := c + Vector3(0, 0, float(p["barriga"]))
 	var R: float = p["cabeca"]
+	var camisa: Color = CAMISAS[tipo]
+	var calca: Color = CALCAS[tipo]
+	var sapato: Color = CALCADOS[tipo]
 
 	# ---------------- pernas gordinhas, quadril e sapatos
 	var pe: Vector3 = p["perna"]
 	for lado in [-1.0, 1.0]:
 		var ob := Osso.PERNA_E if lado < 0 else Osso.PERNA_D
 		var base: Vector3 = g[ob]
-		_usar(CALCA, ob)
+		_usar(calca, ob)
 		_elipsoide(base + Vector3(0, -0.17, 0), Vector3(pe.x, pe.y, pe.z), 8, 5)
-		_usar(SAPATO, ob)
-		_elipsoide(Vector3(base.x, 0.065, -0.035), Vector3(pe.x * 0.72, 0.068, pe.z * 0.95), 8, 4)
-	_usar(CALCA, Osso.RAIZ)
+		var pe_pos := Vector3(base.x, 0.065, -0.035)
+		_usar(sapato, ob)
+		_elipsoide(pe_pos, Vector3(pe.x * 0.72, 0.068, pe.z * 0.95), 8, 4)
+		_usar(sapato.darkened(0.34), ob)
+		_caixa(pe_pos - Vector3(0, 0.047, 0), Vector3(pe.x * 1.32, 0.03, pe.z * 1.66), Basis())
+	_usar(calca, Osso.RAIZ)
 	_elipsoide(g[Osso.RAIZ] + Vector3(0, 0.0, 0), Vector3(c.x * 1.0, 0.13, c.z * 1.02), 10, 4)
 
 	# ---------------- tronco: camisa com barra rasgada, gola e pescoço
 	var tr: Vector3 = g[Osso.TRONCO]
 	var centro_corpo := tr + Vector3(0, c.y * 0.62, 0)
-	_usar(CAMISA, Osso.TRONCO)
-	_elipsoide(centro_corpo, c + Vector3(0, 0, float(p["barriga"])), 10, 6)
+	_usar(camisa, Osso.TRONCO)
+	_elipsoide(centro_corpo, cb, 10, 6)
+	_usar(camisa.darkened(0.13), Osso.TRONCO)
 	_barra_rasgada(centro_corpo + Vector3(0, -c.y * 0.6, 0), c.x * 1.04, c.z * 1.06 + float(p["barriga"]) * 0.6, 0.09)
+	_detalhar_roupa(tipo, centro_corpo, cb)
 	# pescoço verde em "V" no peito
 	_usar(PELE, Osso.TRONCO)
 	_disco(_na_superficie(centro_corpo, c, Vector3(0, 0.78, -0.62)), Vector3(0, 0.55, -1), 0.07, 0.06)
 	# gola
-	_usar(CAMISA, Osso.TRONCO)
+	_usar(camisa.lightened(0.22), Osso.TRONCO)
 	for lado in [-1.0, 1.0]:
 		var gp := _na_superficie(centro_corpo, c, Vector3(0.28 * lado, 0.8, -0.55))
 		_caixa(gp + Vector3(0, 0, -0.01), Vector3(0.1, 0.035, 0.07), Basis(Vector3.FORWARD, 0.5 * lado) * Basis(Vector3.RIGHT, 0.5))
@@ -156,7 +165,7 @@ func _montar(tipo: int) -> ArrayMesh:
 	var ant := topo
 	for k in 4:
 		var t := float(k + 1) / 4.0
-		var alvo := _na_superficie(centro_corpo, c + Vector3(0, 0, float(p["barriga"])), Vector3(0.18 * t, 0.62 - 1.35 * t, -1.0)) + Vector3(0, 0, -0.018)
+		var alvo := _na_superficie(centro_corpo, cb, Vector3(0.18 * t, 0.62 - 1.35 * t, -1.0)) + Vector3(0, 0, -0.018)
 		var meio := (ant + alvo) * 0.5
 		var larg := lerpf(0.05, 0.085, t)
 		var b := _base_olhando(alvo - ant)
@@ -166,7 +175,7 @@ func _montar(tipo: int) -> ArrayMesh:
 	_caixa(ant + Vector3(0, -0.02, 0), Vector3(0.06, 0.045, 0.018), Basis(Vector3.FORWARD, PI * 0.25))
 
 	# cordão lilás e crachá
-	var cracha := _na_superficie(centro_corpo, c + Vector3(0, 0, float(p["barriga"])), Vector3(-0.45, -0.25, -0.86)) + Vector3(0, 0, -0.02)
+	var cracha := _na_superficie(centro_corpo, cb, Vector3(-0.45, -0.25, -0.86)) + Vector3(0, 0, -0.02)
 	_usar(CORDAO, Osso.TRONCO)
 	for lado in [-1.0, 1.0]:
 		var de := _na_superficie(centro_corpo, c, Vector3(0.22 * lado - 0.05, 0.86, -0.45))
@@ -182,8 +191,12 @@ func _montar(tipo: int) -> ArrayMesh:
 	for lado in [-1.0, 1.0]:
 		var ob := Osso.BRACO_E if lado < 0 else Osso.BRACO_D
 		var om: Vector3 = g[ob]
-		_usar(CAMISA, ob)
+		_usar(camisa, ob)
 		_elipsoide(om + Vector3(0.01 * lado, -0.02, -0.1), Vector3(0.085, 0.085, 0.14), 7, 4)
+		if tipo == Tipo.PESADO:
+			_usar(LONA, ob)
+			_caixa(om + Vector3(lado * 0.015, 0.032, -0.06), Vector3(0.19, 0.082, 0.20),
+				Basis(Vector3.FORWARD, lado * 0.28))
 		_usar(PELE, ob)
 		_elipsoide(om + Vector3(0.0, -0.04, -0.26), Vector3(0.06, 0.06, 0.1), 7, 3)  # antebraço
 		var mao := om + Vector3(0.0, -0.05, -0.38)
@@ -243,7 +256,7 @@ func _montar(tipo: int) -> ArrayMesh:
 	_usar(OLHO, Osso.CABECA)
 	for lado in [-1.0, 1.0]:
 		var dn := Vector3(0.36 * lado, 0.06, -1).normalized()
-		_disco(fr.call(dn), dn, R * 0.075, R * 0.085, 6)
+		_disco(fr.call(dn), dn, R * 0.093, R * 0.097, 6)
 	if p["bravo"]:
 		for lado in [-1.0, 1.0]:
 			var dn := Vector3(0.36 * lado, 0.3, -1).normalized()
@@ -278,17 +291,16 @@ func _montar(tipo: int) -> ArrayMesh:
 			var a := lerpf(-PI * 0.5, PI * 0.5, float(k) / arco)
 			var pt := ch + Vector3(sin(a) * rh.x * 1.06, cos(a) * rh.y * 1.08, -0.02)
 			if k > 0:
-				_caixa((antp + pt) * 0.5, Vector3(0.04, (pt - antp).length() + 0.02, 0.06), _base_olhando(pt - antp))
+				_caixa((antp + pt) * 0.5, Vector3(0.052, (pt - antp).length() + 0.02, 0.074), _base_olhando(pt - antp))
 			antp = pt
 		for lado in [-1.0, 1.0]:
 			_usar(FONE_CONCHA, Osso.CABECA)
-			_cilindro(ch + Vector3(rc.x * 0.98 * lado, -R * 0.05, 0), Vector3(lado, 0, 0), R * 0.33, 0.07, 9)
+			_cilindro(ch + Vector3(rc.x * 0.99 * lado, -R * 0.05, 0), Vector3(lado, 0, 0), R * 0.37, 0.082, 8)
 			_usar(FONE, Osso.CABECA)
-			_cilindro(ch + Vector3(rc.x * 0.98 * lado + 0.07 * lado, -R * 0.05, 0), Vector3(lado, 0, 0), R * 0.2, 0.015, 7)
+			_cilindro(ch + Vector3(rc.x * 0.99 * lado + 0.045 * lado, -R * 0.05, 0), Vector3(lado, 0, 0), R * 0.24, 0.018, 6)
 
 	# ---------------- sangue exagerado (camisa na frente e atrás, calça)
 	_usar(SANGUE, Osso.TRONCO)
-	var cb := c + Vector3(0, 0, float(p["barriga"]))
 	for s in [[Vector3(-0.62, -0.2, -0.76), 0.075], [Vector3(-0.5, -0.45, -0.75), 0.045], [Vector3(-0.72, 0.05, -0.68), 0.03],
 			[Vector3(0.45, -0.3, 0.85), 0.07], [Vector3(0.3, -0.05, 0.95), 0.035], [Vector3(0.75, 0.35, -0.55), 0.03]]:
 		var dn: Vector3 = (s[0] as Vector3).normalized()
@@ -304,7 +316,7 @@ func _montar(tipo: int) -> ArrayMesh:
 			var a := -1.2 + k * 0.6
 			var dd := Vector3(sin(a), 0.2, -cos(a)).normalized()
 			var b0 := ch + Vector3(rh.x * dd.x, rh.y * dd.y, rh.z * dd.z)
-			_elipsoide(b0 + Vector3(0, -R * 0.12, 0) + dd * 0.01, Vector3(0.03, 0.07 + 0.03 * (k % 2), 0.03), 5, 3)
+			_elipsoide(b0 + Vector3(0, -R * 0.13, 0) + dd * 0.016, Vector3(0.035, 0.095 + 0.047 * (k % 2), 0.036), 5, 3)
 		for lado in [-1.0, 1.0]:
 			var ob := Osso.BRACO_E if lado < 0 else Osso.BRACO_D
 			_usar(GOSMA, ob)
@@ -312,9 +324,11 @@ func _montar(tipo: int) -> ArrayMesh:
 			_elipsoide(mao + Vector3(0, -0.09, -0.02), Vector3(0.03, 0.08, 0.03), 5, 3)
 			_elipsoide(g[ob] + Vector3(0.06 * lado, -0.08, -0.12), Vector3(0.04, 0.09, 0.04), 5, 3)
 		_usar(GOSMA, Osso.TRONCO)
-		for k in 4:
-			var dn := Vector3(-0.7 + k * 0.45, -0.3 - 0.1 * (k % 2), -0.8).normalized()
-			_elipsoide(_na_superficie(centro_corpo, cb, dn) + Vector3(0, -0.04, -0.01), Vector3(0.035, 0.08, 0.025), 5, 3)
+		for de_frente in [-1.0, 1.0]:
+			for k in 3:
+				var dn := Vector3(-0.43 + k * 0.38, -0.06 - 0.12 * (k % 2), de_frente)
+				_elipsoide(_na_superficie(centro_corpo, cb, dn) + Vector3(0, -0.055, 0.025 * de_frente),
+					Vector3(0.036, 0.092 - 0.025 * (k % 2), 0.031), 5, 3)
 		for lado in [-1.0, 1.0]:
 			var ob := Osso.PERNA_E if lado < 0 else Osso.PERNA_D
 			_usar(GOSMA, ob)
@@ -322,6 +336,42 @@ func _montar(tipo: int) -> ArrayMesh:
 
 	_st.index()
 	return _st.commit()
+
+
+# Os acabamentos largos ficam legíveis junto à camisa rasgada em baixa resolução.
+func _detalhar_roupa(tipo: int, centro: Vector3, raios: Vector3) -> void:
+	match tipo:
+		Tipo.ERRANTE:
+			_usar(Color("#D8C6A9"), Osso.TRONCO)
+			_retalho(centro, raios, Vector3(0, 0.48, 1), Vector2(1.04, 0.15))
+		Tipo.CORREDOR:
+			_usar(FONE_CONCHA, Osso.TRONCO)
+			_retalho(centro, raios, Vector3(0, 0.14, 1), Vector2(0.93, 0.72))
+			_usar(FONE, Osso.TRONCO)
+			for lado in [-1.0, 1.0]:
+				_retalho(centro, raios, Vector3(0.39 * lado, 0.14, 1), Vector2(0.15, 0.59))
+		Tipo.PESADO:
+			_usar(LONA, Osso.TRONCO)
+			for lado in [-1.0, 1.0]:
+				_retalho(centro, raios, Vector3(0, 0.13, lado), Vector2(1.10, 0.19))
+		Tipo.GOTEJADOR:
+			_usar(AVENTAL, Osso.TRONCO)
+			_retalho(centro, raios, Vector3(0, -0.21, -1), Vector2(0.96, 1.0))
+			_retalho(centro, raios, Vector3(0, -0.14, 1), Vector2(1.02, 0.74))
+
+
+## Recorte de tecido preso ao tronco. Três fileiras acompanham o torso sem chapa plana.
+func _retalho(centro: Vector3, raios: Vector3, meio: Vector3, tam: Vector2) -> void:
+	var pontos: Array[Vector3] = []
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var d := meio + Vector3(float(x) * tam.x * 0.5, float(y) * tam.y * 0.5, 0)
+			pontos.append(_na_superficie(centro, raios, d) + d.normalized() * 0.006)
+	for y in 2:
+		for x in 2:
+			var i := y * 3 + x
+			_tri(pontos[i], pontos[i + 1], pontos[i + 4], centro)
+			_tri(pontos[i], pontos[i + 4], pontos[i + 3], centro)
 
 
 # ------------------------------------------------------------------ primitivas

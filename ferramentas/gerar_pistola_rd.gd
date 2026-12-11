@@ -6,12 +6,12 @@ const CENA := "res://scenes/pistola_rd.tscn"
 const PONTA := Vector3(0, 0.008, -0.306)
 const CORES := {
 	"Carcaca": Color(Armas.COR_PISTOLA),
-	"Estrutura": Color("#3D624D"),
-	"Painel": Color("#294D3E"),
-	"Filete": Color("#779A77"),
-	"Empunhadura": Color("#303432"),
-	"TexturaGrip": Color("#3C403B"),
-	"Metal": Color("#363E3B"),
+	"Estrutura": Color("#45584F"),
+	"Painel": Color("#33483D"),
+	"Filete": Color("#8DA287"),
+	"Empunhadura": Color("#363438"),
+	"TexturaGrip": Color("#544C4B"),
+	"Metal": Color("#666F70"),
 	"Abertura": Color("#171C1A"),
 	"Marfim": Color("#EFE2BF"),
 }

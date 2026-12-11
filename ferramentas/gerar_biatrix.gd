@@ -6,12 +6,12 @@ const Energia = preload("res://scripts/energia_biatrix.gd")
 const FRENTE := Vector3(0.0, 0.025, -0.478)
 const CORES := {
 	"Carcaca": Color("#48692F"),
-	"Oliva": Color("#566D37"),
+	"Oliva": Color("#748052"),
 	"VerdeEscuro": Color("#2E462C"),
-	"Grafite": Color("#45464C"),
+	"Grafite": Color("#5F6065"),
 	"Sombra": Color("#212629"),
-	"EnergiaVerde": Color("#7CFF36"),
-	"EnergiaEscura": Color("#326D22"),
+	"EnergiaVerde": Color("#A0D965"),
+	"EnergiaEscura": Color("#385737"),
 }
 
 var _lotes: Dictionary = {}

@@ -23,6 +23,7 @@ const PONTOS_ABATE_CABECA := 100
 const DIST_USAR := 2.4  # m da porta para aparecer o aviso
 const TEMPO_ABRIR := 0.8
 const MARCADORES := ["ponto_nascimento", "spawn_jogador", "marcador_zona"]
+const HudPontos := preload("res://scripts/hud_pontos.gd")
 
 var construtor: Construtor
 var jogador: Jogador
@@ -35,9 +36,11 @@ var portas: Array = []
 var nascimentos: Array = []
 ## Bonecos de treino que fazem papel de monstro (um por ponto ativo).
 var com_bonecos := true
+## Mundo embaralhado (mundo_embaralhado.gd), quando o mapa tem cômodos gerados.
+var mundo: MundoEmbaralhado
 
 var _aviso: Label
-var _placar: Label
+var _placar: HudPontos
 var _porta_perto: Dictionary = {}
 var _refazer: Dictionary = {}
 var _fonte := SystemFont.new()
@@ -109,6 +112,9 @@ func desligar() -> void:
 
 ## Pontos de nascimento das áreas liberadas (onde os monstros podem nascer agora).
 func pontos_ativos() -> Array:
+	# mundo embaralhado: os monstros nascem no cômodo em que o jogador está
+	if mundo != null and is_instance_valid(mundo) and mundo.ativo:
+		return mundo.pontos_de_nascimento()
 	return nascimentos.filter(func(n: Dictionary) -> bool: return liberadas.has(n["area"]))
 
 
@@ -123,7 +129,6 @@ func areas() -> Array:
 func dar_pontos(qtd: int) -> void:
 	pontos = maxi(pontos + qtd, 0)
 	pontos_mudaram.emit(pontos)
-	_atualizar_placar()
 
 
 func _ao_acertar(tipo: String, _dano: int) -> void:
@@ -183,15 +188,11 @@ func _atualizar_bonecos() -> void:
 
 # ------------------------------------------------------------------ HUD e tecla E
 func _montar_hud(hud: CanvasLayer) -> void:
-	_placar = Label.new()
+	_placar = HudPontos.new()
 	_placar.name = "Pontos"
-	_placar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_placar.offset_left = -260
-	_placar.offset_right = -18
-	_placar.offset_top = 14
-	_placar.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_estilo(_placar, 26, Color("#F7D154"))
 	hud.add_child(_placar)
+	_placar.iniciar(pontos)
+	pontos_mudaram.connect(_placar.atualizar)
 	_aviso = Label.new()
 	_aviso.name = "AvisoPorta"
 	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -203,7 +204,6 @@ func _montar_hud(hud: CanvasLayer) -> void:
 	_estilo(_aviso, 20, Color("#FFF0CF"))
 	_aviso.visible = false
 	hud.add_child(_aviso)
-	_atualizar_placar()
 
 
 func _estilo(l: Label, tam: int, cor: Color) -> void:
@@ -213,11 +213,6 @@ func _estilo(l: Label, tam: int, cor: Color) -> void:
 	l.add_theme_color_override("font_color", cor)
 	l.add_theme_color_override("font_outline_color", Color("#211C2B"))
 	l.add_theme_constant_override("outline_size", 8)
-
-
-func _atualizar_placar() -> void:
-	if is_instance_valid(_placar):
-		_placar.text = "%d pts" % pontos
 
 
 func _process(_delta: float) -> void:

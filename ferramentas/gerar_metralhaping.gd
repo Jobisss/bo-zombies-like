@@ -8,13 +8,13 @@ const BOCA := Vector3(0, -0.005, -0.276 - EXTENSAO_FRENTE)
 const CORES := {
 	"Carcaca": Color(Armas.COR_METRALHAPING),
 	"Aba": Color("#3E6EB0"),
-	"BordaBone": Color("#344866"),
-	"Costura": Color("#4F5874"),
-	"Bone": Color("#222D4C"),
+	"BordaBone": Color("#47536A"),
+	"Costura": Color("#8793AA"),
+	"Bone": Color("#39425A"),
 	"Grafite": Color("#383D4C"),
 	"Escuro": Color("#202635"),
-	"Filete": Color("#648CAC"),
-	"Desgaste": Color("#8290A1"),
+	"Filete": Color("#748FA7"),
+	"Desgaste": Color("#A1A4AA"),
 	"Marfim": Color("#DED2AF"),
 }
 

@@ -13,8 +13,8 @@ extends Node3D
 const MAX := 16
 const ALCANCE_VISTA := 22.0  # m da câmera: mais longe que isso a tela não ilumina nada que se veja
 const INTERVALO := 0.1
-const HALO_TELA := 0.6
-const FORCA_TELA := 0.4
+const HALO_TELA := 0.47
+const FORCA_TELA := 0.15
 
 var construtor: Construtor
 var luz_assada: LuzAssada

@@ -6,13 +6,13 @@ const CENA := "res://scenes/lutogun.tscn"
 const BOCA := Vector3(0, 0.002, -0.317)
 const CORES := {
 	"Carcaca": Color("#38343D"),
-	"Grafite": Color("#45424A"),
-	"Escuro": Color("#24232A"),
-	"Ameixa": Color("#684158"),
-	"Pedra": Color("#67615D"),
-	"Aro": Color("#8B8075"),
+	"Grafite": Color("#57535D"),
+	"Escuro": Color("#2D2932"),
+	"Ameixa": Color("#805569"),
+	"Pedra": Color("#918375"),
+	"Aro": Color("#B1A08B"),
 	"Entalhe": Color("#413E3B"),
-	"Tela": Color("#19171C"),
+	"Tela": Color("#292030"),
 }
 
 var _lotes: Dictionary = {}

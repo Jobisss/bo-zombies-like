@@ -79,10 +79,10 @@ _surfaces = [{
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_utpp3"]
 resource_name = "BordaBone"
 shading_mode = 2
-albedo_color = Color(0.20392157, 0.28235295, 0.4, 1)
+albedo_color = Color(0.2784314, 0.3254902, 0.41568628, 1)
 roughness = 0.88
 emission_enabled = true
-emission = Color(0.20392157, 0.28235295, 0.4, 1)
+emission = Color(0.2784314, 0.3254902, 0.41568628, 1)
 emission_energy_multiplier = 0.27
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_qhsnu"]
@@ -102,10 +102,10 @@ _surfaces = [{
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_41kxv"]
 resource_name = "Costura"
 shading_mode = 2
-albedo_color = Color(0.30980393, 0.34509805, 0.45490196, 1)
+albedo_color = Color(0.5294118, 0.5764706, 0.6666667, 1)
 roughness = 0.88
 emission_enabled = true
-emission = Color(0.30980393, 0.34509805, 0.45490196, 1)
+emission = Color(0.5294118, 0.5764706, 0.6666667, 1)
 emission_energy_multiplier = 0.27
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_ofr2a"]
@@ -137,11 +137,11 @@ image = SubResource("Image_n8i6e")
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6smeu"]
 resource_name = "Bone"
 shading_mode = 2
-albedo_color = Color(0.13333334, 0.1764706, 0.29803923, 1)
+albedo_color = Color(0.22352941, 0.25882354, 0.3529412, 1)
 albedo_texture = SubResource("ImageTexture_2v1ho")
 roughness = 0.88
 emission_enabled = true
-emission = Color(0.13333334, 0.1764706, 0.29803923, 1)
+emission = Color(0.22352941, 0.25882354, 0.3529412, 1)
 emission_energy_multiplier = 0.27
 uv1_scale = Vector3(4.2, 4.2, 1)
 texture_filter = 2
@@ -209,10 +209,10 @@ _surfaces = [{
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_npt0f"]
 resource_name = "Filete"
 shading_mode = 2
-albedo_color = Color(0.39215687, 0.54901963, 0.6745098, 1)
+albedo_color = Color(0.45490196, 0.56078434, 0.654902, 1)
 roughness = 0.88
 emission_enabled = true
-emission = Color(0.39215687, 0.54901963, 0.6745098, 1)
+emission = Color(0.45490196, 0.56078434, 0.654902, 1)
 emission_energy_multiplier = 0.27
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_s50qt"]
@@ -232,10 +232,10 @@ _surfaces = [{
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8h7u6"]
 resource_name = "Desgaste"
 shading_mode = 2
-albedo_color = Color(0.50980395, 0.5647059, 0.6313726, 1)
+albedo_color = Color(0.6313726, 0.6431373, 0.6666667, 1)
 roughness = 0.88
 emission_enabled = true
-emission = Color(0.50980395, 0.5647059, 0.6313726, 1)
+emission = Color(0.6313726, 0.6431373, 0.6666667, 1)
 emission_energy_multiplier = 0.27
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_wi1n8"]
@@ -275,9 +275,9 @@ _surfaces = [{
 "vertex_data": PackedByteArray("LbIdvW8Sg7vufD++LbIdvUJgZbx7FC6+LbIdvfT9VLxaZDu+LbIdvbx0E7wMAiu+LbIdvbx0E7xU4yW+LbIdvfT9VLwrhxa+LbIdvUJgZbwK1yO+LbIdvW8Sg7tzaBG+LbIdPW8Sg7vufD++LbIdPfT9VLxaZDu+LbIdPUJgZbx7FC6+LbIdPbx0E7wMAiu+LbIdPbx0E7xU4yW+LbIdPUJgZbwK1yO+LbIdPfT9VLwrhxa+LbIdPW8Sg7tzaBG+AAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//78=")
 }]
 
-[node name="Metralhaping" type="Node3D" unique_id=570382592]
+[node name="Metralhaping" type="Node3D" unique_id=477999530]
 
-[node name="NomeEsquerdo" type="Label3D" parent="." unique_id=354744921]
+[node name="NomeEsquerdo" type="Label3D" parent="." unique_id=221169724]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -0.0386, -0.004, -0.049)
 pixel_size = 0.00017
 alpha_cut = 1
@@ -287,7 +287,7 @@ text = "METRALHAPING"
 font_size = 96
 outline_size = 3
 
-[node name="NomeDireito" type="Label3D" parent="." unique_id=311850610]
+[node name="NomeDireito" type="Label3D" parent="." unique_id=1975900361]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0.0386, -0.004, -0.049)
 pixel_size = 0.00017
 alpha_cut = 1
@@ -297,55 +297,55 @@ text = "METRALHAPING"
 font_size = 96
 outline_size = 3
 
-[node name="Boca" type="Marker3D" parent="." unique_id=2069443026]
+[node name="Boca" type="Marker3D" parent="." unique_id=1702672007]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.005, -0.388)
 
-[node name="Carcaca" type="MeshInstance3D" parent="." unique_id=676378551]
+[node name="Carcaca" type="MeshInstance3D" parent="." unique_id=1661559120]
 material_override = SubResource("StandardMaterial3D_swiv2")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_bg8co")
 
-[node name="Aba" type="MeshInstance3D" parent="." unique_id=218587673]
+[node name="Aba" type="MeshInstance3D" parent="." unique_id=1812795154]
 material_override = SubResource("StandardMaterial3D_k8hgh")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_jchjg")
 
-[node name="BordaBone" type="MeshInstance3D" parent="." unique_id=29496214]
+[node name="BordaBone" type="MeshInstance3D" parent="." unique_id=1997171248]
 material_override = SubResource("StandardMaterial3D_utpp3")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_qhsnu")
 
-[node name="Costura" type="MeshInstance3D" parent="." unique_id=1706616889]
+[node name="Costura" type="MeshInstance3D" parent="." unique_id=2076455983]
 material_override = SubResource("StandardMaterial3D_41kxv")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_ofr2a")
 
-[node name="Bone" type="MeshInstance3D" parent="." unique_id=721258871]
+[node name="Bone" type="MeshInstance3D" parent="." unique_id=907951956]
 material_override = SubResource("StandardMaterial3D_6smeu")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_kjtgv")
 
-[node name="Grafite" type="MeshInstance3D" parent="." unique_id=248338220]
+[node name="Grafite" type="MeshInstance3D" parent="." unique_id=1529045878]
 material_override = SubResource("StandardMaterial3D_obhlk")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_ok24f")
 
-[node name="Escuro" type="MeshInstance3D" parent="." unique_id=1863150665]
+[node name="Escuro" type="MeshInstance3D" parent="." unique_id=1336496374]
 material_override = SubResource("StandardMaterial3D_vyh6k")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_lp5gi")
 
-[node name="Filete" type="MeshInstance3D" parent="." unique_id=476300387]
+[node name="Filete" type="MeshInstance3D" parent="." unique_id=1157781862]
 material_override = SubResource("StandardMaterial3D_npt0f")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_s50qt")
 
-[node name="Desgaste" type="MeshInstance3D" parent="." unique_id=907888948]
+[node name="Desgaste" type="MeshInstance3D" parent="." unique_id=1924739622]
 material_override = SubResource("StandardMaterial3D_8h7u6")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_wi1n8")
 
-[node name="Marfim" type="MeshInstance3D" parent="." unique_id=36123610]
+[node name="Marfim" type="MeshInstance3D" parent="." unique_id=1699077164]
 material_override = SubResource("StandardMaterial3D_mch4i")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_28rqn")

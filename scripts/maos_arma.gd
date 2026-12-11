@@ -45,16 +45,17 @@ const PERFIS := {
 	},
 }
 
-const GRAFITE := Color("#4C4D53")
-const VINCO := Color("#3D3E44")
-const PELE := Color("#AB7962")
-const MANGA := Color("#4B5059")
-const BARRA := Color("#3D4149")
-const PUNHO := Color("#77795D")
+const GRAFITE := Color("#525763")
+const REFORCO := Color("#626773")
+const PELE := Color("#B88870")
+const MANGA := Color("#586171")
+const BARRA := Color("#3F4859")
+const PUNHO := Color("#818367")
 const ANEL_PALMA := [
 	Vector2(-1.00, -0.50), Vector2(-0.67, -1.00), Vector2(0.66, -1.00), Vector2(1.00, -0.53),
 	Vector2(1.00, 0.49), Vector2(0.59, 1.00), Vector2(-0.61, 1.00), Vector2(-1.00, 0.54),
 ]
+const TONS_MANGA: Array[float] = [0.88, 0.80, 0.94, 1.00, 0.92, 0.82, 0.94, 1.00]
 const OMBRO_DIREITO := Vector3(0.39, -0.45, -0.18)
 const OMBRO_ESQUERDO := Vector3(-0.21, -0.45, -0.18)
 
@@ -160,7 +161,7 @@ func _criar_mao(nome: String, lado: int) -> Node3D:
 	add_child(no)
 	var meshes: Array = _malhas_mao[lado]
 	_malha("Luva", meshes[0], GRAFITE, no)
-	_malha("Dobras", meshes[1], VINCO, no)
+	_malha("Reforcos", meshes[1], REFORCO, no)
 	return no
 
 
@@ -186,9 +187,9 @@ static func _preparar_malhas() -> void:
 		_malhas_manga[lado] = _manga(lado, eixo_manga)
 		_malhas_barra[lado] = _barra_da_manga(lado, eixo_manga)
 		var luva := SurfaceTool.new()
-		var dobras := SurfaceTool.new()
+		var reforcos := SurfaceTool.new()
 		luva.begin(Mesh.PRIMITIVE_TRIANGLES)
-		dobras.begin(Mesh.PRIMITIVE_TRIANGLES)
+		reforcos.begin(Mesh.PRIMITIVE_TRIANGLES)
 		luva.append_from(_palma(lado), 0, Transform3D.IDENTITY)
 
 		# Polegar com duas facetas largas e dedos em camadas na parte visível da luva.
@@ -196,19 +197,20 @@ static func _preparar_malhas() -> void:
 			Vector3(-lado * 0.026, 0.022, 0.031), Vector3(-0.16, lado * 0.28, -lado * 0.33))
 		_parte(luva, Vector3(0.035, 0.030, 0.040),
 			Vector3(-lado * 0.041, 0.016, 0.009), Vector3(0.28, lado * 0.34, -lado * 0.20))
+		# Os reforços são mais curtos que os dedos e deixam os vincos aparecendo entre eles.
 		for i in 4:
 			var altura := 0.019 - i * 0.021
-			_parte(dobras, Vector3(0.082 - i * 0.007, 0.020, 0.030),
-				Vector3(-lado * 0.008, altura, -0.039 + i * 0.003),
+			_parte(reforcos, Vector3(0.065 - i * 0.007, 0.016, 0.027),
+				Vector3(lado * (0.001 + i * 0.002), altura, -0.039 + i * 0.003),
 				Vector3(-0.14, lado * (0.16 + i * 0.045), -lado * 0.07))
 			_parte(luva, Vector3(0.027 - i * 0.002, 0.017, 0.023),
 				Vector3(-lado * (0.041 - i * 0.003), altura, -0.030 + i * 0.004),
 				Vector3(-0.09, lado * 0.42, -lado * 0.10))
 
-		# Painel de tecido no dorso com uma dobra discreta perto do punho.
-		_parte(dobras, Vector3(0.010, 0.042, 0.048),
-			Vector3(lado * 0.073, -0.006, 0.022), Vector3(-0.27, -lado * 0.13, lado * 0.10))
-		_malhas_mao[lado] = [luva.commit(), dobras.commit()]
+		# A aba do fecho cruza o dorso perto do punho.
+		_parte(reforcos, Vector3(0.010, 0.049, 0.031),
+			Vector3(lado * 0.072, -0.014, 0.038), Vector3(-0.27, -lado * 0.13, lado * 0.10))
+		_malhas_mao[lado] = [luva.commit(), reforcos.commit()]
 
 
 static func _antebraco(lado: int, eixo: Basis) -> ArrayMesh:
@@ -230,13 +232,13 @@ static func _manga(lado: int, eixo: Basis) -> ArrayMesh:
 	return _unir_aneis([
 		_anel(Vector3(-lado * 0.005, 0.021, -0.51), Vector2(0.090, 0.068), eixo),
 		_anel(Vector3(lado * 0.014, 0.015, -0.32), Vector2(0.113, 0.082), eixo, lado * 0.025),
-		_anel(Vector3(lado * 0.033, -0.007, -0.13), Vector2(0.119, 0.082), eixo, -lado * 0.020),
-		_anel(Vector3(lado * 0.032, -0.019, 0.07), Vector2(0.099, 0.071), eixo),
-		_anel(Vector3(lado * 0.027, -0.022, 0.19), Vector2(0.090, 0.064), eixo, -lado * 0.025),
+		_anel(Vector3(lado * 0.033, -0.007, -0.13), Vector2(0.117, 0.082), eixo, -lado * 0.025),
+		_anel(Vector3(lado * 0.032, -0.019, 0.07), Vector2(0.095, 0.067), eixo, lado * 0.012),
+		_anel(Vector3(lado * 0.027, -0.022, 0.19), Vector2(0.091, 0.066), eixo, -lado * 0.025),
 		_anel(Vector3(lado * 0.027, -0.025, 0.24), Vector2(0.083, 0.058), eixo, -lado * 0.018),
 		_anel(Vector3(lado * 0.017, -0.016, 0.32), Vector2(0.075, 0.053), eixo, lado * 0.022),
 		_anel(Vector3(lado * 0.009, -0.009, 0.38), Vector2(0.058, 0.045), eixo, lado * 0.012),
-	], Vector3.UP, false)
+	], Vector3.UP, false, TONS_MANGA)
 
 
 static func _barra_da_manga(lado: int, eixo: Basis) -> ArrayMesh:
@@ -258,7 +260,8 @@ static func _palma(lado: int) -> ArrayMesh:
 	], Vector3.BACK)
 
 
-static func _unir_aneis(secoes: Array[PackedVector3Array], eixo: Vector3, fechar: bool = true) -> ArrayMesh:
+static func _unir_aneis(secoes: Array[PackedVector3Array], eixo: Vector3, fechar: bool = true,
+		tons: Array[float] = []) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lados := ANEL_PALMA.size()
@@ -266,11 +269,17 @@ static func _unir_aneis(secoes: Array[PackedVector3Array], eixo: Vector3, fechar
 		var a: PackedVector3Array = secoes[s]
 		var b: PackedVector3Array = secoes[s + 1]
 		for i in lados:
+			# Cor por face separa os painéis do tecido sem somar superfícies à malha.
+			if not tons.is_empty():
+				var tom := tons[i]
+				st.set_color(Color(tom, tom, tom))
 			var j := (i + 1) % lados
 			var n := (a[j] - a[i]).cross(b[i] - a[i]).normalized()
 			Catalogo._tri(st, a[i], a[j], b[j], n, n, n)
 			Catalogo._tri(st, a[i], b[j], b[i], n, n, n)
 	if fechar:
+		if not tons.is_empty():
+			st.set_color(Color.WHITE)
 		var primeiro: PackedVector3Array = secoes.front()
 		var ultimo: PackedVector3Array = secoes.back()
 		for i in range(1, lados - 1):
@@ -295,6 +304,7 @@ func _malha(nome: String, mesh: Mesh, cor: Color, pai: Node3D) -> MeshInstance3D
 	if not _materiais.has(cor):
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = cor
+		mat.vertex_color_use_as_albedo = (mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR) != 0
 		mat.roughness = 0.94
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 		mat.emission_enabled = true

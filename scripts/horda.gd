@@ -248,6 +248,10 @@ func curar(qtd: float) -> float:
 	return vida_jogador - antes
 
 
+func tempo_para_regenerar() -> float:
+	return maxf(REGEN_ESPERA - _t_dano, 0.0)
+
+
 func _cair() -> void:
 	vida_jogador = 0.0
 	_caido = TEMPO_CAIDO
@@ -364,7 +368,7 @@ func _vida_e_tela(delta: float) -> void:
 	_flash_dano = maxf(_flash_dano - delta * 2.5, 0.0)
 	if is_instance_valid(_vinheta):
 		var falta := 1.0 - vida_jogador / VIDA_JOGADOR
-		_vinheta.modulate.a = clampf(falta * 0.75 + _flash_dano * 0.4, 0.0, 1.0)
+		_vinheta.modulate.a = clampf(falta * 0.55 + _flash_dano * 0.4, 0.0, 1.0)
 		_vinheta.visible = _vinheta.modulate.a > 0.01
 
 
@@ -486,7 +490,7 @@ func _atualizar_sombras() -> void:
 # ------------------------------------------------------------------ HUD
 func _montar_hud(hud: CanvasLayer) -> void:
 	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+	g.offsets = PackedFloat32Array([0.0, 0.72, 1.0])
 	g.colors = PackedColorArray([Color(0.9, 0.2, 0.25, 0.0), Color(0.9, 0.2, 0.25, 0.0), Color(0.8, 0.1, 0.18, 0.8)])
 	var tex := GradientTexture2D.new()
 	tex.gradient = g
@@ -497,6 +501,7 @@ func _montar_hud(hud: CanvasLayer) -> void:
 	tex.height = 128
 	_vinheta = TextureRect.new()
 	_vinheta.name = "VinhetaDano"
+	_vinheta.z_index = -1
 	_vinheta.texture = tex
 	_vinheta.stretch_mode = TextureRect.STRETCH_SCALE
 	_vinheta.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -512,7 +517,7 @@ func _montar_hud(hud: CanvasLayer) -> void:
 	_txt_onda.name = "Onda"
 	_txt_onda.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_txt_onda.offset_left = -260
-	_txt_onda.offset_right = -18
+	_txt_onda.offset_right = -HudVida.MARGEM
 	_txt_onda.offset_top = 46
 	_txt_onda.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_estilo(_txt_onda, 20, Color("#C9F2B4"))

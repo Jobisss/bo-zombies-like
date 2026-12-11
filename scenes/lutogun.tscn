@@ -23,10 +23,10 @@ _surfaces = [{
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rk6mm"]
 shading_mode = 2
-albedo_color = Color(0.27058825, 0.25882354, 0.2901961, 1)
+albedo_color = Color(0.34117648, 0.3254902, 0.3647059, 1)
 roughness = 0.93
 emission_enabled = true
-emission = Color(0.27058825, 0.25882354, 0.2901961, 1)
+emission = Color(0.34117648, 0.3254902, 0.3647059, 1)
 emission_energy_multiplier = 0.29
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_cyxij"]
@@ -44,10 +44,10 @@ _surfaces = [{
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ad1a3"]
 shading_mode = 2
-albedo_color = Color(0.14117648, 0.13725491, 0.16470589, 1)
+albedo_color = Color(0.1764706, 0.16078432, 0.19607843, 1)
 roughness = 0.93
 emission_enabled = true
-emission = Color(0.14117648, 0.13725491, 0.16470589, 1)
+emission = Color(0.1764706, 0.16078432, 0.19607843, 1)
 emission_energy_multiplier = 0.29
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_eodxc"]
@@ -65,10 +65,10 @@ _surfaces = [{
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qklg6"]
 shading_mode = 2
-albedo_color = Color(0.40784314, 0.25490198, 0.34509805, 1)
+albedo_color = Color(0.5019608, 0.33333334, 0.4117647, 1)
 roughness = 0.93
 emission_enabled = true
-emission = Color(0.40784314, 0.25490198, 0.34509805, 1)
+emission = Color(0.5019608, 0.33333334, 0.4117647, 1)
 emission_energy_multiplier = 0.29
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_q0tj0"]
@@ -86,10 +86,10 @@ _surfaces = [{
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_igrrp"]
 shading_mode = 2
-albedo_color = Color(0.40392157, 0.38039216, 0.3647059, 1)
+albedo_color = Color(0.5686275, 0.5137255, 0.45882353, 1)
 roughness = 0.93
 emission_enabled = true
-emission = Color(0.40392157, 0.38039216, 0.3647059, 1)
+emission = Color(0.5686275, 0.5137255, 0.45882353, 1)
 emission_energy_multiplier = 0.29
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_nqiog"]
@@ -107,10 +107,10 @@ _surfaces = [{
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ekxum"]
 shading_mode = 2
-albedo_color = Color(0.54509807, 0.5019608, 0.45882353, 1)
+albedo_color = Color(0.69411767, 0.627451, 0.54509807, 1)
 roughness = 0.93
 emission_enabled = true
-emission = Color(0.54509807, 0.5019608, 0.45882353, 1)
+emission = Color(0.69411767, 0.627451, 0.54509807, 1)
 emission_energy_multiplier = 0.29
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_sehje"]
@@ -149,10 +149,10 @@ _surfaces = [{
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_anmu3"]
 shading_mode = 2
-albedo_color = Color(0.09803922, 0.09019608, 0.10980392, 1)
+albedo_color = Color(0.16078432, 0.1254902, 0.1882353, 1)
 roughness = 0.93
 emission_enabled = true
-emission = Color(0.09803922, 0.09019608, 0.10980392, 1)
+emission = Color(0.16078432, 0.1254902, 0.1882353, 1)
 emission_energy_multiplier = 0.29
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_51sw4"]
@@ -168,9 +168,9 @@ _surfaces = [{
 "vertex_data": PackedByteArray("vHQTPG8SAzvByqG+vJbuO4Th7jvByqG+sJG5Ox5cyDu/n5q+QmDlO28SAzu/n5q+AAAAAG8SAzu/n5q+QmDlO28SAzu/n5q+sJG5Ox5cyDu/n5q+vJbuO4Th7jvByqG+AEQ2O8oBLTzByqG+HcMNO8DXDTy/n5q+sJG5Ox5cyDu/n5q+HcMNO8DXDTy/n5q+AEQ2O8oBLTzByqG+AkQ2u8oBLTzByqG+H8MNu8DXDTy/n5q+HcMNO8DXDTy/n5q+H8MNu8DXDTy/n5q+AkQ2u8oBLTzByqG+vpbuu4Lh7jvByqG+sZG5ux5cyDu/n5q+H8MNu8DXDTy/n5q+sZG5ux5cyDu/n5q+vpbuu4Lh7jvByqG+vHQTvGwSAzvByqG+QmDlu2wSAzu/n5q+sZG5ux5cyDu/n5q+QmDlu2wSAzu/n5q+vHQTvGwSAzvByqG+u5buuy+eV7vByqG+r5G5u2GTCru/n5q+QmDlu2wSAzu/n5q+r5G5u2GTCru/n5q+u5buuy+eV7vByqG+BEQ2uyTx1rvByqG+IMMNuxCdmLu/n5q+r5G5u2GTCru/n5q+IMMNuxCdmLu/n5q+BEQ2uyTx1rvByqG+BUQ2OyTx1rvByqG+IcMNOxCdmLu/n5q+IMMNuxCdmLu/n5q+IcMNOxCdmLu/n5q+BUQ2OyTx1rvByqG+u5buOyueV7vByqG+r5G5O2GTCru/n5q+IcMNOxCdmLu/n5q+r5G5O2GTCru/n5q+u5buOyueV7vByqG+vHQTPHYSAzvByqG+QmDlO3QSAzu/n5q+r5G5O2GTCru/n5q+QmDlO3QSAzu/n5q+CtcjvW8SgzsK16M8CtcjvVg5tLzJdr49CtcjvVg5tLxYObQ8CtcjvaabRDzwp8Y9CtcjvUJgZbw5tMg9CtcjvaabRDz0/dQ8CtcjPW8SgzsK16M8CtcjPVg5tLxYObQ8CtcjPVg5tLzJdr49CtcjPUJgZbw5tMg9CtcjPaabRDzwp8Y9CtcjPaabRDz0/dQ8Yx+bYI12iM5jH5tgjXaIzmMfm2CNdojOYx+bYI12iM7//////38AgP//////fwCA//////9/AIAiStw1OEef1CJK3DU4R5/UIkrcNThHn9QiStw1OEef1P//////fwCA/38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7///////38AgNy13DU4R1+r3LXcNThHX6vctdw1OEdfq9y13DU4R1+r//////9/AICb4JtgjXZ1sZvgm2CNdnWxm+CbYI12dbGb4JtgjXZ1sf//////fwCAm+Bjn412iM6b4GOfjXaIzpvgY5+NdojOm+Bjn412iM7//////38AgNy1Iso4R5/U3LUiyjhHn9TctSLKOEef1Ny1Iso4R5/U//////9/AID/f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v///////fwCAIkoiyjhHX6siSiLKOEdfqyJKIso4R1+rIkoiyjhHX6v//////38AgGMfY5+NdnWxYx9jn412dbFjH2OfjXZ1sWMfY5+NdnWx//////9/AIAAAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//78=")
 }]
 
-[node name="LutoGun" type="Node3D" unique_id=883343003]
+[node name="LutoGun" type="Node3D" unique_id=1849579949]
 
-[node name="VisorEsquerdo" type="Label3D" parent="." unique_id=4394739]
+[node name="VisorEsquerdo" type="Label3D" parent="." unique_id=1904928898]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -0.041, -0.004, 0.059)
 pixel_size = 0.000155
 alpha_cut = 1
@@ -180,7 +180,7 @@ text = "Kevin"
 font_size = 96
 outline_size = 0
 
-[node name="MarcaEsquerdo" type="Label3D" parent="." unique_id=1564678645]
+[node name="MarcaEsquerdo" type="Label3D" parent="." unique_id=47199095]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -0.0386, 0.009, -0.109)
 pixel_size = 0.00014
 alpha_cut = 1
@@ -190,7 +190,7 @@ text = "LutoGun"
 font_size = 96
 outline_size = 0
 
-[node name="VisorDireito" type="Label3D" parent="." unique_id=501658332]
+[node name="VisorDireito" type="Label3D" parent="." unique_id=1030963640]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0.041, -0.004, 0.059)
 pixel_size = 0.000155
 alpha_cut = 1
@@ -200,7 +200,7 @@ text = "Kevin"
 font_size = 96
 outline_size = 0
 
-[node name="MarcaDireito" type="Label3D" parent="." unique_id=604282450]
+[node name="MarcaDireito" type="Label3D" parent="." unique_id=1903336849]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0.0386, 0.009, -0.109)
 pixel_size = 0.00014
 alpha_cut = 1
@@ -210,45 +210,45 @@ text = "LutoGun"
 font_size = 96
 outline_size = 0
 
-[node name="Boca" type="Marker3D" parent="." unique_id=2030000347]
+[node name="Boca" type="Marker3D" parent="." unique_id=1989389054]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.002, -0.317)
 
-[node name="Carcaca" type="MeshInstance3D" parent="." unique_id=1003172805]
+[node name="Carcaca" type="MeshInstance3D" parent="." unique_id=1599947893]
 material_override = SubResource("StandardMaterial3D_1fwya")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_u0tvu")
 
-[node name="Grafite" type="MeshInstance3D" parent="." unique_id=1687965818]
+[node name="Grafite" type="MeshInstance3D" parent="." unique_id=1679229158]
 material_override = SubResource("StandardMaterial3D_rk6mm")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_cyxij")
 
-[node name="Escuro" type="MeshInstance3D" parent="." unique_id=841244558]
+[node name="Escuro" type="MeshInstance3D" parent="." unique_id=280755480]
 material_override = SubResource("StandardMaterial3D_ad1a3")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_eodxc")
 
-[node name="Ameixa" type="MeshInstance3D" parent="." unique_id=625897188]
+[node name="Ameixa" type="MeshInstance3D" parent="." unique_id=1975365845]
 material_override = SubResource("StandardMaterial3D_qklg6")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_q0tj0")
 
-[node name="Pedra" type="MeshInstance3D" parent="." unique_id=831288040]
+[node name="Pedra" type="MeshInstance3D" parent="." unique_id=1410173397]
 material_override = SubResource("StandardMaterial3D_igrrp")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_nqiog")
 
-[node name="Aro" type="MeshInstance3D" parent="." unique_id=1355746008]
+[node name="Aro" type="MeshInstance3D" parent="." unique_id=1320796961]
 material_override = SubResource("StandardMaterial3D_ekxum")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_sehje")
 
-[node name="Entalhe" type="MeshInstance3D" parent="." unique_id=2116467099]
+[node name="Entalhe" type="MeshInstance3D" parent="." unique_id=197739732]
 material_override = SubResource("StandardMaterial3D_8ybs5")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_0soqc")
 
-[node name="Tela" type="MeshInstance3D" parent="." unique_id=1594722029]
+[node name="Tela" type="MeshInstance3D" parent="." unique_id=1182701656]
 material_override = SubResource("StandardMaterial3D_anmu3")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_51sw4")

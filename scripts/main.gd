@@ -28,6 +28,8 @@ var interativos: Interativos
 var progressao: Progressao
 ## Ondas de criaturas da Estase (horda.gd, zumbi.gd, modelo_zumbi.gd).
 var horda: Horda
+## Cômodos, portas embaralhadas e boss provisório do galpão (mundo_embaralhado.gd).
+var mundo: MundoEmbaralhado
 var loja: Loja
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
@@ -620,6 +622,12 @@ func _entrar_no_teste() -> void:
 	loja.name = "Loja"
 	add_child(loja)
 	loja.ligar(construtor, jogador, atirador, progressao, horda, get_node("Hud") as CanvasLayer)
+	if MundoEmbaralhado.tem_dados(painel.nome_mapa()):
+		mundo = MundoEmbaralhado.new()
+		mundo.name = "Mundo"
+		add_child(mundo)
+		mundo.ligar(jogador, horda, progressao, construtor, get_node("Hud") as CanvasLayer)
+		progressao.mundo = mundo
 	if construtor.estilo_ps1:
 		if _tela_ps1 == null:
 			_tela_ps1 = TelaPS1.new()
@@ -677,6 +685,10 @@ func _sair_do_teste() -> void:
 		loja.desligar()
 		loja.queue_free()
 		loja = null
+	if mundo:
+		mundo.desligar()
+		mundo.queue_free()
+		mundo = null
 	if horda:
 		horda.desligar()
 		horda.queue_free()

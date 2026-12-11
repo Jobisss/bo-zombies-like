@@ -6,10 +6,10 @@ extends RefCounted
 ## Corpo e coronha são perfis com cantos chanfrados; cano, tubo e bomba são peças de torno.
 ## Frente da arma = -Z. Medidas em metros, antes da escala da mão (Atirador.ESCALA_MAO).
 
-const VERMELHO := Color("#E5484D")
-const VERMELHO_CLARO := Color("#F27A7D")
-const METAL := Color("#4A4E57")
-const ESTRELA := Color("#FFF1B8")
+const VERMELHO := Color("#C5474F")
+const VERMELHO_CLARO := Color("#DE7177")
+const METAL := Color("#585863")
+const ESTRELA := Color("#F3DB9D")
 
 ## Onde sai o tiro (ponta do cano).
 const CANO_Z := -0.64
@@ -96,7 +96,7 @@ static func criar() -> MeshInstance3D:
 	var cores := [VERMELHO, VERMELHO_CLARO, METAL, ESTRELA]
 	for i in 4:
 		sts[i].commit(mesh)
-		mesh.surface_set_material(i, Catalogo.material(cores[i], i == S_ESTRELA))
+		mesh.surface_set_material(i, Catalogo.material(cores[i]))
 	var mi := MeshInstance3D.new()
 	mi.name = "EscoPTa"
 	mi.mesh = mesh

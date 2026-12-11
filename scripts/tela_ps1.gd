@@ -52,7 +52,8 @@ func _ready() -> void:
 	_tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_tela.hide()
 	_visor_principal.size_changed.connect(_redimensionar)
-	get_window().size_changed.connect(_redimensionar)
+	if get_window() != _visor_principal:
+		get_window().size_changed.connect(_redimensionar)
 	set_process(false)
 
 

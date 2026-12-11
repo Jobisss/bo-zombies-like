@@ -208,6 +208,13 @@ func reserva() -> int:
 	return municao[indice]["reserva"]
 
 
+## Progresso do pente ou do cartucho que está entrando.
+func progresso_recarga() -> float:
+	if not recarregando:
+		return 0.0
+	return clampf(1.0 - _tempo_recarga / maxf(_duracao_passo_recarga, 0.001), 0.0, 1.0)
+
+
 ## Dispersão atual em graus (o HUD usa para abrir a mira).
 func dispersao() -> float:
 	var a := arma()
@@ -624,9 +631,7 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	pos.x += _kick * _kick_lado * 0.2
 	var rot := Vector3(_kick * 3.0, -_sway.x * 0.0008 * mult, _kick * _kick_lado * 0.5)
 	rot.y += deg_to_rad(GIRO_QUADRIL) * (1.0 - suave)
-	var progresso_recarga := 0.0
 	if recarregando:
-		progresso_recarga = 1.0 - _tempo_recarga / maxf(_duracao_passo_recarga, 0.001)
 		pos.y -= _maos.queda_recarga()
 		rot += _maos.giro_recarga()
 	if _trocando > 0.0:
@@ -638,7 +643,7 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		rot.y += 0.8 * k
 	_modelo.position = _modelo.position.lerp(pos, 1.0 - exp(-28.0 * dt))
 	_modelo.rotation = _modelo.rotation.lerp(rot, 1.0 - exp(-22.0 * dt))
-	_maos.atualizar(dt, recarregando, progresso_recarga)
+	_maos.atualizar(dt, recarregando, progresso_recarga())
 
 
 func _atualizar_tremor(dt: float) -> void:

@@ -8,6 +8,7 @@ extends RefCounted
 const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Marcenaria", "Veículos", "Jogabilidade"]
 const ModelosCopa = preload("res://scripts/modelos_copa.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
+const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
 static var _pecas: Dictionary = {}
 static var _materiais: Dictionary = {}
@@ -522,6 +523,7 @@ static func _montar() -> void:
 		],
 		"partes": [_p(Vector3(2, 0.03, 2), Vector3(0, 0.015, 0), azul, {"var": true})],
 	}
+	AcabamentoCatalogo.aplicar(_pecas)
 
 
 static func _montar_mobiliario_refinado(preto: Color, cinza_escuro: Color) -> void:
@@ -740,8 +742,8 @@ static func _partes_cortina(descida: float) -> Array:
 ## Trilho preso no teto com n spots iguais espalhados (como o da foto: corpo cilíndrico preto
 ## inclinado para a frente). comprimento = tamanho do trilho em metros (largura da peça).
 static func _gerar_trilho(n: int, comprimento: float, compacto: bool = false) -> Dictionary:
-	var preto := Color("#1C1D20")
-	var luz := Color("#FFF1DC")
+	var preto := Color("#353138")
+	var luz := Color("#DECAB2")
 	var teto := 2.8
 	var p: Array = []
 	var luzes: Array = []
@@ -761,13 +763,14 @@ static func _gerar_trilho(n: int, comprimento: float, compacto: bool = false) ->
 		if compacto:
 			p.append(_p(Vector3(0.026, 0.119, 0.025), Vector3(x, teto - 0.098, 0), preto, {"var": true}))
 			p.append(_p(Vector3(0.081, 0.165, 0.081), corpo, preto,
-				{"var": true, "forma": "cilindro", "giro": eixo_giro, "raio_topo": 0.76, "aneis": 0}))
+				{"var": true, "tom": Color("#CAD1D8"), "forma": "cilindro", "giro": eixo_giro, "raio_topo": 0.84, "aneis": 0, "radiais": 10}))
 			p.append(_p(Vector3(0.061, 0.001, 0.061), junta + dir * 0.1635, luz,
 				{"forma": "lente", "giro": eixo_giro, "emissivo": true}))
 		else:
 			p.append(_p(Vector3(0.035, 0.03, 0.035), Vector3(x, teto - 0.05, 0), preto, {"var": true}))
 			p.append(_p(Vector3(0.012, 0.08, 0.012), Vector3(x, teto - 0.1, 0), preto, {"var": true, "forma": "cilindro"}))
-			p.append(_p(Vector3(0.075, 0.17, 0.075), corpo, preto, {"var": true, "forma": "cilindro", "giro": eixo_giro}))
+			p.append(_p(Vector3(0.075, 0.17, 0.075), corpo, preto,
+				{"var": true, "tom": Color("#D3CDD6"), "forma": "cilindro", "giro": eixo_giro, "raio_topo": 0.89, "aneis": 0, "radiais": 10}))
 			p.append(_p(Vector3(0.06, 0.006, 0.06), junta + dir * 0.166, luz, {"forma": "cilindro", "giro": eixo_giro, "emissivo": true}))
 		luzes.append({"pos": junta + dir * 0.18, "tipo": "spot", "alcance": 5.5, "energia": 2.4, "angulo": 26.0,
 			"cor": Color("#FFE2B8"), "dir": dir})
@@ -1076,6 +1079,8 @@ static func _aabb_base(id: String) -> AABB:
 	var menor := Vector3(INF, INF, INF)
 	var maior := Vector3(-INF, -INF, -INF)
 	for parte in pecas()[id]["partes"]:
+		if parte.get("detalhe", false):
+			continue
 		var t: Vector3 = parte["tam"]
 		var c: Vector3 = parte["pos"]
 		menor = menor.min(c - t * 0.5)
@@ -1653,33 +1658,38 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "teclado":
 		imagem_face = Image.create_empty(256, 96, false, Image.FORMAT_RGB8)
-		imagem_face.fill(Color("#2B2D31"))
+		imagem_face.fill(Color("#39353F"))
 		for linha in 5:
 			for coluna in 16:
 				if linha == 4 and coluna >= 3 and coluna < 10:
 					continue
 				var pos := Vector2i(3 + coluna * 16, 4 + linha * 18)
-				imagem_face.fill_rect(Rect2i(pos, Vector2i(13, 14)), Color("#44474E"))
-				imagem_face.fill_rect(Rect2i(pos + Vector2i(3, 4), Vector2i(3, 2)), Color("#989DA3"))
-		imagem_face.fill_rect(Rect2i(51, 76, 109, 14), Color("#44474E"))
+				var tecla := Color("#71717C") if coluna < 13 else Color("#555766")
+				imagem_face.fill_rect(Rect2i(pos, Vector2i(13, 14)), tecla.darkened(0.24))
+				imagem_face.fill_rect(Rect2i(pos + Vector2i(0, 1), Vector2i(12, 11)), tecla)
+				imagem_face.fill_rect(Rect2i(pos + Vector2i(3, 4), Vector2i(3, 2)), Color("#D5D0C9"))
+		imagem_face.fill_rect(Rect2i(51, 76, 109, 14), Color("#71717C"))
 	else:
 		imagem_face = Image.create_empty(256, 144, false, Image.FORMAT_RGB8)
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		imagem_face.fill(Color("#BCDEF2"))
-		imagem_face.fill_rect(Rect2i(0, 0, 256, 13), Color("#9CC9F2"))
-		imagem_face.fill_rect(Rect2i(0, 13, 47, 131), Color("#ACD2ED"))
-		imagem_face.fill_rect(Rect2i(55, 22, 190, 112), Color("#D4ECF8"))
+		var antigo := nome == "monitor_antigo"
+		var painel := Color("#263D36") if antigo else Color("#24364C")
+		var linha_cor := Color("#7CA993") if antigo else Color("#749FBD")
+		imagem_face.fill(painel.darkened(0.16))
+		imagem_face.fill_rect(Rect2i(0, 0, 256, 13), painel.lightened(0.13))
+		imagem_face.fill_rect(Rect2i(0, 13, 47, 131), painel.darkened(0.26))
+		imagem_face.fill_rect(Rect2i(55, 22, 190, 112), painel)
 		for linha in 4:
-			imagem_face.fill_rect(Rect2i(9, 25 + linha * 15, 28, 3), Color("#82B2D1"))
-			imagem_face.fill_rect(Rect2i(65, 30 + linha * 14, 64 + (linha % 3) * 22, 4), Color("#AFD4E9"))
+			imagem_face.fill_rect(Rect2i(9, 25 + linha * 15, 28, 3), linha_cor.darkened(0.24))
+			imagem_face.fill_rect(Rect2i(65, 30 + linha * 14, 64 + (linha % 3) * 22, 4), linha_cor)
 		for coluna in 6:
 			var altura: int = [15, 21, 17, 27, 24, 32][coluna]
-			imagem_face.fill_rect(Rect2i(66 + coluna * 18, 122 - altura, 10, altura), Color("#8DBAD8"))
+			imagem_face.fill_rect(Rect2i(66 + coluna * 18, 122 - altura, 10, altura), linha_cor.darkened(0.14))
 	imagem_face.generate_mipmaps()
 	m.albedo_texture = ImageTexture.create_from_image(imagem_face)
 	m.roughness = 1.0
 	m.texture_repeat = false
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS if nome == "mesa_audio" else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	_materiais[chave] = m
 	return m
 
@@ -1930,6 +1940,32 @@ static func _malha_teclado(tam: Vector3) -> ArrayMesh:
 	return malha
 
 
+## Perfil aberto de uma vasilha moldada, com borda grossa e fundo plano.
+static func _malha_vasilha(tam: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var perfil := [Vector2(0.0, -0.5), Vector2(0.64, -0.5), Vector2(1.0, 0.44),
+		Vector2(0.94, 0.50), Vector2(0.85, 0.39), Vector2(0.54, -0.33), Vector2(0.0, -0.33)]
+	var escala := tam * Vector3(0.5, 1.0, 0.5)
+	for i in 10:
+		var a := Vector3(cos(i * TAU / 10.0), 0, sin(i * TAU / 10.0))
+		var b := Vector3(cos((i + 1) * TAU / 10.0), 0, sin((i + 1) * TAU / 10.0))
+		for j in perfil.size() - 1:
+			var p: Vector2 = perfil[j]
+			var q: Vector2 = perfil[j + 1]
+			var a0 := (a * p.x + Vector3.UP * p.y) * escala
+			var b0 := (b * p.x + Vector3.UP * p.y) * escala
+			var a1 := (a * q.x + Vector3.UP * q.y) * escala
+			var b1 := (b * q.x + Vector3.UP * q.y) * escala
+			var n := ((a + b).normalized() * (q.y - p.y) + Vector3.DOWN * (q.x - p.x)).normalized()
+			if p.x > 0.0:
+				_tri(st, a0, b0, a1, n, n, n)
+			if q.x > 0.0:
+				_tri(st, b0, b1, a1, n, n, n)
+	st.index()
+	return st.commit()
+
+
 static func _malha_folhagem(tam: Vector3) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2033,7 +2069,7 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 		var k: Dictionary = def.get("luz_tela_k", {})
 		var e_tela := maxf(escala.x, escala.y)
 		luzes = [{"pos": def["luz_tela"], "dir": Vector3(0, -0.42, 1), "tipo": "tela",
-			"alcance": 1.25 * e_tela * float(k.get("alcance", 1.0)), "energia": 0.6 * float(k.get("energia", 1.0)),
+			"alcance": 1.25 * e_tela * float(k.get("alcance", 1.0)), "energia": 0.33 * float(k.get("energia", 1.0)),
 			"angulo": 64.0, "cor": Color("#A6D7FF"), "tam": e_tela * float(k.get("tam", 1.0))}]
 	var esc_partes := escala
 	if def.get("gerar", "") == "trilho":
@@ -2054,6 +2090,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 		if principal and cor_livre != null:
 			var c: Color = cor_livre
 			cor = Color(c.r, c.g, c.b, cor.a)
+		else:
+			cor *= parte.get("tom", Color.WHITE)
 		var tam: Vector3 = parte["tam"] * esc_partes
 		var mi := MeshInstance3D.new()
 		match parte.get("forma", "caixa"):
@@ -2075,6 +2113,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				mi.mesh = _malha_lente(tam.x * 0.5)
 			"folhagem":
 				mi.mesh = _malha_folhagem(tam)
+			"vasilha":
+				mi.mesh = _malha_vasilha(tam)
 			"gabinete_audio":
 				mi.mesh = _malha_gabinete_audio(tam)
 			"painel_audio":
@@ -2111,14 +2151,15 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			_:
 				var m := BoxMesh.new()
 				m.size = tam
-				subdividir(m)
+				if not parte.get("detalhe", false):
+					subdividir(m)
 				mi.mesh = m
 		mi.position = parte["pos"] * esc_partes
 		# a caixa envolvente desta parte serve de bloqueio na luz assada (a escada não: a caixa dela
 		# é o "bloco" inteiro, e cobriria os degraus)
-		if parte.get("forma", "caixa") != "escada":
+		if parte.get("forma", "caixa") != "escada" and not parte.get("detalhe", false):
 			mi.set_meta("bloqueia_luz", true)
-		if parte.get("emissivo", false) or parte.get("face", "") in ["monitor", "noc"]:
+		if parte.get("emissivo", false) or parte.get("face", "") in ["monitor", "monitor_antigo", "noc"]:
 			mi.set_meta("tela", true)  # monitor: apaga quando leva tiro (interativos.gd)
 		if parte.has("giro"):
 			var esc_mi := mi.scale
@@ -2132,6 +2173,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			mi.material_override = material_vista(parte["vista"])
 		elif parte.has("tex"):
 			mi.material_override = material_peca(parte["tex"], cor, parte.get("tex_escala", 1.0), parte.get("recorte", false))
+		elif parte.has("superficie"):
+			mi.material_override = material_textura(parte["superficie"], cor)
 		else:
 			mi.material_override = material(cor, parte.get("emissivo", false))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

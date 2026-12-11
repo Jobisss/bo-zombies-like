@@ -26,10 +26,10 @@ _surfaces = [{
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gxibt"]
 resource_name = "Estrutura"
 shading_mode = 2
-albedo_color = Color(0.23921569, 0.38431373, 0.3019608, 1)
+albedo_color = Color(0.27058825, 0.34509805, 0.30980393, 1)
 roughness = 0.84
 emission_enabled = true
-emission = Color(0.23921569, 0.38431373, 0.3019608, 1)
+emission = Color(0.27058825, 0.34509805, 0.30980393, 1)
 emission_energy_multiplier = 0.22
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_2uhnb"]
@@ -49,10 +49,10 @@ _surfaces = [{
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6dhxu"]
 resource_name = "Painel"
 shading_mode = 2
-albedo_color = Color(0.16078432, 0.3019608, 0.24313726, 1)
+albedo_color = Color(0.2, 0.28235295, 0.23921569, 1)
 roughness = 0.84
 emission_enabled = true
-emission = Color(0.16078432, 0.3019608, 0.24313726, 1)
+emission = Color(0.2, 0.28235295, 0.23921569, 1)
 emission_energy_multiplier = 0.22
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_6kk2d"]
@@ -72,10 +72,10 @@ _surfaces = [{
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_32sg3"]
 resource_name = "Filete"
 shading_mode = 2
-albedo_color = Color(0.46666667, 0.6039216, 0.46666667, 1)
+albedo_color = Color(0.5529412, 0.63529414, 0.5294118, 1)
 roughness = 0.84
 emission_enabled = true
-emission = Color(0.46666667, 0.6039216, 0.46666667, 1)
+emission = Color(0.5529412, 0.63529414, 0.5294118, 1)
 emission_energy_multiplier = 0.22
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_s0vb6"]
@@ -95,10 +95,10 @@ _surfaces = [{
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mn0yf"]
 resource_name = "Empunhadura"
 shading_mode = 2
-albedo_color = Color(0.1882353, 0.20392157, 0.19607843, 1)
+albedo_color = Color(0.21176471, 0.20392157, 0.21960784, 1)
 roughness = 0.84
 emission_enabled = true
-emission = Color(0.1882353, 0.20392157, 0.19607843, 1)
+emission = Color(0.21176471, 0.20392157, 0.21960784, 1)
 emission_energy_multiplier = 0.22
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_fdaqw"]
@@ -130,11 +130,11 @@ image = SubResource("Image_ydgah")
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_piarf"]
 resource_name = "TexturaGrip"
 shading_mode = 2
-albedo_color = Color(0.23529412, 0.2509804, 0.23137255, 1)
+albedo_color = Color(0.32941177, 0.29803923, 0.29411766, 1)
 albedo_texture = SubResource("ImageTexture_4dcc1")
 roughness = 0.84
 emission_enabled = true
-emission = Color(0.23529412, 0.2509804, 0.23137255, 1)
+emission = Color(0.32941177, 0.29803923, 0.29411766, 1)
 emission_energy_multiplier = 0.22
 uv1_scale = Vector3(13, 13, 1)
 texture_filter = 2
@@ -156,10 +156,10 @@ _surfaces = [{
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_d7pdl"]
 resource_name = "Metal"
 shading_mode = 2
-albedo_color = Color(0.21176471, 0.24313726, 0.23137255, 1)
+albedo_color = Color(0.4, 0.43529412, 0.4392157, 1)
 roughness = 0.84
 emission_enabled = true
-emission = Color(0.21176471, 0.24313726, 0.23137255, 1)
+emission = Color(0.4, 0.43529412, 0.4392157, 1)
 emission_energy_multiplier = 0.22
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_ml7ba"]
@@ -222,52 +222,52 @@ _surfaces = [{
 "vertex_data": PackedByteArray("7Q0+vaabxDzZdyW+7Q0+vQrXo7zL8yC+7Q0+vQrXo7z2fy6+7Q0+vaabxDyv6xe+7Q0+vaabxDyW7Bi+7Q0+vWwJeTz8qAa+7Q0+vWwJeTwCuxq+7Q0+vRGN7jsqSQi+7Q0+vcI6x7qcKR6+7Q0+vRGN7jswWxy+7Q0+vSB2pjtoX/S97Q0+vcI6x7qhkgS+7Q0+vaabxDxQqv297Q0+vXKKjjygUO+97Q0+vYMcFDzh6gW+7Q0+vXIzXDyrAwW+7Q0+vQZCMjolMBe+7Q0+vQrXo7zOpfi97Q0+vQrXo7xSYQy+7Q0+vQZCMjpHoQa+7Q0+vbZKMLwuu9G97Q0+vQrXo7ztZLC97Q0+vQrXo7yZnvC97Q0+vbZKMLzaora97Q0+vTuqGrzi9Y+97Q0+vYxn0LuEyqm97Q0+vW6eajzNNIa97Q0+vf28KTxQ7aK97Q0+vaabxDwAUpu97Q0+ve7TcTznJ6u97Q0+vaabxDxgjt697Q0+ve7TcTwiQce97Q0+PQrXo7x5O4K97Q0+PaabxDyyS5S97Q0+PaabxDwGZK+97Q0+PQrXo7zOU5297Q0+PWwJeTxhxam97Q0+PaabxDw5Yq297Q0+PaabxDwUkeG97Q0+PXKKjjzE6u+97Q0+PSB2pjv82+q97Q0+PcI6x7oiFta97Q0+PcI6x7ot6KK97Q0+PRGN7jsFhaa97Q0+PRGN7jsQqc697Q0+PWwJeTxs6dG97Q0+PXIzXDwPNNW97Q0+PYMcFDyjZdO97Q0+PQrXo7zAeMa97Q0+PQZCMjoa27C97Q0+PQZCMjrW+NG97Q0+PQrXo7yWlea97Q0+PQrXo7zMnO697Q0+PbZKMLwbwAa+7Q0+PbZKMLxFTBS+7Q0+PQrXo7w8axe+7Q0+PYxn0LtwuBq+7Q0+PTuqGrzBoie+7Q0+Pf28KTwKJx6+7Q0+PW6eajxLgyy+7Q0+Pe7TcTy/CRq+7Q0+PaabxDyy9CG+7Q0+Pe7TcTwh/Qu+7Q0+PaabxDyCVgC+bhIDu4cWWT09Cle+CtcjO9EiWz09Cle+bhIDO4cWWT09Cle+bhIDu4cWWT2HFlm+bhIDO4cWWT2HFlm+CtcjO9EiWz2HFlm+CtcjO4tsZz09Cle+CtcjO4tsZz2HFlm+bhIDO9V4aT09Cle+bhIDO9V4aT2HFlm+bhIDu9V4aT09Cle+bhIDu9V4aT2HFlm+Ctcju4tsZz09Cle+Ctcju4tsZz2HFlm+Ctcju9EiWz09Cle+Ctcju9EiWz2HFlm+bhIDu4cWWT09Cle+bhIDO4cWWT2HFlm+bhIDu4cWWT2HFlm+bhIDO4cWWT09Cle+bhIDO4cWWT09Cle+CtcjO9EiWz2HFlm+bhIDO4cWWT2HFlm+CtcjO9EiWz09Cle+CtcjO9EiWz09Cle+CtcjO4tsZz2HFlm+CtcjO9EiWz2HFlm+CtcjO4tsZz09Cle+CtcjO4tsZz09Cle+bhIDO9V4aT2HFlm+CtcjO4tsZz2HFlm+bhIDO9V4aT09Cle+bhIDO9V4aT09Cle+bhIDu9V4aT2HFlm+bhIDO9V4aT2HFlm+bhIDu9V4aT09Cle+bhIDu9V4aT09Cle+Ctcju4tsZz2HFlm+bhIDu9V4aT2HFlm+Ctcju4tsZz09Cle+Ctcju4tsZz09Cle+Ctcju9EiWz2HFlm+Ctcju4tsZz2HFlm+Ctcju9EiWz09Cle+Ctcju9EiWz09Cle+bhIDu4cWWT2HFlm+Ctcju9EiWz2HFlm+bhIDu4cWWT09Cle+ppvEvPT9VD1PjRc9tvN9vD4KVz1PjRc9bhKDvPT9VD1PjRc9ppvEvPT9VD0pXA89bhKDvPT9VD0pXA89tvN9vD4KVz0pXA89tvN9vPhTYz1PjRc9tvN9vPhTYz0pXA89bhKDvEJgZT1PjRc9bhKDvEJgZT0pXA89ppvEvEJgZT1PjRc9ppvEvEJgZT0pXA89ObTIvPhTYz1PjRc9ObTIvPhTYz0pXA89ObTIvD4KVz1PjRc9ObTIvD4KVz0pXA89ppvEvPT9VD1PjRc9bhKDvPT9VD0pXA89ppvEvPT9VD0pXA89bhKDvPT9VD1PjRc9bhKDvPT9VD1PjRc9tvN9vD4KVz0pXA89bhKDvPT9VD0pXA89tvN9vD4KVz1PjRc9tvN9vD4KVz1PjRc9tvN9vPhTYz0pXA89tvN9vD4KVz0pXA89tvN9vPhTYz1PjRc9tvN9vPhTYz1PjRc9bhKDvEJgZT0pXA89tvN9vPhTYz0pXA89bhKDvEJgZT1PjRc9bhKDvEJgZT1PjRc9ppvEvEJgZT0pXA89bhKDvEJgZT0pXA89ppvEvEJgZT1PjRc9ppvEvEJgZT1PjRc9ObTIvPhTYz0pXA89ppvEvEJgZT0pXA89ObTIvPhTYz1PjRc9ObTIvPhTYz1PjRc9ObTIvD4KVz0pXA89ObTIvPhTYz0pXA89ObTIvD4KVz1PjRc9ObTIvD4KVz1PjRc9ppvEvPT9VD0pXA89ObTIvD4KVz0pXA89ppvEvPT9VD1PjRc9bhKDPPT9VD1PjRc9ObTIPD4KVz1PjRc9ppvEPPT9VD1PjRc9bhKDPPT9VD0pXA89ppvEPPT9VD0pXA89ObTIPD4KVz0pXA89ObTIPPhTYz1PjRc9ObTIPPhTYz0pXA89ppvEPEJgZT1PjRc9ppvEPEJgZT0pXA89bhKDPEJgZT1PjRc9bhKDPEJgZT0pXA89tvN9PPhTYz1PjRc9tvN9PPhTYz0pXA89tvN9PD4KVz1PjRc9tvN9PD4KVz0pXA89bhKDPPT9VD1PjRc9ppvEPPT9VD0pXA89bhKDPPT9VD0pXA89ppvEPPT9VD1PjRc9ppvEPPT9VD1PjRc9ObTIPD4KVz0pXA89ppvEPPT9VD0pXA89ObTIPD4KVz1PjRc9ObTIPD4KVz1PjRc9ObTIPPhTYz0pXA89ObTIPD4KVz0pXA89ObTIPPhTYz1PjRc9ObTIPPhTYz1PjRc9ppvEPEJgZT0pXA89ObTIPPhTYz0pXA89ppvEPEJgZT1PjRc9ppvEPEJgZT1PjRc9bhKDPEJgZT0pXA89ppvEPEJgZT0pXA89bhKDPEJgZT1PjRc9bhKDPEJgZT1PjRc9tvN9PPhTYz0pXA89bhKDPEJgZT0pXA89tvN9PPhTYz1PjRc9tvN9PPhTYz1PjRc9tvN9PD4KVz0pXA89tvN9PPhTYz0pXA89tvN9PD4KVz1PjRc9tvN9PD4KVz1PjRc9bhKDPPT9VD0pXA89tvN9PD4KVz0pXA89bhKDPPT9VD1PjRc9AAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgAAA/38AAACAAAD/fwAAAIAAAP9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID///9/AAAAgP///38AAACA////fwAAAID/f/9/////v/9//3////+//3//f////7//////////v/////////+//////////7//f/9/////v/////////+//3//f////7//////////v/9//3////+//////////7//f/9/////v/////////+//3//f////7//////////vwCAAAD///+/AIAAAP///78AgAAA////vwCAAAD///+//7//P/+//9//v/8//7//3/+//z//v//f/7//P/+//9///wCAAID/////AIAAgP////8AgACA/////wCAAID///+//7//P//f/7//v/8//9//v/+//z//3/+//7//P//fAID//wAA/78AgP//AAD/vwCA//8AAP+/AID//wAA/7//P/+//z//n/8//7//P/+f/z//v/8//5//P/+//z//nwAAAID/fwCAAAAAgP9/AIAAAACA/38AgAAAAID/fwCA/z//P/+//5//P/8//7//n/8//z//v/+f/z//P/+//5//f/9/////v/9//3////+//3//f////7//////////v/////////+//////////7//f/9/////v/////////+//3//f////7//////////v/9//3////+//////////7//f/9/////v/////////+//3//f////7//////////vwCAAAD///+/AIAAAP///78AgAAA////vwCAAAD///+//7//P/+//9//v/8//7//3/+//z//v//f/7//P/+//9///wCAAID/////AIAAgP////8AgACA/////wCAAID///+//7//P//f/7//v/8//9//v/+//z//3/+//7//P//fAID//wAA/78AgP//AAD/vwCA//8AAP+/AID//wAA/7//P/+//z//n/8//7//P/+f/z//v/8//5//P/+//z//nwAAAID/fwCAAAAAgP9/AIAAAACA/38AgAAAAID/fwCA/z//P/+//5//P/8//7//n/8//z//v/+f/z//P/+//5//f/9/////v/9//3////+//3//f////7//////////v/////////+//////////7//f/9/////v/////////+//3//f////7//////////v/9//3////+//////////7//f/9/////v/////////+//3//f////7//////////vwCAAAD///+/AIAAAP///78AgAAA////vwCAAAD///+//7//P/+//9//v/8//7//3/+//z//v//f/7//P/+//9///wCAAID/////AIAAgP////8AgACA/////wCAAID///+//7//P//f/7//v/8//9//v/+//z//3/+//7//P//fAID//wAA/78AgP//AAD/vwCA//8AAP+/AID//wAA/7//P/+//z//n/8//7//P/+f/z//v/8//5//P/+//z//nwAAAID/fwCAAAAAgP9/AIAAAACA/38AgAAAAID/fwCA/z//P/+//5//P/8//7//n/8//z//v/+f/z//P/+//58=")
 }]
 
-[node name="PistolaRD" type="Node3D" unique_id=449141952]
+[node name="PistolaRD" type="Node3D" unique_id=1556869967]
 
-[node name="Boca" type="Marker3D" parent="." unique_id=2098353671]
+[node name="Boca" type="Marker3D" parent="." unique_id=1740957176]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008, -0.306)
 
-[node name="Carcaca" type="MeshInstance3D" parent="." unique_id=1052690345]
+[node name="Carcaca" type="MeshInstance3D" parent="." unique_id=578172892]
 material_override = SubResource("StandardMaterial3D_4nvvg")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_dbpsc")
 
-[node name="Estrutura" type="MeshInstance3D" parent="." unique_id=753683143]
+[node name="Estrutura" type="MeshInstance3D" parent="." unique_id=1676047470]
 material_override = SubResource("StandardMaterial3D_gxibt")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_2uhnb")
 
-[node name="Painel" type="MeshInstance3D" parent="." unique_id=50361153]
+[node name="Painel" type="MeshInstance3D" parent="." unique_id=2133175707]
 material_override = SubResource("StandardMaterial3D_6dhxu")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_6kk2d")
 
-[node name="Filete" type="MeshInstance3D" parent="." unique_id=1257282504]
+[node name="Filete" type="MeshInstance3D" parent="." unique_id=1620972137]
 material_override = SubResource("StandardMaterial3D_32sg3")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_s0vb6")
 
-[node name="Empunhadura" type="MeshInstance3D" parent="." unique_id=780959118]
+[node name="Empunhadura" type="MeshInstance3D" parent="." unique_id=507813755]
 material_override = SubResource("StandardMaterial3D_mn0yf")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_fdaqw")
 
-[node name="TexturaGrip" type="MeshInstance3D" parent="." unique_id=1999071891]
+[node name="TexturaGrip" type="MeshInstance3D" parent="." unique_id=843063408]
 material_override = SubResource("StandardMaterial3D_piarf")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_72cfl")
 
-[node name="Metal" type="MeshInstance3D" parent="." unique_id=728058730]
+[node name="Metal" type="MeshInstance3D" parent="." unique_id=1796330921]
 material_override = SubResource("StandardMaterial3D_d7pdl")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_ml7ba")
 
-[node name="Abertura" type="MeshInstance3D" parent="." unique_id=2038375194]
+[node name="Abertura" type="MeshInstance3D" parent="." unique_id=808053767]
 material_override = SubResource("StandardMaterial3D_c1rs3")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_kwuwo")
 
-[node name="Marfim" type="MeshInstance3D" parent="." unique_id=441569080]
+[node name="Marfim" type="MeshInstance3D" parent="." unique_id=1827687389]
 material_override = SubResource("StandardMaterial3D_p18o1")
 cast_shadow = 0
 mesh = SubResource("ArrayMesh_tvvph")

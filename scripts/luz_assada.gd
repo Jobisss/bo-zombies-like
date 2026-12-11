@@ -65,13 +65,13 @@ const TETO_LUZ := 1.4
 const JOELHO_PAREDE := 0.9
 const TETO_PAREDE := 1.04
 ## Último cálculo: quanto tempo levou (ms), quantas luminárias e quantos vértices.
-## Climas prontos: "dia" (claro e neutro, o padrão) e "noite" (ambiente roxo escuro, luminárias
-## âmbar com poça de luz marcada). Só mudam números: o custo é o mesmo.
+## A noite mantém luz fria no ambiente e focos âmbar nos balcões, portas e caminhos.
+## O preenchimento difuso mantém móveis baixos e bordas de degraus visíveis nas sombras.
 const CLIMAS := {
 	"dia": {"cima": Color(0.86, 0.86, 0.87), "baixo": Color(0.88, 0.88, 0.89), "lado": Color(0.78, 0.78, 0.79),
 		"ceu": Color(0.16, 0.18, 0.24), "forca": 0.5, "alcance": 1.4, "tom": 0.4, "cor": Color(1, 1, 1, 0), "spot": 0.25, "meia": 0.0, "rebote": 0.0},
-	"noite": {"cima": Color(0.30, 0.24, 0.38), "baixo": Color(0.30, 0.25, 0.30), "lado": Color(0.42, 0.34, 0.50),
-		"ceu": Color(0.10, 0.08, 0.20), "forca": 0.68, "alcance": 1.6, "tom": 1.0, "cor": Color(1.0, 0.70, 0.38), "spot": 1.35, "meia": 1.7, "rebote": 0.26},
+	"noite": {"cima": Color(0.39, 0.34, 0.44), "baixo": Color(0.40, 0.35, 0.40), "lado": Color(0.49, 0.43, 0.55),
+		"ceu": Color(0.10, 0.09, 0.17), "forca": 0.66, "alcance": 1.6, "tom": 0.82, "cor": Color(1.0, 0.70, 0.38), "spot": 1.12, "meia": 1.85, "rebote": 0.26},
 }
 ## Queda da luz. 0 = curva antiga (1 - d²/r²). Maior que 0: queda natural, a luz cai pela metade a esta
 ## distância (m) e depois some bem devagar até o alcance, sem borda cortada.

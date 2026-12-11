@@ -1,17 +1,15 @@
 class_name HudTiro
-extends Control
+extends "res://scripts/hud_combate.gd"
 ## HUD compacto com imagem e nome da arma, munição, mira e feedback de acerto.
 
 const BRANCO := Color(1, 1, 1, 0.95)
 const AMARELO := Color("#F7D154")
 const VERMELHO := Color("#E8505B")
 const MARFIM := Color("#FFF0CF")
-const CONTORNO := Color("#211C2B")
 const AZUL := Color("#8DC9F2")
 const VERDE := Color("#B4E88F")
-const TAMANHO_NOME := 17
-const TAMANHO_MUNICAO := 18
-const TAMANHO_ICONE := Vector2(88, 34)
+const TAMANHO_ICONE := Vector2(70, 27)
+const SEM_MUNICAO := Color("#FF8E97")
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
 	"smg": preload("res://dados/hud/smg.png"),
@@ -26,15 +24,11 @@ var atirador: Atirador
 var _marca_t := 0.0
 var _marca_cor := BRANCO
 var _marca_grande := false
-var _fonte := SystemFont.new()
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	super()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
-	_fonte.font_weight = 700
 
 
 func ligar(p: Atirador) -> void:
@@ -71,16 +65,10 @@ func _draw() -> void:
 	var c := (size * 0.5).round()
 	var fov := deg_to_rad(atirador.jogador.camera.fov)
 	var abre := tan(deg_to_rad(atirador.dispersao())) / tan(fov * 0.5) * size.y * 0.5
-	var gap := clampf(roundf(abre * 0.54), 5.0, 14.0)
-	var alfa := 1.0 - smoothstep(0.4, 0.9, atirador.mira_t)
-	draw_rect(Rect2(c - Vector2(2, 2), Vector2(5, 5)), CONTORNO)
-	draw_rect(Rect2(c - Vector2(1, 1), Vector2(3, 3)), MARFIM)
-	if alfa > 0.01:
-		for lado: float in [-1.0, 1.0]:
-			var a := c + Vector2(lado * gap, 0)
-			var b := c + Vector2(lado * (gap + 6.0), 0)
-			draw_line(a, b, Color(CONTORNO, alfa), 4.0)
-			draw_line(a, b, Color(MARFIM, alfa), 2.0)
+	if atirador.arma()["id"] == "escopta":
+		_desenhar_mira_escopeta(c, abre)
+	else:
+		_desenhar_mira_padrao(c, abre)
 	if _marca_t > 0.0:
 		var t := 9.0 if not _marca_grande else 14.0
 		var i := 5.0
@@ -93,26 +81,81 @@ func _draw() -> void:
 	_desenhar_arma()
 
 
+func _desenhar_mira_padrao(c: Vector2, abertura: float) -> void:
+	draw_rect(Rect2(c - Vector2(2, 2), Vector2(5, 5)), CONTORNO)
+	draw_rect(Rect2(c - Vector2(1, 1), Vector2(3, 3)), MARFIM)
+	var alfa := 1.0 - smoothstep(0.4, 0.9, atirador.mira_t)
+	if alfa <= 0.01:
+		return
+	var gap := clampf(roundf(abertura * 0.54), 5.0, 14.0)
+	for lado: float in [-1.0, 1.0]:
+		var a := c + Vector2(lado * gap, 0)
+		var b := c + Vector2(lado * (gap + 6.0), 0)
+		draw_line(a, b, Color(CONTORNO, alfa), 4.0)
+		draw_line(a, b, Color(MARFIM, alfa), 2.0)
+
+
+func _desenhar_mira_escopeta(c: Vector2, abertura: float) -> void:
+	var mira := atirador.mira_t
+	var gap := clampf(abertura * lerpf(0.5, 0.30, mira), 8.0, 32.0)
+	var altura := clampf(gap * 0.6, 8.0, 14.0)
+	var curva := altura * 0.42
+	var alfa := lerpf(1.0, 0.7, mira)
+	for lado: float in [-1.0, 1.0]:
+		var arco := PackedVector2Array()
+		for i in range(-4, 5):
+			var t := float(i) / 4.0
+			arco.append(c + Vector2(lado * (gap - curva * t * t), t * altura))
+		draw_polyline(arco, Color(CONTORNO, alfa), 4.0, true)
+		draw_polyline(arco, Color(MARFIM, alfa), 2.0, true)
+
+
 func _desenhar_arma() -> void:
 	var arma := atirador.arma()
 	var capacidade := maxi(1, int(arma["pente"]))
+	var pente := atirador.pente()
 	var tipo := _tipo_reserva(arma)
-	var pente := "%d/%d" % [atirador.pente(), capacidade]
 	var reserva := _texto_reserva(tipo, capacidade)
-	var linha := size - Vector2(32, 40)
-	var largura_reserva := _fonte.get_string_size(reserva, HORIZONTAL_ALIGNMENT_LEFT, -1, TAMANHO_MUNICAO).x
-	var largura_pente := _fonte.get_string_size(pente, HORIZONTAL_ALIGNMENT_LEFT, -1, TAMANHO_MUNICAO).x
-	var separador := linha.x - largura_reserva - 16.0
-	_texto(reserva, linha - Vector2(largura_reserva, 0), TAMANHO_MUNICAO)
-	_desenhar_reserva(tipo, Vector2(separador, linha.y - 14))
-	_texto(pente, Vector2(separador - 10.0 - largura_pente, linha.y), TAMANHO_MUNICAO)
+	var base := (size - Vector2(MARGEM, MARGEM)).round()
+
+	var x_reserva := base.x - _largura_texto(reserva, 16)
+	_texto(reserva, Vector2(x_reserva, base.y - 12), 16, SECUNDARIO)
+	_desenhar_reserva(tipo, Vector2(x_reserva - 18, base.y - 26))
+
+	var maximo := "/ %d" % capacidade
+	var x_maximo := x_reserva - 26 - _largura_texto(maximo, 16)
+	_texto(maximo, Vector2(x_maximo, base.y - 12), 16, SECUNDARIO)
+	var atual := str(pente)
+	var cor := AZUL
+	var status := ""
+	if atirador.recarregando:
+		status = "Recarregando"
+	elif pente == 0:
+		if atirador.infinita() or atirador.reserva() > 0:
+			cor = AMARELO
+			status = "R para recarregar"
+		else:
+			cor = SEM_MUNICAO
+			status = "Sem munição"
+	var x_atual := x_maximo - 5 - _largura_texto(atual, 28)
+	_texto(atual, Vector2(x_atual, base.y - 12), 28, cor if pente == 0 else BRANCO_HUD)
+
 	var nome: String = arma["nome"]
-	var largura_nome := _fonte.get_string_size(nome, HORIZONTAL_ALIGNMENT_LEFT, -1, TAMANHO_NOME).x
-	_texto(nome, linha - Vector2(largura_nome, 23), TAMANHO_NOME)
+	var pos_nome := base - Vector2(_largura_texto(nome, 15), 42)
+	_texto(nome, pos_nome, 15)
 	var icone: Texture2D = ICONES.get(arma["id"])
 	if icone:
-		var pos := linha - Vector2(TAMANHO_ICONE.x, TAMANHO_ICONE.y + 39.0)
-		draw_texture_rect(icone, Rect2(pos, TAMANHO_ICONE), false)
+		var pos_icone := pos_nome - Vector2(TAMANHO_ICONE.x + 8, 20)
+		draw_texture_rect(icone, Rect2(pos_icone, TAMANHO_ICONE), false)
+
+	if not status.is_empty():
+		var pos_status := base - Vector2(_largura_texto(status, 13), -5)
+		_texto(status, pos_status, 13, cor)
+		if atirador.recarregando:
+			var r := Rect2(pos_status - Vector2(57, 8), Vector2(48, 3))
+			_trilho(r)
+			var progresso := atirador.progresso_recarga()
+			draw_rect(Rect2(r.position, Vector2(r.size.x * progresso, r.size.y)), cor)
 
 
 func _tipo_reserva(arma: Dictionary) -> Reserva:
@@ -150,7 +193,3 @@ func _desenhar_reserva(tipo: Reserva, pos: Vector2) -> void:
 			draw_rect(Rect2(pos + Vector2(5, -1), Vector2(4, 3)), CONTORNO)
 			draw_rect(Rect2(pos + Vector2(4, 3), Vector2(6, 9)), VERDE)
 
-
-func _texto(texto: String, pos: Vector2, tamanho: int) -> void:
-	draw_string_outline(_fonte, pos, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, 3, CONTORNO)
-	draw_string(_fonte, pos, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, MARFIM)

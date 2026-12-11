@@ -6,16 +6,16 @@ extends MeshInstance3D
 
 const ESPERA := 0.4
 ## Cone do painel: quanto desce e o quanto abre embaixo (metros).
-const CONE_ALTURA := 2.3
-const CONE_ABRE := 0.75
+const CONE_ALTURA := 1.25
+const CONE_ABRE := 0.48
 ## Cone do spot.
-const SPOT_COMPRIMENTO := 1.6
-const SPOT_RAIO := 0.4
+const SPOT_COMPRIMENTO := 1.15
+const SPOT_RAIO := 0.29
 ## Força do brilho no topo do cone e do halo.
-const FORCA_CONE := 0.11
-const FORCA_SPOT := 0.07
-const HALO_PAINEL := 0.75
-const HALO_SPOT := 0.22
+const FORCA_CONE := 0.032
+const FORCA_SPOT := 0.022
+const HALO_PAINEL := 0.55
+const HALO_SPOT := 0.19
 const FORCA_HALO := 0.35
 ## Halo das telas (monitores): menor e mais fraco que o da luminária.
 const HALO_TELA := 0.6
@@ -41,10 +41,11 @@ void fragment() {
 	float a = COLOR.a;
 	if (v_halo > 0.5) {
 		float r = 1.0 - clamp(length(v_canto), 0.0, 1.0);
-		a *= r * r;
+		a *= 0.45 * r * r;
 	} else {
 		// lado do cone visto de raspão some (borda macia, sem linha dura)
-		a *= abs(dot(NORMAL, VIEW));
+		float frente = abs(dot(NORMAL, VIEW));
+		a *= frente * frente;
 	}
 	ALBEDO = COLOR.rgb;
 	ALPHA = a;
