@@ -2,6 +2,7 @@ class_name Jogador
 extends CharacterBody3D
 ## Jogador em 1ª pessoa para testar o mapa e as armas.
 ## N liga o voo livre (atravessa paredes) para analisar o mapa por dentro.
+## Ctrl ou C (segurando) agacha: cápsula baixa, câmera desce suave e anda mais devagar.
 
 signal pediu_sair
 
@@ -13,6 +14,14 @@ const SENSIBILIDADE := 0.0025
 const VEL_VOO := 6.0
 ## Degrau mais alto que o jogador sobe andando, sem pular (piso empilhado, calçada...).
 const DEGRAU := 0.4
+## Agachar.
+const VEL_AGACHADO := 2.2
+const ALT_EM_PE := 1.7
+const ALT_AGACHADO := 1.05
+const OLHO_EM_PE := 1.6
+const OLHO_AGACHADO := 0.95
+## Quão rápido a câmera desce/sobe (maior = mais rápido).
+const SUAVE_OLHO := 12.0
 
 var camera: Camera3D
 ## Recuo da arma (pitch, yaw) em radianos, somado à mira. O Atirador empurra e ele volta sozinho.
@@ -21,25 +30,39 @@ var recuo := Vector2.ZERO
 var rolagem := 0.0
 ## Multiplicador de velocidade (mirando anda mais devagar).
 var mult_vel := 1.0
+## Segundos que o jogador ainda fica lento (poça de gosma do Gotejador).
+var lento := 0.0
 var voando := false
 ## Quando true, ignora o mouse (painel de ajuste aberto).
 var travado := false
+## Segurando Ctrl/C. Fica true até ter espaço para levantar (embaixo de mesa continua agachado).
+var agachado := false
 
 var _inclinacao := 0.0
 var _forma: CollisionShape3D
+## Anti-trava: último lugar firme onde o jogador esteve (de pé no chão, sem nada dentro dele).
+## Se ele cair muito abaixo disso ou ficar preso dentro de parede/piso, volta para lá.
+const QUEDA_MAX := 4.0
+const PRESO_MAX := 0.6
+var _seguro := Vector3.INF
+var _t_seguro := 0.0
+var _t_preso := 0.0
+var _q_preso: PhysicsShapeQueryParameters3D
+var _q_preso_baixo: PhysicsShapeQueryParameters3D
+var _q_em_pe: PhysicsShapeQueryParameters3D
 
 
 func _ready() -> void:
 	_forma = CollisionShape3D.new()
 	var capsula := CapsuleShape3D.new()
 	capsula.radius = 0.35
-	capsula.height = 1.7
+	capsula.height = ALT_EM_PE
 	_forma.shape = capsula
-	_forma.position.y = 0.85
+	_forma.position.y = ALT_EM_PE * 0.5
 	add_child(_forma)
 
 	camera = Camera3D.new()
-	camera.position.y = 1.6
+	camera.position.y = OLHO_EM_PE
 	camera.fov = 80.0
 	camera.near = 0.03
 	camera.far = 120.0
@@ -63,6 +86,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func alternar_voo() -> void:
 	voando = not voando
 	_forma.disabled = voando
+	_agachar(false)
+	camera.position.y = OLHO_EM_PE
+	_seguro = Vector3.INF
 	velocity = Vector3.ZERO
 
 
@@ -100,22 +126,106 @@ func _physics_process(delta: float) -> void:
 		global_position += dir.normalized() * rapido * delta if dir.length() > 0.01 else Vector3.ZERO
 		return
 
-	var vel := (VEL_CORRER if correndo else VEL_ANDAR) * mult_vel
+	var quer_agachar := not travado and (Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C))
+	if quer_agachar and not agachado:
+		_agachar(true)
+	elif not quer_agachar and agachado and _cabe_em_pe():
+		_agachar(false)
+	var olho := OLHO_AGACHADO if agachado else OLHO_EM_PE
+	camera.position.y = lerpf(camera.position.y, olho, minf(1.0, SUAVE_OLHO * delta))
+	if agachado:
+		correndo = false
+
+	var vel := (VEL_AGACHADO if agachado else (VEL_CORRER if correndo else VEL_ANDAR)) * mult_vel
+	if lento > 0.0:
+		lento -= delta
+		vel *= 0.5
 	var dir := (transform.basis * Vector3(v.x, 0, v.y)).normalized()
 	velocity.x = dir.x * vel
 	velocity.z = dir.z * vel
 	if is_on_floor():
-		velocity.y = PULO if Input.is_physical_key_pressed(KEY_SPACE) and not travado else 0.0
+		velocity.y = PULO if Input.is_physical_key_pressed(KEY_SPACE) and not travado and not agachado else 0.0
 	else:
 		velocity.y -= GRAVIDADE * delta
 	var no_chao := is_on_floor() and velocity.y <= 0.0
 	var antes := global_position
 	move_and_slide()
+	_anti_trava(delta)
 	# andou bem menos do que queria (bateu num degrau): tenta subir
 	if no_chao and dir.length() > 0.1:
 		var andou := Vector2(global_position.x - antes.x, global_position.z - antes.z).length()
 		if andou < vel * delta * 0.5:
 			_subir_degrau(Vector3(dir.x, 0, dir.z) * vel * delta)
+
+
+## Guarda o último lugar firme e devolve o jogador para lá se ele cair por um buraco do mapa
+## (mais de QUEDA_MAX abaixo) ou ficar preso dentro de alguma coisa por mais de PRESO_MAX segundos.
+func _anti_trava(delta: float) -> void:
+	if _q_preso == null:
+		var c := CapsuleShape3D.new()
+		c.radius = 0.28  # um pouco menor que a cápsula: encostar em parede não conta
+		c.height = 1.4  # começa 25 cm acima do pé: degrau e escada íngreme não contam
+		_q_preso = PhysicsShapeQueryParameters3D.new()
+		_q_preso.shape = c
+		_q_preso.collision_mask = 1
+		_q_preso.exclude = [get_rid()]
+	if _q_preso_baixo == null:
+		var cb := CapsuleShape3D.new()
+		cb.radius = 0.28
+		cb.height = 0.7  # mesma ideia agachado: de 25 cm até 95 cm
+		_q_preso_baixo = PhysicsShapeQueryParameters3D.new()
+		_q_preso_baixo.shape = cb
+		_q_preso_baixo.collision_mask = 1
+		_q_preso_baixo.exclude = [get_rid()]
+	var q := _q_preso_baixo if agachado else _q_preso
+	q.transform = Transform3D(Basis(), global_position + Vector3(0, 0.6 if agachado else 0.95, 0))
+	var dentro := not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	_t_preso = _t_preso + delta if dentro else 0.0
+	if is_on_floor() and not dentro and get_floor_normal().y > 0.7:
+		_t_seguro += delta
+		if _t_seguro > 0.25 or _seguro == Vector3.INF:
+			_seguro = global_position
+			_t_seguro = 0.0
+	if _seguro == Vector3.INF:
+		return
+	if _t_preso > PRESO_MAX or global_position.y < _seguro.y - QUEDA_MAX:
+		voltar_ao_seguro()
+
+
+## Troca a cápsula entre de pé e agachado (o pé fica no mesmo lugar).
+func _agachar(sim: bool) -> void:
+	agachado = sim
+	var h := ALT_AGACHADO if sim else ALT_EM_PE
+	(_forma.shape as CapsuleShape3D).height = h
+	_forma.position.y = h * 0.5
+
+
+## Tem espaço em cima para ficar de pé? (embaixo de mesa ou de teto baixo não tem)
+func _cabe_em_pe() -> bool:
+	if _q_em_pe == null:
+		var c := CapsuleShape3D.new()
+		c.radius = 0.33
+		c.height = ALT_EM_PE - 0.3
+		_q_em_pe = PhysicsShapeQueryParameters3D.new()
+		_q_em_pe.shape = c
+		_q_em_pe.exclude = [get_rid()]
+	_q_em_pe.collision_mask = collision_mask & ~Zumbi.CAMADA
+	_q_em_pe.transform = Transform3D(Basis(), global_position + Vector3(0, 0.3 + (ALT_EM_PE - 0.3) * 0.5, 0))
+	return get_world_3d().direct_space_state.intersect_shape(_q_em_pe, 1).is_empty()
+
+
+## Esquece o lugar firme (teletransporte de propósito: começo de jogo, morte, voo).
+func esquecer_seguro() -> void:
+	_seguro = Vector3.INF
+	_t_preso = 0.0
+
+
+func voltar_ao_seguro() -> void:
+	if _seguro == Vector3.INF:
+		return
+	global_position = _seguro + Vector3(0, 0.05, 0)
+	velocity = Vector3.ZERO
+	_t_preso = 0.0
 
 
 ## Se tem um degrau baixo (até DEGRAU) logo à frente, sobe o jogador para cima dele.

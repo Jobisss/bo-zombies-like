@@ -33,6 +33,11 @@ func _ready() -> void:
 	var titulo := Label.new()
 	titulo.text = "Ajuste das armas (F2)"
 	col.add_child(titulo)
+	var ajuda := Label.new()
+	ajuda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ajuda.text = "Clique esquerdo para atirar, direito para mirar, R para recarregar e F para usar a faca.\nUse os números ou a roda para trocar de arma. N ativa o voo livre. F3 alterna o medidor. Esc ou F1 volta ao Montador."
+	ajuda.add_theme_font_size_override("font_size", 13)
+	col.add_child(ajuda)
 	_escolha = OptionButton.new()
 	_escolha.item_selected.connect(func(i: int) -> void:
 		if atirador:
@@ -59,6 +64,7 @@ func _ready() -> void:
 		if atirador:
 			atirador.municao_infinita = v)
 	col.add_child(_infinita)
+	_montar_sangue(col)
 
 	for item in Armas.AJUSTAVEIS:
 		var chave: String = item[0]
@@ -93,6 +99,36 @@ func _ready() -> void:
 	col.add_child(_aviso)
 
 
+## Sangue: quantidade (0 = desligado, 200% = o dobro) e modo confete. Fica salvo no PC.
+func _montar_sangue(col: VBoxContainer) -> void:
+	Sangue.carregar_opcoes()
+	var nome := Label.new()
+	nome.add_theme_font_size_override("font_size", 13)
+	col.add_child(nome)
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 2.0
+	s.step = 0.1
+	s.custom_minimum_size = Vector2(0, 18)
+	var rotulo := func(v: float) -> void:
+		nome.text = "Sangue: %d%%%s" % [roundi(v * 100.0), " (desligado)" if v <= 0.0 else ""]
+	s.value = Sangue.intensidade
+	rotulo.call(s.value)
+	s.value_changed.connect(func(v: float) -> void:
+		Sangue.intensidade = v
+		rotulo.call(v)
+		Sangue.salvar_opcoes())
+	col.add_child(s)
+	var confete := CheckBox.new()
+	confete.text = "Confete no lugar do sangue"
+	confete.button_pressed = Sangue.confete
+	confete.toggled.connect(func(v: bool) -> void:
+		Sangue.confete = v
+		Sangue.salvar_opcoes())
+	col.add_child(confete)
+	col.add_child(HSeparator.new())
+
+
 func ligar(p: Atirador) -> void:
 	atirador = p
 	atirador.municao_infinita = _infinita.button_pressed
@@ -107,6 +143,7 @@ func atualizar() -> void:
 	if atirador == null:
 		return
 	_atualizando = true
+	_infinita.set_pressed_no_signal(atirador.municao_infinita)
 	var a := atirador.arma()
 	_escolha.select(atirador.indice)
 	_modo.select(0 if a["modo"] == "semi" else 1)

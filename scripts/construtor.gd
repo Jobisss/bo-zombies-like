@@ -96,6 +96,7 @@ var _giro_txt_t := 0.0
 ## Altura onde a peça vai pousar agora (mostrada no rodapé).
 var altura_pouso := 0.0
 var pecas: Array[Dictionary] = []
+var estilo_ps1 := false
 var selecao: Array[int] = []
 ## true quando há mudança não salva.
 var sujo := false
@@ -290,6 +291,7 @@ static func _por_teto(no: Node3D, id: String, esc: Vector3, cor_hex: String) -> 
 	mi.mesh = m
 	mi.position = Vector3(caixa.get_center().x, caixa.position.y - 0.004, caixa.get_center().z)
 	mi.material_override = Catalogo.material(Color(cor_hex))
+	mi.set_meta("luz_ignorar_caixa", true)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	no.add_child(mi)
 
@@ -550,7 +552,7 @@ func buracos_no_terreno() -> Array:
 		if d["y"] > -0.01:
 			continue
 		var caixa := Catalogo.aabb(d["id"], _esc(d))
-		if d["id"] == "escada":
+		if Catalogo.pecas()[d["id"]].get("colisao", "") == "rampa":
 			# fura quando quem está no topo da escada bateria a cabeça no terreno (topo a menos de
 			# FOLGA_CABECA abaixo do 0). Escada inteira lá embaixo, entre dois subsolos: não fura.
 			if d["y"] + caixa.end.y < -FOLGA_CABECA:
@@ -1298,7 +1300,11 @@ func refazer() -> void:
 ## Refaz todos os nós das peças (por exemplo depois de trocar o tipo de luz, que troca os materiais).
 func reconstruir_tudo() -> void:
 	var sel := selecao.duplicate()
+	var tinha_edicao := sujo
+	var aguardava_autosave := sujo_auto
 	_restaurar(pecas.duplicate(true))
+	sujo = tinha_edicao
+	sujo_auto = aguardava_autosave
 	_set_selecao(sel)
 
 
@@ -1779,14 +1785,27 @@ func _criar_no_de(d: Dictionary) -> Node3D:
 
 # ================================================================ agrupar (menos draw calls)
 ## Tamanho do quadrado (m) de cada lote: lotes menores deixam o Godot cortar o que está fora da tela.
-const TAM_LOTE := 16.0
+## (era 16 m: o escritório caía em 4 quadrados e cada material virava 4 desenhos; o mapa todo cabe
+## em 64 m e a GT 710 aguenta os triângulos, o que pesa nela é o número de desenhos)
+const TAM_LOTE := 64.0
+## Os lotes também são separados por andar (faixa de 3 m): no teste só aparecem o andar do jogador e
+## os vizinhos (ver mostrar_andares_perto). Do 3º andar não dá para ver o térreo, então nem desenha.
+var _lotes_andar: Dictionary = {}  # MeshInstance3D -> faixa
+var _faixa_visivel := 999
 var _lotes: Node3D
+## Onde cada malha escondida está dentro dos lotes: id da MeshInstance -> [[lote, início, qtd], ...]
+## (um item por superfície). Serve para tirar do lote só a peça que começou a se mexer.
+var _faixas_lote: Dictionary = {}
+var _lotes_sujos: Dictionary = {}
 
 
 ## No teste, junta as peças paradas que usam o mesmo material numa malha só por quadrado de 16 m.
 ## Ex.: 28 monitores iguais viram 1 desenho por material em vez de 28. A colisão continua por peça.
 ## Desligar volta tudo ao normal (o Montador precisa das peças separadas para selecionar).
 func agrupar_malhas(ligar: bool) -> void:
+	_faixas_lote.clear()
+	_lotes_sujos.clear()
+	_lotes_andar.clear()
 	if _lotes:
 		_lotes.queue_free()
 		_lotes = null
@@ -1801,6 +1820,8 @@ func agrupar_malhas(ligar: bool) -> void:
 	_lotes.name = "Lotes"
 	add_child(_lotes)
 	var grupos := {}  # chave -> [SurfaceTool, Material]
+	var contagem := {}  # chave -> vértices já juntados
+	var faixas := {}  # id da MeshInstance -> [[chave, início, qtd], ...]
 	for i in _nos.size():
 		var no := _nos[i]
 		if not no.visible or Catalogo.pecas()[pecas[i]["id"]].get("especial", "") != "":
@@ -1817,20 +1838,129 @@ func agrupar_malhas(ligar: bool) -> void:
 				var formato := ""
 				for k in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
 					formato += "1" if arr[k] != null and arr[k].size() > 0 else "0"
-				var chave := "%d_%d_%d_%s" % [mat.get_instance_id(), floori(p.x / TAM_LOTE), floori(p.z / TAM_LOTE), formato]
+				var faixa := faixa_andar(float(pecas[i]["y"]))
+				if Catalogo.pecas()[pecas[i]["id"]].get("teto", false):
+					# laje = teto de quem está embaixo e piso de quem está em cima: fica na faixa de baixo,
+					# assim aparece para os dois andares (galpão alto: teto a 9,7 m sobre piso de 3,8 m)
+					faixa -= 1
+				var chave := "%d_%d_%d_%s_%d" % [mat.get_instance_id(), floori(p.x / TAM_LOTE), floori(p.z / TAM_LOTE), formato, faixa]
 				if not grupos.has(chave):
 					var st := SurfaceTool.new()
 					st.begin(Mesh.PRIMITIVE_TRIANGLES)
 					grupos[chave] = [st, mat]
 				(grupos[chave][0] as SurfaceTool).append_from(mi.mesh, s, mi.global_transform)
+				var qtd: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+				var ini: int = contagem.get(chave, 0)
+				contagem[chave] = ini + qtd
+				if not faixas.has(mi.get_instance_id()):
+					faixas[mi.get_instance_id()] = []
+				faixas[mi.get_instance_id()].append([chave, ini, qtd])
 			mi.visible = false
 			mi.set_meta("agrupada", true)
+	var lote_de := {}
 	for chave in grupos:
 		var lote := MeshInstance3D.new()
 		lote.mesh = (grupos[chave][0] as SurfaceTool).commit()
 		lote.material_override = grupos[chave][1]
 		lote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_lotes.add_child(lote)
+		lote_de[chave] = lote
+		_lotes_andar[lote] = int(String(chave).get_slice("_", 4))
+	_faixa_visivel = 999
+	for id_mi in faixas:
+		var lista: Array = []
+		for f in faixas[id_mi]:
+			lista.append([lote_de[f[0]], f[1], f[2]])
+		_faixas_lote[id_mi] = lista
+
+
+## Tira as malhas de uma peça (ou de parte dela, ex.: a folha da porta) dos lotes, para ela poder se
+## mexer: os vértices dela no lote viram um ponto (somem) e a malha própria volta a aparecer, levando
+## a luz assada que estava no lote. Os lotes mexidos são refeitos uma vez só, no fim do quadro.
+func soltar_malhas(no: Node3D) -> void:
+	for filho in no.find_children("*", "MeshInstance3D", true, false):
+		var mi := filho as MeshInstance3D
+		if not mi.has_meta("agrupada"):
+			continue
+		mi.remove_meta("agrupada")
+		mi.visible = true
+		var lista: Array = _faixas_lote.get(mi.get_instance_id(), [])
+		_faixas_lote.erase(mi.get_instance_id())
+		var nova: ArrayMesh = null
+		for s in lista.size():
+			var lote: MeshInstance3D = lista[s][0]
+			if not is_instance_valid(lote):
+				continue
+			var ini: int = lista[s][1]
+			var qtd: int = lista[s][2]
+			var ocultas: Array = lote.get_meta("faixas_ocultas", [])
+			ocultas.append([ini, qtd])
+			lote.set_meta("faixas_ocultas", ocultas)
+			_lotes_sujos[lote] = true
+			# a luz assada do lote vai junto para a malha da peça
+			var cores: Variant = lote.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			if s < mi.mesh.get_surface_count() and cores is PackedColorArray and (cores as PackedColorArray).size() >= ini + qtd:
+				if nova == null:
+					nova = ArrayMesh.new()
+				var arr := mi.mesh.surface_get_arrays(s)
+				arr[Mesh.ARRAY_COLOR] = (cores as PackedColorArray).slice(ini, ini + qtd)
+				nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		if nova != null and nova.get_surface_count() == mi.mesh.get_surface_count():
+			mi.mesh = nova
+	if not _lotes_sujos.is_empty():
+		_refazer_lotes_sujos.call_deferred()
+
+
+## Esconde nos lotes as faixas de vértices das peças soltas (vértice vira ponto: triângulo sem área).
+static func ocultar_faixas(arr: Array, ocultas: Array) -> void:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for f in ocultas:
+		var ini: int = f[0]
+		var fim: int = mini(ini + int(f[1]), v.size())
+		if ini >= v.size():
+			continue
+		var ponto := v[ini]
+		for k in range(ini, fim):
+			v[k] = ponto
+	arr[Mesh.ARRAY_VERTEX] = v
+
+
+func _refazer_lotes_sujos() -> void:
+	for lote in _lotes_sujos:
+		if not is_instance_valid(lote) or (lote as MeshInstance3D).mesh == null:
+			continue
+		var mi := lote as MeshInstance3D
+		var arr := mi.mesh.surface_get_arrays(0)
+		ocultar_faixas(arr, mi.get_meta("faixas_ocultas", []))
+		var nova := ArrayMesh.new()
+		nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mi.mesh = nova
+	_lotes_sujos.clear()
+
+
+## Andar (faixa de 3 m) de uma altura: 9,0 m (3º andar) = 3; 8,0 m (anexo meio andar abaixo) = 2.
+static func faixa_andar(y: float) -> int:
+	return floori((y + 0.5) / ALTURA_ANDAR)
+
+
+## No teste: mostra só os lotes do andar onde o jogador está e dos andares logo acima e abaixo.
+func mostrar_andares_perto(y_jogador: float) -> void:
+	var f := faixa_andar(y_jogador)
+	if f == _faixa_visivel:
+		return
+	_faixa_visivel = f
+	for lote in _lotes_andar:
+		if is_instance_valid(lote):
+			(lote as Node3D).visible = absi(int(_lotes_andar[lote]) - f) <= 1
+
+
+func mostrar_todos_andares() -> void:
+	if _faixa_visivel == 999:
+		return
+	_faixa_visivel = 999
+	for lote in _lotes_andar:
+		if is_instance_valid(lote):
+			(lote as Node3D).visible = true
 
 
 func qtd_lotes() -> int:
@@ -1874,13 +2004,14 @@ func _por_grafite(no: Node3D, d: Dictionary) -> void:
 			var xb := lerpf(a0, a1, float(i + 1) / nx)
 			var ya := lerpf(y0, y1, float(j) / ny)
 			var yb := lerpf(y0, y1, float(j + 1) / ny)
-			for c in [Vector2(xa, ya), Vector2(xb, ya), Vector2(xb, yb), Vector2(xa, ya), Vector2(xb, yb), Vector2(xa, yb)]:
+			for c in [Vector2(xa, ya), Vector2(xb, yb), Vector2(xb, ya), Vector2(xa, ya), Vector2(xa, yb), Vector2(xb, yb)]:
 				st.set_uv(Vector2((c.x - esq) / w, 1.0 - (c.y - baixo) / h))
 				st.add_vertex(Vector3(c.x * lado, c.y, z))
 	var mi := MeshInstance3D.new()
 	mi.name = "Grafite"
 	mi.mesh = st.commit()
 	mi.material_override = Catalogo.material_grafite(d["grafite"])
+	mi.set_meta("luz_ignorar_caixa", true)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	no.add_child(mi)
 
@@ -2187,7 +2318,7 @@ func usar_carimbo() -> void:
 		_fantasma_grupo.queue_free()
 	_fantasma_grupo = Node3D.new()
 	for d in grupo:
-		var no := Catalogo.criar_no(d["id"], d["variante"], false, _esc(d), _cor_ou_null(d["cor"]))
+		var no := Catalogo.criar_no(d["id"], d["variante"], false, _esc(d), _cor_ou_null(d["cor"]), d["textura"], d["degraus"])
 		no.position = Vector3(d["x"], d["y"] + float(d.get("alt", 0.0)), d["z"])
 		no.rotation.y = deg_to_rad(d["giro"])
 		for mi in no.find_children("*", "MeshInstance3D", true, false):
@@ -2723,12 +2854,16 @@ func _desenhar_alcas() -> void:
 
 # ================================================================ salvar / abrir
 func exportar() -> Dictionary:
-	return {"versao": 2, "pecas": pecas}
+	var dados := {"versao": 2, "pecas": pecas}
+	if estilo_ps1:
+		dados["ambientacao"] = "ps1_pastel"
+	return dados
 
 
 func importar(dados: Dictionary) -> int:
 	_set_selecao([])
 	_limpar_nos()
+	estilo_ps1 = dados.get("ambientacao", "") == "ps1_pastel"
 	var lista: Array = dados.get("pecas", [])
 	for item in lista:
 		if item is Dictionary and Catalogo.pecas().has(String(item.get("id", ""))):

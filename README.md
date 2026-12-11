@@ -1,6 +1,6 @@
 # Onda Final (título provisório) — projeto Godot, versão 0.7
 
-Montador de Mapa **em 3D com andares** + **estande de tiro** com bonecos de treino e as 5 armas ajustáveis.
+Montador de Mapa **em 3D com andares** + **estande de tiro** com bonecos de treino e as 7 armas ajustáveis.
 Feito para Godot **4.3 ou mais novo** com o renderizador **Compatibility** (OpenGL 3.3), leve o bastante para a GT 710.
 
 ## Como abrir
@@ -8,6 +8,18 @@ Feito para Godot **4.3 ou mais novo** com o renderizador **Compatibility** (Open
 1. Abra o Godot e clique em **Importar**, escolha o `project.godot` desta pasta.
 2. Aperte **F5** para rodar.
 3. No painel, clique em **Estande de tiro** para ir direto atirar. Ou aperte **F1** para entrar em qualquer mapa.
+
+### Mapa Referência 1 otimizado
+
+Abra `sala1_referencia_otimizada` na lista do Montador e aperte **F1** para começar na sala das estações. O mapa usa a ambientação PS1 pastel na sala, na copa, nas escadas e no andar inferior. No teste, o mundo 3D é renderizado a 360 px de altura e o HUD acompanha a resolução da janela. Os trilhos mantêm a posição e a abertura de cada spot com menos geometria no corpo e na lente.
+
+Para comparar as duas versões em 1280 × 720 no renderizador Compatibility, execute no diretório do projeto com o Godot em janela:
+
+```powershell
+godot --path . --resolution 1280x720 --disable-vsync --audio-driver Dummy -s tests/medir_sala1.gd -- sala1_referencia sala1_referencia_otimizada
+```
+
+O teste mede oito pontos fixos no tipo de luz salvo em Opções. Para cada vista, informa FPS médio, o percentil 95 do tempo de quadro e os picos de draw calls e triângulos. A meta de 60 FPS corresponde a 16,67 ms por quadro. Acrescente `--capturas` depois dos nomes para salvar as imagens em `.godot/`.
 
 ## Tela cheia (importante no Godot 4.4 ou mais novo)
 
@@ -23,7 +35,7 @@ O jogo abre em janela própria e **F11** ou **Alt+Enter** funcionam. Se apertar 
 | Botão direito | Mira (zoom, menos dispersão, anda mais devagar) |
 | R | Recarrega (a escopeta põe 1 cartucho por vez e dá para atirar no meio) |
 | F | Faca (150 de dano, perto) |
-| 1 a 5 ou roda | Troca de arma |
+| 1 a 6 ou roda | Troca de arma |
 | F2 | Abre o painel de ajuste das armas (solta o mouse) |
 | N | Voo livre: atravessa paredes para analisar o mapa por dentro (Espaço sobe, Ctrl desce, Shift rápido) |
 | WASD, Shift, Espaço | Anda, corre, pula |
@@ -33,7 +45,19 @@ O jogo abre em janela própria e **F11** ou **Alt+Enter** funcionam. Se apertar 
 Eles também estão no catálogo (aba Jogabilidade), então dá para colocar bonecos em qualquer mapa seu.
 
 **Sensação do tiro:** arma na mão com chute e balanço, clarão no cano, tremor de tela, rastro de bala, marcas na parede,
-sangue de desenho, número de dano, hitmarker (branco = corpo, amarelo = cabeça, vermelho = abate) e uma micro pausa no abate com tiro na cabeça.
+sangue reativo (veja abaixo), número de dano, hitmarker (branco = corpo, amarelo = cabeça, vermelho = abate) e uma micro pausa no abate com tiro na cabeça.
+
+### Sangue reativo
+
+Cada acerto calcula a direção do tiro (de onde você está até o ponto onde a bala pegou) e:
+- lança dezenas de gotas que voam para cima e para frente, na direção da bala (umas poucas voltam para o seu lado);
+- cada gota que cai vira uma manchinha no chão; se tem parede logo atrás do zumbi, o sangue gruda nela;
+- deixa uma poça esticada no chão, apontando para longe de você, que cresce na hora. No abate sai o triplo e uma poça grande embaixo do corpo.
+
+No painel **F2** tem **Sangue: 0% a 200%** (0 desliga) e **Confete no lugar do sangue**. Fica salvo no PC (`user://opcoes_sangue.cfg`).
+Leve para a GT 710: as gotas e as manchas são 2 MultiMesh (2 chamadas de desenho no total), sem física de verdade, no máximo 2 raios por acerto,
+até 640 gotas no ar e 512 manchas (as mais velhas somem quando passa disso). O código está em `scripts/sangue.gd`;
+as formas das manchas estão em `dados/sangue/manchas.png`, geradas por `ferramentas/gerar_sangue.py`.
 
 ### Ajustar as armas (F2)
 
@@ -42,8 +66,11 @@ volta do recuo, chute da arma, tremor da tela, alcance, atravessar bonecos e rai
 Mexa nos controles e atire na hora para sentir. **Salvar armas** grava em `dados/armas.json`.
 Se quiser me mandar os números para eu ajustar junto, é só mandar esse arquivo.
 
-As 5 armas: Pistola Pombo, Fura-Fila (submetralhadora), Escopeta da Copa, Rifle Firmware e Caça-Bug (explode).
-Os modelos na mão são provisórios (caixas). Os sons são provisórios, gerados por `ferramentas/gerar_sons.py`; troque qualquer `.wav` em `dados/sons/` mantendo o nome.
+As 5 armas, nas teclas 1 a 5: Pistola RD, Metralhaping, LutoGun, BIATRIX e EscoPTa (escopeta de bomba vermelha com estrelas). Todas têm modelo próprio.
+As armas antigas feitas de caixinhas (Escopeta da Copa, Rifle Firmware e Caça-Bug) saíram. O modelo da EscoPTa fica em `scripts/modelo_escopta.gd`.
+O visor da LutoGun começa em Kevin e passa ao próximo nome da lista a cada abate dessa arma.
+A BIATRIX dispara uma carga de energia por recarga, com dano em área e um impacto verde.
+Os sons são provisórios, gerados por `ferramentas/gerar_sons.py`; troque qualquer `.wav` em `dados/sons/` mantendo o nome.
 
 ## Controles do Montador
 
@@ -51,7 +78,7 @@ O Montador abre na **vista 3D**. **V** troca para a vista de cima e volta.
 
 A tela tem três partes:
 - **Barra de cima**: nome do mapa, Salvar, lista de mapas salvos (escolher abre), **▶ Testar**, o andar atual com ▼ ▲, vista, Voar, **⚙ Opções** e **? Teclas (F2)**.
-- **Esquerda**: ferramentas, grade, desfazer e o **catálogo** inteiro numa lista só (Estrutura, Escritório, Banheiro, Iluminação, Jogabilidade), com busca.
+- **Esquerda**: ferramentas, grade, desfazer e o **catálogo** inteiro numa lista só (Estrutura, Escritório, Iluminação, Jogabilidade), com busca.
 - **Direita**: propriedades da peça do pincel ou da seleção. Some quando não tem nada para editar.
 - **⚙ Opções** guarda o que se usa pouco: mover o mapa inteiro de andar, limpar tudo, andar de cima fantasma, paredes transparentes, sombras, luz, estande e tela cheia. **Esc** fecha a janela.
 - Ao abrir um mapa, a câmera vai sozinha para o andar com mais peças e mira o meio delas.
@@ -155,6 +182,14 @@ frigobar preto à esquerda, 3 gavetas no meio e uma porta à direita. A frente �
 Cores: bege acinzentado, cinza claro e branco gelo (a textura do painel também funciona nele).
 Também tem o **Balcão com armário**: igual, mas com uma porta no lugar do frigobar.
 
+### Rack de servidores
+
+Peça nova em **Escritório**: rack 19" de 0,68 × 0,96 × 2 m, com 4 colunas, laterais abertas, fundo perfurado,
+gavetas de servidor (2U, 3U e 4U) com grade, fechadura e uma luzinha pastel cada, porta de vidro com moldura,
+rodinhas e pés niveladores. A frente é o lado da porta. Cores da armação: preto, grafite e branco gelo.
+O **Rack de servidores (aberto)** é igual, mas com a porta aberta para a direita e uma gaveta puxada nos trilhos.
+Fotos de conferência: `tests/_foto_rack.gd` (mesmo uso do `_foto_luz.gd`).
+
 Outros móveis em Escritório: **Mesa de vidro com cavaletes** (1,4 × 0,7 m, cavaletes pretos com 2 prateleiras),
 **Cadeira alta cromada** (encosto alto de gomos, base cromada de 5 rodinhas) e **Cadeira de couro com costura**
 (concha de couro gasto, base de trenó preta). **Ar-condicionado split**: passe o mouse na parede e ele gruda na face dela (veja "Peças de parede").
@@ -183,12 +218,23 @@ Como a luz funciona (leve para a GT 710): **luz assada por vértice** (Gouraud, 
 - As caixas e os grafites são subdivididos a cada 75 cm para a luz ter onde ficar. Peças pintadas de preto
   ainda mostram a forma.
 - Parede iluminada por muitas luminárias somadas não estoura: o branco do grafite continua se destacando do tijolo.
+- Vidro quase some visto de frente e aparece mais visto de lado, como vidro de verdade.
+- O cálculo usa vários núcleos do processador (sobram 2 para o jogo). A noite quente faz mais contas e demora mais.
 - Recalcula sozinha um instante depois que você para de mexer no mapa.
   No mapa do 3º andar (79 luminárias) leva cerca de 3,5 s, sem travar o jogo.
+  No Montador espera 1 s parado e **não recalcula enquanto você arrasta** (alça de tamanho, mover, pintar).
+  Se o mapa mudar no meio de um cálculo, o cálculo velho é largado sem esperar por ele (antes o jogo travava aí).
+- **Calcular a luz no Montador** (caixinha embaixo de "Luz do ambiente"): desligada, a luz só é calculada quando
+  você entra para testar (F1). No Montador as peças novas ficam com uma luz neutra. Bem mais leve para montar.
+- **Luz rebatida (Noite quente)** (caixinha): desligada, a noite fica um pouco mais seca e o cálculo bem mais rápido.
+  As duas caixinhas ficam gravadas em `user://opcoes.cfg`.
 - **Luz do ambiente**: a claridade dos lugares sem luminária. Mais baixo = noite mais escura e luminárias mais marcadas.
 - Lugar sem nada em cima (área aberta) ganha um pouco de luz do céu.
-- **Noite quente**: a mesma luz assada com ambiente roxo escuro, luminárias âmbar de alcance curto (poças de luz)
-  e brilhos falsos: um cone transparente saindo de cada painel e spot, e um halo virado para a câmera.
+- **Noite quente**: a mesma luz assada com ambiente roxo escuro e luminárias âmbar. A luz cai de forma natural
+  (forte perto, cauda longa que some devagar, sem borda cortada) e **rebate**: onde bate no chão, na mesa ou na parede
+  nasce uma luz fraca que clareia os cantos e a sala ao lado, inclusive através do vidro. A cortina acende por trás.
+  Para ajustar: `CLIMAS["noite"]` em `scripts/luz_assada.gd` (`forca`, `alcance`, `meia` = onde a luz cai pela metade, `rebote`).
+  Tem ainda brilhos falsos: um cone transparente saindo de cada painel e spot, e um halo virado para a câmera.
   Todos os brilhos do mapa são uma malha só (1 draw call).
 - **Clássica (luz do Godot)**: o sistema antigo (luz por vértice do Godot, brilho no chão, luzes reais opcionais).
   Trocar de tipo refaz as peças na hora.
@@ -234,8 +280,8 @@ Duas caixinhas no painel (embaixo de "Estande de tiro"), as duas ligadas por pad
 - **Sombra embaixo das peças**: mancha suave embaixo de cada peça, para nada parecer flutuando.
 - **Sombra do sol**: sombra esticada no chão, na direção do sol, do tamanho da altura da peça.
 
-As duas são falsas, sem sombra de luz de verdade (que pesa muito numa GT 710). O mapa inteiro, com as duas, custa 1 draw call a mais.
-A sombra aparece onde a peça está apoiada: no chão, no tampo da mesa (teclado em cima da mesa) ou no piso do andar. Peças penduradas (mapa-múndi) e pisos não têm sombra.
+As duas são simuladas. As sombras estáticas compartilham um draw call. Se houver bonecos em movimento, as sombras deles compartilham um segundo draw call.
+A projeção usa as faces superiores do terreno, dos pisos, dos degraus e dos móveis sólidos. Ela termina na borda do apoio, deixa os vãos livres e pode atingir um piso próximo em outro nível. Peças penduradas e pisos não projetam essas sombras.
 A escolha fica guardada em `user://opcoes.cfg` e vale também no modo de teste (F1).
 
 ## Onde as coisas ficam salvas
@@ -250,7 +296,7 @@ A escolha fica guardada em `user://opcoes.cfg` e vale também no modo de teste (
 
 O canto superior direito mostra FPS, triângulos e draw calls. Fica vermelho acima de 120 mil triângulos, 250 draw calls ou abaixo de 55 FPS.
 O estande atirando usa cerca de 5 mil triângulos e 170 draw calls.
-As sombras somam só 1 draw call para o mapa todo. Medido numa sala de dois andares com escritório: 203 draw calls sem sombra, 204 com as duas.
+As duas sombras estáticas somam um draw call para o mapa todo.
 
 ## Teste automático
 
