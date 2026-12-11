@@ -15,7 +15,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	main.aplicar_tipo_luz("assada", 0.42)
-	main.carregar("sala1_referencia")
+	main.carregar("sala1_referencia_otimizada")
 	await process_frame
 	var c: Construtor = main.construtor
 	main._entrar_no_teste()

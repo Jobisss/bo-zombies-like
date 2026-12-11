@@ -4,7 +4,7 @@ func _initialize() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	main.carregar("sala1_referencia")
+	main.carregar("sala1_referencia_otimizada")
 	await process_frame
 	var c: Construtor = main.construtor
 	var t0 := Time.get_ticks_usec()

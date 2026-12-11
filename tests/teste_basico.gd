@@ -29,8 +29,8 @@ func _initialize() -> void:
 		no.free()
 
 	var inicial := c.pecas.size()
-	if FileAccess.file_exists(main._caminho("mapa_01")):
-		_confere(inicial > 0, "mapa_01 carregou (%d peças)" % inicial)
+	if FileAccess.file_exists(main._caminho(main.MAPA_INICIAL)):
+		_confere(inicial > 0, "mapa inicial carregou (%d peças)" % inicial)
 
 	c.limpar()
 	c.escolher_peca("parede")

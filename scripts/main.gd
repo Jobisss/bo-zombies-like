@@ -42,6 +42,8 @@ var _faixas_terreno: Array[Rect2] = []
 const TAM_TERRENO := 160.0
 
 
+const MAPA_INICIAL := "sala1_referencia_otimizada"
+
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
@@ -142,8 +144,9 @@ func _ready() -> void:
 
 	_atualizar_painel()
 	painel.atualizar_lista_mapas()
-	if FileAccess.file_exists(_caminho("mapa_01")):
-		carregar("mapa_01")
+	# mapa principal (o único além do estande desde 2026-12-11)
+	if FileAccess.file_exists(_caminho(MAPA_INICIAL)):
+		carregar(MAPA_INICIAL)
 
 
 ## Dentro de casa (tem teto em cima da câmera) o sol e o céu quase não entram: as luminárias mandam.
