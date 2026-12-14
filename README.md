@@ -284,6 +284,51 @@ As duas são simuladas. As sombras estáticas compartilham um draw call. Se houv
 A projeção usa as faces superiores do terreno, dos pisos, dos degraus e dos móveis sólidos. Ela termina na borda do apoio, deixa os vãos livres e pode atingir um piso próximo em outro nível. Peças penduradas e pisos não projetam essas sombras.
 A escolha fica guardada em `user://opcoes.cfg` e vale também no modo de teste (F1).
 
+## Cenas e diálogos (mapa de história)
+
+O mapa `sala1_referencia_otimizada` agora é um **cenário de história, sem combate**: sem arma, sem criaturas,
+sem pontos e sem loja. Você anda, conversa com as pessoas, olha objetos e as cenas acontecem.
+No fim da história (falar com o Técnico depois de entregar a caixa ao Fabiano) a rede cai e o jogo abre o
+mapa de combate `referencia_terreo`.
+
+**No Montador** (aba **História**):
+- **Personagem (NPC)**: escolha quem é em *Variante* (Fabiano, Bit, Funcionária, Funcionário, Visitante).
+  O *Rótulo* é o nome dele e o nome da cena que toca quando você aperta **E** perto dele
+  (ou `Nome > cena` para outra cena). A setinha da frente é para onde ele olha.
+- **Gatilho de cena: objeto**: ponha em cima ou do lado de um objeto. Olhando para ele de perto aparece
+  "E  <texto>". Rótulo = nome da cena. Pode repetir.
+- **Gatilho de cena: área**: estique para cobrir a área. Toca a cena do rótulo uma vez, quando você entra.
+- **Ponto de cena**: lugar com nome para `@mover`, `@olhar`, `@virar` e `@camera`.
+- Em ⚙ **Opções > Mapa inteiro**: **Mapa de história (sem combate)** liga/desliga o modo, e
+  **Abrir diálogos deste mapa** abre o arquivo de texto das falas.
+
+**As falas** ficam em `dialogos/<nome do mapa>.txt`, um texto simples que dá para escrever no bloco de notas:
+
+```text
+@personagem Fabiano | direita | fabiano | #8FB8F0 | 0.85
+
+=== fabiano | Entregar a caixa
+Fabiano (feliz): Até que enfim!
+Você: Assina aqui?
+? O que você diz?
+- Coisas antigas? -> fabiano_deuses
+- Tchau.
+@mover Fabiano mesa_reuniao
+@camera cam_reuniao Fabiano 1.2
+```
+
+O guia com todos os comandos (marcas, `@se`, câmera, faixas de cinema, escurecer a tela, animações, `@mapa`...)
+está em `dialogos/_modelo.txt`. O arquivo é lido de novo toda vez que você aperta F1, e erros aparecem
+em amarelo no alto da tela com o número da linha.
+
+**Retratos** (`dados/retratos/`): `fabiano.png`, `fabiano_feliz.png`... Para trocar pela arte de verdade,
+substitua o PNG mantendo o nome. Os atuais são rascunhos gerados por `ferramentas/gerar_retratos.py`.
+
+**No jogo**: E, Espaço, Enter ou clique avançam; W/S (ou 1 a 4) escolhem; segurar **Tab** 1 s pula a cena.
+
+Custo: cada personagem é 1 draw call (~900 triângulos); a caixa de diálogo é só interface; gatilhos e pontos
+somem no jogo. Teste: `godot --headless --path . -s tests/teste_historia.gd`.
+
 ## Onde as coisas ficam salvas
 
 - Mapas: `mapas/NOME.json`. O estande é `mapas/estande.json` e dá para editar como qualquer mapa.

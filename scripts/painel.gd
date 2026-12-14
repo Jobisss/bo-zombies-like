@@ -10,6 +10,8 @@ signal pediu_limpar
 signal pediu_testar
 signal pediu_tela_cheia
 signal pediu_estande
+## Abrir (e criar, se não existe) o arquivo de diálogos do mapa aberto.
+signal pediu_dialogos
 signal pediu_nitidez(altura: int)
 
 const TelaPS1Script = preload("res://scripts/tela_ps1.gd")
@@ -166,6 +168,7 @@ var _txt_degrau: Label
 var _cache_imagens: Dictionary = {}
 var _botao_livre: Button
 var _corte: CheckBox
+var _historia: CheckBox
 var _opt_passo_giro: OptionButton
 var _edit_nome: LineEdit
 var _lista_mapas: OptionButton
@@ -597,6 +600,20 @@ func _ready() -> void:
 	b_mm_sobe.tooltip_text = "Move TODAS as peças 3 m para cima (dá para desfazer)"
 	linha_mm.add_child(b_mm_sobe)
 	co.add_child(linha_mm)
+	_historia = CheckBox.new()
+	_historia.text = "Mapa de história (sem combate)"
+	_historia.tooltip_text = "No teste (F1) o mapa vira cenário de história: sem armas, sem criaturas, sem pontos.\nSó personagens, gatilhos de cena e diálogos (peças da aba História).\nFica salvo no mapa."
+	_historia.focus_mode = Control.FOCUS_NONE
+	_historia.toggled.connect(func(v: bool) -> void:
+		if not _atualizando and construtor.modo_historia != v:
+			construtor.modo_historia = v
+			construtor.sujo = true
+			construtor.sujo_auto = true
+			construtor.estado_mudou.emit())
+	co.add_child(_historia)
+	var b_dialogos := _botao("Abrir diálogos deste mapa", func() -> void: pediu_dialogos.emit())
+	b_dialogos.tooltip_text = "Abre dialogos/<nome do mapa>.txt no bloco de notas (cria com um exemplo se ainda não existe).\nSalve o arquivo e aperte F1 de novo: as cenas são lidas toda vez que o teste começa."
+	co.add_child(b_dialogos)
 	var b_limpar := _botao("Limpar tudo", func() -> void: pediu_limpar.emit())
 	b_limpar.tooltip_text = "Apaga todas as peças (Ctrl+Z desfaz)"
 	co.add_child(b_limpar)
@@ -1044,6 +1061,7 @@ func atualizar() -> void:
 	_opt_andar_cima.select(construtor.ver_andar_cima)
 	_botao_livre.text = "Parar de voar (M)" if construtor.camera_livre else "Voar (M)"
 	_corte.set_pressed_no_signal(construtor.cortar_paredes)
+	_historia.set_pressed_no_signal(construtor.modo_historia)
 
 	var qtd: Dictionary = def.get("qtd", {})
 	_linha_degraus.visible = def.get("colisao", "") == "rampa" or not qtd.is_empty()

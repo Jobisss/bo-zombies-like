@@ -2853,10 +2853,17 @@ func _desenhar_alcas() -> void:
 
 
 # ================================================================ salvar / abrir
+## Mapa de história (cenário sem combate: sem armas, sem criaturas, só cenas e diálogos).
+## Fica salvo no mapa ("modo": "historia"). Ligado em ⚙ Opções > Mapa inteiro.
+var modo_historia := false
+
+
 func exportar() -> Dictionary:
 	var dados := {"versao": 2, "pecas": pecas}
 	if estilo_ps1:
 		dados["ambientacao"] = "ps1_pastel"
+	if modo_historia:
+		dados["modo"] = "historia"
 	return dados
 
 
@@ -2864,6 +2871,7 @@ func importar(dados: Dictionary) -> int:
 	_set_selecao([])
 	_limpar_nos()
 	estilo_ps1 = dados.get("ambientacao", "") == "ps1_pastel"
+	modo_historia = dados.get("modo", "") == "historia"
 	var lista: Array = dados.get("pecas", [])
 	for item in lista:
 		if item is Dictionary and Catalogo.pecas().has(String(item.get("id", ""))):

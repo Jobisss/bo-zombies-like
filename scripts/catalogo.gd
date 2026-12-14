@@ -5,7 +5,7 @@ extends RefCounted
 ## Quando os assets finais ficarem prontos, só é preciso trocar as "partes" de uma peça
 ## por um modelo .glb: o resto do Montador continua igual.
 
-const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Marcenaria", "Veículos", "Jogabilidade"]
+const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Marcenaria", "Veículos", "Jogabilidade", "História"]
 const ModelosCopa = preload("res://scripts/modelos_copa.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
@@ -525,6 +525,39 @@ static func _montar() -> void:
 			{"nome": "Rosa", "cor": Color(0.95, 0.72, 0.82, 0.45)},
 		],
 		"partes": [_p(Vector3(2, 0.03, 2), Vector3(0, 0.015, 0), azul, {"var": true})],
+	}
+	# ------------------------------------------------------------- História (cenas e diálogos)
+	# Ver historia.gd e dialogos/_modelo.txt. O rótulo liga a peça a uma cena do arquivo de diálogos.
+	var variantes_npc: Array = []
+	for k in ModeloNpc.NOMES_NPC.size():
+		variantes_npc.append({"nome": ModeloNpc.NOMES_NPC[k], "cor": Color("#C9A2D8")})
+	_pecas["npc"] = {
+		"nome": "Personagem (NPC)", "cat": "História", "solido": false, "especial": "npc",
+		"rotulo_padrao": "Fabiano", "variantes": variantes_npc,
+		# rótulo = nome do personagem (toca a cena com esse nome) ou "Nome > cena"
+		"partes": [_p(Vector3(0.62, 1.36, 0.5), Vector3(0, 0.68, 0), Color("#C9A2D8"))],
+	}
+	_pecas["gatilho_area"] = {
+		"nome": "Gatilho de cena: área (ao entrar)", "cat": "História", "solido": false,
+		"rotulo_padrao": "nome_da_cena",
+		"partes": [_p(Vector3(2, 0.03, 2), Vector3(0, 0.015, 0), Color(1.0, 0.72, 0.45, 0.45), {"emissivo": true})],
+	}
+	_pecas["gatilho_objeto"] = {
+		"nome": "Gatilho de cena: objeto (aperte E)", "cat": "História", "solido": false,
+		"rotulo_padrao": "nome_da_cena",
+		"partes": [
+			_p(Vector3(0.22, 0.22, 0.22), Vector3(0, 1.0, 0), Color("#F7D154"), {"emissivo": true, "giro": Vector3(45, 0, 45)}),
+			_p(Vector3(0.03, 1.0, 0.03), Vector3(0, 0.5, 0), Color("#F7D154")),
+		],
+	}
+	_pecas["ponto_cena"] = {
+		"nome": "Ponto de cena (destino / câmera)", "cat": "História", "solido": false,
+		"rotulo_padrao": "ponto",
+		# a setinha mostra para onde o ponto olha (+Z): quem chega nele vira para lá
+		"partes": [
+			_p(Vector3(0.6, 0.03, 0.6), Vector3(0, 0.015, 0), Color(0.79, 0.71, 0.95, 0.6), {"emissivo": true, "forma": "cilindro"}),
+			_p(Vector3(0.08, 0.04, 0.4), Vector3(0, 0.03, 0.3), Color("#7D5BA6")),
+		],
 	}
 	AcabamentoCatalogo.aplicar(_pecas)
 
@@ -2055,6 +2088,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 	var def: Dictionary = pecas()[id]
 	if def.get("especial", "") == "boneco":
 		return Boneco.new(def.get("movel", false), com_colisao)
+	if def.get("especial", "") == "npc":
+		return ModeloNpc.no_montador(variante, com_colisao)
 	var raiz := Node3D.new()
 	raiz.name = id
 	var cor_variante: Variant = null

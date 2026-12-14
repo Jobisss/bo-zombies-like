@@ -31,6 +31,8 @@ var horda: Horda
 var loja: Loja
 ## Janelas com tábuas que as criaturas arrancam e o jogador conserta (barricadas.gd).
 var barricadas: Barricadas
+## Cenas e diálogos (personagens, gatilhos de cena e dialogos/<mapa>.txt; ver historia.gd).
+var historia: Historia
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -128,6 +130,7 @@ func _ready() -> void:
 	painel.pediu_testar.connect(alternar_teste)
 	painel.pediu_tela_cheia.connect(alternar_tela_cheia)
 	painel.pediu_estande.connect(abrir_estande)
+	painel.pediu_dialogos.connect(abrir_dialogos)
 	painel.definir_nitidez(TelaPS1.altura)
 	painel.pediu_nitidez.connect(func(a: int) -> void:
 		TelaPS1.altura = a
@@ -512,7 +515,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F1:
 			alternar_teste()
-		elif event.keycode == KEY_F2 and em_teste:
+		elif event.keycode == KEY_F2 and em_teste and atirador:
 			if _ajuste.visible:
 				_fechar_ajuste()
 			else:
@@ -586,7 +589,10 @@ func _entrar_no_teste() -> void:
 	interativos.preparar(construtor)  # fecha as portas antes de juntar as malhas
 	Progressao.esconder_marcadores(construtor)  # marcadores do Montador não vão para os lotes
 	Loja.esconder(construtor)  # caixa de munição e kit médico viram modelos próprios
-	Barricadas.esconder(construtor)  # as tábuas das janelas viram um MultiMesh próprio
+	var de_historia := construtor.modo_historia
+	if not de_historia:
+		Barricadas.esconder(construtor)  # as tábuas das janelas viram um MultiMesh próprio
+	Historia.esconder(construtor, de_historia)  # gatilhos e pontos de cena (e, na história, as peças de combate)
 	construtor.agrupar_malhas(true)
 	iluminacao._versao = -1
 	painel.visible = false
@@ -599,6 +605,20 @@ func _entrar_no_teste() -> void:
 	jogador.rotation.y = construtor.giro_inicio()
 	jogador.pediu_sair.connect(_esc_no_teste)
 	interativos.ligar(jogador)
+	historia = Historia.new()
+	historia.name = "Historia"
+	add_child(historia)
+	historia.avisou.connect(func(t: String) -> void: avisar(t, 8.0))
+	historia.pediu_mapa.connect(_ir_para_mapa, CONNECT_DEFERRED)
+	historia.ligar(construtor, jogador, get_node("Hud") as CanvasLayer, painel.nome_mapa())
+	if de_historia:
+		# mapa de história: cenário sem combate (sem arma, sem criaturas, sem pontos, sem loja)
+		_dica.visible = false
+		_medidor.hide()
+		if construtor.estilo_ps1:
+			_ligar_tela_ps1()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
 	atirador = Atirador.new()
 	atirador.name = "Atirador"
 	atirador.configurar(jogador)
@@ -628,12 +648,47 @@ func _entrar_no_teste() -> void:
 	add_child(loja)
 	loja.ligar(construtor, jogador, atirador, progressao, horda, get_node("Hud") as CanvasLayer)
 	if construtor.estilo_ps1:
-		if _tela_ps1 == null:
-			_tela_ps1 = TelaPS1.new()
-			_tela_ps1.name = "TelaPS1"
-			add_child(_tela_ps1)
-		_tela_ps1.ligar(jogador.camera)
+		_ligar_tela_ps1()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _ligar_tela_ps1() -> void:
+	if _tela_ps1 == null:
+		_tela_ps1 = TelaPS1.new()
+		_tela_ps1.name = "TelaPS1"
+		add_child(_tela_ps1)
+	_tela_ps1.ligar(jogador.camera)
+
+
+## Fim de cena com "@mapa nome": sai do teste, abre o outro mapa e começa o teste nele.
+func _ir_para_mapa(nome: String) -> void:
+	if not FileAccess.file_exists(_caminho(nome)):
+		avisar("@mapa: o mapa \"%s\" não existe" % nome, 8.0)
+		if historia:
+			historia.jogador.travado = false
+			historia.tocando = false
+			historia.caixa.limpar_tela()
+		return
+	_sair_do_teste()
+	carregar(nome)
+	_entrar_no_teste()
+
+
+## Abre dialogos/<mapa>.txt no editor de texto do sistema (cria com um exemplo, se não existe).
+func abrir_dialogos() -> void:
+	var nome := painel.nome_mapa()
+	var caminho := Historia.caminho_dialogos(nome)
+	var real := ProjectSettings.globalize_path(caminho)
+	if not FileAccess.file_exists(caminho):
+		DirAccess.make_dir_recursive_absolute(real.get_base_dir())
+		var f := FileAccess.open(caminho, FileAccess.WRITE)
+		if f == null:
+			painel.mostrar_aviso("Não consegui criar %s" % real)
+			return
+		f.store_string(Historia.texto_inicial(nome))
+		f.close()
+		painel.mostrar_aviso("Criei %s (com um exemplo). O guia de todos os comandos está em dialogos/_modelo.txt" % real)
+	OS.shell_open(real)
 
 
 func _esc_no_teste() -> void:
@@ -688,6 +743,10 @@ func _sair_do_teste() -> void:
 		barricadas.desligar()
 		barricadas.queue_free()
 		barricadas = null
+	if historia:
+		historia.desligar()
+		historia.queue_free()
+		historia = null
 	if horda:
 		horda.desligar()
 		horda.queue_free()

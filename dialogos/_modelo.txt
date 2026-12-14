@@ -1,0 +1,107 @@
+# =====================================================================
+#  GUIA DOS DIÁLOGOS E CENAS  (este arquivo é só o manual, o jogo não usa)
+# =====================================================================
+# Cada mapa tem o seu arquivo: dialogos/<nome do mapa>.txt
+#   ex.: o mapa sala1_referencia_otimizada usa dialogos/sala1_referencia_otimizada.txt
+# No Montador: ⚙ Opções > "Abrir diálogos deste mapa" abre (ou cria) o arquivo.
+# Salve e aperte F1: o arquivo é lido de novo toda vez que o teste começa.
+# Se algo estiver errado, aparece um aviso amarelo no alto da tela com o número da linha.
+#
+# Linhas que começam com # são comentários (o jogo ignora).
+#
+# ---------------------------------------------------------------------
+#  1. PERSONAGENS (no começo do arquivo)
+# ---------------------------------------------------------------------
+# @personagem Nome | lado | imagem | cor do nome | voz
+#   lado   = esquerda ou direita (onde o retrato aparece)
+#   imagem = nome do PNG em dados/retratos, sem ".png"
+#   cor    = cor da etiqueta com o nome (#RRGGBB)
+#   voz    = tom do "bip" de fala (1 = normal, 0.7 = grave, 1.7 = fininho)
+# Só o nome é obrigatório. Quem não foi declarado fala do lado direito.
+#
+# Expressões: "Fabiano (feliz): texto" usa dados/retratos/fabiano_feliz.png.
+# Se a imagem da expressão não existir, usa a normal (fabiano.png).
+
+@personagem Fabiano | direita | fabiano | #8FB8F0 | 0.85
+@personagem Bit | esquerda | bit | #F7D154 | 1.7
+@personagem Você | esquerda | voce | #F7D154 | 1.1
+
+# ---------------------------------------------------------------------
+#  2. CENAS
+# ---------------------------------------------------------------------
+# === nome_da_cena | Texto do E (opcional)
+# O nome liga a cena às peças da aba "História" do Montador:
+#   Personagem (NPC) com rótulo "Fabiano"     -> toca a cena "fabiano" (E perto dele)
+#   Personagem com rótulo "Fabiano > reuniao" -> toca a cena "reuniao"
+#   Gatilho de cena: objeto, rótulo "cafe"    -> toca "cafe" (E olhando para ele, pode repetir)
+#   Gatilho de cena: área, rótulo "susto"     -> toca "susto" uma vez, quando você entra na área
+#   A cena "inicio" toca sozinha quando o teste começa.
+# O "Texto do E" é o que aparece na tela: "E   Pegar um café".
+# Maiúsculas e acentos não importam nos nomes (Café = cafe).
+
+=== exemplo | Conversar
+Fabiano: Fala normal. Escreva do jeito que a pessoa fala.
+Fabiano (feliz): Com expressão: usa o retrato fabiano_feliz.png.
+Isto é narração: linha sem "Nome:" aparece em itálico, sem retrato.
+> Aviso: com "> " no começo é sempre narração, mesmo com dois-pontos.
+Você: O jogador também fala.
+
+# ---------------------------------------------------------------------
+#  3. ESCOLHAS
+# ---------------------------------------------------------------------
+# ? Pergunta (opcional, aparece na caixa)
+# - Texto da opção -> cena_para_onde_vai
+# - Opção sem seta  (só continua a cena)
+# No jogo: W/S ou setas (ou a rodinha) e E, ou as teclas 1 a 4.
+
+? Quer café?
+- Quero! -> exemplo_cafe
+- Não, obrigado.
+Fabiano: Tudo bem, fica para depois.
+
+=== exemplo_cafe
+Fabiano (feliz): Aqui está!
+
+# ---------------------------------------------------------------------
+#  4. COMANDOS (começam com @)
+# ---------------------------------------------------------------------
+# @marca nome            guarda que algo aconteceu (ex.: @marca pegou_cafe)
+# @desmarca nome         apaga a marca
+# @se nome -> cena       se tem a marca, vai para a cena
+# @se não nome -> cena   se NÃO tem a marca
+# @se viu cena -> outra  se a cena já tocou alguma vez (fica marcada sozinha)
+# @vai cena              pula para outra cena
+# @fim                   termina aqui
+# @trocar Fabiano -> cena  a próxima conversa com o Fabiano toca outra cena
+#
+# @olhar alvo            a câmera do jogador vira para o alvo (personagem, ponto de cena ou "jogador")
+# @virar Fabiano alvo    o personagem vira para o alvo (ex.: @virar Fabiano jogador)
+# @mover Fabiano ponto [velocidade]  anda em linha reta até o Ponto de cena (velocidade 1.6 m/s)
+# @animar Fabiano pular | girar | tremer | acenar | sim | nao
+# @sumir Fabiano / @aparecer Fabiano
+#
+# @camera ponto [alvo] [segundos]  a câmera vai até o Ponto de cena (na altura dos olhos)
+#                                  e olha para o alvo (ou para onde a setinha do ponto aponta)
+# @camera jogador [segundos]       a câmera volta para o jogador
+# @faixas / @faixas não            faixas pretas de cinema
+# @tela preto [segundos]           escurece (branco = clarão)
+# @tela clarear [segundos]         volta a imagem
+# @esperar segundos                pausa (ex.: @esperar 1.5)
+# @som nome                        toca dados/sons/nome.wav (ou .ogg)
+# @mapa nome                       termina a cena, abre outro mapa e começa o teste nele
+#
+# No fim da cena a câmera volta, as faixas somem e a tela clareia sozinhas.
+# Segurar Tab por 1 segundo pula a cena (para nas escolhas).
+
+=== exemplo_comandos
+@se viu exemplo_comandos -> exemplo_de_novo
+@faixas
+@camera ponto_da_porta Fabiano 1.5
+Fabiano: Olha a câmera de cinema!
+@animar Fabiano pular
+@camera jogador
+@marca conversou
+@trocar Fabiano -> exemplo_de_novo
+
+=== exemplo_de_novo
+Fabiano: De novo você?
