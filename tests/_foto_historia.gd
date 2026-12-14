@@ -50,36 +50,34 @@ func _initialize() -> void:
 	while main.luz_assada.assando() and Time.get_ticks_msec() - t0 < 120000:
 		await process_frame
 	var h: Historia = main.historia
-	await _ate("Um gato")
-	await _foto("1_inicio_bit")
-	await _ate("Destinatário")
-	await _foto("2_narracao")
+	await _ate("Zzz")
+	print("TELA ", h.caixa._tela.color)
+	await _foto("0_zzz")
+	await _ate("EI!")
+	await _foto("1_dormindo")
+	await _ate("Tá vivo")
+	await _foto("2_acordou")
 	await _ate("xxxxxxxx_fim")
 	await create_timer(1.0).timeout
-	# andar até a recepcionista
-	var rec: Node3D = h.npcs["recepcionista"]["no"]
-	main.jogador.global_position = rec.global_position + Vector3(-1.8, 0, 0.1)
-	main.jogador.olhar_para(rec.global_position + Vector3(0, 1.0, 0))
-	await create_timer(0.6).timeout
-	await _foto("3_prompt_recepcionista")
-	h.tocar("recepcionista", h.npcs["recepcionista"])
-	await _ate("Como você sabe")
-	await _foto("4_dialogo_dois_retratos")
-	await _ate("", true)
-	await _foto("5_escolhas")
-	h.caixa._escolhendo = false
-	h.caixa.escolheu.emit(1)
-	await create_timer(1.0).timeout
-	# Fabiano: câmera de cinema
+	for quem in ["gabi", "renatinho"]:
+		var no: Node3D = h.npcs[quem]["no"]
+		main.jogador.global_position = no.global_position + no.global_transform.basis.z * 1.6
+		main.jogador.esquecer_seguro()
+		main.jogador.olhar_para(no.global_position + Vector3(0, 1.0, 0))
+		await create_timer(0.8).timeout
+		h.tocar(h.npcs[quem]["cena"], h.npcs[quem])
+		await _ate("Fabiano quer" if quem == "gabi" else "Toma cuidado")
+		await _foto("3_" + quem)
+		await _ate("xxxxxxxx_fim")
+		await create_timer(1.0).timeout
 	var fab: Node3D = h.npcs["fabiano"]["no"]
 	main.jogador.global_position = fab.global_position + Vector3(0, 0, 1.7)
+	main.jogador.esquecer_seguro()
 	main.jogador.olhar_para(fab.global_position + Vector3(0, 1.0, 0))
-	await create_timer(0.4).timeout
+	await create_timer(0.6).timeout
 	h.tocar("fabiano", h.npcs["fabiano"])
-	await _ate("Até que enfim")
-	await _foto("6_fabiano")
-	await _ate("roteadorzinho")
-	await _foto("7_camera_cinema")
+	await _ate("O Ping está em perigo")
+	await _foto("4_matrix")
 	await _ate("", true)
-	await _foto("8_escolha_fabiano")
+	await _foto("5_escolha_final")
 	quit()

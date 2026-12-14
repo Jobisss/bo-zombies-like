@@ -5,8 +5,8 @@ extends ModeloZumbi
 ## Uma malha só com a cor no vértice (1 draw call, uns 900 triângulos), sem esqueleto: a animação
 ## das cenas (respirar, falar, pular, virar) mexe o nó inteiro. Frente = +Z (como as peças do Montador).
 
-enum Aparencia { FABIANO, BIT, FUNCIONARIA, FUNCIONARIO, VISITANTE }
-const NOMES_NPC := ["Fabiano", "Bit (gato)", "Funcionária", "Funcionário", "Visitante"]
+enum Aparencia { FABIANO, BIT, FUNCIONARIA, FUNCIONARIO, VISITANTE, GABI, RENATINHO, COLEGA }
+const NOMES_NPC := ["Fabiano", "Bit (gato)", "Funcionária", "Funcionário", "Visitante", "Gabi", "Renatinho", "Colega de óculos"]
 
 const LOOKS := [
 	# Fabiano: dono da BR Connect. Camisa azul BR Connect, calça marinho, óculos, cabelo castanho curto.
@@ -22,6 +22,15 @@ const LOOKS := [
 	# Visitante (entregador): boné e camisa amarelos.
 	{"pele": Color("#8C5B3E"), "cabelo": Color("#241C1C"), "camisa": Color("#F7D154"), "calca": Color("#3E4A5A"),
 		"sapato": Color("#E5D9DA"), "oculos": false, "cabelo_tipo": "bone", "cordao": Color()},
+	# Gabi: cabelo comprido castanho-avermelhado, blusa lilás.
+	{"pele": Color("#EBC0A0"), "cabelo": Color("#8A4B3A"), "camisa": Color("#C9A2D8"), "calca": Color("#3E4A5A"),
+		"sapato": Color("#79554B"), "oculos": false, "cabelo_tipo": "longo", "cordao": Color("#B48ED0")},
+	# Renatinho (NOC): moletom grafite, fone, cabelo preto espetadinho.
+	{"pele": Color("#C98E6A"), "cabelo": Color("#1F1A22"), "camisa": Color("#5F6B7D"), "calca": Color("#3A3036"),
+		"sapato": Color("#E5D9DA"), "oculos": false, "cabelo_tipo": "curto", "cordao": Color("#B48ED0"), "fone": true},
+	# Colega de óculos: camisa pêssego.
+	{"pele": Color("#F3D1B5"), "cabelo": Color("#3A2E33"), "camisa": Color("#F6C29A"), "calca": Color("#5B6E8C"),
+		"sapato": Color("#504B51"), "oculos": true, "cabelo_tipo": "coque", "cordao": Color("#B48ED0")},
 ]
 
 const OLHO_NPC := Color("#3A2E33")
@@ -187,6 +196,10 @@ func _montar_pessoa(l: Dictionary) -> ArrayMesh:
 			_elipsoide(cab + Vector3(0, 0.03, 0.01), Vector3(R * 1.06, R * 1.0, R * 1.03), 12, 8, Callable(),
 				func(d: Vector3) -> bool: return d.y > 0.3 or (d.z > -0.1 and d.y > -0.6))
 			_elipsoide(cab + Vector3(0, R * 0.95, R * 0.35), Vector3(0.12, 0.11, 0.12), 8, 5)
+		"longo":
+			_elipsoide(cab + Vector3(0, 0.03, 0.02), Vector3(R * 1.08, R * 1.02, R * 1.06), 12, 8, Callable(),
+				func(d: Vector3) -> bool: return d.y > 0.3 or (d.z > -0.25 and d.y > -0.95))
+			_caixa(cab + Vector3(0, -R * 0.75, R * 0.55), Vector3(R * 1.7, R * 1.1, R * 0.5), Basis())
 		"bone":
 			_elipsoide(cab + Vector3(0, 0.01, 0.01), Vector3(R * 1.04, R * 0.98, R * 1.02), 12, 8, Callable(),
 				func(d: Vector3) -> bool: return d.z > 0.2 and d.y > -0.4 and d.y < 0.35)

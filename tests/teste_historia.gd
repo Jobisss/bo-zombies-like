@@ -82,13 +82,14 @@ Fabiano: Aqui.
 		ok(rr.erros.is_empty() and rr.cenas.size() > 3, "%s sem erros (%s)" % [arq.get_file(), rr.erros])
 
 
-func _passar_cena(main: Node, limite := 20.0) -> void:
+## Passa a cena (avança as falas). "escolhas": índice de cada escolha, em ordem (falta = 0).
+func _passar_cena(main: Node, escolhas: Array = [], limite := 20.0) -> void:
 	var h: Historia = main.historia
 	var t0 := Time.get_ticks_msec()
 	while h != null and is_instance_valid(h) and h.tocando and Time.get_ticks_msec() - t0 < limite * 1000.0:
 		if h.caixa._escolhendo:
 			h.caixa._escolhendo = false
-			h.caixa.escolheu.emit(0)
+			h.caixa.escolheu.emit(escolhas.pop_front() if not escolhas.is_empty() else 0)
 		elif h.caixa._mostrando:
 			h.caixa._mostrando = false
 			h.caixa.avancou.emit()
@@ -96,8 +97,31 @@ func _passar_cena(main: Node, limite := 20.0) -> void:
 		h = main.historia
 
 
+func _conversar(main: Node, quem: String, escolhas: Array = []) -> void:
+	var h: Historia = main.historia
+	var n: Dictionary = h.npcs[quem]
+	var p: Vector3 = (n["no"] as Node3D).global_position
+	main.jogador.global_position = p + (n["no"] as Node3D).global_transform.basis.z * 1.5
+	main.jogador.esquecer_seguro()  # senão o anti-trava acha que caiu e devolve ao último lugar firme
+	main.jogador.olhar_para(p + Vector3(0, 1.0, 0))
+	await process_frame
+	await process_frame
+	var alvo := h._achar_alvo()
+	if alvo.get("npc", {}) != n:
+		print("    DEBUG jogador ", main.jogador.global_position, " cam ", main.jogador.camera.global_position, " npc ", p, " alvo ", alvo.get("texto", ""))
+	ok(alvo.get("npc", {}) == n, "E aparece perto de %s (%s)" % [quem, alvo.get("texto", "")])
+	h.tocar(n["cena"], n)
+	await process_frame
+	await _passar_cena(main, escolhas)
+	await create_timer(1.2).timeout
+
+
+func _barreira_fechada(h: Historia) -> bool:
+	return (h.barreiras[0]["corpo"] as StaticBody3D).process_mode != Node.PROCESS_MODE_DISABLED
+
+
 func _teste_jogo() -> void:
-	print("Jogo (mapa de história)")
+	print("Jogo (prólogo na Referência Digital)")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -105,82 +129,73 @@ func _teste_jogo() -> void:
 	await process_frame
 	var c: Construtor = main.construtor
 	ok(c.modo_historia, "o mapa é de história (salvo no JSON)")
-	var exp := c.exportar()
-	ok(exp.get("modo", "") == "historia", "exportar guarda o modo")
+	ok(c.exportar().get("modo", "") == "historia", "exportar guarda o modo")
 	var avisos: Array[String] = []
 	main._entrar_no_teste()
 	var h: Historia = main.historia
 	h.avisou.connect(func(t: String) -> void: avisos.append(t))
 	ok(main.atirador == null and main.horda == null and main.loja == null and main.progressao == null, "sem arma, sem criaturas, sem loja")
-	ok(h != null and h.npcs.size() == 4 and h.objetos.size() == 3 and h.areas.size() == 1 and h.pontos.size() == 2,
-		"peças da história (npcs %d, objetos %d, áreas %d, pontos %d)" % [h.npcs.size(), h.objetos.size(), h.areas.size(), h.pontos.size()])
+	ok(h.npcs.size() == 7 and h.objetos.size() == 3 and h.areas.size() == 1 and h.pontos.size() == 4 and h.barreiras.size() == 1,
+		"peças da história (npcs %d, objetos %d, áreas %d, pontos %d, barreiras %d)" % [h.npcs.size(), h.objetos.size(), h.areas.size(), h.pontos.size(), h.barreiras.size()])
 	ok(h.avisos.is_empty(), "sem avisos ao ligar (%s)" % [h.avisos])
-	var arma_escondida := true
+	var escondidas := true
+	var portas_livres := true
 	for i in c.pecas.size():
-		if String(c.pecas[i]["id"]) in ["arma_parede", "gatilho_objeto", "ponto_cena"]:
-			arma_escondida = arma_escondida and not c._nos[i].visible
-	ok(arma_escondida, "arma na parede, gatilhos e pontos somem no jogo")
-	# a cena "inicio" toca sozinha
+		var id := String(c.pecas[i]["id"])
+		if id in ["arma_parede", "gatilho_objeto", "ponto_cena", "barreira_cena", "porta_paga"]:
+			escondidas = escondidas and not c._nos[i].visible
+		if id == "porta_paga":
+			for f in c._nos[i].find_children("*", "CollisionShape3D", true, false):
+				portas_livres = portas_livres and (f as CollisionShape3D).disabled
+	ok(escondidas, "arma na parede, porta paga, gatilhos, pontos e barreira somem no jogo")
+	ok(portas_livres, "porta paga deixa passar no mapa de história")
+
+	# 1. acorda na mesa
 	for k in 3:
 		await process_frame
 	ok(h.tocando and h.cena_atual == "inicio", "cena inicio começou sozinha")
 	ok(main.jogador.travado, "jogador parado durante a cena")
 	await _passar_cena(main)
-	await create_timer(0.8).timeout
-	ok(not h.tocando and not main.jogador.travado, "cena inicio terminou e o jogador anda")
-	ok(h.marcas.has("viu:inicio"), "marca viu:inicio")
-
-	# chegar perto do Fabiano e olhar para ele: aparece o "E"
-	var fab: Dictionary = h.npcs["fabiano"]
-	var pf: Vector3 = (fab["no"] as Node3D).global_position
-	main.jogador.global_position = pf + Vector3(0, 0, 1.6)
-	main.jogador.olhar_para(pf + Vector3(0, 1.0, 0))
-	main.jogador.velocity = Vector3.ZERO
-	await process_frame
-	await process_frame
-	var alvo := h._achar_alvo()
-	ok(alvo.get("cena", "") == "Fabiano" and String(alvo.get("texto", "")) == "Entregar a caixa", "prompt E do Fabiano (%s)" % [alvo.get("texto", "")])
-	h.tocar("fabiano", fab)
-	await process_frame
-	ok(h.tocando, "conversa com o Fabiano começou")
-	var antes := (fab["no"] as Node3D).global_position
-	await _passar_cena(main)
 	await create_timer(1.0).timeout
-	ok(h.marcas.has("entregou") and h.marcas.has("viu:fabiano_deuses"), "escolha levou para outra cena e marcou entregou")
-	ok((fab["no"] as Node3D).global_position.distance_to(h.pontos["mesa_reuniao"]["pos"]) < 0.05 and antes.distance_to((fab["no"] as Node3D).global_position) > 0.5, "@mover levou o Fabiano até o ponto")
+	ok(not h.tocando and not main.jogador.travado, "acordou e pode andar")
 	ok(not main.jogador.camera.top_level and main.jogador.is_processing(), "câmera voltou para o jogador")
-	ok(fab["cena"] == "fabiano_depois", "@trocar mudou a próxima conversa")
 
-	# objeto com E (repete) e área (uma vez só)
-	h.tocar("cafe")
+	# 2. Analista manda descer; 3. Gabi manda pegar a chave
+	await _conversar(main, "analista", [0])
+	ok(h.marcas.has("viu:analista") and h.marcas.has("viu:analista_rede"), "Analista falou da Gabi (e da rede)")
+	await _conversar(main, "gabi")
+	ok(h.marcas.has("viu:gabi"), "Gabi falou da chave")
+	ok(_barreira_fechada(h), "sala do Fabiano trancada sem a chave")
+	h.tocar("porta_fabiano")
+	await process_frame
+	ok(h.cena_atual == "porta_fabiano", "porta diz que está trancada")
 	await _passar_cena(main)
 	await create_timer(0.6).timeout
-	h.tocar("cafe")
+
+	# 4. Renatinho dá a chave
+	await _conversar(main, "renatinho", [0])
+	ok(h.marcas.has("chave") and h.marcas.has("viu:renatinho_como"), "Renatinho deu a chave")
 	await process_frame
-	ok(h.cena_atual == "cafe_de_novo", "@se com marca de outra vez")
-	await _passar_cena(main)
-	await create_timer(0.6).timeout
-	var area: Dictionary = h.areas[0]
-	var centro: Vector2 = (area["r"] as Rect2).get_center()
-	main.jogador.global_position = Vector3(centro.x, area["y0"] + 0.5, centro.y)
-	await process_frame
-	await process_frame
-	ok(area["feito"] and h.cena_atual == "luz_pisca", "gatilho de área tocou a cena")
-	await _passar_cena(main)
-	await create_timer(1.0).timeout
-	ok(not h.tocando, "cena da área terminou")
+	ok(not _barreira_fechada(h), "com a chave, a porta do Fabiano abre")
+	ok(h.npcs["renatinho"]["cena"] == "renatinho_depois", "@trocar mudou a próxima conversa")
+
+	# 5. Fabiano: escolhe voltar (teleporta para a mesa) e depois aceita (abre o novo mundo)
+	await _conversar(main, "fabiano", [0])
+	var mesa: Vector3 = h.pontos["sua_mesa"]["pos"]
+	ok(main.jogador.global_position.distance_to(mesa) < 0.6, "voltar: @teleportar levou para a mesa")
+	ok(h.npcs["fabiano"]["cena"] == "fabiano_de_novo", "o Fabiano continua esperando")
+	ok(h.caixa._efeito == "nenhum", "efeito matrix desligou no fim")
 	ok(avisos.is_empty(), "nenhum aviso durante as cenas (%s)" % [avisos])
-
-	# fim: técnico -> a rede cai -> @mapa abre o mapa de combate
-	h.tocar("tecnico", h.npcs["tecnico"])
-	await _passar_cena(main)
-	for k in 200:
+	h.tocar("fabiano_de_novo", h.npcs["fabiano"])
+	await process_frame
+	await _passar_cena(main, [1])
+	for k in 300:
 		await process_frame
 		if main.painel.nome_mapa() == "referencia_terreo":
 			break
 	await process_frame
-	ok(main.painel.nome_mapa() == "referencia_terreo" and main.em_teste, "@mapa abriu o mapa de combate e começou o teste")
-	ok(main.atirador != null and main.horda != null, "no mapa de combate tem arma e criaturas")
+	ok(main.painel.nome_mapa() == "referencia_terreo" and main.em_teste, "aceitar: @mapa abriu o novo mundo e começou o teste")
+	ok(main.atirador != null and main.horda != null, "no novo mundo tem arma e criaturas")
 	main._sair_do_teste()
 	await process_frame
 
@@ -193,9 +208,9 @@ func _teste_jogo() -> void:
 	await process_frame
 	var tudo_visivel := true
 	for i in c.pecas.size():
-		if String(c.pecas[i]["id"]) in Historia.IDS:
+		if String(c.pecas[i]["id"]) in Historia.IDS or String(c.pecas[i]["id"]) == "porta_paga":
 			var no := c._nos[i]
 			tudo_visivel = tudo_visivel and (no.visible == c._visivel_no_editor(c.pecas[i]) or String(no.get_meta("fantasma", "")) != "")
-	ok(tudo_visivel, "no Montador, personagens, gatilhos e pontos aparecem de novo")
+	ok(tudo_visivel, "no Montador, personagens, gatilhos, pontos e portas aparecem de novo")
 	main.queue_free()
 	await process_frame

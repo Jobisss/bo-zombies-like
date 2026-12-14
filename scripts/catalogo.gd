@@ -550,6 +550,12 @@ static func _montar() -> void:
 			_p(Vector3(0.03, 1.0, 0.03), Vector3(0, 0.5, 0), Color("#F7D154")),
 		],
 	}
+	_pecas["barreira_cena"] = {
+		"nome": "Barreira de cena (some com uma marca)", "cat": "História", "solido": false,
+		"rotulo_padrao": "chave",
+		# no jogo é uma parede invisível; some quando a marca do rótulo existe (ex.: @marca chave)
+		"partes": [_p(Vector3(2, 3, 0.1), Vector3(0, 1.5, 0), Color(0.95, 0.45, 0.5, 0.35), {"emissivo": true})],
+	}
 	_pecas["ponto_cena"] = {
 		"nome": "Ponto de cena (destino / câmera)", "cat": "História", "solido": false,
 		"rotulo_padrao": "ponto",

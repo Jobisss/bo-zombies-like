@@ -1,151 +1,178 @@
-# Diálogos do mapa sala1_referencia_otimizada (Referência Digital, 3º andar)
-# Cena de história ANTES dos acontecimentos: o entregador chega com uma caixa
-# da Bitonet para o Fabiano. Tudo aqui é rascunho: reescreva à vontade.
+# Diálogos do mapa sala1_referencia_otimizada: o PRÓLOGO na Referência Digital
+# Roteiro do Jobiss (14/12): você acorda dormindo na mesa, alguém te chama para falar com a Gabi
+# no andar de baixo, a sala do Fabiano está trancada, a chave está com o Renatinho no NOC,
+# e o Fabiano, numa cena "Matrix", pede para você salvar o Ping em outra dimensão.
+# Os nomes "Colega", "Analista" e "Estagiária" são provisórios: troque aqui e no rótulo da peça.
 # Guia de todos os comandos: dialogos/_modelo.txt
 
 @personagem Você | esquerda | voce | #F7D154 | 1.1
-@personagem Bit | esquerda | bit | #F7D154 | 1.7
+@personagem Colega | direita | colega | #F6C29A | 1.25
+@personagem Analista | direita | tecnico | #B9E3C6 | 1.0
+@personagem Estagiária | direita | recepcionista | #F4B6C9 | 1.35
+@personagem Bit | direita | bit | #F7D154 | 1.7
+@personagem Gabi | direita | gabi | #C9A2D8 | 1.2
+@personagem Renatinho | direita | renatinho | #8FB8F0 | 0.9
 @personagem Fabiano | direita | fabiano | #8FB8F0 | 0.85
-@personagem Recepcionista | direita | recepcionista | #F4B6C9 | 1.3
-@personagem Técnico | direita | tecnico | #B9E3C6 | 1.0
 
-# ---------------------------------------------------------------- abertura
+# ================================================================ 1. acordando na mesa
 === inicio
 @tela preto 0
 @faixas
-Referência Digital, 3º andar. 8h57 da manhã.
-Você tem uma entrega: uma caixinha que zumbe, com o adesivo da Bitonet.
-@tela clarear 1.5
-@olhar Bit
-Bit: Miau.
-Você (surpreso): Um gato... de crachá?
-Bit (feliz): Mrrrau!
-@animar Bit pular
-> Destinatário: Fabiano, BR Connect. "Entregar em mãos. Não abrir perto do Wi-Fi."
+@camera dormindo monitor_mesa 0
+Zzz...
+@esperar 0.6
+Colega: ...ei.
+Colega: EI!
+@tela clarear 0.4
+@camera jogador 0.6
+@olhar Colega
+Colega (surpreso): Tá vivo! Você dormiu em cima do teclado. Tem um "jjjjjjjjjjjjj" de três páginas no chamado.
+Você (surpreso): Que horas são?
+Colega: Hora de acordar. O pessoal estava te procurando.
+@animar Colega acenar
 
-# ---------------------------------------------------------------- Bit
+# ================================================================ 2. o andar da Referência Digital
+=== colega | Falar com a Colega
+@se viu analista -> colega_depois
+Colega: Sério, vai falar com o pessoal. Alguém lá na frente te chamou.
+
+=== colega_depois
+Colega (preocupado): A Gabi te chamando? Lá embaixo? Boa sorte.
+
+=== analista | Falar com o Analista
+@se viu analista -> analista_de_novo
+Analista: Até que enfim acordou! A Gabi pediu pra você descer e falar com ela. No andar de baixo.
+Analista (preocupado): Ela parecia meio nervosa. Hoje está todo mundo meio nervoso.
+? O que você responde?
+- Nervoso por quê? -> analista_rede
+- Tô indo.
+
+=== analista_rede
+Analista: A rede está esquisita desde ontem. Ping alto, pacote sumindo, e o telão do NOC mostrando coisa que ninguém programou.
+Analista: Vai lá, desce pela escada no fim do corredor.
+
+=== analista_de_novo
+Analista: A Gabi! No andar de baixo! Desce pela escada no fim do corredor.
+
+=== estagiaria | Falar com a Estagiária
+Estagiária (feliz): Bom dia! Quer dizer... boa tarde? Já nem sei mais.
+Estagiária: Meu relógio parou às 3h33. O do celular também. E o do micro-ondas.
+@animar Estagiária tremer
+
 === bit | Fazer carinho no Bit
-@se entregou -> bit_depois
 @animar Bit girar
 Bit (feliz): Mrrr...
 O crachá dele diz: "BIT, Suporte Nível 0".
-Você: Você trabalha aqui, é?
-Bit: Miau.
-@animar Bit sim
 
-=== bit_depois
-@animar Bit tremer
-Bit (bravo): FFFFFF!
-O Bit está olhando para o fim do corredor, de pelo em pé.
-Você (preocupado): Que foi, gatinho?
-
-# ---------------------------------------------------------------- recepção
-=== recepcionista
-@se viu recepcionista -> recepcionista_de_novo
-Recepcionista (feliz): Bom dia! Entrega? Deixa eu adivinhar: é para o Fabiano.
-Você: Como você sabe?
-Recepcionista: Ele já perguntou de você três vezes. Está na sala de reunião, depois do degrau.
-Recepcionista (preocupado): Ah, e cuidado com a rede. Hoje o Wi-Fi está... estranho.
-? O que você responde?
-- Estranho como? -> recepcionista_rede
-- Valeu, vou lá!
-
-=== recepcionista_rede
-Recepcionista: Os monitores ficam mostrando uns símbolos esquisitos e depois voltam.
-Recepcionista (surpreso): E a impressora imprimiu sozinha uma folha escrita "ESTASE". Só isso.
-Recepcionista: Deve ser vírus. O Técnico está vendo.
-
-=== recepcionista_de_novo
-Recepcionista: O Fabiano está na sala de reunião, depois do degrau!
-
-# ---------------------------------------------------------------- objetos
-=== monitor | Olhar o monitor
-O monitor pisca. Por um instante aparece um olho feito de pixels.
-@tela branco 0.08
-@tela clarear 0.3
+=== monitor | Olhar o seu monitor
+O chamado aberto na tela diz: "jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj".
+@efeito glitch
+@esperar 0.3
+@efeito nenhum
+Por um instante, no meio das letras, aparece: "SALVE O PING".
 Você (surpreso): ...
-Agora é só a planilha de chamados de novo.
-@marca viu_olho
 
 === janela | Olhar lá fora
-Lá fora o céu tem uns quadradinhos que piscam, como uma tela com defeito.
-@se viu_olho -> janela_olho
-Deve ser reflexo no vidro.
+O céu tem uns quadradinhos que piscam, como uma tela com defeito.
 
-=== janela_olho
-Você (preocupado): Igual ao do monitor...
+# ================================================================ 3. Gabi, no andar de baixo
+=== gabi | Falar com a Gabi
+@se chave -> gabi_com_chave
+@se viu gabi -> gabi_de_novo
+Gabi (feliz): Aí está você! O Fabiano quer falar com você. Agora.
+Você: Comigo? O que eu fiz?
+Gabi: Não sei. Ele só disse que é importante. Está te esperando na sala dele, lá em cima.
+Gabi (preocupado): Só que a sala está trancada, e ele não atende ninguém.
+Gabi: A chave reserva fica com o Renatinho, no NOC. Passa lá e pega.
 
-=== cafe | Pegar um café
-@se pegou_cafe -> cafe_de_novo
-Você pega um copinho de café.
-Você (feliz): Ah, agora sim.
-@marca pegou_cafe
+=== gabi_de_novo
+Gabi: A chave está com o Renatinho, no NOC! Depois sobe para a sala do Fabiano.
 
-=== cafe_de_novo
-Já chega de café. Você ainda tem uma entrega para fazer.
+=== gabi_com_chave
+Gabi (surpreso): Pegou a chave? Então vai. E... depois me conta o que ele queria.
 
-# ---------------------------------------------------------------- corredor
-=== luz_pisca
-@tela preto 0.05
-@esperar 0.15
-@tela clarear 0.05
-@tela preto 0.05
-@esperar 0.1
-@tela clarear 0.2
-As luzes do corredor piscam duas vezes.
-Você: ...só pode ser o Wi-Fi.
+# ================================================================ 4. NOC: Renatinho e a chave
+=== noc
+O telão do NOC está cheio de gráficos. Todos apontam para o mesmo lugar: um ponto que diz "PING".
 
-# ---------------------------------------------------------------- Fabiano
-=== fabiano | Entregar a caixa
+=== renatinho | Falar com o Renatinho
+@se chave -> renatinho_depois
 @faixas
-Fabiano (feliz): Até que enfim! Você é da entrega da Bitonet?
-Você: Sou. Fabiano, da BR Connect?
-Fabiano: O próprio. Me dá aqui.
-@mover Fabiano mesa_reuniao
-@camera cam_reuniao Fabiano 1.2
-Ele abre a caixa em cima da mesa. Lá dentro, um roteadorzinho pisca em lilás.
-Fabiano (serio): A Bitonet disse que isto aqui "protege a rede de coisas antigas".
-Fabiano (preocupado): Faz uma semana que eu escuto um chiado nos fones. Como se alguém cochichasse do outro lado da linha.
-@animar Fabiano tremer
-@camera jogador
-@virar Fabiano jogador
+@virar Renatinho jogador
+Renatinho (serio): ...
+O Renatinho tira o fone e fica te olhando por um tempo.
+Renatinho (serio): Então é você que o Fabiano chamou.
+Renatinho: Toma. A chave da sala dele.
+@marca chave
+Renatinho (preocupado): Escuta. Toma cuidado. O mundo está mudando, e não é só a rede.
+Renatinho: As coisas vão ficar complicadas. Mais do que parece.
 ? O que você diz?
-- Coisas antigas? -> fabiano_deuses
-- Assina aqui, por favor. -> fabiano_assina
+- Complicadas como? -> renatinho_como
+- Pode deixar.
+Renatinho (serio): Quando chegar a hora, toma as decisões certas. Não as fáceis. As certas.
+@trocar Renatinho -> renatinho_depois
 
-=== fabiano_deuses
-Fabiano (serio): Lenda de provedor. Dizem que a internet tem uns... donos. Mais velhos que a própria rede.
-Fabiano (feliz): Bobagem, né? Assina onde?
-@vai fabiano_assina
+=== renatinho_como
+Renatinho: Olha o telão. Faz uma semana que tudo aponta para o Ping. E agora o Ping sumiu.
+Renatinho (preocupado): Quando um ponto desses some, a rede inteira tenta preencher o buraco. Com qualquer coisa.
+Renatinho (serio): Quando chegar a hora, toma as decisões certas. Não as fáceis. As certas.
+@trocar Renatinho -> renatinho_depois
 
-=== fabiano_assina
-Fabiano assina o comprovante. A letra dele treme um pouco.
-Fabiano: Fala com o Técnico no fim do corredor. Ele precisa ligar isso nos servidores.
-@marca entregou
-@trocar Fabiano -> fabiano_depois
+=== renatinho_depois
+Renatinho: O Fabiano está te esperando. Vai.
 
-=== fabiano_depois
-Fabiano: Vai lá falar com o Técnico, no fim do corredor!
-@animar Fabiano acenar
+# ================================================================ 5. a sala do Fabiano
+=== porta_fabiano | Abrir a sala do Fabiano
+@se chave -> porta_aberta
+A porta está trancada. A chave reserva fica com o Renatinho, no NOC.
 
-# ---------------------------------------------------------------- técnico e o fim
-=== tecnico
-@se entregou -> a_rede_cai
-Técnico (preocupado): Agora não, a rede está maluca. Entrega é com o Fabiano, na sala de reunião.
+=== porta_aberta
+A chave do Renatinho gira na fechadura. Pode entrar.
 
-=== a_rede_cai | Entregar o roteador da Bitonet
+=== fabiano | Falar com o Fabiano
+@se viu fabiano_escolha -> fabiano_de_novo
 @faixas
-Técnico (feliz): É esse o roteador da Bitonet? Me dá aqui que eu ligo.
-Técnico: Pronto. Agora é só...
-@tela branco 0.1
-@tela clarear 0.4
-@animar Técnico tremer
-Técnico (preocupado): Ué. Caiu tudo.
-Do fundo do corredor vem um chiado. Depois, uma risada que não é de ninguém daqui.
-@olhar Fabiano
-Fabiano (serio): ...
-@animar Bit tremer
-Bit (bravo): FFFFFF!
-@tela preto 2
-O sinal caiu.
+@efeito matrix
+@camera cam_matrix Fabiano 1.5
+Fabiano (serio): Você veio. Que bom. Senta... não, melhor ficar em pé.
+Fabiano: Vou ser direto, porque não temos tempo. O Ping está em perigo.
+Fabiano (preocupado): E se o Ping está em perigo, o mundo inteiro também está.
+Você: O Ping? Como assim?
+Fabiano: Tudo que liga uma coisa à outra passa por ele. Para o mundo voltar ao equilíbrio, alguém tem que salvar o Ping.
+Fabiano (serio): Ele foi mandado para outra dimensão. Um lugar onde aconteceu um apocalipse.
+Fabiano: Lá, uma doença chamada Estase transformou quase todo mundo em zumbi.
+@animar Fabiano tremer
+Fabiano (preocupado): Eu não posso ir. Alguém tem que segurar as coisas aqui.
+Fabiano: Por isso eu te chamei. Eu acho que você é a pessoa certa para isso.
+@camera jogador 1.0
+@virar Fabiano jogador
+Fabiano (serio): Não vou te obrigar. A escolha é sua.
+@vai fabiano_escolha
+
+=== fabiano_escolha
+@efeito matrix
+? O que você faz?
+- Voltar para o andar de cima e fingir que nada aconteceu -> voltar_mesa
+- Aceitar e ir salvar o Ping -> ir_salvar_ping
+
+=== voltar_mesa
+Fabiano (preocupado): ...entendo. Pode ir.
+@efeito nenhum
+@tela preto 1
+@teleportar sua_mesa
+@tela clarear 1
+Você volta para a sua mesa. O chamado de "jjjjjjj" continua aberto.
+Mas os quadradinhos lá fora continuam piscando. E o Fabiano continua te esperando.
+@trocar Fabiano -> fabiano_de_novo
+
+=== fabiano_de_novo
+Fabiano (serio): Mudou de ideia?
+@vai fabiano_escolha
+
+=== ir_salvar_ping
+Fabiano (feliz): Eu sabia.
+Fabiano (serio): Fecha os olhos. Isso vai ser estranho.
+@efeito glitch
+@tela branco 1.5
+Tudo fica branco. Depois, silêncio.
 @mapa referencia_terreo

@@ -89,6 +89,12 @@ Fabiano (feliz): Aqui está!
 # @esperar segundos                pausa (ex.: @esperar 1.5)
 # @som nome                        toca dados/sons/nome.wav (ou .ogg)
 # @mapa nome                       termina a cena, abre outro mapa e começa o teste nele
+# @teleportar ponto                leva o jogador até o Ponto de cena (olhando para onde a setinha aponta)
+# @efeito matrix | glitch | nenhum chuva de letras verdes, quadradinhos piscando, ou desliga
+#
+# Barreira de cena (peça da aba História): parede invisível no jogo. Some quando a marca do
+# rótulo existe. Ex.: barreira com rótulo "chave" na porta do Fabiano + "@marca chave" na cena
+# em que alguém te entrega a chave. No mapa de história, as Portas pagas somem e deixam passar.
 #
 # No fim da cena a câmera volta, as faixas somem e a tela clareia sozinhas.
 # Segurar Tab por 1 segundo pula a cena (para nas escolhas).

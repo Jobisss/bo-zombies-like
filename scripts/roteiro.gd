@@ -21,7 +21,9 @@ extends RefCounted
 ## da linha, e a cena segue sem aquele passo.
 
 const COMANDOS := ["personagem", "se", "marca", "desmarca", "vai", "fim", "olhar", "virar", "mover",
-	"animar", "camera", "tela", "faixas", "esperar", "som", "sumir", "aparecer", "mapa", "trocar"]
+	"animar", "camera", "tela", "faixas", "esperar", "som", "sumir", "aparecer", "mapa", "trocar",
+	"teleportar", "efeito"]
+const EFEITOS := ["matrix", "glitch", "nenhum"]
 const ANIMACOES := ["pular", "girar", "tremer", "acenar", "sim", "nao"]
 
 ## nome normalizado -> {nome, lado, imagem, cor: Color, voz: float}
@@ -229,7 +231,15 @@ func _comando(l: String, n: int) -> Dictionary:
 					viu = true
 					cond = cond.substr(pre.length()).strip_edges()
 			p["marca"] = ("viu:" if viu else "") + normalizar(cond)
-		"marca", "desmarca", "vai", "som", "mapa", "sumir", "aparecer":
+		"efeito":
+			var ef := normalizar(resto) if resto != "" else "nenhum"
+			if ef in ["nada", "desliga", "off"]:
+				ef = "nenhum"
+			if not ef in EFEITOS:
+				_erro(n, "@efeito usa %s" % ", ".join(EFEITOS))
+				return {}
+			p["nome"] = ef
+		"marca", "desmarca", "vai", "som", "mapa", "sumir", "aparecer", "teleportar":
 			if resto == "":
 				_erro(n, "@%s precisa de um nome" % cmd)
 				return {}

@@ -17,10 +17,10 @@ signal pediu_mapa(nome: String)
 ## Erro no arquivo de diálogos ou cena que falta (o main mostra no alto da tela).
 signal avisou(texto: String)
 
-const IDS := ["npc", "gatilho_area", "gatilho_objeto", "ponto_cena"]
-const MARCADORES := ["gatilho_area", "gatilho_objeto", "ponto_cena"]
-## No mapa de história (sem combate) estas peças de jogo somem.
-const SO_COMBATE := ["arma_parede", "caixa_municao", "kit_medico"]
+const IDS := ["npc", "gatilho_area", "gatilho_objeto", "ponto_cena", "barreira_cena"]
+const MARCADORES := ["gatilho_area", "gatilho_objeto", "ponto_cena", "barreira_cena"]
+## No mapa de história (sem combate) estas peças de jogo somem (a porta paga some e deixa passar).
+const SO_COMBATE := ["arma_parede", "caixa_municao", "kit_medico", "porta_paga"]
 const PASTA := "res://dialogos"
 const DIST_NPC := 2.7
 const DIST_OBJETO := 2.1
@@ -44,6 +44,8 @@ var areas: Array = []
 var objetos: Array = []
 ## chave -> {pos, giro}
 var pontos: Dictionary = {}
+## Paredes invisíveis que somem quando a marca existe. [{corpo: StaticBody3D, marca, aberta}]
+var barreiras: Array = []
 ## Avisos para o jogador (arquivo com erro, cena que não existe...).
 var avisos: Array[String] = []
 
@@ -93,7 +95,10 @@ static func esconder(c: Construtor, de_historia: bool) -> void:
 		var id := String(c.pecas[i]["id"])
 		if id in MARCADORES or (de_historia and id in SO_COMBATE):
 			c._nos[i].visible = false
-		elif id in ["npc", "porta_paga"] and de_historia or id == "npc":
+			if de_historia and id == "porta_paga":
+				for f in c._nos[i].find_children("*", "CollisionShape3D", true, false):
+					(f as CollisionShape3D).disabled = true
+		elif id == "npc":
 			for e in c._nos[i].find_children("*", "Label3D", true, false):
 				(e as Label3D).visible = false
 
@@ -155,6 +160,19 @@ func ligar(c: Construtor, j: Jogador, hud: CanvasLayer, nome_mapa: String) -> vo
 					_avisar("Gatilho de objeto: a cena \"%s\" não existe em %s.txt" % [rot, nome_mapa])
 			"ponto_cena":
 				pontos[Roteiro.normalizar(rot)] = {"pos": no.global_position, "giro": no.global_rotation.y}
+			"barreira_cena":
+				var corpo := StaticBody3D.new()
+				corpo.name = "BarreiraCena"
+				var forma := CollisionShape3D.new()
+				var caixa_f := BoxShape3D.new()
+				var e := c._esc(d)
+				caixa_f.size = Vector3(2.0 * e.x, 3.0 * e.y, 0.3 * e.z)
+				forma.shape = caixa_f
+				corpo.add_child(forma)
+				add_child(corpo)
+				corpo.global_transform = no.global_transform.orthonormalized()
+				corpo.global_position += corpo.global_transform.basis.y * 1.5 * e.y
+				barreiras.append({"corpo": corpo, "marca": Roteiro.normalizar(rot), "aberta": false})
 	if roteiro.tem_cena("inicio"):
 		_tocar_depois.call_deferred("inicio")
 
@@ -177,7 +195,7 @@ func desligar() -> void:
 	if construtor:
 		for i in construtor.pecas.size():
 			var id := String(construtor.pecas[i]["id"])
-			if id == "npc":
+			if id == "npc" or (id == "porta_paga" and construtor.modo_historia):
 				construtor._refazer_no(i)
 			elif id in MARCADORES or id in SO_COMBATE or id == "porta_paga":
 				var no := construtor._nos[i]
@@ -194,6 +212,11 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_animar_npcs(delta)
+	for b in barreiras:
+		var aberta := marcas.has(b["marca"])
+		if aberta != b["aberta"]:
+			b["aberta"] = aberta
+			(b["corpo"] as StaticBody3D).process_mode = Node.PROCESS_MODE_DISABLED if aberta else Node.PROCESS_MODE_INHERIT
 	if tocando:
 		_prompt.visible = false
 		return
@@ -379,6 +402,18 @@ func tocar(nome: String, npc: Dictionary = {}) -> void:
 					await get_tree().create_timer(p["seg"]).timeout
 			"som":
 				_tocar_som(p["nome"])
+			"efeito":
+				caixa.efeito(p["nome"])
+			"teleportar":
+				var k := Roteiro.normalizar(p["nome"])
+				if pontos.has(k):
+					jogador.global_position = pontos[k]["pos"] + Vector3(0, 0.05, 0)
+					jogador.rotation.y = pontos[k]["giro"] + PI  # o jogador olha para -Z; o ponto aponta +Z
+					jogador._inclinacao = 0.0
+					jogador.velocity = Vector3.ZERO
+					jogador.esquecer_seguro()
+				else:
+					_avisar("linha %d: não tem Ponto de cena \"%s\" no mapa" % [p["linha"], p["nome"]])
 			"sumir", "aparecer":
 				var n := _npc(p["nome"], p["linha"])
 				if not n.is_empty():
@@ -415,6 +450,7 @@ func _terminar() -> void:
 		n["ocupado"] = false
 	caixa.em_cena(false)
 	caixa.faixas(false)
+	caixa.efeito("nenhum")
 	if _camera_solta:
 		await _soltar_camera(true)
 	if _fim_mapa != "":

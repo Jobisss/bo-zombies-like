@@ -94,7 +94,7 @@ def boca(d, cx, cy, expr):
 
 
 def pessoa(nome, pele, cabelo, camisa, expr="", oculos=False, barba=False, tipo_cabelo="curto",
-           cordao=None, bone=None):
+           cordao=None, bone=None, fone=None):
     img, d = novo()
     cx, cy = 132, 112  # centro da cabeça (um pouco para a direita: olha para a esquerda)
     # ombros e camisa
@@ -107,6 +107,9 @@ def pessoa(nome, pele, cabelo, camisa, expr="", oculos=False, barba=False, tipo_
     # pescoço
     d.rectangle(s([118, 168, 148, 204]), fill=pele)
     # cabelo de trás
+    if tipo_cabelo == "longo":
+        d.rounded_rectangle(s([cx - 96, cy - 60, cx + 96, cy + 150]), radius=60 * K, fill=CONTORNO)
+        d.rounded_rectangle(s([cx - 90, cy - 54, cx + 90, cy + 144]), radius=56 * K, fill=cabelo)
     if tipo_cabelo == "coque":
         elipse(d, [cx - 30, cy - 112, cx + 30, cy - 56], cabelo)
     # orelhas e cabeça
@@ -123,6 +126,10 @@ def pessoa(nome, pele, cabelo, camisa, expr="", oculos=False, barba=False, tipo_
         d.chord(s([cx - 86, cy - 90, cx + 86, cy + 20]), 175, 365, fill=CONTORNO)
         d.chord(s([cx - 82, cy - 86, cx + 82, cy + 14]), 175, 365, fill=cabelo)
         poligono(d, [(cx - 70, cy - 34), (cx - 36, cy - 56), (cx - 10, cy - 30), (cx + 20, cy - 54), (cx + 74, cy - 30), (cx + 74, cy - 60), (cx - 70, cy - 60)], cabelo)
+    elif tipo_cabelo == "longo":
+        d.chord(s([cx - 88, cy - 88, cx + 88, cy + 40]), 170, 370, fill=CONTORNO)
+        d.chord(s([cx - 84, cy - 84, cx + 84, cy + 34]), 170, 370, fill=cabelo)
+        poligono(d, [(cx - 80, cy - 10), (cx - 50, cy - 44), (cx + 10, cy - 54), (cx + 80, cy - 6), (cx + 80, cy - 52), (cx - 80, cy - 52)], cabelo)
     else:  # coque / preso
         d.chord(s([cx - 86, cy - 86, cx + 86, cy + 40]), 170, 370, fill=CONTORNO)
         d.chord(s([cx - 82, cy - 82, cx + 82, cy + 34]), 170, 370, fill=cabelo)
@@ -141,6 +148,11 @@ def pessoa(nome, pele, cabelo, camisa, expr="", oculos=False, barba=False, tipo_
             x = cx - 8 + dx
             d.ellipse(s([x - 22, ey - 18, x + 22, ey + 22]), outline=aro, width=5 * K)
         linha(d, [(cx - 20, ey - 2), (cx, ey - 2)], aro, 5)
+    if fone:
+        arco(d, [cx - 96, cy - 100, cx + 96, cy + 60], 190, 350, fone, 12)
+        elipse(d, [cx - 104, cy - 6, cx - 70, cy + 40], fone, 4)
+        elipse(d, [cx + 70, cy - 6, cx + 104, cy + 40], fone, 4)
+        linha(d, [(cx - 88, cy + 34), (cx - 60, cy + 62)], fone, 6)
     if expr == "preocupado":
         d.ellipse(s([cx + 60, cy - 40, cx + 72, cy - 22]), fill=(166, 215, 255, 255))
     salvar(img, nome)
@@ -214,3 +226,12 @@ if __name__ == "__main__":
         pessoa("voce" + (f"_{e}" if e else ""), expr=e, **voc)
     for e in ["", "feliz", "bravo"]:
         gato("bit" + (f"_{e}" if e else ""), e)
+    gab = dict(pele=C("#EBC0A0"), cabelo=C("#8A4B3A"), camisa=C("#C9A2D8"), tipo_cabelo="longo", cordao=C("#B48ED0"))
+    for e in ["", "feliz", "preocupado", "surpreso"]:
+        pessoa("gabi" + (f"_{e}" if e else ""), expr=e, **gab)
+    ren = dict(pele=C("#C98E6A"), cabelo=C("#1F1A22"), camisa=C("#5F6B7D"), cordao=C("#B48ED0"), fone=C("#5D427C"))
+    for e in ["", "feliz", "serio", "preocupado"]:
+        pessoa("renatinho" + (f"_{e}" if e else ""), expr=e, **ren)
+    col = dict(pele=C("#F3D1B5"), cabelo=C("#3A2E33"), camisa=C("#F6C29A"), oculos=True, tipo_cabelo="coque", cordao=C("#B48ED0"))
+    for e in ["", "feliz", "surpreso", "preocupado"]:
+        pessoa("colega" + (f"_{e}" if e else ""), expr=e, **col)

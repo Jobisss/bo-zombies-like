@@ -44,6 +44,12 @@ var _faixa_baixo: ColorRect
 var _faixas_alvo := 0.0
 var _faixas := 0.0
 var _tela: ColorRect
+## @efeito: "matrix" (chuva de letras verdes), "glitch" (quadradinhos piscando) ou "nenhum".
+var _efeito := "nenhum"
+var _camada_efeito: Control
+var _colunas: Array = []  # [x, y, velocidade, texto]
+var _t_efeito := 0.0
+const LETRAS_MATRIX := "01<>/{}#$%&=+*ESTASEPINGBITONETBRCONNECT"
 var _dica_pular: Label
 var _voz: AudioStreamPlayer
 var _tom_voz := 1.0
@@ -57,7 +63,7 @@ var _cache_tex: Dictionary = {}
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
@@ -137,8 +143,16 @@ func _ready() -> void:
 	_escolhas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_escolhas)
 
+	_camada_efeito = Control.new()
+	_camada_efeito.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_camada_efeito.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_camada_efeito.visible = false
+	_camada_efeito.draw.connect(_desenhar_efeito)
+	add_child(_camada_efeito)
+	move_child(_camada_efeito, 0)  # atrás da caixa e dos retratos
 	_tela = _retangulo(Color(0, 0, 0, 0))
-	_tela.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	move_child(_tela, 1)  # escurece o 3D, mas a caixa, os retratos e as faixas ficam por cima
 
 	_dica_pular = Label.new()
 	_dica_pular.text = "Segure Tab para pular"
@@ -356,6 +370,46 @@ func _pintar_escolhas() -> void:
 		l.add_theme_color_override("font_color", Color("#2A2340") if sel else COR_TEXTO)
 
 
+func efeito(nome: String) -> void:
+	_efeito = nome
+	_camada_efeito.visible = nome != "nenhum"
+	_colunas.clear()
+	if nome == "matrix":
+		var w := get_viewport_rect().size.x
+		for k in int(w / 22.0):
+			_colunas.append([k * 22.0 + 4.0, randf_range(-700.0, 0.0), randf_range(90.0, 260.0), _sorteio(randi_range(8, 22))])
+
+
+func _sorteio(n: int) -> String:
+	var t := ""
+	for k in n:
+		t += LETRAS_MATRIX[randi() % LETRAS_MATRIX.length()]
+	return t
+
+
+## Desenho barato: só texto e retângulos na interface (nada no 3D).
+func _desenhar_efeito() -> void:
+	var tela := get_viewport_rect().size
+	if _efeito == "matrix":
+		_camada_efeito.draw_rect(Rect2(Vector2.ZERO, tela), Color(0.02, 0.12, 0.05, 0.55))
+		for c in _colunas:
+			var texto: String = c[3]
+			for k in texto.length():
+				var y: float = c[1] - k * 20.0
+				if y < -20.0 or y > tela.y + 20.0:
+					continue
+				var a := 1.0 - float(k) / texto.length()
+				var cor := Color(0.75, 1.0, 0.8, a) if k == 0 else Color(0.25, 0.95, 0.45, a * 0.85)
+				_camada_efeito.draw_string(_fonte_normal, Vector2(c[0], y), texto[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, cor)
+	elif _efeito == "glitch":
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(_t_efeito * 12.0)
+		for k in 14:
+			var r := Rect2(rng.randf() * tela.x, rng.randf() * tela.y, rng.randf_range(20, 220), rng.randf_range(4, 40))
+			var cores := [Color("#F2A3A6"), Color("#8FB8F0"), Color("#B9E3C6"), Color("#C9A2D8")]
+			_camada_efeito.draw_rect(r, Color(cores[k % 4], 0.55))
+
+
 func faixas(ligar: bool) -> void:
 	_faixas_alvo = 1.0 if ligar else 0.0
 
@@ -393,6 +447,19 @@ func digitando() -> bool:
 # ------------------------------------------------------------------ quadro a quadro
 func _process(delta: float) -> void:
 	_faixas = move_toward(_faixas, _faixas_alvo, delta * 3.0)
+	if _efeito != "nenhum":
+		_t_efeito += delta
+		var alt := get_viewport_rect().size.y
+		for c in _colunas:
+			c[1] += c[2] * delta
+			if c[1] - String(c[3]).length() * 20.0 > alt:
+				c[1] = randf_range(-200.0, 0.0)
+				c[3] = _sorteio(randi_range(8, 22))
+			elif randf() < delta * 3.0:
+				var t: String = c[3]
+				var i := randi() % t.length()
+				c[3] = t.left(i) + LETRAS_MATRIX[randi() % LETRAS_MATRIX.length()] + t.substr(i + 1)
+		_camada_efeito.queue_redraw()
 	_faixa_cima.visible = _faixas > 0.001
 	_faixa_baixo.visible = _faixas > 0.001
 	if _dica_pular.visible:
