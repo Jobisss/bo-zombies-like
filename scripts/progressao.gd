@@ -36,6 +36,13 @@ var portas: Array = []
 var nascimentos: Array = []
 ## Bonecos de treino que fazem papel de monstro (um por ponto ativo).
 var com_bonecos := true
+## Zonas do mapa ("Marcador de zona": o rótulo é o nome da área). [{nome, r: Rect2}]
+## Com zonas, só nascem criaturas na zona onde o jogador está e nas vizinhas já abertas
+## (como no modo zumbi: correu para longe, a horda vem atrás). Sem zonas, vale toda área liberada.
+var zonas: Array = []
+## [{a, b, porta}]: as zonas a e b se ligam pela porta paga "porta".
+var ligacoes: Array = []
+var zona_jogador := INICIO
 
 var _aviso: Label
 var _placar: HudPontos
@@ -78,6 +85,14 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 				no.visible = false  # marcador do Montador: no jogo não aparece
 			"spawn_jogador", "marcador_zona":
 				no.visible = false
+	for i in c.pecas.size():
+		var d: Dictionary = c.pecas[i]
+		if String(d["id"]) == "marcador_zona":
+			zonas.append({"nome": nome_area(d["rotulo"]), "r": c._pegada(d, Catalogo.aabb("marcador_zona", c._esc(d)))})
+	_ligar_zonas()
+	if not zonas.is_empty():
+		var z0 := zona_em(j.global_position)
+		zona_jogador = z0 if z0 != "" else INICIO
 	atirador = at
 	if atirador:
 		atirador.acertou.connect(_ao_acertar)
@@ -109,8 +124,49 @@ func desligar() -> void:
 
 
 ## Pontos de nascimento das áreas liberadas (onde os monstros podem nascer agora).
+## Com zonas: só os da zona do jogador e das vizinhas ligadas por porta já aberta.
 func pontos_ativos() -> Array:
-	return nascimentos.filter(func(n: Dictionary) -> bool: return liberadas.has(n["area"]))
+	var perto := zonas_perto()
+	return nascimentos.filter(func(n: Dictionary) -> bool:
+		return liberadas.has(n["area"]) and (perto.is_empty() or perto.has(n["area"])))
+
+
+## Zona onde o ponto está ("" se fora de todas).
+func zona_em(p: Vector3) -> String:
+	for z in zonas:
+		if (z["r"] as Rect2).has_point(Vector2(p.x, p.z)):
+			return z["nome"]
+	return ""
+
+
+## Zona do jogador e vizinhas abertas (vazio = mapa sem zonas).
+func zonas_perto() -> Dictionary:
+	if zonas.is_empty():
+		return {}
+	var perto := {zona_jogador: true}
+	for l in ligacoes:
+		if not l["porta"]["aberta"]:
+			continue
+		if l["a"] == zona_jogador:
+			perto[l["b"]] = true
+		elif l["b"] == zona_jogador:
+			perto[l["a"]] = true
+	return perto
+
+
+## Cada porta paga liga a zona da frente com a de trás.
+func _ligar_zonas() -> void:
+	ligacoes.clear()
+	if zonas.is_empty():
+		return
+	for p in portas:
+		var no: Node3D = p["no"]
+		var n := no.global_basis.z.normalized()
+		var c := no.global_position
+		var a := zona_em(c + n * 1.2)
+		var b := zona_em(c - n * 1.2)
+		if a != "" and b != "" and a != b:
+			ligacoes.append({"a": a, "b": b, "porta": p})
 
 
 func areas() -> Array:
@@ -213,6 +269,10 @@ func _estilo(l: Label, tam: int, cor: Color) -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(jogador):
 		return
+	if not zonas.is_empty():
+		var z := zona_em(jogador.global_position)
+		if z != "":
+			zona_jogador = z
 	_porta_perto = {}
 	var melhor := DIST_USAR
 	var olho := jogador.camera.global_position

@@ -27,6 +27,8 @@ const DADOS := {
 
 ## Luz assada (o Zumbi pega a luz do lugar onde está, como a mão do jogador).
 static var luz: LuzAssada
+## Camadas a mais que seguram a criatura (Barricadas põe as tábuas das janelas aqui).
+static var mascara_extra := 0
 static var _malhas: Dictionary = {}
 static var _shader: Shader
 
@@ -42,6 +44,8 @@ var alvo: Node3D
 var horda: Node
 ## Empurrão de fora (o Pesado empurra as outras criaturas).
 var empurrao := Vector3.ZERO
+## Parada numa janela com tábuas, arrancando (Barricadas): ponto da janela; INF = não está.
+var na_janela := Vector3.INF
 
 var _visual: Node3D
 var _esq: Skeleton3D
@@ -119,7 +123,7 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 	# abre sozinha quando a criatura chega (Interativos.empurradores). Entre elas também não há
 	# batida dura (travavam em bolo na porta): a Horda afasta uma da outra com um empurrão macio,
 	# e assim elas fazem fila para passar em espaço apertado.
-	collision_mask = 1
+	collision_mask = 1 | mascara_extra
 	floor_snap_length = DEGRAU
 	floor_max_angle = deg_to_rad(55.0)
 	safe_margin = 0.02
@@ -387,6 +391,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVIDADE * delta
 	else:
 		velocity.y = 0.0
+	if na_janela != Vector3.INF and _nascendo <= 0.0:
+		_arrancar_tabuas(delta)
+		return
 	var dir := Vector3.ZERO
 	var acima := 0.0  # quanto o jogador está mais alto (em cima de mesa, balcão...)
 	var dist := INF
@@ -463,6 +470,21 @@ func _physics_process(delta: float) -> void:
 			_ultimo_pos = global_position
 			_desvio = Vector3(-dir.z, 0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
 			_t_desvio = 0.7
+
+
+## Parada na janela, puxando as tábuas (quem conta o tempo e tira a tábua é a Barricadas).
+func _arrancar_tabuas(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, empurrao.x, delta * 14.0)
+	velocity.z = move_toward(velocity.z, empurrao.z, delta * 14.0)
+	empurrao = empurrao.move_toward(Vector3.ZERO, delta * 10.0)
+	move_and_slide()
+	_vel_atual = 0.0
+	var olhar := (na_janela - global_position) * Vector3(1, 0, 1)
+	if olhar.length() > 0.05:
+		rotation.y = lerp_angle(rotation.y, atan2(-olhar.x, -olhar.z), 1.0 - exp(-8.0 * delta))
+	# braços: a mesma animação da patada, em ciclo (sem dano)
+	_ataque = 0.0 if _ataque < 0.0 or _ataque >= 0.8 else _ataque + delta
+	_ataque_acertou = true
 
 
 ## Sobe em cima do que está na frente (até ALTURA_ESCALAR), se lá em cima tem onde pisar.

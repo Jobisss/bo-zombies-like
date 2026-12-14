@@ -422,15 +422,18 @@ static func _montar() -> void:
 		"rotulo_padrao": "Zona",
 		"partes": [_p(Vector3(1, 0.05, 1), Vector3(0, 0.025, 0), Color(0.91, 0.31, 0.36, 0.7), {"emissivo": true})],
 	}
+	# janela com tábuas: 1,6 × 2,2 m, encaixa num vão de parede (o +Z aponta para DENTRO).
+	# No jogo vira a janela que as criaturas arrancam e o jogador conserta (barricadas.gd).
+	var tabuas_barricada: Array = [
+		_p(Vector3(0.1, 2.2, 0.12), Vector3(-0.85, 1.1, 0), madeira),
+		_p(Vector3(0.1, 2.2, 0.12), Vector3(0.85, 1.1, 0), madeira),
+	]
+	for k in 6:
+		tabuas_barricada.append(_p(Vector3(1.8, 0.17, 0.05), Vector3(0, 0.35 + k * 0.32, 0.02), madeira,
+			{"giro": Vector3(0, 0, 5.7 if k % 2 == 0 else -5.7)}))
 	_pecas["barricada"] = {
-		"nome": "Barricada (janela)", "cat": "Jogabilidade", "solido": true,
-		"partes": [
-			_p(Vector3(0.1, 1.3, 0.1), Vector3(-0.85, 0.65, 0), madeira),
-			_p(Vector3(0.1, 1.3, 0.1), Vector3(0.85, 0.65, 0), madeira),
-			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 0.5, 0), madeira),
-			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 0.8, 0), madeira),
-			_p(Vector3(1.6, 0.14, 0.06), Vector3(0, 1.1, 0), madeira),
-		],
+		"nome": "Barricada (janela 1,6 × 2,2)", "cat": "Jogabilidade", "solido": false,
+		"partes": tabuas_barricada,
 	}
 	_pecas["porta_paga"] = {
 		"nome": "Porta paga 2×3", "cat": "Jogabilidade", "solido": true,

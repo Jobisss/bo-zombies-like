@@ -9,6 +9,8 @@ signal arma_trocada
 ## tipo: "corpo", "cabeca" ou "morte"
 signal acertou(tipo: String, dano: int)
 
+## O tiro atravessa a janela com barricada (as tábuas e o "vidro" que só segura o jogador).
+const MASCARA_TIRO := 0xFFFFFFFF & ~(Barricadas.CAMADA_JANELA | Barricadas.CAMADA_TABUAS)
 const POS_QUADRIL := Vector3(0.17, -0.16, -0.36)
 const POS_QUADRIL_RD := Vector3(0.207, -0.139, -0.35)
 const POS_QUADRIL_METRALHAPING := Vector3(0.196, -0.169, -0.34)
@@ -441,7 +443,7 @@ func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: 
 	var excluir: Array[RID] = [jogador.get_rid()]
 	var fim := origem + dir * alcance
 	for passo in penetra + 1:
-		var q := PhysicsRayQueryParameters3D.create(origem, fim, 0xFFFFFFFF, excluir)
+		var q := PhysicsRayQueryParameters3D.create(origem, fim, MASCARA_TIRO, excluir)
 		var r := espaco.intersect_ray(q)
 		if r.is_empty():
 			return fim
@@ -507,7 +509,7 @@ func facada() -> void:
 	var cam := jogador.camera
 	var dir := -cam.global_transform.basis.z
 	var espaco := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + dir * FACA_ALCANCE, 0xFFFFFFFF, [jogador.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + dir * FACA_ALCANCE, MASCARA_TIRO, [jogador.get_rid()])
 	var r := espaco.intersect_ray(q)
 	if r.is_empty():
 		return
