@@ -111,6 +111,9 @@ func _initialize() -> void:
 	for k in 60 * 20:
 		await physics_frame
 		if z.na_janela != Vector3.INF:
+			if not parou:
+				for w in 30: await physics_frame
+				_confere(not b._criatura_na_janela(jan), "dá para consertar enquanto a criatura arranca lá fora")
 			parou = true
 		tabuas_min = mini(tabuas_min, int(jan["tabuas"]))
 		if Barricadas.local_de(jan, z.global_position).z > 1.0:
@@ -142,6 +145,8 @@ func _initialize() -> void:
 	var espaco: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(dentro + Vector3(0, 1.2, 0), dentro + Vector3(0, 1.2, 0) - xf.basis.z * 3.0, Atirador.MASCARA_TIRO)
 	_confere(espaco.intersect_ray(q).is_empty(), "o tiro atravessa a janela")
+	q.collision_mask = Sangue.MASCARA_MAPA
+	_confere(espaco.intersect_ray(q).is_empty(), "o sangue não gruda no vão da janela")
 	for k in Barricadas.TABUAS:
 		b.pregar(jan)
 

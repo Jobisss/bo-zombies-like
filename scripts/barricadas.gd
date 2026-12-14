@@ -6,7 +6,8 @@ extends Node3D
 ##   - A criatura que chega pelo lado de fora para na janela e arranca 1 tábua a cada
 ##     TEMPO_ARRANCAR segundos. Sem tábuas, ela entra.
 ##   - O jogador, do lado de dentro, segura E para pregar as tábuas de volta (+PONTOS_TABUA cada).
-##     Não dá para consertar com criatura encostada na janela.
+##     Dá para consertar com criatura arrancando do lado de fora (como no modo zumbi); só não
+##     dá com uma criatura passando pelo vão.
 ##   - O jogador nunca passa pela janela (corpo na CAMADA_JANELA, que só ele enxerga).
 ##     As tábuas seguram as criaturas (CAMADA_TABUAS) enquanto existir pelo menos uma.
 ##   - A malha de navegação (máscara 1) ignora as duas camadas: o caminho passa pela janela
@@ -204,7 +205,7 @@ func _conserto(delta: float) -> void:
 	if is_instance_valid(_aviso):
 		_aviso.visible = not _perto.is_empty()
 		if _aviso.visible:
-			_aviso.text = "Criatura na janela!" if bloqueada else "Segure E: consertar a janela (+%d por tábua)" % PONTOS_TABUA
+			_aviso.text = "Criatura passando pela janela!" if bloqueada else "Segure E: consertar a janela (+%d por tábua)" % PONTOS_TABUA
 	if _perto.is_empty() or bloqueada or not Input.is_physical_key_pressed(KEY_E) or jogador.travado:
 		_t_conserto = 0.0
 		return
@@ -221,7 +222,7 @@ func _criatura_na_janela(jan: Dictionary) -> bool:
 		if not is_instance_valid(z) or z.morto:
 			continue
 		var l := local_de(jan, z.global_position)
-		if absf(l.x) < float(jan["w"]) * 0.5 + 0.5 and absf(l.z) < 1.2:
+		if absf(l.x) < float(jan["w"]) * 0.5 + 0.2 and l.z > -0.3 and l.z < 0.5:
 			return true
 	return false
 
