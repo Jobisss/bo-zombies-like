@@ -1596,29 +1596,20 @@ void vertex() {
 #endif
 }
 
-// luz em tons (estilo HQ): a luz por vértice vira 3 degraus com a passagem curta e lisa,
-// e a parte escura ganha pontinhos de meio-tom presos na superfície (não "nadam" com a câmera)
+// luz em tons (estilo HQ): a luz por vértice vira 3 degraus com a passagem curta e lisa.
+// (o meio-tom de pontinhos foi tirado em 2026-12-15: à noite cobria tudo e sujava a imagem)
 vec3 luz_cel(vec3 l, vec3 p, vec3 n) {
 	if (cel <= 0.0) {
 		return l;
 	}
 	float y = max(dot(l, vec3(0.3, 0.59, 0.11)), 1e-3);
-	float w = fwidth(y) + 0.02;
-	float t = 0.58 + 0.22 * smoothstep(0.62 - w, 0.62 + w, y) + 0.2 * smoothstep(0.9 - w, 0.9 + w, y)
-			+ 0.12 * smoothstep(1.25 - w, 1.25 + w, y);
+	// degraus na escala de "quantas vezes mais clara" (dobro de luz = 2 degraus): funciona de dia e
+	// de noite, sem achatar a noite inteira num tom só
+	float e = log2(y) * 2.0;
+	float fl = floor(e);
+	float k = clamp(fwidth(e), 0.04, 0.5);
+	float t = exp2((fl + smoothstep(0.5 - k, 0.5 + k, e - fl)) * 0.5);
 	vec3 lc = l * (t / y);
-	// meio-tom: grade de pontos a cada 6 cm no plano da face
-	vec3 a = abs(n);
-	vec2 q = a.y > max(a.x, a.z) ? p.xz : (a.x > a.z ? p.zy : p.xy);
-	q = vec2(q.x + q.y, q.x - q.y) * (0.7071 / 0.08);
-	vec2 f = fract(q) - 0.5;
-	float escuro = clamp((0.62 - y) / 0.3, 0.0, 1.0);
-	float raio = 0.45 * sqrt(escuro);
-	float aa = fwidth(q.x) * 0.7;
-	float ponto = 1.0 - smoothstep(raio - aa, raio + aa, length(f));
-	// de longe os pontos viram um cinza liso (sem chuvisco)
-	ponto *= 1.0 - smoothstep(0.25, 0.5, aa);
-	lc *= 1.0 - 0.2 * ponto;
 	return mix(l, lc, cel);
 }
 

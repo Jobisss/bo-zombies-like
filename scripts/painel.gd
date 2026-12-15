@@ -707,9 +707,9 @@ func _ready() -> void:
 	_chk_contorno.toggled.connect(func(_v: bool) -> void: pediu_estilo_hq.emit(_chk_contorno.button_pressed, _chk_cel.button_pressed))
 	co.add_child(_chk_contorno)
 	_chk_cel = CheckBox.new()
-	_chk_cel.text = "Luz em tons (meio-tom na sombra)"
+	_chk_cel.text = "Luz em tons"
 	_chk_cel.button_pressed = true
-	_chk_cel.tooltip_text = "A luz vira poucos tons, com pontinhos de quadrinho na sombra. Desligado = luz macia de antes"
+	_chk_cel.tooltip_text = "A luz vira poucos tons, como desenho. Desligado = luz macia de antes"
 	_chk_cel.focus_mode = Control.FOCUS_NONE
 	_chk_cel.toggled.connect(func(_v: bool) -> void: pediu_estilo_hq.emit(_chk_contorno.button_pressed, _chk_cel.button_pressed))
 	co.add_child(_chk_cel)

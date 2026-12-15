@@ -67,7 +67,7 @@ static func registrar() -> void:
 	_registrado = true
 	RenderingServer.global_shader_parameter_add("contorno_px", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 2.0)
 	RenderingServer.global_shader_parameter_add("contorno_cor", RenderingServer.GLOBAL_VAR_TYPE_COLOR, Color("#2A1B2E"))
-	RenderingServer.global_shader_parameter_add("contorno_dobra", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.004)
+	RenderingServer.global_shader_parameter_add("contorno_dobra", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.012)
 
 
 func _init() -> void:

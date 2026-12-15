@@ -23,7 +23,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	await process_frame
-	main.aplicar_tipo_luz("assada", 0.42)
+	main.aplicar_tipo_luz(OS.get_environment("LUZ") if OS.get_environment("LUZ") != "" else "assada", 0.42)
 	var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string(mapa))
 	main.construtor.importar(dados)
 	main.construtor.set_ativo(false)
@@ -33,11 +33,7 @@ func _initialize() -> void:
 		if h is CanvasItem:
 			h.visible = false
 	# estilo HQ: CONTORNO=0 desliga o contorno, CEL=0 desliga a luz em tons
-	Catalogo.registrar_globais_luz()
-	RenderingServer.global_shader_parameter_set("cel", float(OS.get_environment("CEL")) if OS.get_environment("CEL") != "" else 1.0)
-	if OS.get_environment("CONTORNO") != "0":
-		root.add_child(Contorno.new())
-		Contorno.ajustar_altura(720.0, float(OS.get_environment("CONTORNO")) if OS.get_environment("CONTORNO") != "" else 2.0)
+	main.aplicar_estilo_hq(OS.get_environment("CONTORNO") != "0", OS.get_environment("CEL") != "0")
 	var cam := Camera3D.new()
 	cam.fov = 75.0
 	cam.far = 300.0
@@ -52,7 +48,13 @@ func _initialize() -> void:
 				await process_frame
 	for k in 10:
 		await process_frame
-	for v in VISTAS:
+	# VISTAS='[["nome",[x,y,z],[x,y,z]],...]' troca as vistas (outro mapa)
+	var vistas: Array = VISTAS
+	if OS.get_environment("VISTAS") != "":
+		vistas = []
+		for v in JSON.parse_string(OS.get_environment("VISTAS")):
+			vistas.append([v[0], Vector3(v[1][0], v[1][1], v[1][2]), Vector3(v[2][0], v[2][1], v[2][2])])
+	for v in vistas:
 		if so != "" and not String(v[0]).begins_with(so):
 			continue
 		cam.global_position = v[1]
