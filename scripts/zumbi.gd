@@ -1,0 +1,566 @@
+class_name Zumbi
+extends CharacterBody3D
+## Criatura da Estase (Errante, Corredor, Pesado, Gotejador). Modelo em modelo_zumbi.gd.
+## Nasce saindo do chão, persegue o jogador pela malha de navegação (Horda faz a malha),
+## anda balançando nas perninhas gordinhas com os braços para a frente, dá patada de perto
+## e cai para trás quando morre (depois afunda no chão e some).
+## Mesma "cara" do Boneco para o Atirador: grupo "bonecos", meta "boneco"/"parte" nos corpos,
+## levar_dano(), corpos_rids(), centro() e morto.
+
+const Tipo := ModeloZumbi.Tipo
+const Osso := ModeloZumbi.Osso
+
+## Camada de física das criaturas (o jogador e as criaturas esbarram nelas).
+const CAMADA := 8
+const GRAVIDADE := 14.0
+const DEGRAU := 0.45
+const ALCANCE_PATADA := 1.15
+const TEMPO_AFUNDAR := 2.5
+
+## vida (× vida da onda), velocidade (m/s), dano da patada, ritmo do passo
+const DADOS := {
+	Tipo.ERRANTE: {"vida": 1.0, "vel": 1.35, "dano": 34.0, "passo": 5.2},
+	Tipo.CORREDOR: {"vida": 0.6, "vel": 4.3, "dano": 25.0, "passo": 13.0},
+	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
+	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 1.45, "dano": 30.0, "passo": 5.0},
+}
+
+## Luz assada (o Zumbi pega a luz do lugar onde está, como a mão do jogador).
+static var luz: LuzAssada
+static var _malhas: Dictionary = {}
+static var _shader: Shader
+
+var tipo := Tipo.ERRANTE
+var vida := 150.0
+var vida_max := 150.0
+var morto := false
+## Só o modelo e a animação (fotos): sem física e sem perseguir.
+var so_visual := false
+## Errante que corre (da onda 5 em diante metade corre).
+var correndo := false
+var alvo: Node3D
+var horda: Node
+## Empurrão de fora (o Pesado empurra as outras criaturas).
+var empurrao := Vector3.ZERO
+
+var _visual: Node3D
+var _esq: Skeleton3D
+var _malha: MeshInstance3D
+var _mat: ShaderMaterial
+var _cabeca: StaticBody3D
+var _forma: CollisionShape3D
+var _agente: NavigationAgent3D
+var _fase := 0.0
+var _t := 0.0
+var _flash := 0.0
+var _flinch := 0.0
+var _nascendo := 1.0
+var _ataque := -1.0  # tempo dentro da patada (-1 = não está atacando)
+var _ataque_acertou := false
+var _espera_ataque := 0.0
+var _t_luz := 0.0
+var _t_rota := 0.0
+var _vel_atual := 0.0
+var _preso := 0.0
+var _desvio := Vector3.ZERO
+var _t_desvio := 0.0
+var _ultimo_pos := Vector3.ZERO
+var _rot_base: Array[Quaternion] = []
+var _pos_base: Array[Vector3] = []
+var _esc := 1.0
+var _t_poca := 0.0
+## Escalada (mesa, balcão, móvel baixo): tempo dentro do pulo, de onde e para onde.
+var _escalando := -1.0
+var _esc_de := Vector3.ZERO
+var _esc_ate := Vector3.ZERO
+var _t_escalar := 0.0
+const TEMPO_ESCALAR := 0.65
+const ALTURA_ESCALAR := 1.25
+
+
+static func malha(t: int) -> ArrayMesh:
+	if not _malhas.has(t):
+		_malhas[t] = ModeloZumbi.criar_malha(t)
+	return _malhas[t]
+
+
+static func shader() -> Shader:
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_back, depth_draw_opaque;
+// luz por vértice (como a luz assada do mapa): ambiente + direta numa direção
+uniform vec3 luz_amb = vec3(0.82);
+uniform vec3 luz_cor = vec3(0.32);
+uniform vec3 luz_dir = vec3(0.35, 0.85, 0.4);
+uniform float flash = 0.0;
+uniform float sumir = 0.0;
+varying vec3 v_cor;
+void vertex() {
+	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float d = max(dot(n, normalize(luz_dir)), 0.0);
+	float cima = n.y * 0.5 + 0.5;
+	v_cor = COLOR.rgb * (luz_amb * (0.78 + 0.22 * cima) + luz_cor * d);
+}
+void fragment() {
+	ALBEDO = mix(min(v_cor, COLOR.rgb * 1.12 + 0.03), vec3(1.0), flash);
+}
+"""
+	return _shader
+
+
+func _init(p_tipo: int = Tipo.ERRANTE) -> void:
+	tipo = p_tipo
+	name = "Zumbi"
+	_esc = float(ModeloZumbi.parametros(tipo)["escala"])
+	collision_layer = CAMADA
+	# só o mapa. A folha das portas não segura a criatura (ela travava na porta aberta): a porta
+	# abre sozinha quando a criatura chega (Interativos.empurradores). Entre elas também não há
+	# batida dura (travavam em bolo na porta): a Horda afasta uma da outra com um empurrão macio,
+	# e assim elas fazem fila para passar em espaço apertado.
+	collision_mask = 1
+	floor_snap_length = DEGRAU
+	floor_max_angle = deg_to_rad(55.0)
+	safe_margin = 0.02
+
+	_visual = Node3D.new()
+	_visual.name = "Visual"
+	add_child(_visual)
+	_esq = Skeleton3D.new()
+	_esq.name = "Esqueleto"
+	_visual.add_child(_esq)
+	for b in ModeloZumbi.ossos(tipo):
+		var i := _esq.add_bone(b[0])
+		if int(b[1]) >= 0:
+			_esq.set_bone_parent(i, int(b[1]))
+		_esq.set_bone_rest(i, Transform3D(Basis(), b[2]))
+		_esq.set_bone_pose_position(i, b[2])
+		_rot_base.append(Quaternion())
+		_pos_base.append(b[2])
+	_malha = MeshInstance3D.new()
+	_malha.name = "Malha"
+	_malha.mesh = malha(tipo)
+	_malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mat = ShaderMaterial.new()
+	_mat.shader = shader()
+	_malha.material_override = _mat
+	_esq.add_child(_malha)
+	_malha.skeleton = NodePath("..")
+	_malha.skin = _esq.create_skin_from_rest_transforms()
+
+	# corpo (cápsula, também é o que esbarra) e cabeça (dano × 2) que segue o osso
+	var p := ModeloZumbi.parametros(tipo)
+	_forma = CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = minf(maxf(0.28, float((p["corpo"] as Vector3).x) * 1.05) * _esc, 0.32)  # passa nas portas de 0,9 m (malha de navegação com raio 0,3)
+	cap.height = maxf(0.98 * _esc, cap.radius * 2.0 + 0.05)
+	_forma.shape = cap
+	_forma.position.y = cap.height * 0.5
+	add_child(_forma)
+	set_meta("boneco", self)
+	set_meta("parte", "corpo")
+	var anexo := BoneAttachment3D.new()
+	anexo.bone_name = "cabeca"
+	_esq.add_child(anexo)
+	_cabeca = StaticBody3D.new()
+	_cabeca.collision_layer = CAMADA
+	_cabeca.collision_mask = 0
+	_cabeca.set_meta("boneco", self)
+	_cabeca.set_meta("parte", "cabeca")
+	var cs := CollisionShape3D.new()
+	var esf := SphereShape3D.new()
+	esf.radius = float(p["cabeca"]) * 1.02 * _esc
+	cs.shape = esf
+	cs.position = Vector3(0, float(p["cabeca"]) * 0.92 * _esc, 0)
+	_cabeca.add_child(cs)
+	anexo.add_child(_cabeca)
+	add_collision_exception_with(_cabeca)
+
+	_fase = randf() * TAU
+
+
+func _ready() -> void:
+	add_to_group("bonecos")
+	add_to_group("zumbis")
+	if so_visual:
+		_nascendo = 0.0
+		set_physics_process(false)
+		return
+	_agente = NavigationAgent3D.new()
+	_agente.path_desired_distance = 0.7
+	_agente.target_desired_distance = 0.9
+	_agente.radius = 0.35
+	_agente.height = 1.5
+	_agente.path_max_distance = 3.0
+	add_child(_agente)
+	_ultimo_pos = global_position
+	_visual.position.y = -1.5 * _esc  # sai do chão
+
+
+func configurar(vida_onda: float, corre: bool) -> void:
+	vida_max = vida_onda * float(DADOS[tipo]["vida"])
+	vida = vida_max
+	correndo = corre or tipo == Tipo.CORREDOR
+
+
+func escala() -> float:
+	return _esc
+
+
+func velocidade() -> float:
+	if tipo == Tipo.ERRANTE and correndo:
+		return 3.6
+	return float(DADOS[tipo]["vel"])
+
+
+# ------------------------------------------------------------------ dano (mesma cara do Boneco)
+func levar_dano(valor: float) -> bool:
+	if morto or _nascendo > 0.6:
+		return false
+	vida -= valor
+	_flash = 0.07
+	_flinch = minf(_flinch + 0.15 + valor * 0.002, 0.5)
+	if vida <= 0.0:
+		_morrer()
+		return true
+	return false
+
+
+func corpos_rids() -> Array[RID]:
+	return [get_rid(), _cabeca.get_rid()]
+
+
+func centro() -> Vector3:
+	return global_position + Vector3(0, 0.75 * _esc, 0)
+
+
+func _morrer() -> void:
+	morto = true
+	vida = 0.0
+	_ataque = -1.0
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	collision_mask = 1
+	_forma.set_deferred("disabled", true)
+	for f in _cabeca.get_children():
+		(f as CollisionShape3D).set_deferred("disabled", true)
+	remove_from_group("bonecos")
+	if horda and horda.has_method("criatura_morreu"):
+		horda.criatura_morreu(self)
+	# cai para trás (pivô no pé), fica um pouco e afunda no chão
+	var tw := create_tween()
+	tw.tween_property(_visual, "rotation:x", PI * 0.47, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_visual, "position:z", 0.25 * _esc, 0.45)
+	tw.tween_interval(TEMPO_AFUNDAR)
+	tw.tween_property(_visual, "position:y", -0.9 * _esc, 1.2)
+	tw.tween_callback(queue_free)
+
+
+# ------------------------------------------------------------------ cada quadro
+func _process(delta: float) -> void:
+	_t += delta
+	if _flash > 0.0:
+		_flash -= delta
+		_mat.set_shader_parameter("flash", 0.85 if _flash > 0.0 else 0.0)
+	_flinch = move_toward(_flinch, 0.0, delta * 2.2)
+	if _nascendo > 0.0 and not so_visual:
+		_nascendo = maxf(_nascendo - delta, 0.0)
+		_visual.position.y = -1.5 * _esc * ease(_nascendo, 2.0)
+	_atualizar_luz(delta)
+	if not morto:
+		_animar(delta)
+
+
+func _atualizar_luz(delta: float) -> void:
+	_t_luz -= delta
+	if _t_luz > 0.0:
+		return
+	_t_luz = 0.25 + randf() * 0.1
+	if luz == null or not Catalogo.luz_assada:
+		return
+	aplicar_luz(_mat, global_position + Vector3(0, 1.0, 0))
+
+
+## Lê a luz assada no ponto e passa para o material (shader de Zumbi.shader()). Os itens da Loja usam também.
+static func aplicar_luz(mat: ShaderMaterial, ponto: Vector3) -> void:
+	if luz == null or not Catalogo.luz_assada:
+		return
+	var a := luz.amostrar(ponto)
+	if a.is_empty():
+		return
+	# mesma conta da luz da mão do jogador (main._atualizar_luz_mao), com teto para não estourar
+	var amb := Vector3(a["ambiente"].r, a["ambiente"].g, a["ambiente"].b) * 0.75
+	var ma := maxf(amb.x, maxf(amb.y, amb.z))
+	if ma > 0.95:
+		amb *= 0.95 / ma
+	var dc := Vector3(a["direta"].r, a["direta"].g, a["direta"].b)
+	var md := maxf(dc.x, maxf(dc.y, dc.z))
+	if md > 0.001:
+		dc = dc / md * minf(md, 1.6) * 0.3
+	mat.set_shader_parameter("luz_amb", amb.max(Vector3(0.35, 0.35, 0.38)))
+	mat.set_shader_parameter("luz_cor", dc)
+	var d: Vector3 = a["dir"]
+	if d.length() > 0.01:
+		mat.set_shader_parameter("luz_dir", d)
+
+
+## Animação procedural: passo balançado nas perninhas, braços para a frente, cabeça mole,
+## patada e tranco quando leva tiro.
+func _animar(delta: float) -> void:
+	var anda := clampf(_vel_atual / maxf(velocidade(), 0.1), 0.0, 1.0)
+	if so_visual:
+		anda = 1.0
+	var corre := correndo
+	var ritmo: float = DADOS[tipo]["passo"] * (1.0 if not (corre and tipo == Tipo.ERRANTE) else 2.1)
+	_fase += delta * ritmo * maxf(anda, 0.15)
+	var s := sin(_fase)
+	var c2 := cos(_fase * 2.0)
+	var balanco := 0.16 if tipo != Tipo.PESADO else 0.2
+	if corre:
+		balanco = 0.06
+	# raiz: sobe e desce a cada passo e rebola de um lado para o outro
+	_pose(Osso.RAIZ, Vector3(0, absf(s) * 0.045 * anda, 0),
+		Vector3(_flinch * 0.5, sin(_fase) * 0.12 * anda, s * balanco * anda))
+	# tronco: inclina para a frente (corredor bem mais), segura o balanço
+	var incl := 0.08 + (0.26 if corre else 0.0) + (0.35 if _escalando >= 0.0 else 0.0)
+	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch, 0, -s * balanco * 0.55 * anda))
+	# cabeça mole
+	var mole := sin(_t * 1.3 + _fase * 0.25) * 0.12
+	_pose(Osso.CABECA, Vector3.ZERO, Vector3(-0.08 * anda + _flinch * 0.6 + c2 * 0.03 + (0.25 if corre else 0.0), mole * 0.5, mole + s * 0.05))
+	# pernas: passo curtinho
+	var amp := 0.42 if not corre else 0.85
+	_pose(Osso.PERNA_E, Vector3.ZERO, Vector3(s * amp * anda, 0, 0.04))
+	_pose(Osso.PERNA_D, Vector3.ZERO, Vector3(-s * amp * anda, 0, -0.04))
+	# braços: esticados para a frente, subindo e descendo fora de ritmo; correndo balançam
+	for lado in [-1.0, 1.0]:
+		var ob := Osso.BRACO_E if lado < 0 else Osso.BRACO_D
+		var rx: float
+		var ry := 0.0
+		if corre:
+			rx = -1.0 + sin(_fase + (0.0 if lado < 0 else PI)) * 0.8  # para baixo, balançando
+			ry = -0.2 * lado
+		else:
+			rx = -0.12 + sin(_t * 2.1 + lado) * 0.1 + c2 * 0.05
+		if _escalando >= 0.0:
+			rx = 1.25  # mãos apoiadas lá em cima
+		elif _ataque >= 0.0:
+			# patada: levanta (0 a 0,3 s) e desce com tudo (0,3 a 0,5 s)
+			var k := _ataque
+			var lev := lerpf(0.0, 0.95, clampf(k / 0.3, 0.0, 1.0)) if k < 0.3 else lerpf(0.95, -0.75, clampf((k - 0.3) / 0.2, 0.0, 1.0))
+			if k > 0.5:
+				lev = lerpf(-0.75, 0.0, clampf((k - 0.5) / 0.3, 0.0, 1.0))
+			rx = lev - (0.12 if lado > 0 else 0.0)
+		_pose(ob, Vector3.ZERO, Vector3(rx - _flinch * 0.8, ry, 0))
+
+
+func _pose(osso: int, desl: Vector3, ang: Vector3) -> void:
+	_esq.set_bone_pose_position(osso, _pos_base[osso] + desl * _esc)
+	_esq.set_bone_pose_rotation(osso, Quaternion.from_euler(ang))
+
+
+## Pose parada para foto: "anda", "ataque" ou "corre".
+func pose_teste(qual: String) -> void:
+	_vel_atual = velocidade()
+	match qual:
+		"ataque":
+			_ataque = 0.28
+		"corre":
+			correndo = true
+	_animar(0.05)
+
+
+# ------------------------------------------------------------------ andar e atacar
+func _physics_process(delta: float) -> void:
+	if morto:
+		if not is_on_floor():
+			velocity.y -= GRAVIDADE * delta
+			velocity.x = 0.0
+			velocity.z = 0.0
+			move_and_slide()
+		return
+	if _escalando >= 0.0:
+		_animar_escalada(delta)
+		return
+	_t_escalar = maxf(_t_escalar - delta, 0.0)
+	if not is_on_floor():
+		velocity.y -= GRAVIDADE * delta
+	else:
+		velocity.y = 0.0
+	var dir := Vector3.ZERO
+	var acima := 0.0  # quanto o jogador está mais alto (em cima de mesa, balcão...)
+	var dist := INF
+	if _nascendo <= 0.0 and is_instance_valid(alvo):
+		var alvo_p := alvo.global_position
+		var plano := Vector2(alvo_p.x - global_position.x, alvo_p.z - global_position.z)
+		dist = plano.length()
+		acima = alvo_p.y - global_position.y
+		var mesmo_andar := absf(alvo_p.y - global_position.y) < 1.3
+		if dist < 1.6 and mesmo_andar:
+			dir = Vector3(plano.x, 0, plano.y).normalized()  # pertinho: vai direto
+		else:
+			dir = _rumo(alvo_p, delta)
+		# patada
+		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
+		if _ataque < 0.0 and dist < ALCANCE_PATADA and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0:
+			_ataque = 0.0
+			_ataque_acertou = false
+		if _ataque >= 0.0:
+			_ataque += delta
+			if _ataque >= 0.38 and not _ataque_acertou:
+				_ataque_acertou = true
+				if dist < ALCANCE_PATADA + 0.35 and mesmo_andar and horda and horda.has_method("ferir_jogador"):
+					horda.ferir_jogador(float(DADOS[tipo]["dano"]), self)
+			if _ataque >= 0.8:
+				_ataque = -1.0
+				_espera_ataque = 0.6
+	var vel := velocidade()
+	if _ataque >= 0.0:
+		vel *= 0.25  # parado dando a patada
+	if dist < 0.75 and acima < 0.4:
+		vel = 0.0  # não empurra o jogador para dentro da parede
+	if _t_desvio > 0.0:
+		_t_desvio -= delta
+		dir = (dir + _desvio * 1.5).normalized()
+	var alvo_v := dir * vel + empurrao
+	empurrao = empurrao.move_toward(Vector3.ZERO, delta * 10.0)
+	velocity.x = move_toward(velocity.x, alvo_v.x, delta * 14.0)
+	velocity.z = move_toward(velocity.z, alvo_v.z, delta * 14.0)
+	var no_chao := is_on_floor()
+	var antes := global_position
+	move_and_slide()
+	var andou := Vector2(global_position.x - antes.x, global_position.z - antes.z).length()
+	_vel_atual = andou / maxf(delta, 0.0001)
+	# o Gotejador vai deixando poças de gosma (deixam o jogador lento)
+	if tipo == Tipo.GOTEJADOR and _vel_atual > 0.3 and is_on_floor():
+		_t_poca -= delta
+		if _t_poca <= 0.0:
+			_t_poca = 0.85 + randf() * 0.3
+			if horda and horda.has_method("soltar_poca"):
+				horda.soltar_poca(global_position, _esc)
+	if no_chao and dir.length() > 0.1 and andou < vel * delta * 0.5:
+		_subir_degrau(dir * maxf(vel * delta, 0.05))
+		# bateu em mesa/móvel: escala se o jogador está lá em cima ou se empacou
+		if _t_escalar <= 0.0 and ((acima > 0.3 and dist < 4.0) or _preso > 0.5):
+			_t_escalar = 0.4
+			_tentar_escalar(dir)
+	# vira para onde anda (ou para o jogador quando ataca)
+	var olhar := dir
+	if dist < 2.0 and is_instance_valid(alvo):
+		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
+	if olhar.length() > 0.05:
+		var ang := atan2(-olhar.x, -olhar.z)
+		rotation.y = lerp_angle(rotation.y, ang, 1.0 - exp(-8.0 * delta))
+	# preso (empacou numa quina): dá um passo de lado
+	if dir.length() > 0.1 and _ataque < 0.0 and dist > 1.5:
+		if global_position.distance_to(_ultimo_pos) < 0.25:
+			_preso += delta
+		else:
+			_preso = 0.0
+			_ultimo_pos = global_position
+		if _preso > 1.6:
+			_preso = 0.0
+			_ultimo_pos = global_position
+			_desvio = Vector3(-dir.z, 0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
+			_t_desvio = 0.7
+
+
+## Sobe em cima do que está na frente (até ALTURA_ESCALAR), se lá em cima tem onde pisar.
+func _tentar_escalar(dir: Vector3) -> bool:
+	var d := Vector3(dir.x, 0, dir.z).normalized()
+	# recua um pouco antes de medir: a criatura pode estar com a cabeça embaixo do tampo da mesa
+	var base := global_transform
+	var recuo := d * -0.4
+	if not test_move(base, recuo):
+		base = base.translated(recuo)
+	else:
+		recuo = Vector3.ZERO
+	var frente := d * 0.6 - recuo
+	# o jogador em cima da mesa não pode contar como "parede" na medição
+	var jog: PhysicsBody3D = alvo as PhysicsBody3D if is_instance_valid(alvo) else null
+	if jog:
+		add_collision_exception_with(jog)
+	var ok := _medir_escalada(base, frente)
+	if jog:
+		remove_collision_exception_with(jog)
+	return ok
+
+
+func _medir_escalada(base: Transform3D, frente: Vector3) -> bool:
+	for h in [0.6, 0.85, 1.05, ALTURA_ESCALAR]:
+		if test_move(base, Vector3(0, h, 0)):
+			return false  # teto baixo
+		var alto := base.translated(Vector3(0, h, 0))
+		if test_move(alto, frente):
+			continue  # ainda é parede nessa altura
+		var pouso := KinematicCollision3D.new()
+		if not test_move(alto.translated(frente), Vector3(0, -h - 0.1, 0), pouso):
+			return false  # do outro lado é buraco
+		if pouso.get_normal().y < 0.7:
+			return false
+		var subida: float = h - pouso.get_travel().length()
+		if subida < DEGRAU * 0.8:
+			return false  # é só degrau (o _subir_degrau cuida)
+		_esc_de = global_position
+		_esc_ate = base.origin + frente + Vector3(0, subida + 0.02, 0)
+		_escalando = 0.0
+		_ataque = -1.0
+		velocity = Vector3.ZERO
+		return true
+	return false
+
+
+func _animar_escalada(delta: float) -> void:
+	_escalando += delta
+	var t := clampf(_escalando / TEMPO_ESCALAR, 0.0, 1.0)
+	# primeiro sobe (braços apoiados em cima), depois passa a perna para a frente
+	var sobe := ease(clampf(t / 0.6, 0.0, 1.0), 0.5)
+	var vai := ease(clampf((t - 0.25) / 0.75, 0.0, 1.0), 1.6)
+	var p := _esc_de.lerp(_esc_ate, vai)
+	p.y = lerpf(_esc_de.y, _esc_ate.y + 0.04, sobe)
+	global_position = p
+	if t >= 1.0:
+		_escalando = -1.0
+		velocity = Vector3.ZERO
+		_ultimo_pos = global_position
+		_preso = 0.0
+
+
+## Direção do próximo trecho do caminho até o alvo (malha de navegação da Horda; sem ela, reto).
+func _rumo(alvo_p: Vector3, delta: float) -> Vector3:
+	var pronto: bool = horda != null and horda.get("nav_pronta") == true
+	if pronto:
+		_t_rota -= delta
+		if _t_rota <= 0.0:
+			_t_rota = 0.35 + randf() * 0.2
+			_agente.target_position = alvo_p
+		var prox := _agente.get_next_path_position()
+		var d := prox - global_position
+		d.y = 0.0
+		# o caminho não chega nele (jogador em cima de mesa, balcão...): perto, vai reto e escala
+		var perto := Vector2(alvo_p.x - global_position.x, alvo_p.z - global_position.z).length() < 6.0
+		if perto and _agente.get_final_position().distance_to(alvo_p) > 1.0 and absf(alvo_p.y - global_position.y) < 1.6:
+			d = Vector3.ZERO
+		if d.length() > 0.05:
+			return d.normalized()
+	var r := alvo_p - global_position
+	r.y = 0.0
+	return r.normalized() if r.length() > 0.01 else Vector3.ZERO
+
+
+## Mesmo truque do jogador: degrau baixo à frente, sobe nele.
+func _subir_degrau(passo: Vector3) -> void:
+	var frente := passo.normalized() * maxf(passo.length(), 0.3)
+	if not test_move(global_transform, frente):
+		return
+	var alto := global_transform.translated(Vector3(0, DEGRAU, 0))
+	if test_move(global_transform, Vector3(0, DEGRAU, 0)) or test_move(alto, frente):
+		return
+	var pouso := KinematicCollision3D.new()
+	if not test_move(alto.translated(frente), Vector3(0, -DEGRAU - 0.05, 0), pouso):
+		return
+	if pouso.get_normal().y < 0.5:
+		return
+	var subida := DEGRAU - pouso.get_travel().length()
+	if subida > 0.01:
+		global_position.y += subida + 0.005

@@ -29,8 +29,8 @@ func _initialize() -> void:
 		no.free()
 
 	var inicial := c.pecas.size()
-	if FileAccess.file_exists(main._caminho("mapa_01")):
-		_confere(inicial > 0, "mapa_01 carregou (%d peças)" % inicial)
+	if FileAccess.file_exists(main._caminho(main.MAPA_INICIAL)):
+		_confere(inicial > 0, "mapa inicial carregou (%d peças)" % inicial)
 
 	c.limpar()
 	c.escolher_peca("parede")
@@ -227,7 +227,8 @@ func _initialize() -> void:
 	await process_frame
 
 	# ---------------------------------------------------- estande de tiro
-	_confere(Armas.carregar().size() == 5, "5 armas no armas.json")
+	var ids_armas := Armas.carregar().map(func(a: Dictionary) -> String: return a["id"])
+	_confere(ids_armas == ["pistola", "smg", "lutogun", "biatrix", "escopta"], "5 armas no armas.json, com a EscoPTa")
 	main.abrir_estande()
 	await process_frame
 	await process_frame
@@ -253,6 +254,97 @@ func _initialize() -> void:
 	at._disparar()
 	_confere(alvo.vida < antes, "tiro no corpo tira vida (%d -> %d)" % [antes, alvo.vida])
 	_confere(at.pente() == 7, "gastou 1 bala do pente")
+	var sg: Sangue = at.sangue
+	_confere(sg != null and sg.acertos >= 1 and sg.gotas_no_ar() > 10, "tiro solta sangue (%d gotas no ar)" % (sg.gotas_no_ar() if sg else 0))
+	var dir_tiro := (alvo.global_position - jg.global_position) * Vector3(1, 0, 1)
+	for i in 200:
+		sg._mover_gotas(1.0 / 60.0)
+		sg._crescer(1.0 / 60.0)
+	_confere(sg.gotas_no_ar() == 0 and sg.manchas_no_mapa() > 3, "gotas caem e viram manchas (%d)" % sg.manchas_no_mapa())
+	var media := Vector3.ZERO
+	for i in sg.manchas_no_mapa():
+		media += sg.centro_da_mancha(i)
+	media /= sg.manchas_no_mapa()
+	_confere((media - alvo.global_position).dot(dir_tiro) > 0.0, "o sangue vai na direção do tiro, para longe do jogador")
+	_confere(absf(media.y - alvo.global_position.y) < 0.1, "manchas ficam no chão")
+	# o sangue sai na direção da bala, não para cima
+	sg.limpar()
+	var o_tiro := jg.global_position + Vector3(0, 1.6, 0)
+	var p_tiro := alvo.global_position + Vector3(0, 1.0, 0)
+	sg.acerto(o_tiro, p_tiro, 1.0)
+	var vm := Vector3.ZERO
+	for i in sg.gotas_no_ar():
+		vm += sg._vel[i]
+	vm /= maxi(sg.gotas_no_ar(), 1)
+	var dir_bala := (p_tiro - o_tiro).normalized()
+	_confere(vm.normalized().dot(dir_bala) > 0.85 and vm.y < vm.length() * 0.3, "gotas saem na direção da bala, sem subir demais (vel média %s)" % vm)
+	sg.limpar()
+	var intens := Sangue.intensidade
+	Sangue.intensidade = 0.0
+	var acertos_antes := sg.acertos
+	sg.acerto(jg.global_position, alvo.global_position + Vector3(0, 0.8, 0))
+	_confere(sg.acertos == acertos_antes, "sangue em 0% desliga")
+	Sangue.intensidade = intens
+	for i in 30:
+		sg.acerto(jg.global_position, alvo.global_position + Vector3(0, 0.8, 0), 4.0, true, true)
+	_confere(sg.gotas_no_ar() <= Sangue.MAX_GOTAS and sg.manchas_no_mapa() <= Sangue.MAX_MANCHAS, "sangue respeita o limite (%d gotas, %d manchas)" % [sg.gotas_no_ar(), sg.manchas_no_mapa()])
+	# paredes que davam problema: coluna fina atrás do zumbi e parede de raspão do lado
+	sg.limpar()
+	var obst: Array[StaticBody3D] = []
+	for cfg in [[Vector3(0.35, 2.5, 0.35), Vector3(0, 1.25, -6.6), 0.0], [Vector3(0.1, 2.5, 4.0), Vector3(0.45, 1.25, -6.5), 15.0]]:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = cfg[0]
+		cs.shape = bx
+		sb.add_child(cs)
+		jg.get_parent().add_child(sb)
+		sb.global_position = cfg[1]
+		sb.rotation_degrees.y = cfg[2]
+		obst.append(sb)
+	await physics_frame
+	await physics_frame
+	for i in 12:
+		sg.acerto(jg.global_position + Vector3(0, 1.6, 0), alvo.global_position + Vector3(0, 1.0, -0.15), 4.0, i % 2 == 0, i % 3 == 0, alvo.corpos_rids())
+	for i in 200:
+		sg._mover_gotas(1.0 / 60.0)
+	# nenhuma mancha pode ficar no ar: tem que ter chão ou parede encostado nela
+	var espaco_t := jg.get_world_3d().direct_space_state
+	var soltas := 0
+	for i in sg.manchas_no_mapa():
+		var cm := sg.centro_da_mancha(i)
+		var encostada := false
+		# centro a até 3 cm de uma superfície (pode estar bem na quina de uma coluna)
+		for off in [Vector3.ZERO, Vector3(0.03, 0, 0), Vector3(-0.03, 0, 0), Vector3(0, 0, 0.03), Vector3(0, 0, -0.03)]:
+			for d in [Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+				var qq := PhysicsRayQueryParameters3D.create(cm + off - d * 0.1, cm + off + d * 0.1)
+				if not espaco_t.intersect_ray(qq).is_empty():
+					encostada = true
+					break
+		if not encostada:
+			soltas += 1
+	_confere(soltas == 0, "nenhuma mancha de sangue fica no ar (%d soltas de %d)" % [soltas, sg.manchas_no_mapa()])
+	# mancha de parede não pode passar da quina da coluna (pedaço esticado no ar)
+	# (sem tela o MultiMesh não guarda nada: olha o tamanho final de cada mancha ainda crescendo)
+	var na_quina := 0
+	var de_parede := 0
+	for cr in sg._crescendo:
+		var tf: Transform3D = cr[1]
+		var nz := tf.basis.z.normalized()
+		if absf(nz.y) > 0.6:
+			continue
+		de_parede += 1
+		for cq: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			var pc: Vector3 = tf.origin + tf.basis.x * 0.42 * cq.x + tf.basis.y * 0.42 * cq.y
+			var qq := PhysicsRayQueryParameters3D.create(pc + nz * 0.1, pc - nz * 0.1)
+			if espaco_t.intersect_ray(qq).is_empty():
+				na_quina += 1
+				break
+	_confere(na_quina == 0, "mancha de parede não sobra para fora da quina (%d de %d)" % [na_quina, de_parede])
+	for sb in obst:
+		sb.queue_free()
+	sg.limpar()
+	alvo.vida = Boneco.VIDA_MAX
 	alvo.vida = Boneco.VIDA_MAX
 	jg.recuo = Vector2.ZERO
 	jg.olhar_para(alvo.global_position + Vector3(0, 1.38, 0))
@@ -264,7 +356,7 @@ func _initialize() -> void:
 	for b in bonecos:
 		if not b.movel and b.global_position.z > -21.0:
 			parados.append(b)
-	for i in 5:
+	for i in at.armas.size():
 		alvo = parados[i % parados.size()]
 		at.trocar_para(i)
 		at._trocando = 0.0
@@ -329,25 +421,63 @@ func _initialize() -> void:
 	var sb: Sombras = main.sombras
 	main.aplicar_sombras(true, false)
 	sb.reconstruir()
-	_confere(sb.multimesh.instance_count == 3, "sombra de contato só para mesa, teclado e parede (%d)" % sb.multimesh.instance_count)
+	var contatos: PackedVector3Array = sb.mesh.get_faces()
+	_confere(Array(contatos).any(func(p: Vector3) -> bool: return is_equal_approx(p.y, 0.754)), "teclado projeta sombra no tampo real da mesa")
 	main.aplicar_sombras(true, true)
 	sb.reconstruir()
-	_confere(sb.multimesh.instance_count == 5, "sombra do sol para mesa e parede, teclado é baixo demais (%d)" % sb.multimesh.instance_count)
+	var duas := sb.mesh.get_faces().size()
+	_confere(duas > contatos.size(), "sombras de contato e do sol dividem uma malha")
 	main.aplicar_sombras(false, true)
 	sb.reconstruir()
-	_confere(sb.multimesh.instance_count == 2 and sb.visible, "só a sombra do sol (%d)" % sb.multimesh.instance_count)
+	_confere(sb.visible and sb.mesh.get_faces().size() == duas - contatos.size(), "só a sombra do sol")
 	main.aplicar_sombras(false, false)
 	_confere(not sb.visible, "sombras desligadas")
-	# (o renderizador "headless" não guarda as transformações do MultiMesh; confere a regra da altura)
-	var alturas := [sb._altura_sombra(0.0), sb._altura_sombra(0.05), sb._altura_sombra(0.75), sb._altura_sombra(3.0)]
-	alturas = alturas.map(func(a: float) -> float: return snappedf(a, 0.001))
-	_confere(alturas == [0.056, 0.056, 0.756, 3.056], "sombra em cima do piso, do tampo e do 1º andar %s" % [alturas])
 	var v0 := c.versao
 	c.escolher_peca("cadeira")
 	c.colocar(Vector3(4, 0, 4))
 	_confere(c.versao > v0, "mapa mudou: sombras vão se refazer")
 	main.aplicar_sombras(true, true)
 	_confere(sb.visible and not main.sol.shadow_enabled, "padrão: as duas sombras falsas, sem sombra de luz pesada")
+	c.limpar()
+	c.ir_para_andar(2)
+	c.importar({"pecas": [
+		{"id": "chao", "y": 5.5}, {"id": "chao", "x": 2.5, "y": 5.2},
+		{"id": "parede", "x": 0.7, "y": 5.55}, {"id": "parede", "x": 20, "y": 5.55},
+	]})
+	var direcao_original := sb.direcao_sol
+	sb.direcao_sol = Vector3(1, -1, 0)
+	main.aplicar_sombras(false, true)
+	sb.reconstruir()
+	var niveis: PackedVector3Array = sb.mesh.get_faces()
+	var superior := false
+	var inferior := false
+	var no_vao := false
+	for p in niveis:
+		superior = superior or absf(p.y - 5.554) < 0.001
+		inferior = inferior or absf(p.y - 5.254) < 0.001
+		no_vao = no_vao or (p.x > 1.001 and p.x < 1.499) or p.x > 3.501 or p.x < -1.001
+	_confere(superior and inferior and not no_vao, "sombra segue os dois pisos e deixa o vão e a parede suspensa sem manchas")
+	c.importar({"pecas": [
+		{"id": "escada", "y": 3.0}, {"id": "chao", "x": -2, "y": 3.5, "z": 2.5},
+		{"id": "parede", "x": -1.55, "y": 3.55, "z": 2.48},
+	]})
+	sb.reconstruir()
+	var degraus_sombra := Array(sb.mesh.get_faces())
+	_confere(degraus_sombra.any(func(p: Vector3) -> bool: return p.x > -0.9 and absf(p.y - 3.254) < 0.001)
+		and degraus_sombra.any(func(p: Vector3) -> bool: return p.x > -0.9 and absf(p.y - 3.504) < 0.001),
+		"sombra recorta a projeção na altura de cada degrau")
+	c.ir_para_andar(0)
+	c.importar({"pecas": [
+		{"id": "chao", "x": 2, "y": -0.5}, {"id": "parede", "x": 0.7},
+	]})
+	main._atualizar_terreno()
+	sb.reconstruir()
+	var sombra_fosso := Array(sb.mesh.get_faces())
+	_confere(sombra_fosso.any(func(p: Vector3) -> bool: return absf(p.y + 0.446) < 0.001)
+		and not sombra_fosso.any(func(p: Vector3) -> bool: return absf(p.y - 0.004) < 0.001 and p.x > 1.001 and p.x < 2.999),
+		"sombra segue o fundo do fosso e deixa livre a abertura do terreno")
+	sb.direcao_sol = direcao_original
+	main.aplicar_sombras(true, true)
 	c.limpar()
 
 	# ---------------------------------------------------- subsolo (escada que desce)
@@ -610,6 +740,33 @@ func _initialize() -> void:
 	var dados_e: Dictionary = JSON.parse_string(JSON.stringify(c.exportar()))
 	c.importar(dados_e)
 	_confere(c.pecas[0]["degraus"] == 4, "degraus salvam e abrem")
+	c.limpar()
+
+	c.escolher_peca("escada_ferro")
+	_confere(main.painel._linha_degraus.visible, "escada de ferro mostra o controle de degraus no Montador")
+	c.aplicar_prop("escala", Vector3(0.8, 0.5, 0.6))
+	c.aplicar_prop("degraus", 7)
+	c.escolher_variante(2)
+	c.giro = 90.0
+	c.colocar(Vector3(1, -1.5, 0))
+	var ferro := c._nos[0]
+	var chapa_ferro := ferro.get_child(0) as MeshInstance3D
+	var corpo_ferro := ferro.find_children("*", "StaticBody3D", true, false)[0] as StaticBody3D
+	_confere(chapa_ferro.mesh.get_faces().size() == 7 * 36 and chapa_ferro.material_override.albedo_texture != null,
+		"escada de ferro monta sete degraus de chapa xadrez")
+	_confere(corpo_ferro.get_child_count() == 3 and corpo_ferro.get_node("RampaAberta").shape.points.size() == 8,
+		"escada de ferro usa rampa fina e dois guarda-corpos")
+	_confere(c.buracos_no_terreno().size() == 1, "escada de ferro também abre o terreno")
+	var dados_ferro: Dictionary = JSON.parse_string(JSON.stringify(c.exportar()))
+	c.importar(dados_ferro)
+	var peca_ferro := c.pecas[0]
+	_confere(peca_ferro["degraus"] == 7 and peca_ferro["variante"] == 2 and is_equal_approx(peca_ferro["giro"], 90.0)
+		and c._esc(peca_ferro).is_equal_approx(Vector3(0.8, 0.5, 0.6)),
+		"escada de ferro preserva tamanho, giro, degraus e corrimãos ao salvar")
+	c.selecionar([0])
+	c.aplicar_prop("variante", 3)
+	corpo_ferro = c._nos[0].find_children("*", "StaticBody3D", true, false)[0] as StaticBody3D
+	_confere(corpo_ferro.get_child_count() == 1, "variante aberta da escada deixa só a colisão da rampa")
 	c.limpar()
 
 	# ---------------------------------------------------- fosso (piso rebaixado 1 m)
@@ -921,6 +1078,30 @@ func _initialize() -> void:
 	balcao.free()
 	balcao_tex.free()
 
+	# O mapa editável precisa carregar todas as peças da versão salva.
+	c.limpar()
+	main.carregar("sala1_referencia_otimizada")
+	var revisado: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://mapas/sala1_referencia_otimizada.json"))
+	var pecas_revisadas: Array = revisado["pecas"]
+	_confere(c.pecas.size() == pecas_revisadas.size(), "Mapa Referência 1 abre com todos os modelos")
+	_confere(c.estilo_ps1, "Mapa Referência 1 otimizado abre com a ambientação PS1")
+	main.alternar_teste()
+	main.sombras.reconstruir()
+	_confere(main.sombras.mesh != null, "Mapa Referência 1 monta as sombras recortadas")
+	main.alternar_teste()
+
+	for id in ["mesa_audio", "microfone_mesa"]:
+		var equipamento := Catalogo.criar_no(id)
+		var vertices := 0
+		var tem_colisao := false
+		for filho in equipamento.get_children():
+			if filho is MeshInstance3D:
+				vertices += filho.mesh.get_faces().size()
+			tem_colisao = tem_colisao or filho is StaticBody3D
+		_confere(vertices > 0 and vertices <= 900 and not tem_colisao,
+			"%s é um objeto leve de bancada (%d triângulos)" % [id, vertices / 3])
+		equipamento.free()
+
 	# ---- luz assada (por vértice)
 	main.aplicar_tipo_luz("assada", 0.42)
 	_confere(Catalogo.material(Color.RED) is ShaderMaterial, "luz assada: as peças usam o shader assado")
@@ -979,6 +1160,38 @@ func _initialize() -> void:
 	main.aplicar_tipo_luz("noite", 0.42)
 	_confere(la.clima == "noite" and la.cor_luz.a > 0.0 and la.ambiente_lado.v < 0.6, "noite quente: ambiente escuro e luminária âmbar")
 	_confere(Catalogo.material(Color.RED) is ShaderMaterial, "noite quente usa a luz assada")
+	la.ceu = Color.BLACK
+	var dados_noite := la._coletar()
+	var noite_assada: Dictionary = la._assar(dados_noite)
+	var todas_noite: Array = noite_assada["lista_luzes"]
+	var rebotes := todas_noite.filter(func(l: Dictionary) -> bool: return l["tipo"] == "rebote")
+	_confere(rebotes.size() > 0 and int(noite_assada["luzes"]) == 1, "noite quente: a luz rebate no chão e nos móveis (%d rebotes)" % rebotes.size())
+	var chao_noite: Array[float] = []
+	for k in 17:
+		# chão em linha reta, do lado aberto (sem a parede)
+		var cv: Color = la._luz_vertice(Vector3(0.1, 0.05, -1.0 - k * 0.5), Vector3.UP, todas_noite, la.ambiente_cima, la.ambiente_baixo, topo_t)
+		chao_noite.append(cv.r)
+	_confere(chao_noite[6] > chao_noite[16] + 0.03, "noite quente: a luz ainda chega a 4 m da luminária (%.2f > %.2f)" % [chao_noite[6], chao_noite[16]])
+	var luz_n: Dictionary = (dados_noite["luzes"] as Array)[0]
+	var raio_n := la._raio(luz_n)
+	_confere(la._queda(pow(raio_n * 0.95, 2.0), raio_n, luz_n) < 0.01, "noite quente: a luz some devagar, sem borda cortada")
+	# luz rebatida desligada no painel: sem rebotes
+	la.com_rebote = false
+	var sem_rebote: Array = la._assar(la._coletar())["lista_luzes"]
+	la.com_rebote = true
+	_confere(sem_rebote.filter(func(l: Dictionary) -> bool: return l["tipo"] == "rebote").is_empty(), "luz rebatida desligada: nenhum rebote")
+	# Montador com a luz desligada: não começa cálculo nenhum enquanto edita
+	var montador_antes: bool = la.no_montador
+	la.no_montador = false
+	c.set_ativo(true)
+	la.recalcular()
+	la._process(5.0)
+	la._process(5.0)
+	_confere(la._thread == null and not la.assando(), "luz desligada no Montador: não calcula enquanto edita")
+	la.no_montador = montador_antes
+	var caixinhas: Array = main.painel._caixa_assada.find_children("*", "CheckBox", true, false)
+	_confere(caixinhas.size() >= 2, "painel: caixinhas da luz no Montador e da luz rebatida (%d)" % caixinhas.size())
+	la.ceu = LuzAssada.CLIMAS["noite"]["ceu"]
 	main.brilhos.reconstruir()
 	_confere(main.brilhos.visible and main.brilhos.mesh != null and main.brilhos.mesh.get_surface_count() == 1, "noite quente: cones e halos numa malha só")
 	main.aplicar_tipo_luz("assada", 0.42)

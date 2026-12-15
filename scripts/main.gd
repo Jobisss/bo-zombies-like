@@ -2,9 +2,10 @@ extends Node3D
 ## Cena principal: monta o ambiente leve, o Montador de Mapa e o modo de teste
 ## (andar pelo mapa, atirar nos bonecos, ajustar armas com F2, voo livre com N).
 ## Sombras falsas e leves (sem sombra de luz de verdade): "contato" (mancha embaixo das peças) e
-## "sol" (sombra esticada na direção do sol). As duas juntas custam 1 draw call (ver sombras.gd).
+## "sol" (sombra esticada na direção do sol). As duas compartilham a malha estática (ver sombras.gd).
 
 const OPCOES := "user://opcoes.cfg"
+const TelaPS1 = preload("res://scripts/tela_ps1.gd")
 
 var construtor: Construtor
 var painel: Painel
@@ -13,27 +14,41 @@ var atirador: Atirador
 var em_teste := false
 var _dica: Label
 var _aviso_hud: Label
+var _tela_ps1: TelaPS1
 var _hud_tiro: HudTiro
+var _medidor: Label
 var _ajuste: AjusteArmas
 var sol: DirectionalLight3D
 var sombras: Sombras
 var iluminacao: Iluminacao
 var luz_assada: LuzAssada
+## Portas, cadeiras e monitores que se mexem no modo de teste (ver interativos.gd).
+var interativos: Interativos
+## Áreas trancadas que vão sendo compradas com pontos, e pontos de nascimento ativos (progressao.gd).
+var progressao: Progressao
+## Ondas de criaturas da Estase (horda.gd, zumbi.gd, modelo_zumbi.gd).
+var horda: Horda
+var loja: Loja
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
+var telas: Telas
 ## Terreno em 0 m (o "chão de fora"). Ganha buracos em cima das escadas que descem para o subsolo.
 var _terreno: MeshInstance3D
 var _terreno_forma: StaticBody3D
 var _versao_terreno := -1
 var _buracos_feitos: Array = []
+var _faixas_terreno: Array[Rect2] = []
 const TAM_TERRENO := 160.0
 
 
+const MAPA_INICIAL := "sala1_referencia_otimizada"
+
 func _ready() -> void:
-	var cfg_luz := ConfigFile.new()
-	cfg_luz.load(OPCOES)
-	tipo_luz = _tipo_valido(cfg_luz.get_value("luz3", "tipo", "assada"))
+	var cfg := ConfigFile.new()
+	cfg.load(OPCOES)
+	tipo_luz = _tipo_valido(cfg.get_value("luz3", "tipo", "assada"))
+	TelaPS1.altura = int(cfg.get_value("tela", "altura", 720))
 	# antes de criar qualquer peça: os materiais nascem do tipo certo
 	Catalogo.definir_luz_assada(tipo_luz != "classica")
 	_criar_ambiente()
@@ -45,6 +60,7 @@ func _ready() -> void:
 	sombras = Sombras.new()
 	sombras.construtor = construtor
 	sombras.direcao_sol = -sol.basis.z
+	sombras.definir_terreno(_faixas_terreno)
 	add_child(sombras)
 
 	iluminacao = Iluminacao.new()
@@ -59,6 +75,12 @@ func _ready() -> void:
 	brilhos = Brilhos.new()
 	brilhos.construtor = construtor
 	add_child(brilhos)
+	telas = Telas.new()
+	telas.name = "Telas"
+	telas.construtor = construtor
+	telas.luz_assada = luz_assada
+	telas.brilhos = brilhos
+	add_child(telas)
 
 	painel = Painel.new()
 	painel.name = "Painel"
@@ -74,10 +96,10 @@ func _ready() -> void:
 	_hud_tiro.name = "HudTiro"
 	_hud_tiro.visible = false
 	hud.add_child(_hud_tiro)
-	var medidor := Label.new()
-	medidor.set_script(load("res://scripts/medidor.gd"))
-	medidor.name = "Medidor"
-	hud.add_child(medidor)
+	_medidor = Label.new()
+	_medidor.set_script(load("res://scripts/medidor.gd"))
+	_medidor.name = "Medidor"
+	hud.add_child(_medidor)
 	_dica = Label.new()
 	_dica.text = "Esc ou F1: voltar ao Montador | WASD: andar | Shift: correr | Espaço: pular"
 	_dica.position = Vector2(12, 8)
@@ -104,13 +126,17 @@ func _ready() -> void:
 	painel.pediu_testar.connect(alternar_teste)
 	painel.pediu_tela_cheia.connect(alternar_tela_cheia)
 	painel.pediu_estande.connect(abrir_estande)
+	painel.definir_nitidez(TelaPS1.altura)
+	painel.pediu_nitidez.connect(func(a: int) -> void:
+		TelaPS1.altura = a
+		if _tela_ps1:
+			_tela_ps1.definir_altura(a)
+		_salvar_opcoes())
 	painel.pediu_andar.connect(func(d: int) -> void: construtor.ir_para_andar(construtor.andar() + d))
 	painel.pediu_vista.connect(construtor.alternar_vista)
 	painel.pediu_sombras.connect(func(c: bool, s: bool) -> void:
 		aplicar_sombras(c, s)
 		_salvar_opcoes())
-	var cfg := ConfigFile.new()
-	cfg.load(OPCOES)
 	aplicar_sombras(cfg.get_value("sombras", "contato", true), cfg.get_value("sombras", "sol", true))
 	painel.pediu_luz.connect(func(px: bool, n: int, circ: bool) -> void:
 		aplicar_luz(px, n, circ)
@@ -125,8 +151,9 @@ func _ready() -> void:
 
 	_atualizar_painel()
 	painel.atualizar_lista_mapas()
-	if FileAccess.file_exists(_caminho("mapa_01")):
-		carregar("mapa_01")
+	# mapa principal (o único além do estande desde 2026-12-11)
+	if FileAccess.file_exists(_caminho(MAPA_INICIAL)):
+		carregar(MAPA_INICIAL)
 
 
 ## Dentro de casa (tem teto em cima da câmera) o sol e o céu quase não entram: as luminárias mandam.
@@ -151,16 +178,32 @@ func _atualizar_dentro(delta: float) -> void:
 			var raio := PhysicsRayQueryParameters3D.create(cam.global_position + Vector3.UP * 0.3, cam.global_position + Vector3.UP * 40.0)
 			_alvo_dentro = 1.0 if not get_world_3d().direct_space_state.intersect_ray(raio).is_empty() else 0.0
 	_dentro = move_toward(_dentro, _alvo_dentro, delta * 2.0)
-	sol.light_energy = lerpf(SOL_FORA, SOL_DENTRO, _dentro)
-	_env.ambient_light_energy = lerpf(AMBIENTE_FORA, AMBIENTE_DENTRO, _dentro)
+	if construtor.estilo_ps1:
+		sol.light_energy = lerpf(0.62, 0.34, _dentro)
+		_env.ambient_light_energy = 0.62
+	else:
+		sol.light_energy = lerpf(SOL_FORA, SOL_DENTRO, _dentro)
+		_env.ambient_light_energy = lerpf(AMBIENTE_FORA, AMBIENTE_DENTRO, _dentro)
 
 
-## Visto de baixo (subsolo) o terreno vira teto: os dois lados aparecem.
+func _aplicar_ambientacao() -> void:
+	var ps1 := construtor.estilo_ps1
+	_env.background_color = Color("#9D9ACB") if ps1 else Color("#CFE8F5")
+	_env.ambient_light_color = Color("#DBD7F7") if ps1 else Color(0.86, 0.86, 0.92)
+	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if Catalogo.luz_assada else Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_exposure = 1.0 if ps1 or Catalogo.luz_assada else 1.15
+	sol.light_color = Color("#FFE5D0") if ps1 else Color.WHITE
+	if tipo_luz == "noite":
+		_env.background_color = Color("#2A2340")
+	iluminacao.forca_circulos = 0.54 if ps1 else 1.0
+
+
+## Visto de baixo (subsolo), o terreno vira teto.
 func _material_terreno() -> Material:
 	var cor := Color("#E9E4D8")
 	if Catalogo.luz_assada:
 		return Catalogo.material_assado(["DOIS_LADOS"], cor)
-	var mat: StandardMaterial3D = (Catalogo.material(cor) as StandardMaterial3D).duplicate()
+	var mat: StandardMaterial3D = Catalogo.material(cor).duplicate()
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
 
@@ -238,6 +281,9 @@ func _montar_terreno(buracos: Array) -> void:
 			elif not cheio and inicio >= 0:
 				retangulos.append(Rect2(xs[inicio], zs[j], xs[i] - xs[inicio], zs[j + 1] - zs[j]))
 				inicio = -1
+	_faixas_terreno = retangulos
+	if sombras:
+		sombras.definir_terreno(_faixas_terreno)
 	# barranco: parede de terra na beira de cada buraco (sem isto dava para ver o vazio embaixo)
 	# (só em buraco raso, "fosso": em cima de subsolo de verdade, as paredes são as que você fez)
 	var barrancos: Array = []  # [ponto_a, ponto_b, fundo] no plano XZ
@@ -348,16 +394,14 @@ func aplicar_tipo_luz(tipo: String, ambiente: float) -> void:
 		Catalogo.definir_luz_assada(assada)
 		construtor.reconstruir_tudo()
 		_terreno.material_override = _material_terreno()
+		luz_assada.recalcular()
 	iluminacao.desligada = assada
 	var a := clampf(ambiente, 0.05, 1.0)
 	luz_assada.ambiente = a
 	var noite := tipo_luz == "noite"
 	luz_assada.definir_clima("noite" if noite else "dia")
 	brilhos.ligar(noite)
-	_env.background_color = Color("#2A2340") if noite else Color("#CFE8F5")
-	# luz assada: a cor já sai pronta do shader, sem o filtro de cinema (filmic) mexendo nela
-	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if assada else Environment.TONE_MAPPER_FILMIC
-	_env.tonemap_exposure = 1.0 if assada else 1.15
+	_aplicar_ambientacao()
 	painel.definir_tipo_luz(tipo_luz, a)
 
 
@@ -371,7 +415,57 @@ func _salvar_opcoes() -> void:
 	cfg.set_value("luz2", "circulos", iluminacao.circulos)
 	cfg.set_value("sombras", "contato", sombras.contato)
 	cfg.set_value("sombras", "sol", sombras.do_sol)
+	cfg.set_value("tela", "altura", TelaPS1.altura)
 	cfg.save(OPCOES)
+
+
+## Luz na mão e na arma (luz assada): nada disso é assado, porque se mexe. A cada 0,1 s a luz do lugar
+## onde o jogador está é lida da luz assada e vira o ambiente e o "sol" que só eles usam (as peças do
+## mapa não usam luz de verdade). Custo: um punhado de raios por décimo de segundo.
+var _t_mao := 0.0
+var _alvo_mao := {}
+var _amb_mao := Color(0.85, 0.85, 0.85)
+var _dir_mao := Color(0, 0, 0)
+var _vem_mao := Vector3.UP
+var _mao_ligada := false
+
+
+func _atualizar_luz_mao(delta: float) -> void:
+	var ativo := Catalogo.luz_assada and em_teste and jogador != null and jogador.camera != null
+	if not ativo:
+		if _mao_ligada:
+			_mao_ligada = false
+			_alvo_mao = {}
+			sol.rotation_degrees = Vector3(-55, -30, 0)
+			sol.light_energy = 0.7
+			_env.ambient_light_energy = 0.6
+			_aplicar_ambientacao()
+			RenderingServer.global_shader_parameter_set("luz_jogador", Vector3(0.85, 0.85, 0.85))
+		return
+	_t_mao -= delta
+	if _t_mao <= 0.0:
+		_t_mao = 0.1
+		var a := luz_assada.amostrar(jogador.camera.global_position)
+		if not a.is_empty():
+			_alvo_mao = a
+	if _alvo_mao.is_empty():
+		return
+	var k := 1.0 if not _mao_ligada else 1.0 - exp(-8.0 * delta)
+	_mao_ligada = true
+	_amb_mao = _amb_mao.lerp(_alvo_mao["ambiente"], k)
+	_dir_mao = _dir_mao.lerp(_alvo_mao["direta"], k)
+	_vem_mao = _vem_mao.lerp(_alvo_mao["dir"], k).normalized()
+	_env.ambient_light_color = _amb_mao
+	_env.ambient_light_energy = 0.75
+	var m := maxf(_dir_mao.r, maxf(_dir_mao.g, _dir_mao.b))
+	sol.light_color = _dir_mao / m if m > 0.001 else Color.WHITE
+	sol.light_energy = minf(m, 1.6)
+	if absf(_vem_mao.y) < 0.99:
+		sol.look_at(sol.global_position - _vem_mao, Vector3.UP)
+	else:
+		sol.rotation_degrees = Vector3(-89, 0, 0) if _vem_mao.y > 0.0 else Vector3(89, 0, 0)
+	var t := _amb_mao + _dir_mao * 0.6
+	RenderingServer.global_shader_parameter_set("luz_jogador", Vector3(t.r, t.g, t.b))
 
 
 ## Salvamento automático a cada 2 minutos em mapas/_autosave.json (só se mudou algo).
@@ -379,8 +473,15 @@ var _tempo_autosave := 0.0
 
 
 func _process(delta: float) -> void:
+	if em_teste and jogador:
+		# voando dá para sair do prédio: aí mostra tudo
+		if jogador.voando:
+			construtor.mostrar_todos_andares()
+		else:
+			construtor.mostrar_andares_perto(jogador.global_position.y)
 	_atualizar_terreno()
 	_atualizar_dentro(delta)
+	_atualizar_luz_mao(delta)  # depois do "dentro": na luz assada a mão manda no sol e no ambiente
 	_tempo_autosave += delta
 	if _tempo_autosave >= 120.0:
 		_tempo_autosave = 0.0
@@ -414,6 +515,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_fechar_ajuste()
 			else:
 				_abrir_ajuste()
+		elif event.keycode == KEY_F3 and em_teste:
+			_medidor.visible = not _medidor.visible
 		elif event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
 			alternar_tela_cheia()
 		elif event.keycode == KEY_S and (event.ctrl_pressed or event.meta_pressed) and not em_teste:
@@ -474,6 +577,13 @@ func abrir_estande() -> void:
 func _entrar_no_teste() -> void:
 	em_teste = true
 	construtor.set_ativo(false)
+	interativos = Interativos.new()
+	interativos.name = "Interativos"
+	interativos.sombras = sombras
+	add_child(interativos)
+	interativos.preparar(construtor)  # fecha as portas antes de juntar as malhas
+	Progressao.esconder_marcadores(construtor)  # marcadores do Montador não vão para os lotes
+	Loja.esconder(construtor)  # caixa de munição e kit médico viram modelos próprios
 	construtor.agrupar_malhas(true)
 	iluminacao._versao = -1
 	painel.visible = false
@@ -485,12 +595,37 @@ func _entrar_no_teste() -> void:
 	jogador.position = construtor.posicao_inicio()
 	jogador.rotation.y = construtor.giro_inicio()
 	jogador.pediu_sair.connect(_esc_no_teste)
+	interativos.ligar(jogador)
 	atirador = Atirador.new()
 	atirador.name = "Atirador"
 	atirador.configurar(jogador)
 	jogador.camera.add_child(atirador)
 	_hud_tiro.ligar(atirador)
+	_medidor.hide()
 	_ajuste.ligar(atirador)
+	progressao = Progressao.new()
+	progressao.name = "Progressao"
+	progressao.com_bonecos = false  # as criaturas de verdade (Horda) nascem nos pontos
+	add_child(progressao)
+	progressao.ligar(construtor, jogador, atirador, get_node("Hud") as CanvasLayer)
+	horda = Horda.new()
+	horda.name = "Horda"
+	add_child(horda)
+	horda.ligar(construtor, jogador, progressao, interativos, get_node("Hud") as CanvasLayer, luz_assada)
+	# sobrevivência (mapa com pontos de nascimento): começa só com a pistola, munição infinita;
+	# o resto se compra na parede. No estande e em mapas sem criaturas, todas as armas.
+	if not progressao.nascimentos.is_empty():
+		atirador.comecar_sobrevivencia()
+	loja = Loja.new()
+	loja.name = "Loja"
+	add_child(loja)
+	loja.ligar(construtor, jogador, atirador, progressao, horda, get_node("Hud") as CanvasLayer)
+	if construtor.estilo_ps1:
+		if _tela_ps1 == null:
+			_tela_ps1 = TelaPS1.new()
+			_tela_ps1.name = "TelaPS1"
+			add_child(_tela_ps1)
+		_tela_ps1.ligar(jogador.camera)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -526,11 +661,30 @@ func _sair_do_teste() -> void:
 	Boneco.ativos = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_hud_tiro.desligar()
+	_medidor.show()
+	if _tela_ps1:
+		_tela_ps1.desligar()
 	if jogador:
 		jogador.queue_free()
 		jogador = null
 		atirador = null
 	construtor.agrupar_malhas(false)
+	if interativos:
+		interativos.desligar()  # as peças que mexeram voltam para o lugar
+		interativos.queue_free()
+		interativos = null
+	if loja:
+		loja.desligar()
+		loja.queue_free()
+		loja = null
+	if horda:
+		horda.desligar()
+		horda.queue_free()
+		horda = null
+	if progressao:
+		progressao.desligar()  # portas pagas voltam, marcadores reaparecem
+		progressao.queue_free()
+		progressao = null
 	iluminacao._versao = -1
 	construtor.set_ativo(true)
 	painel.visible = true
@@ -594,6 +748,7 @@ func carregar(nome: String) -> void:
 		painel.mostrar_aviso("Arquivo de mapa inválido: %s" % caminho)
 		return
 	var qtd := construtor.importar(dados)
+	_aplicar_ambientacao()
 	construtor.enquadrar_mapa()
 	painel.definir_nome(nome)
 	painel.mostrar_aviso("Aberto: %s (%d peças)" % [nome, qtd])

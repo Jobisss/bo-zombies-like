@@ -1,0 +1,249 @@
+class_name Progressao
+extends Node
+## Progressão por áreas, no modo de teste (estilo "portas pagas" do modo zumbi):
+##   - o jogador começa na área "Início" (onde está o Início do jogador) com PONTOS_INICIAIS;
+##   - acerto em monstro dá PONTOS_ACERTO, abate dá PONTOS_ABATE;
+##   - cada "Porta paga" do mapa fecha uma área: o rótulo dela é o nome da área e o preço é o custo.
+##     Perto dela aparece "E: abrir <área> (<preço>)". Com pontos suficientes, a porta afunda no chão
+##     e a área fica liberada. Várias portas com o mesmo rótulo abrem juntas (área com 2 entradas);
+##   - cada "Ponto de nascimento" tem o rótulo da área dele. Só nascem monstros nos pontos das áreas
+##     liberadas (pontos_ativos()). Rótulo vazio ou "Início" = área inicial.
+## Enquanto não há zumbis de verdade, cada ponto ativo ganha um boneco de treino (levanta sozinho),
+## para dar para juntar pontos e testar a progressão.
+## Tecla P (só no teste): +1000 pontos, para testar sem precisar atirar.
+
+signal pontos_mudaram(total: int)
+signal area_liberada(nome: String)
+
+const INICIO := "Início"
+const PONTOS_INICIAIS := 500
+const PONTOS_ACERTO := 10
+const PONTOS_ABATE := 60
+const PONTOS_ABATE_CABECA := 100
+const DIST_USAR := 2.4  # m da porta para aparecer o aviso
+const TEMPO_ABRIR := 0.8
+const MARCADORES := ["ponto_nascimento", "spawn_jogador", "marcador_zona"]
+const HudPontos := preload("res://scripts/hud_pontos.gd")
+
+var construtor: Construtor
+var jogador: Jogador
+var pontos := PONTOS_INICIAIS
+var liberadas: Dictionary = {INICIO: true}
+var atirador: Atirador
+## [{i, no, area, preco, aberta}]
+var portas: Array = []
+## [{i, pos, area, boneco}]
+var nascimentos: Array = []
+## Bonecos de treino que fazem papel de monstro (um por ponto ativo).
+var com_bonecos := true
+
+var _aviso: Label
+var _placar: HudPontos
+var _porta_perto: Dictionary = {}
+var _refazer: Dictionary = {}
+var _fonte := SystemFont.new()
+
+
+static func nome_area(rotulo: String) -> String:
+	var r := rotulo.strip_edges()
+	return INICIO if r == "" or r.to_lower() in ["inicio", "início", "zona"] else r
+
+
+## Esconde os marcadores do Montador (início, pontos de nascimento, zonas) ANTES de juntar as malhas:
+## escondidos, eles não entram nos lotes e não aparecem no jogo.
+static func esconder_marcadores(c: Construtor) -> void:
+	for i in c.pecas.size():
+		if String(c.pecas[i]["id"]) in MARCADORES:
+			c._nos[i].visible = false
+
+
+func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
+	construtor = c
+	jogador = j
+	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
+	_fonte.font_weight = 700
+	for i in c.pecas.size():
+		var d: Dictionary = c.pecas[i]
+		var no := c._nos[i]
+		match String(d["id"]):
+			"porta_paga":
+				portas.append({"i": i, "no": no, "area": nome_area(d["rotulo"]),
+					"preco": int(d["preco"]) if int(d["preco"]) > 0 else 750, "aberta": false})
+				# a etiqueta flutuante do Montador ("Zona 750") some no jogo: o aviso aparece perto
+				for e in no.find_children("*", "Label3D", true, false):
+					e.visible = false
+			"ponto_nascimento":
+				nascimentos.append({"i": i, "pos": no.global_position, "giro": no.global_rotation.y,
+					"area": nome_area(d["rotulo"]), "boneco": null})
+				no.visible = false  # marcador do Montador: no jogo não aparece
+			"spawn_jogador", "marcador_zona":
+				no.visible = false
+	atirador = at
+	if atirador:
+		atirador.acertou.connect(_ao_acertar)
+	_montar_hud(hud)
+	_atualizar_bonecos()
+	pontos_mudaram.emit(pontos)
+
+
+func desligar() -> void:
+	for n in nascimentos:
+		if is_instance_valid(n["boneco"]):
+			n["boneco"].queue_free()
+	if is_instance_valid(_aviso):
+		_aviso.queue_free()
+	if is_instance_valid(_placar):
+		_placar.queue_free()
+	if construtor:
+		for i in _refazer:
+			if int(i) < construtor._nos.size():
+				construtor._refazer_no(int(i))
+		# marcadores escondidos voltam a aparecer no Montador
+		for i in construtor.pecas.size():
+			if construtor.pecas[i]["id"] in MARCADORES:
+				construtor._nos[i].visible = true
+				construtor._aplicar_vis(construtor._nos[i], construtor.pecas[i])
+	_refazer.clear()
+	portas.clear()
+	nascimentos.clear()
+
+
+## Pontos de nascimento das áreas liberadas (onde os monstros podem nascer agora).
+func pontos_ativos() -> Array:
+	return nascimentos.filter(func(n: Dictionary) -> bool: return liberadas.has(n["area"]))
+
+
+func areas() -> Array:
+	var lista: Array = [INICIO]
+	for p in portas:
+		if not lista.has(p["area"]):
+			lista.append(p["area"])
+	return lista
+
+
+func dar_pontos(qtd: int) -> void:
+	pontos = maxi(pontos + qtd, 0)
+	pontos_mudaram.emit(pontos)
+
+
+func _ao_acertar(tipo: String, _dano: int) -> void:
+	if tipo == "morte":
+		var cabeca: bool = is_instance_valid(atirador) and atirador.ultimo_cabeca
+		dar_pontos(PONTOS_ABATE_CABECA if cabeca else PONTOS_ABATE)
+	else:
+		dar_pontos(PONTOS_ACERTO)
+
+
+## Tenta abrir a porta (paga com os pontos). Devolve true se abriu.
+func comprar(p: Dictionary) -> bool:
+	if p["aberta"] or pontos < int(p["preco"]):
+		return false
+	dar_pontos(-int(p["preco"]))
+	liberar(p["area"])
+	return true
+
+
+## Libera a área: abre todas as portas dela e acorda os pontos de nascimento dela.
+func liberar(area: String) -> void:
+	if liberadas.has(area):
+		return
+	liberadas[area] = true
+	for p in portas:
+		if p["area"] == area and not p["aberta"]:
+			_abrir(p)
+	_atualizar_bonecos()
+	area_liberada.emit(area)
+
+
+func _abrir(p: Dictionary) -> void:
+	p["aberta"] = true
+	var no: Node3D = p["no"]
+	_refazer[p["i"]] = true
+	construtor.soltar_malhas(no)  # sai do lote para poder afundar
+	for f in no.find_children("*", "CollisionShape3D", true, false):
+		(f as CollisionShape3D).set_deferred("disabled", true)
+	var tw := no.create_tween()
+	tw.tween_property(no, "position:y", no.position.y - 3.3, TEMPO_ABRIR).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void: no.visible = false)
+
+
+func _atualizar_bonecos() -> void:
+	if not com_bonecos:
+		return
+	for n in nascimentos:
+		var ativo: bool = liberadas.has(n["area"])
+		if ativo and not is_instance_valid(n["boneco"]):
+			var b := Boneco.new(false, true)
+			b.name = "Monstro_%d" % n["i"]
+			add_child(b)
+			b.global_position = n["pos"]
+			b.rotation.y = n["giro"]
+			n["boneco"] = b
+
+
+# ------------------------------------------------------------------ HUD e tecla E
+func _montar_hud(hud: CanvasLayer) -> void:
+	_placar = HudPontos.new()
+	_placar.name = "Pontos"
+	hud.add_child(_placar)
+	_placar.iniciar(pontos)
+	pontos_mudaram.connect(_placar.atualizar)
+	_aviso = Label.new()
+	_aviso.name = "AvisoPorta"
+	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_aviso.offset_left = -360
+	_aviso.offset_right = 360
+	_aviso.offset_top = 60
+	_aviso.offset_bottom = 100
+	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_estilo(_aviso, 20, Color("#FFF0CF"))
+	_aviso.visible = false
+	hud.add_child(_aviso)
+
+
+func _estilo(l: Label, tam: int, cor: Color) -> void:
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", _fonte)
+	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_color_override("font_color", cor)
+	l.add_theme_color_override("font_outline_color", Color("#211C2B"))
+	l.add_theme_constant_override("outline_size", 8)
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(jogador):
+		return
+	_porta_perto = {}
+	var melhor := DIST_USAR
+	var olho := jogador.camera.global_position
+	var frente := -jogador.camera.global_basis.z
+	for p in portas:
+		if p["aberta"]:
+			continue
+		var no: Node3D = p["no"]
+		var caixa := Catalogo.aabb("porta_paga", construtor._esc(construtor.pecas[p["i"]]))
+		var centro := no.global_transform * caixa.get_center()
+		# distância até o plano da porta (ela é larga): ponto mais perto dentro da caixa
+		var local := no.global_transform.affine_inverse() * olho
+		var perto := no.global_transform * Vector3(clampf(local.x, caixa.position.x, caixa.end.x),
+			clampf(local.y, caixa.position.y, caixa.end.y), clampf(local.z, caixa.position.z, caixa.end.z))
+		var dist := perto.distance_to(olho)
+		if dist < melhor and (centro - olho).normalized().dot(frente) > -0.2:
+			melhor = dist
+			_porta_perto = p
+	if is_instance_valid(_aviso):
+		_aviso.visible = not _porta_perto.is_empty()
+		if _aviso.visible:
+			var preco: int = _porta_perto["preco"]
+			_aviso.text = ("E: abrir %s  (%d pts)" if pontos >= preco else "%s: precisa de %d pts") % [_porta_perto["area"], preco]
+			_aviso.add_theme_color_override("font_color", Color("#FFF0CF") if pontos >= preco else Color("#E8A0A8"))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_E and not _porta_perto.is_empty():
+		if comprar(_porta_perto):
+			get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_P:
+		dar_pontos(1000)

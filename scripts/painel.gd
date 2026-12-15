@@ -10,6 +10,10 @@ signal pediu_limpar
 signal pediu_testar
 signal pediu_tela_cheia
 signal pediu_estande
+signal pediu_nitidez(altura: int)
+
+const TelaPS1Script = preload("res://scripts/tela_ps1.gd")
+var _opt_nitidez: OptionButton
 signal pediu_andar(delta: int)
 signal pediu_vista
 ## Liga/desliga as sombras falsas: contato = mancha embaixo das peças, sol = sombra esticada na direção do sol.
@@ -382,10 +386,16 @@ func _ready() -> void:
 	for nome in Catalogo.NOMES_ABERTURA:
 		_opt_abertura.add_item(nome)
 	_opt_abertura.focus_mode = Control.FOCUS_NONE
-	_opt_abertura.tooltip_text = "Abre um vão na parede (dá para passar). Porta: aparece entreaberta, não bloqueia."
+	_opt_abertura.tooltip_text = "Abre um vão na parede (dá para passar). Porta: aparece entreaberta, não bloqueia. Janela: fechada, com vidro."
 	_opt_abertura.item_selected.connect(func(i: int) -> void:
-		_mudou("abertura", {"tipo": Catalogo.TIPOS_ABERTURA[i]}))
-	_caixa_abertura.add_child(_linha("Porta/vão", _opt_abertura))
+		var t: String = Catalogo.TIPOS_ABERTURA[i]
+		if t.begins_with("janela") and _spin_ab_y.value < 0.3:
+			_mudou("abertura", {"tipo": t, "w": 1.2, "h": 1.1, "y": 1.0})  # janela já nasce na altura certa
+		elif (t == "porta" or t == "vidro") and _spin_ab_y.value >= 0.3:
+			_mudou("abertura", {"tipo": t, "w": 0.9, "h": 2.1, "y": 0.0})
+		else:
+			_mudou("abertura", {"tipo": t}))
+	_caixa_abertura.add_child(_linha("Porta/janela", _opt_abertura))
 	_caixa_ab_medidas = VBoxContainer.new()
 	var linha_ab := HBoxContainer.new()
 	_spin_ab_w = _spin_metros(0.3, 20.0, "Largura do vão")
@@ -418,8 +428,8 @@ func _ready() -> void:
 	linha_y.add_child(b_vao_sobe)
 	_caixa_ab_medidas.add_child(_linha("Do chão", linha_y))
 	var linha_pre := HBoxContainer.new()
-	for pr in [["Porta 0,9", 0.9, 2.1], ["Dupla 1,6", 1.6, 2.1], ["Passagem 1,2", 1.2, 2.4]]:
-		var bp := _botao(pr[0], func() -> void: _mudou("abertura", {"w": pr[1], "h": pr[2]}))
+	for pr in [["Porta 0,9", 0.9, 2.1, 0.0], ["Dupla 1,6", 1.6, 2.1, 0.0], ["Passagem 1,2", 1.2, 2.4, 0.0], ["Janela 1,2", 1.2, 1.1, 1.0]]:
+		var bp := _botao(pr[0], func() -> void: _mudou("abertura", {"w": pr[1], "h": pr[2], "y": pr[3]}))
 		bp.tooltip_text = "%.1f × %.1f m" % [pr[1], pr[2]]
 		linha_pre.add_child(bp)
 	_caixa_ab_medidas.add_child(linha_pre)
@@ -670,6 +680,13 @@ func _ready() -> void:
 	co.add_child(_linha("Luzes acesas", _opt_luz_reais))
 	co = _caixa_classica.get_parent() as VBoxContainer
 	co.add_child(_titulo_secao("Outros"))
+	_opt_nitidez = OptionButton.new()
+	for n in TelaPS1Script.NOMES_ALTURA:
+		_opt_nitidez.add_item(n)
+	_opt_nitidez.tooltip_text = "Resolução em que o mundo é desenhado no estilo PS1 (o HUD fica sempre nítido).\nMais linhas = mais fácil de enxergar; um pouco mais pesado na placa de vídeo"
+	_opt_nitidez.focus_mode = Control.FOCUS_NONE
+	_opt_nitidez.item_selected.connect(func(i: int) -> void: pediu_nitidez.emit(TelaPS1Script.ALTURAS[i]))
+	co.add_child(_linha("Nitidez", _opt_nitidez))
 	var linha3 := HBoxContainer.new()
 	linha3.add_child(_botao("Estande de tiro", func() -> void: pediu_estande.emit()))
 	linha3.add_child(_botao("Tela cheia (F11)", func() -> void: pediu_tela_cheia.emit()))
@@ -1029,7 +1046,7 @@ func atualizar() -> void:
 	_corte.set_pressed_no_signal(construtor.cortar_paredes)
 
 	var qtd: Dictionary = def.get("qtd", {})
-	_linha_degraus.visible = id == "escada" or not qtd.is_empty()
+	_linha_degraus.visible = def.get("colisao", "") == "rampa" or not qtd.is_empty()
 	if _linha_degraus.visible:
 		var n: int = p.get("degraus", 12)
 		(_linha_degraus.get_child(0) as Label).text = String(qtd.get("rotulo", "Degraus"))
@@ -1038,7 +1055,7 @@ func atualizar() -> void:
 				else "Quantos degraus a escada tem, no tamanho que ela estiver"
 		_spin_degraus.value = n
 		if qtd.is_empty():
-			var alt: float = Catalogo.aabb("escada").size.y * (p["escala"] as Vector3).y
+			var alt: float = Catalogo.aabb(id).size.y * (p["escala"] as Vector3).y
 			_txt_degrau.text = "%d cm cada" % roundi(alt / n * 100.0)
 		else:
 			_txt_degrau.text = "em %.1f m" % (Catalogo.aabb(id).size.x * (p["escala"] as Vector3).x)
@@ -1151,3 +1168,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			if j.visible:
 				j.visible = false
 				get_viewport().set_input_as_handled()
+
+
+func definir_nitidez(altura: int) -> void:
+	var i := TelaPS1Script.ALTURAS.find(altura)
+	if _opt_nitidez and i >= 0:
+		_opt_nitidez.select(i)

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planta do Onda Final</title>
+<meta name="claude:search" content="Planta vista de cima de um mapa de jogo de sobrevivência em ondas, separada em andares e cômodos, com portas, pontos de nascimento de monstros e itens. Dá para marcar novos pontos de monstro clicando na planta e gerar um mundo embaralhado em que cada porta leva a um cômodo diferente, como um labirinto procedural. Visual em tons pastel sobre fundo roxo escuro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#211a2c;--bg2:#2c2339;--bg3:#3a2f4a;--ink:#f4eefb;--mut:#b9add0;--line:#4b3f5e;--acc:#ff3d5a;--mint:#8fe3c8;--rosa:#f6a6c8;--lil:#c3a8f5;--ama:#f7dc7a;--azul:#8cc8f5;--cinza:#8a8098}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f1fb;--bg2:#ebe3f4;--bg3:#ddd2ea;--ink:#241b30;--mut:#5f526f;--line:#c9bcd9}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 8px;font-weight:800}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 0 6px;font-weight:800}
+p{margin:0 0 10px;max-width:70ch}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}
+.topo{background:var(--bg2);border-bottom:1px solid var(--line)}
+.fig{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:14px}
+.fig div{font-size:14px;color:var(--mut)}
+.fig b{display:block;font-size:30px;color:var(--ink);font-weight:800;line-height:1.1}
+.fig .red b{color:var(--acc)}
+.ferr{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media(max-width:900px){.ferr{grid-template-columns:minmax(0,1fr)}}
+.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg3);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+input[type=number]{width:90px;cursor:text}
+input[type=range]{padding:0;min-height:30px;accent-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ama);outline-offset:2px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tela{background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative;touch-action:none}
+.tela svg{display:block;width:100%;height:auto}
+.dica{font-size:14px;color:var(--mut);margin:8px 0 0}
+.lado{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px;max-height:78vh;overflow:auto}
+.lado h3{margin:0 0 8px;font-size:18px}
+.cm{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:6px 8px;min-height:44px}
+.cm:hover,.cm.sel{background:var(--bg3)}
+.cm i{width:14px;height:14px;border-radius:4px;flex:none}
+.cm span{flex:1}.cm small{color:var(--mut);font-size:13px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:10px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.ger{background:var(--bg)}
+.ctrl{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;margin:14px 0}
+.ctrl label{display:flex;flex-direction:column;font-size:14px;color:var(--mut);gap:4px}
+.duo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px}
+@media(max-width:900px){.duo{grid-template-columns:minmax(0,1fr)}}
+.aqui{font-size:22px;font-weight:700;margin:0}
+.trilha{font-size:14px;color:var(--mut);margin:4px 0 10px}
+.saidas{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.saidas button{text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.saidas button small{color:var(--mut)}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px;max-height:240px;overflow:auto;font-size:13px}
+details{margin-top:14px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut)}
+svg text{font-family:Rubik,system-ui,sans-serif}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band topo">
+<h1>Planta do Onda Final</h1>
+<p>O mapa atual visto de cima, já separado em cômodos. Cada cômodo vira um cenário solto, e o gerador lá embaixo liga as portas a cômodos de outros lugares do prédio.</p>
+<div class="fig" id="fig"></div>
+</header>
+
+<section class="band">
+<div class="barra" id="andares"></div>
+<div class="ferr">
+<div>
+<div class="barra">
+<button id="mSpawn" type="button">Marcar ponto de monstro</button>
+<button id="desf" type="button">Desfazer</button>
+<button id="copSp" type="button">Copiar pontos (JSON)</button>
+<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input id="verMov" type="checkbox" checked style="min-height:0;width:20px;height:20px"> móveis</label>
+</div>
+<div class="tela" id="tela"></div>
+<p class="dica" id="dica">Clique num cômodo para ver o que tem nele. Com “Marcar ponto de monstro” ligado, clique no chão para criar um ponto e clique num ponto seu para apagar.</p>
+<div class="leg">
+<span><i style="background:var(--acc)"></i>ponto de monstro do mapa</span>
+<span><i style="background:#fff;border:3px solid var(--acc)"></i>ponto marcado por você</span>
+<span><i style="background:var(--ama)"></i>porta / escada</span>
+<span><i style="background:var(--azul)"></i>vidro</span>
+<span><i style="background:#ff8a3d"></i>porta paga / barricada</span>
+<span><i style="background:var(--mint)"></i>arma, munição, kit</span>
+</div>
+</div>
+<aside class="lado" id="lado"></aside>
+</div>
+</section>
+
+<section class="band ger">
+<h2>Mundo embaralhado</h2>
+<p>Cada cômodo vira um cenário solto. As portas do mapa e algumas portas novas, que nascem em pontos sorteados das paredes, levam a cômodos sorteados. O mesmo número de semente sempre gera o mesmo mundo.</p>
+<div class="ctrl">
+<label>Semente<input id="semente" type="number" value="7"></label>
+<label>Cômodos no mundo <span id="vN">14</span><input id="nN" type="range" min="4" max="40" value="14"></label>
+<label>Portas novas por cômodo <span id="vX">1</span><input id="nX" type="range" min="0" max="4" value="1"></label>
+<label>Portas que mantêm o destino original <span id="vK">30%</span><input id="nK" type="range" min="0" max="100" step="10" value="30"></label>
+<label>Laços (porta que volta a um cômodo já visto) <span id="vL">25%</span><input id="nL" type="range" min="0" max="80" step="5" value="25"></label>
+<button id="gerar" type="button" class="on">Gerar outro</button>
+</div>
+<div class="duo">
+<div>
+<div class="tela" id="grafo"></div>
+<p class="dica">Cada caixa é um cômodo do mundo gerado, com o desenho dele e quantos monstros nascem lá. Clique numa caixa para entrar nela.</p>
+</div>
+<div class="lado" id="andar">
+</div>
+</div>
+<details><summary>Ver o mundo gerado em JSON (para levar pro jogo)</summary>
+<div class="barra"><button id="copMundo" type="button">Copiar JSON do mundo</button></div>
+<pre id="json"></pre></details>
+</section>
+
+<script id="dados" type="application/json">__DADOS__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('dados').textContent);
+const NS = 'http://www.w3.org/2000/svg';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COR_AREA = {'Início':'#f6a6c8','Recepção':'#8fe3c8','1º andar':'#c3a8f5','Térreo':'#f7dc7a','':'#8a8098'};
+const corRoom = r => r.aces ? (COR_AREA[r.area] || COR_AREA['']) : '#5a5068';
+const roomK = {}; D.rooms.forEach(r => roomK[r.k] = r);
+const roomName = k => roomK[k] ? roomK[k].nome : '?';
+const ESP = {arma_parede:'Arma na parede', caixa_municao:'Caixa de munição', kit_medico:'Kit médico', porta_paga:'Porta paga', barricada:'Barricada', spawn_jogador:'Começo do jogador'};
+let andar = 3, sel = null, marcando = false;
+let meus = [];
+try { meus = JSON.parse(localStorage.getItem('planta_spawns') || '[]'); } catch (e) { meus = []; }
+const salvar = () => { try { localStorage.setItem('planta_spawns', JSON.stringify(meus)); } catch (e) {} };
+const hist = [];
+
+// número de pontos de monstro por cômodo (mapa + marcados)
+const mon = n => n === 1 ? '1 ponto de monstro' : n + ' pontos de monstro';
+const spawnsDe = k => D.spawns.filter(s => s.room === k).length + meus.filter(s => s.room === k).length;
+
+function figuras() {
+  const ac = D.rooms.filter(r => r.aces);
+  const m2 = ac.reduce((a, r) => a + r.m2, 0);
+  const f = [[D.rooms.length, 'cômodos (' + ac.length + ' com acesso)'], [D.portas.length, 'portas e escadas'], [Math.round(m2) + ' m²', 'de chão andável'], [D.spawns.length + meus.length, 'pontos de monstro', 'red']];
+  document.getElementById('fig').innerHTML = f.map(x => `<div class="${x[2]||''}"><b>${esc(x[0])}</b>${esc(x[1])}</div>`).join('');
+}
+
+function bboxNivel(n) {
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+  for (const r of D.rooms) if (r.n === n) for (const c of r.cel) { x0=Math.min(x0,c[0]);x1=Math.max(x1,c[0]);z0=Math.min(z0,c[1]);z1=Math.max(z1,c[1]); }
+  for (const p of D.des[n]) if (p[0] !== 'movel') for (const c of p[1]) { x0=Math.min(x0,c[0]);x1=Math.max(x1,c[0]);z0=Math.min(z0,c[1]);z1=Math.max(z1,c[1]); }
+  return [x0-1.5, z0-1.5, x1-x0+3, z1-z0+3];
+}
+const cellPath = cel => cel.map(c => `M${(c[0]-.25).toFixed(2)} ${(c[1]-.25).toFixed(2)}h.5v.5h-.5z`).join('');
+const poly = pts => 'M' + pts.map(p => p[0] + ' ' + p[1]).join('L') + 'Z';
+function centroRoom(r) { let x=0,z=0; for (const c of r.cel) { x+=c[0]; z+=c[1]; } return [x/r.cel.length, z/r.cel.length]; }
+
+function desenharPlanta() {
+  const vb = bboxNivel(andar);
+  const mov = document.getElementById('verMov').checked;
+  const fs = Math.max(vb[2], vb[3]) / 70;
+  let s = `<svg viewBox="${vb.join(' ')}" id="svgPlanta" role="img" aria-label="Planta do ${esc(D.niveis[andar])}">`;
+  s += `<rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="var(--bg2)"/>`;
+  s += `<path d="${D.des[andar].filter(p=>p[0]==='piso').map(p=>poly(p[1])).join('')}" fill="var(--bg3)"/>`;
+  for (const r of D.rooms.filter(r => r.n === andar)) {
+    const on = sel === r.k;
+    s += `<path d="${cellPath(r.cel)}" fill="${corRoom(r)}" fill-opacity="${on ? .75 : .38}" data-k="${r.k}" style="cursor:pointer"/>`;
+  }
+  if (mov) s += `<path d="${D.des[andar].filter(p=>p[0]==='movel').map(p=>poly(p[1])).join('')}" fill="var(--bg)" fill-opacity=".55" stroke="var(--ink)" stroke-opacity=".35" stroke-width=".04" pointer-events="none"/>`;
+  s += `<path d="${D.des[andar].filter(p=>p[0]==='parede').map(p=>poly(p[1])).join('')}" fill="var(--ink)" pointer-events="none"/>`;
+  s += `<path d="${D.des[andar].filter(p=>p[0]==='vidro').map(p=>poly(p[1])).join('')}" fill="#8cc8f5" pointer-events="none"/>`;
+  s += `<path d="${D.des[andar].filter(p=>p[0]==='paga').map(p=>poly(p[1])).join('')}" fill="#ff8a3d" pointer-events="none"/>`;
+  for (const d of D.portas.filter(d => d.n === andar)) {
+    const sq = d.t.startsWith('Escada');
+    s += sq ? `<rect x="${d.x-.4}" y="${d.z-.4}" width=".8" height=".8" rx=".15" fill="var(--ama)" stroke="var(--bg)" stroke-width=".08" pointer-events="none"/>`
+            : `<circle cx="${d.x}" cy="${d.z}" r=".38" fill="var(--ama)" stroke="var(--bg)" stroke-width=".08" pointer-events="none"/>`;
+  }
+  for (const e of D.esp.filter(e => e.n === andar && /arma|caixa|kit/.test(e.t)))
+    s += `<rect x="${e.x-.3}" y="${e.z-.3}" width=".6" height=".6" fill="var(--mint)" stroke="var(--bg)" stroke-width=".06" transform="rotate(45 ${e.x} ${e.z})" pointer-events="none"/>`;
+  const jog = D.esp.find(e => e.t === 'spawn_jogador' && e.n === andar);
+  if (jog) s += `<path d="M${jog.x} ${jog.z-.7}l.6 1.1h-1.2z" fill="#fff" pointer-events="none"/>`;
+  for (const p of D.spawns.filter(p => p.n === andar)) s += `<circle cx="${p.x}" cy="${p.z}" r=".42" fill="var(--acc)" pointer-events="none"/>`;
+  meus.forEach((p, i) => { if (p.n === andar) s += `<circle cx="${p.x}" cy="${p.z}" r=".42" fill="#fff" stroke="var(--acc)" stroke-width=".22" data-meu="${i}" style="cursor:pointer"/>`; });
+  for (const r of D.rooms.filter(r => r.n === andar && r.m2 >= 6)) {
+    const [cx, cz] = centroRoom(r);
+    s += `<text x="${cx}" y="${cz}" font-size="${fs*(r.m2>40?1.25:1)}" text-anchor="middle" fill="var(--ink)" font-weight="700" pointer-events="none" paint-order="stroke" stroke="var(--bg2)" stroke-width="${fs*.25}">${esc(r.nome)}</text>`;
+  }
+  s += '</svg>';
+  const t = document.getElementById('tela'); t.innerHTML = s;
+  const svg = t.firstChild;
+  svg.addEventListener('click', ev => {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const w = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const alvo = ev.target;
+    if (alvo.dataset.meu !== undefined) { hist.push(meus.slice()); meus.splice(+alvo.dataset.meu, 1); salvar(); tudo(); return; }
+    const k = alvo.dataset.k !== undefined ? +alvo.dataset.k : null;
+    if (marcando) {
+      if (k === null) { document.getElementById('dica').textContent = 'Ponto de monstro só pode ficar no chão de um cômodo.'; return; }
+      hist.push(meus.slice());
+      meus.push({x: +w.x.toFixed(2), z: +w.y.toFixed(2), n: andar, y: roomK[k].y, room: k, area: roomK[k].area || ''});
+      salvar(); tudo(); return;
+    }
+    sel = k; tudo();
+  });
+}
+
+function desenharLado() {
+  const rs = D.rooms.filter(r => r.n === andar);
+  let s = '';
+  if (sel !== null && roomK[sel]) {
+    const r = roomK[sel];
+    const portas = D.portas.filter(d => d.rooms.includes(r.k));
+    const esp = D.esp.filter(e => e.room === r.k && ESP[e.t]);
+    s += `<h3>${esc(r.nome)}</h3><p style="font-size:14px;color:var(--mut)">${esc(D.niveis[r.n])} · ${r.m2} m² · ${r.aces ? 'área ' + esc(r.area || 'sem área') : 'ainda sem acesso'}<br>${mon(spawnsDe(r.k))} · ${r.itens} peças</p>`;
+    s += `<p style="font-size:14px;margin-bottom:4px"><b>Portas</b></p><ul style="margin:0 0 10px;padding-left:18px;font-size:14px">` +
+      portas.map(d => `<li>${esc(d.t)}${d.preco ? ' (' + d.preco + ' pts)' : ''} → ${d.rooms.filter(k => k !== r.k).map(roomName).map(esc).join(', ') || 'sem saída: vaga para porta embaralhada'}</li>`).join('') + '</ul>';
+    if (esp.length) s += `<p style="font-size:14px;margin-bottom:4px"><b>Itens</b></p><ul style="margin:0 0 10px;padding-left:18px;font-size:14px">` + esp.map(e => `<li>${esc(ESP[e.t])}${e.rot ? ': ' + esc(e.rot) : ''}${e.preco ? ' (' + e.preco + ' pts)' : ''}</li>`).join('') + '</ul>';
+    s += `<button type="button" id="limpaSel">Ver todos os cômodos</button>`;
+  } else {
+    s += `<h3>Cômodos do ${esc(D.niveis[andar])}</h3>` + rs.sort((a, b) => b.m2 - a.m2).map(r =>
+      `<button type="button" class="cm" data-k="${r.k}"><i style="background:${corRoom(r)}"></i><span>${esc(r.nome)}</span><small>${r.m2} m² · ${spawnsDe(r.k)} monstro${spawnsDe(r.k) === 1 ? '' : 's'}</small></button>`).join('');
+  }
+  const l = document.getElementById('lado'); l.innerHTML = s;
+  l.querySelectorAll('.cm').forEach(b => b.onclick = () => { sel = +b.dataset.k; tudo(); });
+  const ls = document.getElementById('limpaSel'); if (ls) ls.onclick = () => { sel = null; tudo(); };
+}
+
+function abas() {
+  const usados = [0, 1, 2, 3].filter(n => D.rooms.some(r => r.n === n));
+  document.getElementById('andares').innerHTML = usados.slice().reverse().map(n =>
+    `<button type="button" data-n="${n}" class="${n === andar ? 'on' : ''}">${esc(D.niveis[n])}</button>`).join('');
+  document.querySelectorAll('#andares button').forEach(b => b.onclick = () => { andar = +b.dataset.n; sel = null; tudo(); });
+}
+function tudo() { abas(); desenharPlanta(); desenharLado(); figuras(); gerar(false); }
+
+document.getElementById('mSpawn').onclick = e => { marcando = !marcando; e.target.classList.toggle('on', marcando); };
+document.getElementById('desf').onclick = () => { if (hist.length) { meus = hist.pop(); salvar(); tudo(); } };
+document.getElementById('verMov').onchange = desenharPlanta;
+const copiar = (txt, b) => { navigator.clipboard.writeText(txt).then(() => { const o = b.textContent; b.textContent = 'Copiado'; setTimeout(() => b.textContent = o, 1500); }).catch(() => { b.textContent = 'Não deu para copiar'; }); };
+document.getElementById('copSp').onclick = e => copiar(JSON.stringify(meus.map(p => ({x: p.x, y: p.y, z: p.z, area: p.area, comodo: roomName(p.room)})), null, 1), e.target);
+
+// ------------------------------------------------------------ gerador
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const cellSet = {};
+D.rooms.forEach(r => { const s = new Set(r.cel.map(c => Math.round(c[0]*2) + ',' + Math.round(c[1]*2))); cellSet[r.k] = s; });
+function borda(r) { // células do cômodo encostadas numa parede
+  const s = cellSet[r.k];
+  return r.cel.filter(c => { const x = Math.round(c[0]*2), z = Math.round(c[1]*2); return !s.has((x+1)+','+z) || !s.has((x-1)+','+z) || !s.has(x+','+(z+1)) || !s.has(x+','+(z-1)); });
+}
+const BORDA = {}; D.rooms.forEach(r => BORDA[r.k] = borda(r));
+let mundo = null, atual = 0, chegou = null, trilha = [];
+function gerar(novo) {
+  const seed = +document.getElementById('semente').value || 0;
+  const N = +document.getElementById('nN').value, X = +document.getElementById('nX').value;
+  const K = +document.getElementById('nK').value / 100, L = +document.getElementById('nL').value / 100;
+  const R = rng(seed);
+  const mods = D.rooms.filter(r => r.aces);
+  const inicio = mods.find(r => r.nome === 'Escritório do início') || mods[0];
+  const inst = [];
+  function slotsDe(r) {
+    const sl = D.portas.filter(d => d.rooms.includes(r.k)).map(d => ({x: d.x, z: d.z, t: d.t, orig: d.rooms.find(k => k !== r.k) ?? null, para: null}));
+    const b = BORDA[r.k].slice();
+    for (let i = 0; i < X && b.length; i++) {
+      for (let tent = 0; tent < 12; tent++) {
+        const c = b[Math.floor(R() * b.length)];
+        if (sl.every(s => Math.hypot(s.x - c[0], s.z - c[1]) > 2.5)) { sl.push({x: c[0], z: c[1], t: 'Porta nova', orig: null, para: null}); break; }
+      }
+    }
+    return sl;
+  }
+  const novo_ = r => { const i = {id: inst.length, k: r.k, sl: slotsDe(r)}; inst.push(i); return i; };
+  novo_(inicio);
+  const fila = [[0, 0]];
+  inst[0].sl.forEach((s, j) => j && fila.push([0, j]));
+  const livres = () => inst.flatMap(i => i.sl.map((s, j) => s.para ? null : [i.id, j])).filter(Boolean);
+  let guarda = 0;
+  while (fila.length && guarda++ < 2000) {
+    const [a, j] = fila.shift();
+    const s = inst[a].sl[j];
+    if (s.para) continue;
+    let alvoI = null, alvoJ = null;
+    const quer = (s.orig !== null && R() < K && roomK[s.orig] && roomK[s.orig].aces) ? s.orig : null;
+    const cands = livres().filter(([i]) => i !== a);
+    // laço só se ainda sobrar outra porta aberta para o mundo continuar crescendo
+    const sobra = cands.length - 1 + fila.filter(([i2, j2]) => !inst[i2].sl[j2].para).length;
+    if ((inst.length >= N || (R() < L && sobra > 1)) && cands.length) {
+      const pref = quer !== null ? cands.filter(([i]) => inst[i].k === quer) : [];
+      [alvoI, alvoJ] = (pref.length ? pref : cands)[Math.floor(R() * (pref.length ? pref : cands).length)];
+    } else if (inst.length < N) {
+      const m = quer !== null ? roomK[quer] : mods[Math.floor(R() * mods.length)];
+      const ni = novo_(m);
+      if (!ni.sl.length) ni.sl.push({x: m.cel[0][0], z: m.cel[0][1], t: 'Porta nova', orig: null, para: null});
+      let jj = ni.sl.findIndex(t => t.orig === inst[a].k);
+      if (jj < 0) jj = Math.floor(R() * ni.sl.length);
+      alvoI = ni.id; alvoJ = jj;
+      ni.sl.forEach((t, q) => q !== jj && fila.push([ni.id, q]));
+    }
+    if (alvoI === null) { s.para = 'trancada'; continue; }
+    s.para = [alvoI, alvoJ]; inst[alvoI].sl[alvoJ].para = [a, j];
+    // acabaram as portas e o mundo ainda é pequeno: nasce uma porta nova num cômodo sorteado
+    if (inst.length < N && !fila.some(([i2, j2]) => !inst[i2].sl[j2].para)) {
+      const q = inst[Math.floor(R() * inst.length)], b = BORDA[q.k];
+      const c = b[Math.floor(R() * b.length)];
+      q.sl.push({x: c[0], z: c[1], t: 'Porta nova', orig: null, para: null});
+      fila.push([q.id, q.sl.length - 1]);
+    }
+  }
+  inst.forEach(i => i.sl.forEach(s => { if (!s.para) s.para = 'trancada'; }));
+  mundo = inst;
+  if (novo || atual >= inst.length) { atual = 0; chegou = null; trilha = [0]; }
+  desenharGrafo(); desenharAndar();
+  document.getElementById('json').textContent = JSON.stringify({semente: seed, comodos: inst.map(i => ({id: i.id, cenario: roomName(i.k), andar_original: D.niveis[roomK[i.k].n], portas: i.sl.map(s => ({x: s.x, z: s.z, tipo: s.t, leva_para: s.para === 'trancada' ? null : {comodo: s.para[0], porta: s.para[1]}}))}))}, null, 1);
+}
+
+function miniPath(r, W, H) {
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+  for (const c of r.cel) { x0=Math.min(x0,c[0]);x1=Math.max(x1,c[0]);z0=Math.min(z0,c[1]);z1=Math.max(z1,c[1]); }
+  const sc = Math.min(W / (x1-x0+1), H / (z1-z0+1));
+  const ox = (W - (x1-x0+1)*sc)/2 - (x0-.5)*sc, oz = (H - (z1-z0+1)*sc)/2 - (z0-.5)*sc;
+  return {sc, ox, oz, d: r.cel.map(c => `M${((c[0]-.25)*sc+ox).toFixed(1)} ${((c[1]-.25)*sc+oz).toFixed(1)}h${(.5*sc+.3).toFixed(1)}v${(.5*sc+.3).toFixed(1)}h-${(.5*sc+.3).toFixed(1)}z`).join('')};
+}
+function desenharGrafo() {
+  // colunas pela distância até o começo
+  const dist = Array(mundo.length).fill(-1); dist[0] = 0; const f = [0];
+  while (f.length) { const a = f.shift(); for (const s of mundo[a].sl) if (Array.isArray(s.para) && dist[s.para[0]] < 0) { dist[s.para[0]] = dist[a] + 1; f.push(s.para[0]); } }
+  const cols = {}; mundo.forEach(i => (cols[dist[i.id]] = cols[dist[i.id]] || []).push(i.id));
+  const CW = 170, CH = 130, BW = 140, BH = 108;
+  const ncol = Math.max(...Object.keys(cols).map(Number)) + 1, nlin = Math.max(...Object.values(cols).map(c => c.length));
+  const pos = {};
+  Object.entries(cols).forEach(([c, ids]) => ids.forEach((id, j) => pos[id] = [c * CW + 14, (j + (nlin - ids.length) / 2) * CH + 14]));
+  const W = ncol * CW + 4, H = nlin * CH + 10;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="max-width:${W}px;margin:auto" role="img" aria-label="Mapa do mundo gerado">`;
+  const feitos = new Set();
+  const mini = {};
+  mundo.forEach(i => mini[i.id] = miniPath(roomK[i.k], BW - 12, BH - 50));
+  for (const i of mundo) i.sl.forEach((sl, j) => {
+    if (!Array.isArray(sl.para)) return;
+    const key = [i.id, j].join() < sl.para.join() ? i.id + ':' + j : sl.para.join(':');
+    if (feitos.has(key)) return; feitos.add(key);
+    const m1 = mini[i.id], m2 = mini[sl.para[0]], o = mundo[sl.para[0]].sl[sl.para[1]];
+    const x1 = pos[i.id][0] + 6 + sl.x * m1.sc + m1.ox, y1 = pos[i.id][1] + 24 + sl.z * m1.sc + m1.oz;
+    const x2 = pos[sl.para[0]][0] + 6 + o.x * m2.sc + m2.ox, y2 = pos[sl.para[0]][1] + 24 + o.z * m2.sc + m2.oz;
+    const nova = sl.t === 'Porta nova' || o.t === 'Porta nova';
+    s += `<path d="M${x1} ${y1}C${(x1+x2)/2} ${y1} ${(x1+x2)/2} ${y2} ${x2} ${y2}" fill="none" stroke="${nova ? 'var(--acc)' : 'var(--ama)'}" stroke-width="2" stroke-opacity=".8" ${nova ? 'stroke-dasharray="5 4"' : ''}/>`;
+  });
+  for (const i of mundo) {
+    const r = roomK[i.k], [x, y] = pos[i.id], m = mini[i.id], on = i.id === atual;
+    s += `<g data-i="${i.id}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${BW}" height="${BH}" rx="10" fill="var(--bg2)" stroke="${on ? 'var(--acc)' : 'var(--line)'}" stroke-width="${on ? 3 : 1.5}"/>`;
+    s += `<text x="${x + 8}" y="${y + 16}" font-size="13" font-weight="700" fill="var(--ink)">${esc(i.id + '. ' + r.nome.slice(0, 18))}</text>`;
+    s += `<path transform="translate(${x + 6} ${y + 24})" d="${m.d}" fill="${corRoom(r)}" fill-opacity=".8"/>`;
+    s += `<text x="${x + BW - 8}" y="${y + BH - 6}" font-size="13" text-anchor="end" fill="var(--acc)" font-weight="700">${mon(spawnsDe(r.k))}</text></g>`;
+  }
+  s += '</svg>';
+  const g = document.getElementById('grafo'); g.innerHTML = s;
+  g.querySelectorAll('g[data-i]').forEach(e => e.onclick = () => { atual = +e.dataset.i; chegou = null; trilha.push(atual); desenharGrafo(); desenharAndar(); });
+}
+function desenharAndar() {
+  const i = mundo[atual], r = roomK[i.k];
+  const m = miniPath(r, 270, 170); m.ox += 15; m.oz += 15;
+  let svg = `<svg viewBox="0 0 300 200" style="width:100%;height:auto;background:var(--bg3);border-radius:10px;display:block"><path d="${m.d}" fill="${corRoom(r)}" fill-opacity=".85"/>`;
+  i.sl.forEach((s, j) => {
+    const x = s.x * m.sc + m.ox, y = s.z * m.sc + m.oz;
+    const cor = s.para === 'trancada' ? 'var(--cinza)' : (s.t === 'Porta nova' ? 'var(--acc)' : 'var(--ama)');
+    svg += `<g data-j="${j}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${j === chegou ? 11 : 9}" fill="${cor}" stroke="var(--bg)" stroke-width="2"/><text x="${x}" y="${y + 4}" font-size="11" text-anchor="middle" font-weight="800" fill="#211a2c">${j + 1}</text></g>`;
+  });
+  D.spawns.concat(meus).filter(p => p.room === i.k).forEach(p => svg += `<circle cx="${p.x * m.sc + m.ox}" cy="${p.z * m.sc + m.oz}" r="4" fill="var(--acc)"/>`);
+  svg += '</svg>';
+  const saidas = i.sl.map((s, j) => {
+    const dest = s.para === 'trancada' ? 'trancada (não leva a nada)' : `${s.para[0]}. ${roomName(mundo[s.para[0]].k)}`;
+    return `<button type="button" data-j="${j}" ${s.para === 'trancada' ? 'disabled' : ''}><span>${j + 1}. ${esc(s.t)}${j === chegou ? ' (você entrou por aqui)' : ''}</span><small>→ ${esc(dest)}</small></button>`;
+  }).join('');
+  const el = document.getElementById('andar');
+  el.innerHTML = `<p class="aqui">Você está em: ${esc(atual + '. ' + r.nome)}</p><p class="trilha">Cenário tirado do ${esc(D.niveis[r.n])} · ${mon(spawnsDe(r.k))} · caminho: ${trilha.slice(-8).map(t => t + '').join(' → ')}</p>${svg}<div class="saidas">${saidas}</div>`;
+  const ir = j => { const s = i.sl[j]; if (!Array.isArray(s.para)) return; atual = s.para[0]; chegou = s.para[1]; trilha.push(atual); desenharGrafo(); desenharAndar(); };
+  el.querySelectorAll('[data-j]').forEach(b => b.onclick = () => ir(+b.dataset.j));
+}
+const liga = (id, v, f) => { const e = document.getElementById(id); e.oninput = () => { document.getElementById(v).textContent = f(e.value); gerar(true); }; };
+liga('nN', 'vN', x => x); liga('nX', 'vX', x => x); liga('nK', 'vK', x => x + '%'); liga('nL', 'vL', x => x + '%');
+document.getElementById('semente').onchange = () => gerar(true);
+document.getElementById('gerar').onclick = () => { const e = document.getElementById('semente'); e.value = Math.floor(Math.random() * 99999); gerar(true); };
+document.getElementById('copMundo').onclick = e => copiar(document.getElementById('json').textContent, e.target);
+tudo(); gerar(true);
+}
+</script>
+</body>
+</html>

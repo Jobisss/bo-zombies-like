@@ -1,0 +1,9 @@
+Planta do mapa e cômodos do mundo embaralhado.
+Refazer depois de mudar o mapa (rodar dentro desta pasta, com o Godot no PATH como "godot"):
+  godot --headless --path ../.. -s tests/_exportar_planta.gd -- sala1_referencia_otimizada pecas.json
+  godot --headless --path ../.. -s tests/_alcance.gd -- sala1_referencia_otimizada celulas.json -100,100,-100,100 "Recepção,1º andar,Térreo"
+  python raster.py
+  python segmentar.py
+  python montar_dados.py
+  python exportar_jogo.py ../../dados/mundo/comodos.json
+A página (pagina.html) recebe dados.json no lugar de __DADOS__.

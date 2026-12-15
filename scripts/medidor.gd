@@ -1,5 +1,5 @@
 extends Label
-## Medidor de desempenho sempre visível. Fica vermelho quando passa do orçamento da GT 710.
+## Visível no Montador e opcional no teste (F3). Fica vermelho ao passar do orçamento da GT 710.
 
 const MAX_TRIANGULOS := 120000
 const MAX_DRAW_CALLS := 250

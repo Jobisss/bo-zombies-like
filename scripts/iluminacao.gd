@@ -15,10 +15,15 @@ const FORCA_SPOT := 0.17
 var construtor: Construtor
 var reais := 0
 var circulos := true
-## Com a luz assada ligada este nó não faz nada (nem luz de verdade, nem círculos).
+## Com a luz assada ligada, desativa as luzes e manchas do modo clássico.
 var desligada := false:
-	set(v):
-		desligada = v
+	set(valor):
+		if desligada != valor:
+			desligada = valor
+			_versao = -1
+var forca_circulos := 1.0:
+	set(valor):
+		forca_circulos = valor
 		_versao = -1
 
 var _pontos: Array = []  # [{t: Transform3D, tipo, alcance, energia, cor, angulo, chao}]
@@ -221,7 +226,7 @@ func _montar_circulos() -> void:
 				forca = FORCA_SPOT
 			else:
 				raio = minf(raio, dist * 1.3)  # luz perto da mesa: círculo menor
-			lista.append([centro, raio, (p["cor"] as Color) * forca, normal])
+			lista.append([centro, raio, (p["cor"] as Color) * (forca * forca_circulos), normal])
 			if lista.size() >= MAX_CIRCULOS:
 				break
 	_circulos = lista

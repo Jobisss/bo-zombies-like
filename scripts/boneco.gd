@@ -1,6 +1,6 @@
 class_name Boneco
 extends Node3D
-## Boneco de treino: criatura chibi verde de perninhas gordinhas (placeholder).
+## Alvo de treino chibi com placas acolchoadas e marca no centro do corpo.
 ## Tem cabeça (dano x2) e corpo. Cai quando zera a vida e levanta de novo em 2 s.
 
 ## Só se mexe e leva dano no modo de teste (no Montador fica parado).
@@ -8,7 +8,10 @@ static var ativos := false
 
 const VIDA_MAX := 150.0
 const TEMPO_REVIVER := 2.0
-const VERDE := Color("#9ED9A0")
+const VERDE := Color("#82AA82")
+const ESPUMA := Color("#3E444C")
+const ALVO_PARADO := Color("#83B3D1")
+const ALVO_MOVEL := Color("#A890C7")
 
 var movel := false
 var vida := VIDA_MAX
@@ -38,25 +41,38 @@ func _init(p_movel: bool = false, com_colisao: bool = true) -> void:
 
 	_pivo = Node3D.new()
 	add_child(_pivo)
-	var olho := Catalogo.material(Color("#2B2D31"))
-	var calca := Catalogo.material(Color("#C9B6F2") if movel else Color("#9CC9F2"))
-	# Perninhas gordinhas
+	var escuro := Catalogo.material(ESPUMA)
+	var tinta := Catalogo.material(ALVO_MOVEL if movel else ALVO_PARADO)
+	var centro_alvo := Catalogo.material(Color("#EDE2CB"))
+	# Base pesada e apoios curtos para o alvo ficar em pé.
 	for lado in [-1.0, 1.0]:
-		_parte(_cilindro(0.36, 0.5), Vector3(0.19 * lado, 0.25, 0), _mat)
-	# Corpo (com uma "calça" pastel para diferenciar o parado do que anda)
-	_parte(_cilindro(0.56, 0.22), Vector3(0, 0.6, 0), calca)
-	_parte(_cilindro(0.5, 0.45), Vector3(0, 0.92, 0), _mat)
-	# Cabeça grandona chibi
+		_bloco(Vector3(0.29, 0.105, 0.43), Vector3(0.18 * lado, 0.0525, 0.02), escuro)
+		_parte(_cilindro(0.27, 0.44), Vector3(0.18 * lado, 0.29, 0), _mat)
+		_bloco(Vector3(0.13, 0.12, 0.03), Vector3(0.18 * lado, 0.27, 0.13), tinta)
+	# O acolchoamento enquadra a área de pontuação em azul (parado) ou lilás (móvel).
+	_parte(_cilindro(0.52, 0.14), Vector3(0, 0.54, 0), escuro)
+	_parte(_cilindro(0.47, 0.48), Vector3(0, 0.81, 0), _mat)
+	for lado in [-1.0, 1.0]:
+		_bloco(Vector3(0.16, 0.15, 0.245), Vector3(0.27 * lado, 0.955, 0.015),
+			escuro, Vector3(0, 0, -lado * 0.25))
+	var lados := 4 if movel else 8
+	var frente := Vector3(PI * 0.5, 0, 0)
+	_parte(_cilindro(0.32, 0.024, lados), Vector3(0, 0.80, 0.227), escuro, frente)
+	_parte(_cilindro(0.245, 0.008, lados), Vector3(0, 0.80, 0.241), tinta, frente)
+	_parte(_cilindro(0.086, 0.005, lados), Vector3(0, 0.80, 0.247), centro_alvo, frente)
+
+	# Couraça da cabeça com aro faceteado.
 	var esfera := SphereMesh.new()
 	esfera.radius = 0.36
 	esfera.height = 0.72
 	esfera.radial_segments = 10
-	esfera.rings = 5
+	esfera.rings = 4
 	_parte(esfera, Vector3(0, 1.38, 0), _mat)
+	var aro := _cilindro(0.57, 0.10)
+	aro.top_radius = 0.232
+	_parte(aro, Vector3(0, 1.62, 0), tinta)
 	for lado in [-1.0, 1.0]:
-		var o := BoxMesh.new()
-		o.size = Vector3(0.08, 0.12, 0.02)
-		_parte(o, Vector3(0.12 * lado, 1.42, 0.35), olho)
+		_bloco(Vector3(0.08, 0.10, 0.03), Vector3(0.12 * lado, 1.42, 0.333), escuro)
 
 	_etiqueta = Label3D.new()
 	_etiqueta.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -80,13 +96,13 @@ func _ready() -> void:
 		add_to_group("bonecos")
 
 
-func _cilindro(d: float, h: float) -> CylinderMesh:
+func _cilindro(d: float, h: float, lados := 8) -> CylinderMesh:
 	var m := CylinderMesh.new()
 	m.top_radius = d * 0.5
 	m.bottom_radius = d * 0.5
 	m.height = h
-	m.radial_segments = 8
-	m.rings = 1
+	m.radial_segments = lados
+	m.rings = 0
 	return m
 
 
@@ -96,10 +112,17 @@ func _caixa(t: Vector3) -> BoxShape3D:
 	return b
 
 
-func _parte(malha: Mesh, pos: Vector3, mat: Material) -> void:
+func _bloco(tamanho: Vector3, pos: Vector3, mat: Material, giro := Vector3.ZERO) -> void:
+	var m := BoxMesh.new()
+	m.size = tamanho
+	_parte(m, pos, mat, giro)
+
+
+func _parte(malha: Mesh, pos: Vector3, mat: Material, giro := Vector3.ZERO) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = malha
 	mi.position = pos
+	mi.rotation = giro
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pivo.add_child(mi)
