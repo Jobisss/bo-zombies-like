@@ -166,6 +166,7 @@ var _txt_degrau: Label
 var _cache_imagens: Dictionary = {}
 var _botao_livre: Button
 var _corte: CheckBox
+var _modo_cena: CheckBox
 var _opt_passo_giro: OptionButton
 var _edit_nome: LineEdit
 var _lista_mapas: OptionButton
@@ -600,6 +601,14 @@ func _ready() -> void:
 	var b_limpar := _botao("Limpar tudo", func() -> void: pediu_limpar.emit())
 	b_limpar.tooltip_text = "Apaga todas as peças (Ctrl+Z desfaz)"
 	co.add_child(b_limpar)
+	_modo_cena = CheckBox.new()
+	_modo_cena.text = "Cenário de conversa (sem combate)"
+	_modo_cena.tooltip_text = "No teste (F1) este mapa vira cenário: só anda e conversa, sem armas, pontos nem criaturas.\nUse as peças da categoria Cena (Pessoa, Gato, Área de cena, Objeto de cena).\nO rótulo de cada uma é o nome do diálogo em dados/dialogos/<rótulo>.txt. Fica salvo no mapa."
+	_modo_cena.focus_mode = Control.FOCUS_NONE
+	_modo_cena.toggled.connect(func(v: bool) -> void:
+		if not _atualizando:
+			construtor.definir_modo_cena(v))
+	co.add_child(_modo_cena)
 	co.add_child(_titulo_secao("Vista"))
 	_opt_andar_cima = OptionButton.new()
 	for t in ["Escondido", "Fantasma fraco", "Fantasma forte"]:
@@ -977,6 +986,8 @@ func atualizar() -> void:
 	_opt_grade.select(maxi(Construtor.PASSOS.find(construtor.passo), 0))
 	_empilhar.set_pressed_no_signal(construtor.empilhar)
 	_ima.set_pressed_no_signal(construtor.ima)
+	if _modo_cena:
+		_modo_cena.set_pressed_no_signal(construtor.modo_cena)
 	_desfazer.disabled = not construtor.pode_desfazer()
 	_refazer.disabled = not construtor.pode_refazer()
 

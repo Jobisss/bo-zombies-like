@@ -1,0 +1,6 @@
+@se falou_gabi -> bia_depois
+Bia [feliz]: Finalmente acordou! A Gabi passou aqui te procurando umas três vezes.
+Você [surpreso]: A Gabi? O que ela queria?
+Bia [preocupado]: Não disse. Mas tava com uma cara séria... Ela tá no andar de baixo.
+Bia [determinado]: Desce pela escada de ferro, depois da recepção.
+@marca procurar_gabi

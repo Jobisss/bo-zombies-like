@@ -1,0 +1,8 @@
+@se chave_fabiano -> gabi_com_chave
+@se falou_gabi -> gabi_de_novo
+Gabi [bravo]: Até que enfim! Tava te procurando faz uma hora.
+Gabi [preocupado]: O Fabiano tá te esperando na sala dele, lá em cima. Disse que é urgente.
+Você [preocupado]: E por que ele mesmo não veio?
+Gabi [preocupado]: Ele se trancou lá dentro. E a sala tá trancada por fora também, não me pergunta como.
+Gabi [determinado]: A chave reserva fica com o Renatinho, na sala do NOC. Aqui nesse andar.
+@marca falou_gabi

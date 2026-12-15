@@ -1,0 +1,9 @@
+# O gato que ensina a jogar.
+Gato: Miau.
+Gato: ...tá bom, eu explico. Presta atenção que eu só falo isso umas mil vezes.
+Gato: WASD anda. Shift corre. Espaço pula. Ctrl abaixa.
+Gato: Chegou perto de alguém ou de alguma coisa e apareceu "E: ..." no meio da tela? Aperta E.
+Gato: Na conversa, E ou Espaço passa. Se tiver opção, escolhe com as setas ou com o número.
+- E se eu me perder? -> gato_dica
+- Valeu, gato.
+Gato: Miau. Isso quer dizer "de nada". Ou "me dá sachê". Depende.

@@ -1,0 +1,56 @@
+Diálogos do jogo. Cada arquivo .txt desta pasta é UMA cena de conversa.
+O nome do arquivo (sem .txt) é o que vai no RÓTULO da peça no Montador
+(Pessoa, Gato, Objeto de cena ou Área de cena, na categoria Cena).
+
+Uma fala por linha:
+  Fabiano: Oi.                     fala (o lado vem do personagens.json)
+  Fabiano (direita): Oi.           força o lado do retrato (esquerda ou direita)
+  Fabiano [bravo]: Oi.             usa a foto dados/retratos/fabiano_bravo.png
+  : Choveu a noite toda.           narração, sem retrato
+  - Vamos -> outra_cena            opção da fala de cima: vai para outra_cena.txt
+  - Agora não                      opção que só continua a conversa
+  # comentário                     ignorado
+
+Comandos (em qualquer linha):
+  @uma_vez                         toca uma vez só (Áreas de cena já são assim)
+  @repetir                         toca toda vez (Pessoas e objetos já são assim)
+  @depois mapa referencia_terreo   quando acabar, abre esse mapa e começa o jogo nele
+  @depois cena outra_cena          quando acabar, emenda outra cena
+  @aviso olhar a tela              troca o "E: examinar" que aparece quando chega perto
+  @marca chave_fabiano             guarda uma marca da história (quando a cena começa)
+  @desmarca chave_fabiano          tira a marca
+  @se chave_fabiano -> outra       se tem a marca, toca outra.txt no lugar desta
+  @se_nao falou_gabi -> outra      se NÃO tem a marca, toca outra.txt
+  @depois inicio                   no fim, tela preta e volta para o Início do jogador
+  @efeito matrix                   chuva de letras verdes durante a cena
+  @efeito acordar                  começa de olho fechado, sentado, e abre os olhos
+  @olhar coronel                   vira o jogador para a peça com esse rótulo
+
+Porta trancada (peça da categoria Cena): o rótulo é a marca que abre (ex.: chave_fabiano).
+Sem a marca, aperta E e toca <marca>_trancada.txt (ex.: chave_fabiano_trancada.txt).
+Com a marca, a porta abre.
+
+A história de agora (mapa 1):
+  intro            acorda na mesa, Coronel te olhando (depois ele volta para a mesa dele)
+  bia              manda descer e falar com a Gabi              (marca procurar_gabi)
+  gabi             Fabiano te espera, chave com o Renatinho     (marca falou_gabi)
+  renatinho        conversa sobre o mundo mudando, dá a chave   (marca chave_fabiano)
+  fabiano          cena Matrix, o Ping, a Lipedemia e a escolha
+  fabiano_aceita   tela branca e vai para o mapa 2 (referencia_terreo)
+  fabiano_recusa   volta para a mesa (marca recusou); falar com ele de novo reabre a escolha
+
+Colegas da mesa comprida (cada um tem o seu lugar, de frente para o monitor):
+  do lado da sua mesa: Bia (regata marrom), João e Coronel
+  do outro lado, perto do ar-condicionado: Gustavo e Salgadinho
+O nome bonito fica em personagens.json; o rótulo da peça e o arquivo .txt usam a chave
+(bia, joao, coronel, gustavo, salgadinho).
+Pessoa sentada: trabalha sozinha (digita, mexe a cabeça, gira a cadeira) e vira para você quando
+conversa. Pessoa em pé com o MESMO rótulo de uma Pessoa sentada (ex.: o Coronel da intro): no fim
+da conversa em que ela fala, vai andando até a cadeira e senta.
+
+Fotos: ponha PNG em dados/retratos/<nome>.png (ex.: fabiano.png, gato.png, voce.png).
+Quadrada fica melhor (ex.: 256 x 256). Sem foto aparece a inicial na cor do personagem.
+Para animar a fala, use um segundo PNG com _falando no fim do nome do retrato.
+Exemplo: equipe_01 [feliz]: Oi! alterna equipe_01_feliz.png e equipe_01_feliz_falando.png.
+Os nove retratos da equipe usam as chaves equipe_01 a equipe_09, na ordem dos arquivos das fotos.
+Personagens (nome, cor e lado padrão): personagens.json.

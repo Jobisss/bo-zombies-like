@@ -1,0 +1,13 @@
+@se chave_fabiano -> renatinho_depois
+@se_nao falou_gabi -> renatinho_antes
+: O Renatinho tira os olhos das telas e fica um tempo te olhando, sem falar nada.
+Renatinho [surpreso]: Então é você.
+Você [determinado]: A Gabi disse que você tem a chave da sala do Fabiano.
+Renatinho [determinado]: Tenho. Mas antes, presta atenção.
+Renatinho [preocupado]: Toma cuidado. O mundo tá mudando. Eu vejo nos gráficos, nos logs... nada mais fecha.
+Renatinho [preocupado]: As coisas estão complicadas. Mais do que parece.
+- Como assim, mudando? -> renatinho_explica
+- Só me dá a chave, Renatinho.
+Renatinho [determinado]: Vai chegar uma hora em que você vai ter que escolher. Escolhe certo.
+: Ele te entrega uma chave. No chaveiro, uma etiqueta: FABIANO.
+@marca chave_fabiano

@@ -1,0 +1,17 @@
+# A cena "Matrix": a sala fica verde e o Fabiano conta tudo.
+@se recusou -> fabiano_de_novo
+@efeito matrix
+Fabiano [determinado]: Você veio. Fecha a porta.
+: As paredes ficam verdes. Letras escorrem por elas como chuva.
+Fabiano [preocupado]: Não se assusta. Isso que você tá vendo é o mundo do jeito que ele é de verdade.
+Fabiano [preocupado]: O Ping está em perigo. E se o Ping cair, todo o resto cai junto.
+Você [surpreso]: O Ping...?
+Fabiano [preocupado]: Ele foi mandado para outra dimensão. Um lugar onde aconteceu um apocalipse zumbi.
+Fabiano: Um apocalipse lipedêmico. Lá eles chamam de Lipedemia.
+Fabiano [determinado]: Para reequilibrar o mundo, alguém tem que ir até lá e salvar o Ping.
+Você [preocupado]: E por que não você?
+Fabiano [preocupado]: Porque alguém tem que segurar as coisas aqui. Se eu sair, isso aqui desmorona em minutos.
+Fabiano [determinado]: Eu ofereci essa chance pra você. Achei que você era a pessoa certa.
+Fabiano [determinado]: A escolha é sua.
+- Aceitar e ir salvar o Ping. -> fabiano_aceita
+- Voltar lá pra cima e fingir que nada aconteceu. -> fabiano_recusa

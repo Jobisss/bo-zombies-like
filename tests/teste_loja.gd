@@ -32,8 +32,8 @@ func _initialize() -> void:
 	at.trocar_para(at.indice_de("smg"))
 	ok(at.arma()["id"] == "pistola", "não troca para arma que não tem")
 
-	# armas na parede (uma por área) e itens
-	ok(loja.postos.size() == 4, "4 armas na parede (%d)" % loja.postos.size())
+	# armas na parede e itens
+	ok(loja.postos.size() == 6, "6 pontos de compra na parede (%d)" % loja.postos.size())
 	var caixas := loja.itens.filter(func(i: Dictionary) -> bool: return i["tipo"] == "caixa_municao")
 	var kits := loja.itens.filter(func(i: Dictionary) -> bool: return i["tipo"] == "kit_medico")
 	ok(caixas.size() >= 4 and kits.size() >= 3, "caixas de munição (%d) e kits médicos (%d)" % [caixas.size(), kits.size()])

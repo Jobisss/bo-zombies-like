@@ -37,7 +37,7 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 	main.aplicar_tipo_luz("classica", 0.42)
-	_confere(main.MAPA_INICIAL == "referencia_terreo", "o jogo abre no mapa térreo")
+	_confere(main.MAPA_JOGO == "referencia_terreo", "o jogo (depois do cenário de conversa) é o mapa térreo")
 	main.carregar("referencia_terreo")
 	await _quadros(2)
 	var c: Construtor = main.construtor
