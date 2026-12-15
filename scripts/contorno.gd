@@ -47,9 +47,14 @@ void fragment() {
 	float dobra = smoothstep(contorno_dobra, contorno_dobra * 2.0, k);
 	// o lado de trás do salto (o fundo) não pinta, senão a linha engorda para fora
 	float mais_perto = step(c, min(min(l, r), min(u, d)) + c * 0.02);
-	float a = max(borda * mais_perto, dobra);
-	// bem longe a linha some devagar, para o fundo não virar um borrão preto
-	a *= 1.0 - smoothstep(45.0, 90.0, c);
+	// peça fina (barra de chapa furada, perna de cadeira, trilho de spot): os vizinhos dos dois
+	// lados ficam longe. Não contorna, senão a chapa furada vira uma mancha preta listrada.
+	float lim = c * 1.08;
+	float longe = step(lim, l) + step(lim, r) + step(lim, u) + step(lim, d);
+	float fina = step(2.5, longe) + step(lim, l) * step(lim, r) + step(lim, u) * step(lim, d);
+	float a = max(borda * mais_perto, dobra) * (1.0 - clamp(fina, 0.0, 1.0));
+	// longe a linha some devagar, para o fundo não virar um borrão
+	a *= 1.0 - smoothstep(18.0, 40.0, c);
 	if (a < 0.02) {
 		discard;
 	}

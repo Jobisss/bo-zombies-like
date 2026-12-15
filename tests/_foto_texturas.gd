@@ -39,6 +39,14 @@ func _initialize() -> void:
 	cam.far = 300.0
 	root.add_child(cam)
 	cam.make_current()
+	# PS1=360 (ou 540/720): desenha o mundo baixo como no jogo
+	if OS.get_environment("PS1") != "":
+		var TelaPS1 = load("res://scripts/tela_ps1.gd")
+		TelaPS1.altura = int(OS.get_environment("PS1"))
+		var tp = TelaPS1.new()
+		root.add_child(tp)
+		tp.ligar(cam)
+		main._tela_ps1 = tp
 	var t0 := Time.get_ticks_msec()
 	for k in 40:
 		await process_frame
