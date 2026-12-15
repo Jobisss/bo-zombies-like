@@ -11,6 +11,9 @@ signal pediu_testar
 signal pediu_tela_cheia
 signal pediu_estande
 signal pediu_nitidez(altura: int)
+signal pediu_estilo_hq(contorno: bool, cel: bool)
+var _chk_contorno: CheckBox
+var _chk_cel: CheckBox
 
 const TelaPS1Script = preload("res://scripts/tela_ps1.gd")
 var _opt_nitidez: OptionButton
@@ -696,6 +699,20 @@ func _ready() -> void:
 	_opt_nitidez.focus_mode = Control.FOCUS_NONE
 	_opt_nitidez.item_selected.connect(func(i: int) -> void: pediu_nitidez.emit(TelaPS1Script.ALTURAS[i]))
 	co.add_child(_linha("Nitidez", _opt_nitidez))
+	_chk_contorno = CheckBox.new()
+	_chk_contorno.text = "Contorno de HQ"
+	_chk_contorno.button_pressed = true
+	_chk_contorno.tooltip_text = "Linha grossa escura em volta de tudo, como desenho de quadrinho. Um passe de tela, leve"
+	_chk_contorno.focus_mode = Control.FOCUS_NONE
+	_chk_contorno.toggled.connect(func(_v: bool) -> void: pediu_estilo_hq.emit(_chk_contorno.button_pressed, _chk_cel.button_pressed))
+	co.add_child(_chk_contorno)
+	_chk_cel = CheckBox.new()
+	_chk_cel.text = "Luz em tons (meio-tom na sombra)"
+	_chk_cel.button_pressed = true
+	_chk_cel.tooltip_text = "A luz vira poucos tons, com pontinhos de quadrinho na sombra. Desligado = luz macia de antes"
+	_chk_cel.focus_mode = Control.FOCUS_NONE
+	_chk_cel.toggled.connect(func(_v: bool) -> void: pediu_estilo_hq.emit(_chk_contorno.button_pressed, _chk_cel.button_pressed))
+	co.add_child(_chk_cel)
 	var linha3 := HBoxContainer.new()
 	linha3.add_child(_botao("Estande de tiro", func() -> void: pediu_estande.emit()))
 	linha3.add_child(_botao("Tela cheia (F11)", func() -> void: pediu_tela_cheia.emit()))
@@ -1179,6 +1196,12 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			if j.visible:
 				j.visible = false
 				get_viewport().set_input_as_handled()
+
+
+func definir_estilo_hq(contorno: bool, cel: bool) -> void:
+	if _chk_contorno:
+		_chk_contorno.set_pressed_no_signal(contorno)
+		_chk_cel.set_pressed_no_signal(cel)
 
 
 func definir_nitidez(altura: int) -> void:

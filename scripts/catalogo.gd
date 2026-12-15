@@ -1548,6 +1548,8 @@ global uniform vec3 luz_jogador;
 // cone, cor já com a força (alfa 1 = queda ao quadrado). Ao vivo: a luz anda com o monitor.
 global uniform sampler2D luz_telas : filter_nearest;
 global uniform int luz_telas_n;
+// estilo HQ (Contorno): 0 = luz macia de antes; 1 = luz em 3 tons com pontinhos de meio-tom na sombra
+global uniform float cel;
 uniform vec4 cor : source_color = vec4(1.0);
 #ifdef V_NEAREST
 uniform sampler2D tex : source_color, filter_nearest_mipmap, repeat_enable;
@@ -1594,6 +1596,32 @@ void vertex() {
 #endif
 }
 
+// luz em tons (estilo HQ): a luz por vértice vira 3 degraus com a passagem curta e lisa,
+// e a parte escura ganha pontinhos de meio-tom presos na superfície (não "nadam" com a câmera)
+vec3 luz_cel(vec3 l, vec3 p, vec3 n) {
+	if (cel <= 0.0) {
+		return l;
+	}
+	float y = max(dot(l, vec3(0.3, 0.59, 0.11)), 1e-3);
+	float w = fwidth(y) + 0.02;
+	float t = 0.58 + 0.22 * smoothstep(0.62 - w, 0.62 + w, y) + 0.2 * smoothstep(0.9 - w, 0.9 + w, y)
+			+ 0.12 * smoothstep(1.25 - w, 1.25 + w, y);
+	vec3 lc = l * (t / y);
+	// meio-tom: grade de pontos a cada 6 cm no plano da face
+	vec3 a = abs(n);
+	vec2 q = a.y > max(a.x, a.z) ? p.xz : (a.x > a.z ? p.zy : p.xy);
+	q = vec2(q.x + q.y, q.x - q.y) * (0.7071 / 0.08);
+	vec2 f = fract(q) - 0.5;
+	float escuro = clamp((0.62 - y) / 0.3, 0.0, 1.0);
+	float raio = 0.45 * sqrt(escuro);
+	float aa = fwidth(q.x) * 0.7;
+	float ponto = 1.0 - smoothstep(raio - aa, raio + aa, length(f));
+	// de longe os pontos viram um cinza liso (sem chuvisco)
+	ponto *= 1.0 - smoothstep(0.25, 0.5, aa);
+	lc *= 1.0 - 0.2 * ponto;
+	return mix(l, lc, cel);
+}
+
 vec4 triplanar(vec3 p, vec3 n) {
 	// igual ao triplanar do StandardMaterial3D (mesma orientação das texturas)
 	vec3 w = abs(n);
@@ -1619,7 +1647,7 @@ void fragment() {
 	vec3 e = 1.0 - c.rgb;
 	vec3 rgb = c.rgb + 0.12 * (e * e) * (e * e);
 #ifndef V_EMISSIVO
-	rgb *= v_luz;
+	rgb *= luz_cel(v_luz, v_mundo, v_n);
 	// ombro suave: branco bem iluminado chega perto de 1 devagar, sem virar uma mancha chapada
 	float mx = max(rgb.r, max(rgb.g, rgb.b));
 	if (mx > 0.96) {
@@ -1680,6 +1708,7 @@ static func registrar_globais_luz() -> void:
 	_globais_ok = true
 	RenderingServer.global_shader_parameter_add("luz_brilho", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	RenderingServer.global_shader_parameter_add("luz_jogador", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.85, 0.85, 0.85))
+	RenderingServer.global_shader_parameter_add("cel", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	Telas.registrar()
 
 

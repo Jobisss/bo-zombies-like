@@ -169,10 +169,12 @@ def tons_das_pecas(ident, cores, variacao, semente):
     return base, var
 
 
+TINTA = np.array([42.0, 27.0, 46.0])  # mesma cor do contorno de tela (scripts/contorno.gd)
+
 BAYER4 = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + 0.5) / 16.0
 
 
-def montar(estilo, n, layout, cores, rejunte, tipo, semente, larg_rej=1.0, forca=1.0, variacao=0.06, chanfro=True, escurece=0.30):
+def montar(estilo, n, layout, cores, rejunte, tipo, semente, larg_rej=1.0, forca=1.0, variacao=0.06, chanfro=True, escurece=0.7):
     ident, dist, u, v = layout
     base, var = tons_das_pecas(ident, cores, variacao, semente)
     s = sup(tipo, n, semente, u, v, ident) * forca
@@ -207,10 +209,14 @@ def montar(estilo, n, layout, cores, rejunte, tipo, semente, larg_rej=1.0, forca
             rgb[brilho] = rgb[brilho] * 0.45 + 255 * 0.55
             sombra = (dist > lr) & (dist < lr + 3 * escala) & (u + v > 1.45)
             rgb[sombra] = rgb[sombra] * 0.9
+            # risquinhos de nanquim no canto de baixo/direita (o traço de HQ)
+            canto = (u > 0.7) & (v > 0.55) & (dist > lr) & (dist < lr + 14 * escala)
+            fase = ((u * 7 + v * 7) * 1.0 + (ident % 3) * 0.33) % 1.0
+            risco = canto & (fase < 0.16) & (u + v > 1.45)
+            rgb[risco] = rgb[risco] * 0.62
         contorno = dist <= lr
-        escuro = ajusta(base[contorno].copy(), dl=-escurece, ds=-0.35) if contorno.any() else None
-        if escuro is not None:
-            rgb[contorno] = escuro
+        # contorno de nanquim: a cor da peça misturada com a tinta (roxo quase preto)
+        rgb[contorno] = base[contorno] * (1 - escurece) + TINTA * escurece
         return np.clip(rgb, 0, 255)
 
     if estilo == "ps1":
@@ -241,7 +247,7 @@ def conjunto(estilo):
     out["parede_pintada"] = montar(estilo, N, liso(N), [pal["branco_quente"]], pal["branco_quente"], "pintura", 3, forca=1.0 if estilo != "cartum" else 1.6, chanfro=False, variacao=0)
     out["parede_reboco"] = montar(estilo, N, liso(N), [pal["branco_quente"]], pal["branco_quente"], "reboco", 4, chanfro=False, variacao=0)
     out["parede_metro"] = montar(estilo, N, grade(N, 10, 20, 0.5, 1), [pal["azulejo"]], pal["rejunte_claro"], "pintura", 5, larg_rej=rej_w, variacao=0.03)
-    out["parede_bloco"] = montar(estilo, N, grade(N, 5, 10, 0.5, 2), pal["blocos"], pal["rejunte_medio"], "concreto", 6, larg_rej=rej_w * 1.2, variacao=0.05, escurece=0.22)
+    out["parede_bloco"] = montar(estilo, N, grade(N, 5, 10, 0.5, 2), pal["blocos"], pal["rejunte_medio"], "concreto", 6, larg_rej=rej_w * 1.2, variacao=0.05, escurece=0.75)
     # pisos
     out["piso_carpete"] = montar(estilo, N, grade(N, 4, 4, 0, 3), pal["carpete"], pal["carpete"][0], "carpete", 7, larg_rej=0.3, variacao=0.05, chanfro=False)
     out["piso_porcelanato"] = montar(estilo, N, grade(N, 2, 2, 0, 4), [pal["porcelanato"]], pal["rejunte_claro"], "porcelanato", 8, larg_rej=rej_w, variacao=0.02)
@@ -250,7 +256,7 @@ def conjunto(estilo):
     out["piso_madeira"] = montar(estilo, N, tabuas(N, 8, 11), pal["madeira"], pal["madeira_rej"], "madeira", 11, larg_rej=rej_w, variacao=0.08)
     out["piso_concreto"] = montar(estilo, N, grade(N, 1, 1, 0, 7), [pal["concreto"]], pal["rejunte_medio"], "concreto", 12, larg_rej=rej_w * 0.8, variacao=0, chanfro=False)
     # teto
-    out["forro"] = montar(estilo, N, grade(N, 3, 3, 0, 8), [pal["forro"]], pal["perfil_forro"], "forro", 13, larg_rej=rej_w * (0.7 if estilo == "cartum" else 1.6), variacao=0.015, escurece=0.12)
+    out["forro"] = montar(estilo, N, grade(N, 3, 3, 0, 8), [pal["forro"]], pal["perfil_forro"], "forro", 13, larg_rej=rej_w * (0.7 if estilo == "cartum" else 1.6), variacao=0.015, escurece=0.25)
     return out
 
 

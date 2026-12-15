@@ -90,6 +90,7 @@ static func malha(t: int) -> ArrayMesh:
 
 static func shader() -> Shader:
 	if _shader == null:
+		Catalogo.registrar_globais_luz()
 		_shader = Shader.new()
 		_shader.code = """
 shader_type spatial;
@@ -100,15 +101,27 @@ uniform vec3 luz_cor = vec3(0.32);
 uniform vec3 luz_dir = vec3(0.35, 0.85, 0.4);
 uniform float flash = 0.0;
 uniform float sumir = 0.0;
+// estilo HQ: luz em 2 tons (lado iluminado e lado da sombra), corte curto e liso
+global uniform float cel;
 varying vec3 v_cor;
+varying float v_d;
+varying float v_cima;
 void vertex() {
 	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float d = max(dot(n, normalize(luz_dir)), 0.0);
-	float cima = n.y * 0.5 + 0.5;
-	v_cor = COLOR.rgb * (luz_amb * (0.78 + 0.22 * cima) + luz_cor * d);
+	v_d = dot(n, normalize(luz_dir));
+	v_cima = n.y * 0.5 + 0.5;
+	float d = max(v_d, 0.0);
+	v_cor = COLOR.rgb * (luz_amb * (0.78 + 0.22 * v_cima) + luz_cor * d);
 }
 void fragment() {
-	ALBEDO = mix(min(v_cor, COLOR.rgb * 1.12 + 0.03), vec3(1.0), flash);
+	vec3 c = v_cor;
+	if (cel > 0.0) {
+		float w = fwidth(v_d) + 0.03;
+		float d = smoothstep(0.05 - w, 0.05 + w, v_d);
+		vec3 cc = COLOR.rgb * (luz_amb * (0.84 + 0.1 * step(0.5, v_cima)) * mix(0.78, 1.0, d) + luz_cor * d * 0.9);
+		c = mix(c, cc, cel);
+	}
+	ALBEDO = mix(min(c, COLOR.rgb * 1.12 + 0.03), vec3(1.0), flash);
 }
 """
 	return _shader

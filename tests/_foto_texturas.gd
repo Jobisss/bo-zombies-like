@@ -32,6 +32,12 @@ func _initialize() -> void:
 	for h in main.get_node("Hud").get_children():
 		if h is CanvasItem:
 			h.visible = false
+	# estilo HQ: CONTORNO=0 desliga o contorno, CEL=0 desliga a luz em tons
+	Catalogo.registrar_globais_luz()
+	RenderingServer.global_shader_parameter_set("cel", float(OS.get_environment("CEL")) if OS.get_environment("CEL") != "" else 1.0)
+	if OS.get_environment("CONTORNO") != "0":
+		root.add_child(Contorno.new())
+		Contorno.ajustar_altura(720.0, float(OS.get_environment("CONTORNO")) if OS.get_environment("CONTORNO") != "" else 2.0)
 	var cam := Camera3D.new()
 	cam.fov = 75.0
 	cam.far = 300.0

@@ -58,6 +58,8 @@ func _ready() -> void:
 	cfg.load(OPCOES)
 	tipo_luz = _tipo_valido(cfg.get_value("luz3", "tipo", "assada"))
 	TelaPS1.altura = int(cfg.get_value("tela", "altura", 720))
+	estilo_contorno = cfg.get_value("estilo", "contorno", true)
+	estilo_cel = cfg.get_value("estilo", "cel", true)
 	# antes de criar qualquer peça: os materiais nascem do tipo certo
 	Catalogo.definir_luz_assada(tipo_luz != "classica")
 	_criar_ambiente()
@@ -141,6 +143,11 @@ func _ready() -> void:
 		if _tela_ps1:
 			_tela_ps1.definir_altura(a)
 		_salvar_opcoes())
+	painel.definir_estilo_hq(estilo_contorno, estilo_cel)
+	painel.pediu_estilo_hq.connect(func(c: bool, t: bool) -> void:
+		aplicar_estilo_hq(c, t)
+		_salvar_opcoes())
+	aplicar_estilo_hq(estilo_contorno, estilo_cel)
 	painel.pediu_andar.connect(func(d: int) -> void: construtor.ir_para_andar(construtor.andar() + d))
 	painel.pediu_vista.connect(construtor.alternar_vista)
 	painel.pediu_sombras.connect(func(c: bool, s: bool) -> void:
@@ -425,6 +432,8 @@ func _salvar_opcoes() -> void:
 	cfg.set_value("sombras", "contato", sombras.contato)
 	cfg.set_value("sombras", "sol", sombras.do_sol)
 	cfg.set_value("tela", "altura", TelaPS1.altura)
+	cfg.set_value("estilo", "contorno", estilo_contorno)
+	cfg.set_value("estilo", "cel", estilo_cel)
 	cfg.save(OPCOES)
 
 
@@ -480,6 +489,39 @@ func _atualizar_luz_mao(delta: float) -> void:
 ## Salvamento automático a cada 2 minutos em mapas/_autosave.json (só se mudou algo).
 var _tempo_autosave := 0.0
 
+## Estilo HQ: contorno grosso de nanquim (Contorno) e luz em tons com meio-tom (global "cel").
+var estilo_contorno := true
+var estilo_cel := true
+var _contorno: Contorno
+var _t_contorno := 0.0
+
+
+func aplicar_estilo_hq(contorno: bool, cel: bool) -> void:
+	estilo_contorno = contorno
+	estilo_cel = cel
+	Catalogo.registrar_globais_luz()
+	RenderingServer.global_shader_parameter_set("cel", 1.0 if cel else 0.0)
+	if contorno and _contorno == null:
+		_contorno = Contorno.new()
+		add_child(_contorno)
+	if _contorno:
+		_contorno.visible = contorno
+	_t_contorno = 0.0
+
+
+## A grossura do contorno acompanha a altura em que o mundo é desenhado (nitidez PS1 ou tela cheia).
+func _ajustar_contorno(delta: float) -> void:
+	if _contorno == null or not _contorno.visible:
+		return
+	_t_contorno -= delta
+	if _t_contorno > 0.0:
+		return
+	_t_contorno = 0.5
+	var h := float(get_window().size.y)
+	if _tela_ps1 and _tela_ps1.visible and _tela_ps1.ativo():
+		h = float(_tela_ps1.altura_visor())
+	Contorno.ajustar_altura(h)
+
 
 func _process(delta: float) -> void:
 	if em_teste and jogador:
@@ -491,6 +533,7 @@ func _process(delta: float) -> void:
 	_atualizar_terreno()
 	_atualizar_dentro(delta)
 	_atualizar_luz_mao(delta)  # depois do "dentro": na luz assada a mão manda no sol e no ambiente
+	_ajustar_contorno(delta)
 	_tempo_autosave += delta
 	if _tempo_autosave >= 120.0:
 		_tempo_autosave = 0.0
