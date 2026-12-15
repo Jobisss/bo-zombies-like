@@ -21,6 +21,59 @@ godot --path . --resolution 1280x720 --disable-vsync --audio-driver Dummy -s tes
 
 O teste mede oito pontos fixos no tipo de luz salvo em Opções. Para cada vista, informa FPS médio, o percentil 95 do tempo de quadro e os picos de draw calls e triângulos. A meta de 60 FPS corresponde a 16,67 ms por quadro. Acrescente `--capturas` depois dos nomes para salvar as imagens em `.godot/`.
 
+## Diálogos e cenas
+
+O jogo abre no **mapa 1** (`sala1_referencia_otimizada`), o andar da Referência Digital, que é um **cenário de conversa**: no teste (F1) você só anda e conversa, sem armas, pontos nem criaturas (as portas pagas ficam abertas).
+
+**A história:** você acorda dormindo na mesa, com o Coronel em pé te olhando (no fim da conversa ele volta andando para a mesa dele). Os colegas trabalham sentados cada um no seu lugar da mesa comprida: do seu lado a **Bia** (regata marrom), o João e o Coronel; do outro lado, perto do ar-condicionado, o Gustavo e o Salgadinho. A **Bia** diz que a **Gabi** está te procurando no andar de baixo (passe a recepção e desça a escada de ferro). A Gabi conta que o **Fabiano** está te esperando na sala dele (a de vidro, depois da recepção), mas ela está trancada e a chave está com o **Renatinho**, na sala do NOC. O Renatinho te olha, fala que o mundo está mudando e para você escolher certo, e te dá a chave. Na sala do Fabiano a tela fica verde (cena "Matrix"): o Ping está em perigo, foi mandado para outra dimensão onde aconteceu um apocalipse zumbi lipedêmico, a Lipedemia, e o Fabiano te dá a escolha. **Aceitar** deixa a tela branca e leva para o mapa 2 (`referencia_terreo`), onde o combate começa. **Recusar** te leva de volta para a sua mesa; falando com o Fabiano de novo, a escolha volta. O gato perto das mesas ensina os controles e dá dica de para onde ir.
+
+Na conversa: **E**, **Espaço**, **Enter** ou clique passam a fala (a primeira vez completa o texto). Nas perguntas, **↑ ↓** ou **W S** escolhem e **E** confirma, ou aperte o **número** da opção. **Esc** pula a cena.
+
+### Montar no Montador (categoria **Cena** do catálogo)
+
+| Peça | O que faz no jogo |
+| --- | --- |
+| Pessoa (conversa com E) | Personagem parado. Perto e olhando para ele: "E: falar com <nome>". Tem 5 cores de roupa (Variante). |
+| Pessoa de cabelo comprido | Igual à Pessoa, com cabelo comprido. |
+| Pessoa sentada trabalhando | Já vem com a cadeira (não ponha a cadeira do mapa embaixo: ela é solta e sai rolando). O +Z aponta para a mesa. |
+| Porta trancada | O rótulo é a **marca** que abre (ex.: `chave_fabiano`). Sem ela, E toca `<marca>_trancada.txt`; com ela, a porta afunda e abre. |
+| Gato (conversa com E) | Igual à Pessoa, no tamanho de um gato. |
+| Objeto de cena (E examina) | Cubinho azul que some no jogo. Ponha em cima ou na frente de qualquer móvel: "E: examinar". |
+| Área de cena | Caixa amarela que some no jogo. Entrou nela, a conversa abre sozinha (uma vez só). |
+
+O **rótulo** da peça é o nome do diálogo: rótulo `fabiano` abre `dados/dialogos/fabiano.txt`.
+Para um mapa virar cenário, marque **⚙ Opções → Cenário de conversa (sem combate)** e salve. As peças de Cena também funcionam nos mapas de combate.
+
+### Escrever os diálogos
+
+Cada cena é um arquivo de texto em `dados/dialogos/` (o resumo também está em `dados/dialogos/LEIA-ME.txt`):
+
+```
+Fabiano: Ainda aqui?                 fala (o lado vem do personagens.json)
+Fabiano (direita): Oi.               força o lado do retrato
+Fabiano [serio]: Não sei.            usa a foto dados/retratos/fabiano_serio.png
+: Choveu a noite toda.               narração, sem retrato
+- O que é? -> fabiano_explica        opção da fala de cima: vai para outra cena
+- Deixa pra lá                       opção que só continua
+@uma_vez / @repetir                  toca uma vez só / toda vez
+@depois mapa referencia_terreo       no fim, abre esse mapa e começa o jogo nele
+@depois cena outra_cena              no fim, emenda outra cena
+@aviso olhar a tela                  troca o "E: examinar"
+@marca chave_fabiano                 guarda uma marca da história (quando a cena começa)
+@se chave_fabiano -> outra           se tem a marca, toca outra cena no lugar desta
+@se_nao falou_gabi -> outra          se NÃO tem a marca, toca outra cena
+@depois inicio                       no fim, tela preta e volta para o Início do jogador
+@efeito matrix                       chuva de letras verdes durante a cena
+@efeito acordar                      começa de olho fechado, sentado, e abre os olhos
+@olhar coronel                       vira o jogador para a peça com esse rótulo
+```
+
+**Colegas:** Bia, João, Coronel, Gustavo e Salgadinho (`dados/dialogos/personagens.json`; rótulo e arquivo `.txt` usam a chave: `bia`, `joao`, `coronel`, `gustavo`, `salgadinho`). A Pessoa sentada trabalha sozinha no lugar dela (digita, mexe a cabeça, às vezes gira a cadeira) e gira a cadeira para você quando conversa; uma Pessoa em pé com o mesmo rótulo de uma Pessoa sentada vai andando sentar no fim da conversa em que fala (`scripts/lugares_npc.gd`). Fotos: `godot --path . --resolution 1280x720 -s tests/_foto_lugares.gd`. As pessoas usam os modelos 3D animados de `dados/npcs`, escolhidos pelo rótulo em `scripts/pessoa_npc.gd` e gerados por `ferramentas/animar_npcs.py` no Blender. Listas do que existe e do que falta: `docs/animacoes.md`, `docs/sons.md` e `docs/creditos.md`. Num diálogo, `@gesto renatinho entregando` e `@som chave` valem para a fala da linha de baixo.
+
+**Fotos dos personagens:** ponha um PNG (quadrado, 256 × 256 por exemplo) em `dados/retratos/<nome>.png`: `fabiano.png`, `gato.png`, `voce.png`. Para expressões, use `fabiano_serio.png` e escreva `Fabiano [serio]:`. Sem foto aparece a inicial na cor do personagem.
+O nome bonito, a cor e o lado padrão de cada personagem ficam em `dados/dialogos/personagens.json`.
+O código está em `scripts/cenas.gd` (peças, gatilhos, leitura dos arquivos) e `scripts/dialogo.gd` (a caixa na tela). Teste automático: `godot --headless --path . -s tests/teste_cenas.gd`.
+
 ## Tela cheia (importante no Godot 4.4 ou mais novo)
 
 Nesses Godot o jogo roda **dentro da aba Game do editor**, e aí a tela cheia não funciona (a janela é do editor).

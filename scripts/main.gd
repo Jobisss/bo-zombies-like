@@ -31,6 +31,8 @@ var horda: Horda
 var loja: Loja
 ## Janelas com tábuas que as criaturas arrancam e o jogador conserta (barricadas.gd).
 var barricadas: Barricadas
+## Conversas com pessoas, gato, objetos e áreas de cena (cenas.gd, dialogo.gd).
+var cenas: Cenas
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -44,13 +46,20 @@ var _faixas_terreno: Array[Rect2] = []
 const TAM_TERRENO := 160.0
 
 
-const MAPA_INICIAL := "referencia_terreo"
+## O jogo abre no cenário de conversa; a última conversa leva ao mapa térreo (@depois mapa).
+const MAPA_INICIAL := "sala1_referencia_otimizada"
+const MAPA_JOGO := "referencia_terreo"
+## Peças que no cenário de conversa não aparecem (além dos marcadores, munição, kit e janelas).
+## As portas pagas ficam abertas (não tem pontos para comprar).
+const SO_COMBATE := ["arma_parede", "porta_paga"]
 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
 	tipo_luz = _tipo_valido(cfg.get_value("luz3", "tipo", "assada"))
 	TelaPS1.altura = int(cfg.get_value("tela", "altura", 720))
+	estilo_contorno = cfg.get_value("estilo", "contorno", true)
+	estilo_cel = cfg.get_value("estilo", "cel", true)
 	# antes de criar qualquer peça: os materiais nascem do tipo certo
 	Catalogo.definir_luz_assada(tipo_luz != "classica")
 	_criar_ambiente()
@@ -134,6 +143,11 @@ func _ready() -> void:
 		if _tela_ps1:
 			_tela_ps1.definir_altura(a)
 		_salvar_opcoes())
+	painel.definir_estilo_hq(estilo_contorno, estilo_cel)
+	painel.pediu_estilo_hq.connect(func(c: bool, t: bool) -> void:
+		aplicar_estilo_hq(c, t)
+		_salvar_opcoes())
+	aplicar_estilo_hq(estilo_contorno, estilo_cel)
 	painel.pediu_andar.connect(func(d: int) -> void: construtor.ir_para_andar(construtor.andar() + d))
 	painel.pediu_vista.connect(construtor.alternar_vista)
 	painel.pediu_sombras.connect(func(c: bool, s: bool) -> void:
@@ -418,6 +432,8 @@ func _salvar_opcoes() -> void:
 	cfg.set_value("sombras", "contato", sombras.contato)
 	cfg.set_value("sombras", "sol", sombras.do_sol)
 	cfg.set_value("tela", "altura", TelaPS1.altura)
+	cfg.set_value("estilo", "contorno", estilo_contorno)
+	cfg.set_value("estilo", "cel", estilo_cel)
 	cfg.save(OPCOES)
 
 
@@ -473,6 +489,39 @@ func _atualizar_luz_mao(delta: float) -> void:
 ## Salvamento automático a cada 2 minutos em mapas/_autosave.json (só se mudou algo).
 var _tempo_autosave := 0.0
 
+## Estilo HQ: contorno grosso de nanquim (Contorno) e luz em tons com meio-tom (global "cel").
+var estilo_contorno := true
+var estilo_cel := true
+var _contorno: Contorno
+var _t_contorno := 0.0
+
+
+func aplicar_estilo_hq(contorno: bool, cel: bool) -> void:
+	estilo_contorno = contorno
+	estilo_cel = cel
+	Catalogo.registrar_globais_luz()
+	RenderingServer.global_shader_parameter_set("cel", 1.0 if cel else 0.0)
+	if contorno and _contorno == null:
+		_contorno = Contorno.new()
+		add_child(_contorno)
+	if _contorno:
+		_contorno.visible = contorno
+	_t_contorno = 0.0
+
+
+## A grossura do contorno acompanha a altura em que o mundo é desenhado (nitidez PS1 ou tela cheia).
+func _ajustar_contorno(delta: float) -> void:
+	if _contorno == null or not _contorno.visible:
+		return
+	_t_contorno -= delta
+	if _t_contorno > 0.0:
+		return
+	_t_contorno = 0.5
+	var h := float(get_window().size.y)
+	if _tela_ps1 and _tela_ps1.visible and _tela_ps1.ativo():
+		h = float(_tela_ps1.altura_visor())
+	Contorno.ajustar_altura(h)
+
 
 func _process(delta: float) -> void:
 	if em_teste and jogador:
@@ -484,6 +533,7 @@ func _process(delta: float) -> void:
 	_atualizar_terreno()
 	_atualizar_dentro(delta)
 	_atualizar_luz_mao(delta)  # depois do "dentro": na luz assada a mão manda no sol e no ambiente
+	_ajustar_contorno(delta)
 	_tempo_autosave += delta
 	if _tempo_autosave >= 120.0:
 		_tempo_autosave = 0.0
@@ -512,7 +562,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F1:
 			alternar_teste()
-		elif event.keycode == KEY_F2 and em_teste:
+		elif event.keycode == KEY_F2 and em_teste and atirador:
 			if _ajuste.visible:
 				_fechar_ajuste()
 			else:
@@ -587,6 +637,13 @@ func _entrar_no_teste() -> void:
 	Progressao.esconder_marcadores(construtor)  # marcadores do Montador não vão para os lotes
 	Loja.esconder(construtor)  # caixa de munição e kit médico viram modelos próprios
 	Barricadas.esconder(construtor)  # as tábuas das janelas viram um MultiMesh próprio
+	Cenas.esconder(construtor)  # áreas e objetos de cena só existem no Montador
+	if construtor.modo_cena:
+		for i in construtor.pecas.size():
+			if construtor.pecas[i]["id"] in SO_COMBATE:
+				construtor._nos[i].visible = false
+				for f in construtor._nos[i].find_children("*", "CollisionShape3D", true, false):
+					(f as CollisionShape3D).disabled = true
 	construtor.agrupar_malhas(true)
 	iluminacao._versao = -1
 	painel.visible = false
@@ -599,6 +656,9 @@ func _entrar_no_teste() -> void:
 	jogador.rotation.y = construtor.giro_inicio()
 	jogador.pediu_sair.connect(_esc_no_teste)
 	interativos.ligar(jogador)
+	if construtor.modo_cena:
+		_entrar_no_cenario()
+		return
 	atirador = Atirador.new()
 	atirador.name = "Atirador"
 	atirador.configurar(jogador)
@@ -633,7 +693,41 @@ func _entrar_no_teste() -> void:
 			_tela_ps1.name = "TelaPS1"
 			add_child(_tela_ps1)
 		_tela_ps1.ligar(jogador.camera)
+	_ligar_cenas()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Cenário de conversa: só anda e conversa. Sem armas, pontos, criaturas, loja nem janelas.
+func _entrar_no_cenario() -> void:
+	Progressao.esconder_marcadores(construtor)
+	_medidor.hide()
+	if construtor.estilo_ps1:
+		if _tela_ps1 == null:
+			_tela_ps1 = TelaPS1.new()
+			_tela_ps1.name = "TelaPS1"
+			add_child(_tela_ps1)
+		_tela_ps1.ligar(jogador.camera)
+	_ligar_cenas()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _ligar_cenas() -> void:
+	Zumbi.luz = luz_assada  # as pessoas leem a luz do lugar, como as criaturas
+	cenas = Cenas.new()
+	cenas.name = "Cenas"
+	add_child(cenas)
+	cenas.ligar(construtor, jogador, atirador, get_node("Hud") as CanvasLayer)
+	cenas.pediu_mapa.connect(func(nome: String) -> void: _trocar_mapa.call_deferred(nome))
+
+
+## Fim de uma cena com "@depois mapa <nome>": abre o mapa e já começa o teste nele.
+func _trocar_mapa(nome: String) -> void:
+	if not FileAccess.file_exists(_caminho(nome)):
+		avisar("Mapa não encontrado: %s" % nome)
+		return
+	_sair_do_teste()
+	carregar(nome)
+	_entrar_no_teste()
 
 
 func _esc_no_teste() -> void:
@@ -684,6 +778,19 @@ func _sair_do_teste() -> void:
 		loja.desligar()
 		loja.queue_free()
 		loja = null
+	if cenas:
+		cenas.desligar()
+		cenas.queue_free()
+		cenas = null
+	if construtor.modo_cena:
+		# no cenário a Progressao não existe: os marcadores escondidos voltam aqui
+		for i in construtor.pecas.size():
+			if construtor.pecas[i]["id"] in Progressao.MARCADORES or construtor.pecas[i]["id"] in Loja.IDS_ITENS \
+					or construtor.pecas[i]["id"] in SO_COMBATE or construtor.pecas[i]["id"] == "barricada":
+				if construtor.pecas[i]["id"] in SO_COMBATE:
+					construtor._refazer_no(i)  # volta com a colisão ligada
+				construtor._nos[i].visible = true
+				construtor._aplicar_vis(construtor._nos[i], construtor.pecas[i])
 	if barricadas:
 		barricadas.desligar()
 		barricadas.queue_free()

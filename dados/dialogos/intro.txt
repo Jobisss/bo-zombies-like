@@ -1,0 +1,12 @@
+# O jogo começa aqui: você dormiu na mesa. Área de cena em cima do Início do jogador.
+@uma_vez
+@efeito acordar
+@olhar coronel
+: ...
+: Um teclado marcando a sua bochecha. Cheiro de café frio.
+@gesto coronel acenando
+Coronel [surpreso]: Ei. Ei! Acorda.
+Você [assustado]: Hã...? Que horas são?
+Coronel [preocupado]: Hora de levantar dessa mesa antes que alguém veja.
+Coronel [feliz]: Você dormiu em cima do teclado. Tem três páginas de "jjjjjjjjj" no seu código.
+Coronel [preocupado]: E fala com o pessoal. Tá todo mundo meio estranho hoje.

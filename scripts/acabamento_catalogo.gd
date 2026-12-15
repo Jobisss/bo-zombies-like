@@ -109,6 +109,8 @@ static func _detalhes(id: String, p: Array) -> void:
 			_placa(p, Vector3(0.133, 0.025, 0.006), Vector3(0, 0.33, 0.231), BORRACHA)
 		"cadeira", "cadeira_refinada":
 			_placa(p, Vector3(0.43, 0.028, 0.022), Vector3(0, 0.485, 0.245), PLASTICO)
+			if id == "cadeira":
+				p[0]["forma"] = "base_cadeira"
 		"bacia_copa":
 			p[0]["forma"] = "vasilha"
 		"esponja_copa":
@@ -116,6 +118,9 @@ static func _detalhes(id: String, p: Array) -> void:
 			p[1]["tex_escala"] = 21.0
 		"samambaia":
 			p[1]["forma"] = "folhagem"
+			p[1]["pos"].y = 0.68
+			p[0]["raio_topo"] = 1.08
+			p[0]["tex"] = "laminado"
 		"samambaia_refinada":
 			p[0]["tex"] = "laminado"
 		"garrafa_cafe":
@@ -127,6 +132,9 @@ static func _detalhes(id: String, p: Array) -> void:
 				_placa(p, Vector3(0.009, 0.005, 0.004), Vector3(x, 0.018, 0.073), VERDE)
 		"ar_condicionado":
 			_placa(p, Vector3(0.11, 0.013, 0.006), Vector3(0.28, 2.31, 0.245), PLASTICO)
+		"mapa_mundi":
+			p.append({"forma": "quadro", "tam": Vector3(2.92, 1.41, 0.001),
+				"pos": Vector3(0, 1.8, 0.032), "cor": VERDE, "face": "mapa_mundi", "detalhe": true})
 		"janela_emparedada":
 			for x in [-0.67, 0.67]:
 				_placa(p, Vector3(0.06, 0.9, 0.032), Vector3(x, 1.55, 0.17), MADEIRA)

@@ -51,11 +51,11 @@ func _capturar_modelos() -> void:
 	ambiente.environment.background_color = Color("#635C6E")
 	ambiente.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	ambiente.environment.ambient_light_color = Color("#E6DEF4")
-	ambiente.environment.ambient_light_energy = 0.66
+	ambiente.environment.ambient_light_energy = 0.50
 	_visor.add_child(ambiente)
 	var luz := DirectionalLight3D.new()
 	luz.rotation_degrees = Vector3(-46, 24, 0)
-	luz.light_energy = 0.74
+	luz.light_energy = 0.49
 	luz.shadow_enabled = true
 	_visor.add_child(luz)
 
@@ -78,6 +78,9 @@ func _capturar_modelos() -> void:
 		var def: Dictionary = Catalogo.pecas()[id]
 		var no := Catalogo.criar_no(id, 0, false, Vector3.ONE, null, "", int(def.get("qtd", {}).get("padrao", 12)))
 		await _modelo(id, def["nome"], def["cat"], no)
+		if id == "luz_galpao":
+			await _modelo("luz_galpao_detalhe", "Luminária de galpão · cúpula", def["cat"],
+				Catalogo.criar_no(id, 0, false), Vector3(2, 0.4, 3), AABB(Vector3(-0.26, -0.52, -0.26), Vector3(0.52, 0.40, 0.52)))
 	for variante in range(1, 4):
 		await _modelo("escada_ferro_%d" % variante, Catalogo.pecas()["escada_ferro"]["variantes"][variante]["nome"],
 			"Estrutura", Catalogo.criar_no("escada_ferro", variante, false))
@@ -123,10 +126,11 @@ func _item(pai: Node3D, id: String) -> MeshInstance3D:
 	return mi
 
 
-func _modelo(id: String, nome: String, categoria: String, no: Node3D, direcao := Vector3(2, 1.35, 3)) -> void:
+func _modelo(id: String, nome: String, categoria: String, no: Node3D, direcao := Vector3(2, 1.35, 3),
+		recorte := AABB()) -> void:
 	_visor.add_child(no)
 	no.process_mode = Node.PROCESS_MODE_DISABLED
-	var caixa := Loja._caixa_de(no)
+	var caixa := recorte if recorte.has_volume() else Loja._caixa_de(no)
 	if not caixa.has_volume():
 		push_error("Modelo sem limites: " + id)
 		_erros += 1

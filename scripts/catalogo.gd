@@ -5,7 +5,7 @@ extends RefCounted
 ## Quando os assets finais ficarem prontos, só é preciso trocar as "partes" de uma peça
 ## por um modelo .glb: o resto do Montador continua igual.
 
-const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Marcenaria", "Veículos", "Jogabilidade"]
+const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Marcenaria", "Veículos", "Jogabilidade", "Cena"]
 const ModelosCopa = preload("res://scripts/modelos_copa.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
@@ -526,7 +526,136 @@ static func _montar() -> void:
 		],
 		"partes": [_p(Vector3(2, 0.03, 2), Vector3(0, 0.015, 0), azul, {"var": true})],
 	}
+	_montar_cena()
 	AcabamentoCatalogo.aplicar(_pecas)
+
+
+## Peças de cena (cenas.gd): o rótulo de cada uma é o nome do diálogo, um arquivo
+## dados/dialogos/<rótulo>.txt. Pessoa e gato: E perto deles abre a conversa.
+## Área de cena: entrar nela abre a conversa. Objeto de cena: E perto dele abre (põe em cima de qualquer coisa).
+static func _montar_cena() -> void:
+	var pele := Color("#E8B796")
+	var cabelo := Color("#3B2A2A")
+	var calca := Color("#4A4E6B")
+	var sapato := Color("#2A2630")
+	_pecas["npc"] = {
+		"nome": "Pessoa (conversa com E)", "cat": "Cena", "solido": true, "rotulo_padrao": "fabiano",
+		"variantes": [
+			{"nome": "Camisa azul", "cor": Color("#6F9FD8")},
+			{"nome": "Camisa vinho", "cor": Color("#9C4F63")},
+			{"nome": "Camisa verde", "cor": Color("#6FAE8C")},
+			{"nome": "Camisa amarela", "cor": Color("#E2C15B")},
+			{"nome": "Jaleco branco", "cor": Color("#ECE8E0")},
+		],
+		"partes": [
+			_p(Vector3(0.16, 0.08, 0.26), Vector3(-0.11, 0.04, 0.03), sapato),
+			_p(Vector3(0.16, 0.08, 0.26), Vector3(0.11, 0.04, 0.03), sapato),
+			_p(Vector3(0.17, 0.8, 0.2), Vector3(-0.11, 0.48, 0), calca),
+			_p(Vector3(0.17, 0.8, 0.2), Vector3(0.11, 0.48, 0), calca),
+			_p(Vector3(0.48, 0.62, 0.26), Vector3(0, 1.17, 0), Color("#6F9FD8"), {"var": true}),
+			_p(Vector3(0.12, 0.6, 0.14), Vector3(-0.31, 1.16, 0), Color("#6F9FD8"), {"var": true}),
+			_p(Vector3(0.12, 0.6, 0.14), Vector3(0.31, 1.16, 0), Color("#6F9FD8"), {"var": true}),
+			_p(Vector3(0.1, 0.12, 0.12), Vector3(-0.31, 0.8, 0), pele),
+			_p(Vector3(0.1, 0.12, 0.12), Vector3(0.31, 0.8, 0), pele),
+			_p(Vector3(0.12, 0.08, 0.12), Vector3(0, 1.52, 0), pele),
+			_p(Vector3(0.3, 0.32, 0.3), Vector3(0, 1.71, 0), pele),
+			_p(Vector3(0.32, 0.1, 0.32), Vector3(0, 1.88, -0.01), cabelo),
+			_p(Vector3(0.32, 0.18, 0.06), Vector3(0, 1.78, -0.15), cabelo),
+			_p(Vector3(0.05, 0.05, 0.01), Vector3(-0.07, 1.74, 0.151), sapato),
+			_p(Vector3(0.05, 0.05, 0.01), Vector3(0.07, 1.74, 0.151), sapato),
+		],
+	}
+	var longo: Dictionary = _pecas["npc"].duplicate(true)
+	longo["nome"] = "Pessoa de cabelo comprido (conversa com E)"
+	longo["rotulo_padrao"] = "gabi"
+	(longo["partes"] as Array).append(_p(Vector3(0.34, 0.5, 0.1), Vector3(0, 1.58, -0.14), cabelo))
+	(longo["partes"] as Array).append(_p(Vector3(0.06, 0.34, 0.26), Vector3(-0.17, 1.66, -0.02), cabelo))
+	(longo["partes"] as Array).append(_p(Vector3(0.06, 0.34, 0.26), Vector3(0.17, 1.66, -0.02), cabelo))
+	_pecas["npc_cabelo_longo"] = longo
+	# sentada trabalhando, já com a cadeira (não use a cadeira do mapa: ela é solta e sai rolando)
+	var camisa := Color("#6F9FD8")
+	var cadeira := Color("#2E2B36")
+	_pecas["npc_sentado"] = {
+		"nome": "Pessoa sentada trabalhando (conversa com E)", "cat": "Cena", "solido": true, "rotulo_padrao": "colega_1",
+		"variantes": _pecas["npc"]["variantes"],
+		"partes": [
+			# cadeira (o +Z da peça aponta para a mesa)
+			_p(Vector3(0.06, 0.38, 0.06), Vector3(0, 0.21, -0.02), cadeira, {"forma": "cilindro"}),
+			_p(Vector3(0.56, 0.05, 0.56), Vector3(0, 0.025, -0.02), cadeira, {"forma": "base_cadeira"}),  # pé com rodinhas no piso
+			_p(Vector3(0.48, 0.07, 0.46), Vector3(0, 0.42, -0.02), cadeira),
+			_p(Vector3(0.46, 0.55, 0.06), Vector3(0, 0.78, -0.26), cadeira, {"giro": Vector3(-8, 0, 0)}),
+			# pessoa
+			_p(Vector3(0.17, 0.15, 0.46), Vector3(-0.11, 0.53, 0.1), calca),
+			_p(Vector3(0.17, 0.15, 0.46), Vector3(0.11, 0.53, 0.1), calca),
+			_p(Vector3(0.15, 0.46, 0.16), Vector3(-0.11, 0.25, 0.3), calca),
+			_p(Vector3(0.15, 0.46, 0.16), Vector3(0.11, 0.25, 0.3), calca),
+			_p(Vector3(0.16, 0.08, 0.26), Vector3(-0.11, 0.04, 0.36), sapato),
+			_p(Vector3(0.16, 0.08, 0.26), Vector3(0.11, 0.04, 0.36), sapato),
+			_p(Vector3(0.48, 0.6, 0.26), Vector3(0, 0.9, -0.08), camisa, {"var": true}),
+			_p(Vector3(0.12, 0.34, 0.14), Vector3(-0.31, 0.98, -0.06), camisa, {"var": true}),
+			_p(Vector3(0.12, 0.34, 0.14), Vector3(0.31, 0.98, -0.06), camisa, {"var": true}),
+			_p(Vector3(0.11, 0.11, 0.36), Vector3(-0.28, 0.8, 0.14), camisa, {"var": true}),
+			_p(Vector3(0.11, 0.11, 0.36), Vector3(0.28, 0.8, 0.14), camisa, {"var": true}),
+			_p(Vector3(0.1, 0.07, 0.1), Vector3(-0.26, 0.8, 0.36), pele),
+			_p(Vector3(0.1, 0.07, 0.1), Vector3(0.26, 0.8, 0.36), pele),
+			_p(Vector3(0.12, 0.08, 0.12), Vector3(0, 1.24, -0.06), pele),
+			_p(Vector3(0.3, 0.32, 0.3), Vector3(0, 1.43, -0.04), pele),
+			_p(Vector3(0.32, 0.1, 0.32), Vector3(0, 1.6, -0.05), cabelo),
+			_p(Vector3(0.32, 0.18, 0.06), Vector3(0, 1.5, -0.19), cabelo),
+			_p(Vector3(0.05, 0.05, 0.01), Vector3(-0.07, 1.46, 0.111), sapato),
+			_p(Vector3(0.05, 0.05, 0.01), Vector3(0.07, 1.46, 0.111), sapato),
+		],
+	}
+	# porta que só abre com uma "marca" (ex.: a chave que um personagem dá). Rótulo = nome da marca.
+	var madeira_porta := Color("#7A5236")
+	_pecas["porta_trancada"] = {
+		"nome": "Porta trancada (abre com a chave do rótulo)", "cat": "Cena", "solido": true, "rotulo_padrao": "chave",
+		"partes": [
+			_p(Vector3(1.0, 2.1, 0.08), Vector3(0, 1.05, 0), madeira_porta, {"var": true}),
+			_p(Vector3(0.8, 0.8, 0.012), Vector3(0, 1.45, 0.045), madeira_porta.darkened(0.15)),
+			_p(Vector3(0.8, 0.7, 0.012), Vector3(0, 0.5, 0.045), madeira_porta.darkened(0.15)),
+			_p(Vector3(0.07, 0.07, 0.07), Vector3(0.38, 1.02, 0.07), Color("#E2C15B")),
+			_p(Vector3(0.07, 0.07, 0.07), Vector3(0.38, 1.02, -0.07), Color("#E2C15B")),
+			_p(Vector3(0.05, 0.05, 0.012), Vector3(0.38, 1.16, 0.046), Color("#E0525F"), {"emissivo": true}),
+			_p(Vector3(0.36, 0.1, 0.012), Vector3(0, 1.92, 0.046), Color("#ECE8E0")),
+		],
+	}
+	var pelo := Color("#E59A4E")
+	var listra := Color("#B86A2A")
+	_pecas["npc_gato"] = {
+		"nome": "Gato (conversa com E)", "cat": "Cena", "solido": true, "rotulo_padrao": "gato",
+		"variantes": [
+			{"nome": "Laranja", "cor": pelo},
+			{"nome": "Preto", "cor": Color("#35313B")},
+			{"nome": "Cinza", "cor": Color("#9A98A6")},
+			{"nome": "Branco", "cor": Color("#F1EDE6")},
+		],
+		"partes": [
+			_p(Vector3(0.22, 0.2, 0.46), Vector3(0, 0.24, -0.02), pelo, {"var": true}),
+			_p(Vector3(0.06, 0.14, 0.06), Vector3(-0.07, 0.07, 0.14), pelo, {"var": true}),
+			_p(Vector3(0.06, 0.14, 0.06), Vector3(0.07, 0.07, 0.14), pelo, {"var": true}),
+			_p(Vector3(0.06, 0.14, 0.06), Vector3(-0.07, 0.07, -0.18), pelo, {"var": true}),
+			_p(Vector3(0.06, 0.14, 0.06), Vector3(0.07, 0.07, -0.18), pelo, {"var": true}),
+			_p(Vector3(0.2, 0.18, 0.18), Vector3(0, 0.4, 0.25), pelo, {"var": true}),
+			_p(Vector3(0.05, 0.07, 0.03), Vector3(-0.06, 0.52, 0.24), pelo, {"var": true}),
+			_p(Vector3(0.05, 0.07, 0.03), Vector3(0.06, 0.52, 0.24), pelo, {"var": true}),
+			_p(Vector3(0.04, 0.03, 0.01), Vector3(-0.045, 0.42, 0.341), Color("#3D6B3A")),
+			_p(Vector3(0.04, 0.03, 0.01), Vector3(0.045, 0.42, 0.341), Color("#3D6B3A")),
+			_p(Vector3(0.05, 0.05, 0.3), Vector3(0, 0.38, -0.36), listra, {"giro": Vector3(-35, 0, 0)}),
+		],
+	}
+	_pecas["gatilho_cena"] = {
+		"nome": "Área de cena (entrar abre o diálogo)", "cat": "Cena", "solido": false, "rotulo_padrao": "intro",
+		"partes": [_p(Vector3(2, 2, 2), Vector3(0, 1, 0), Color(0.98, 0.84, 0.36, 0.28), {"emissivo": true})],
+	}
+	_pecas["objeto_cena"] = {
+		"nome": "Objeto de cena (E examina)", "cat": "Cena", "solido": false, "rotulo_padrao": "objeto",
+		"partes": [
+			_p(Vector3(0.22, 0.22, 0.22), Vector3(0, 0.25, 0), Color(0.55, 0.9, 0.98, 0.75),
+				{"emissivo": true, "giro": Vector3(45, 0, 45)}),
+			_p(Vector3(0.04, 0.14, 0.04), Vector3(0, 0.07, 0), Color(0.55, 0.9, 0.98, 0.75), {"emissivo": true}),
+		],
+	}
 
 
 static func _montar_mobiliario_refinado(preto: Color, cinza_escuro: Color) -> void:
@@ -1419,6 +1548,8 @@ global uniform vec3 luz_jogador;
 // cone, cor já com a força (alfa 1 = queda ao quadrado). Ao vivo: a luz anda com o monitor.
 global uniform sampler2D luz_telas : filter_nearest;
 global uniform int luz_telas_n;
+// estilo HQ (Contorno): 0 = luz macia de antes; 1 = luz em 3 tons com pontinhos de meio-tom na sombra
+global uniform float cel;
 uniform vec4 cor : source_color = vec4(1.0);
 #ifdef V_NEAREST
 uniform sampler2D tex : source_color, filter_nearest_mipmap, repeat_enable;
@@ -1465,6 +1596,23 @@ void vertex() {
 #endif
 }
 
+// luz em tons (estilo HQ): a luz por vértice vira 3 degraus com a passagem curta e lisa.
+// (o meio-tom de pontinhos foi tirado em 2026-12-15: à noite cobria tudo e sujava a imagem)
+vec3 luz_cel(vec3 l, vec3 p, vec3 n) {
+	if (cel <= 0.0) {
+		return l;
+	}
+	float y = max(dot(l, vec3(0.3, 0.59, 0.11)), 1e-3);
+	// degraus na escala de "quantas vezes mais clara" (dobro de luz = 2 degraus): funciona de dia e
+	// de noite, sem achatar a noite inteira num tom só
+	float e = log2(y) * 2.0;
+	float fl = floor(e);
+	float k = clamp(fwidth(e), 0.04, 0.5);
+	float t = exp2((fl + smoothstep(0.5 - k, 0.5 + k, e - fl)) * 0.5);
+	vec3 lc = l * (t / y);
+	return mix(l, lc, cel);
+}
+
 vec4 triplanar(vec3 p, vec3 n) {
 	// igual ao triplanar do StandardMaterial3D (mesma orientação das texturas)
 	vec3 w = abs(n);
@@ -1490,7 +1638,7 @@ void fragment() {
 	vec3 e = 1.0 - c.rgb;
 	vec3 rgb = c.rgb + 0.12 * (e * e) * (e * e);
 #ifndef V_EMISSIVO
-	rgb *= v_luz;
+	rgb *= luz_cel(v_luz, v_mundo, v_n);
 	// ombro suave: branco bem iluminado chega perto de 1 devagar, sem virar uma mancha chapada
 	float mx = max(rgb.r, max(rgb.g, rgb.b));
 	if (mx > 0.96) {
@@ -1551,6 +1699,7 @@ static func registrar_globais_luz() -> void:
 	_globais_ok = true
 	RenderingServer.global_shader_parameter_add("luz_brilho", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	RenderingServer.global_shader_parameter_add("luz_jogador", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.85, 0.85, 0.85))
+	RenderingServer.global_shader_parameter_add("cel", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	Telas.registrar()
 
 
@@ -1659,6 +1808,9 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	elif nome == "noc":
 		imagem_face = PecasExtras.textura_noc()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "mapa_mundi":
+		imagem_face = _textura_mapa_mundi()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "teclado":
 		imagem_face = Image.create_empty(256, 96, false, Image.FORMAT_RGB8)
 		imagem_face.fill(Color("#39353F"))
@@ -1695,6 +1847,32 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	_materiais[chave] = m
 	return m
+
+
+## Silhuetas num mapa de 160×80 pixels. O contorno faz parte da própria textura.
+static func _textura_mapa_mundi() -> Image:
+	var img := Image.create_empty(160, 80, false, Image.FORMAT_RGB8)
+	img.fill(Color("#293B40"))
+	for x in range(0, 160, 16):
+		img.fill_rect(Rect2i(x, 0, 1, 80), Color("#364A4B"))
+	for y in range(0, 80, 16):
+		img.fill_rect(Rect2i(0, y, 160, 1), Color("#364A4B"))
+	var continentes := [
+		PackedVector2Array([Vector2(8, 14), Vector2(37, 9), Vector2(48, 18), Vector2(39, 25), Vector2(35, 38), Vector2(30, 40), Vector2(20, 31), Vector2(13, 28)]),
+		PackedVector2Array([Vector2(38, 39), Vector2(53, 44), Vector2(60, 55), Vector2(54, 65), Vector2(47, 73), Vector2(43, 62), Vector2(40, 50)]),
+		PackedVector2Array([Vector2(54, 8), Vector2(67, 6), Vector2(65, 19), Vector2(58, 22)]),
+		PackedVector2Array([Vector2(69, 22), Vector2(84, 12), Vector2(102, 12), Vector2(113, 17), Vector2(140, 14), Vector2(154, 22), Vector2(139, 30), Vector2(137, 42), Vector2(127, 44), Vector2(118, 52), Vector2(108, 44), Vector2(99, 38), Vector2(91, 31), Vector2(78, 34)]),
+		PackedVector2Array([Vector2(69, 35), Vector2(87, 33), Vector2(99, 43), Vector2(93, 56), Vector2(83, 66), Vector2(76, 54), Vector2(68, 47)]),
+		PackedVector2Array([Vector2(126, 60), Vector2(144, 56), Vector2(151, 65), Vector2(144, 73), Vector2(125, 70)]),
+	]
+	for y in range(6, 75):
+		for x in range(7, 155):
+			for contorno: PackedVector2Array in continentes:
+				if Geometry2D.is_point_in_polygon(Vector2(x, y), contorno):
+					var tom := Color("#789987") if (x + y * 3) % 9 == 0 else Color("#8EAD94")
+					img.set_pixel(x, y, tom)
+					break
+	return img
 
 
 ## O visor, os botões e as escalas dos faders usam o mesmo atlas de 128 px.
@@ -1969,6 +2147,22 @@ static func _malha_vasilha(tam: Vector3) -> ArrayMesh:
 	return st.commit()
 
 
+static func _malha_base_cadeira(tam: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var h := tam * 0.5
+	_caixa_st(st, Vector3(0.054 - h.x, 0, -0.028), Vector3(h.x - 0.054, h.y, 0.028))
+	_caixa_st(st, Vector3(-0.028, 0, 0.054 - h.z), Vector3(0.028, h.y, -0.028))
+	_caixa_st(st, Vector3(-0.028, 0, 0.028), Vector3(0.028, h.y, h.z - 0.054))
+	for centro in [Vector3(h.x - 0.027, 0, 0), Vector3(0.027 - h.x, 0, 0),
+			Vector3(0, 0, h.z - 0.027), Vector3(0, 0, 0.027 - h.z)]:
+		_caixa_st(st, centro + Vector3(-0.027, -h.y, -0.027), centro + Vector3(0.027, h.y, 0.027))
+	st.generate_normals()
+	st.index()
+	return st.commit()
+
+
 static func _malha_folhagem(tam: Vector3) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2118,6 +2312,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				mi.mesh = _malha_folhagem(tam)
 			"vasilha":
 				mi.mesh = _malha_vasilha(tam)
+			"base_cadeira":
+				mi.mesh = _malha_base_cadeira(tam)
 			"gabinete_audio":
 				mi.mesh = _malha_gabinete_audio(tam)
 			"painel_audio":

@@ -11,6 +11,9 @@ signal pediu_testar
 signal pediu_tela_cheia
 signal pediu_estande
 signal pediu_nitidez(altura: int)
+signal pediu_estilo_hq(contorno: bool, cel: bool)
+var _chk_contorno: CheckBox
+var _chk_cel: CheckBox
 
 const TelaPS1Script = preload("res://scripts/tela_ps1.gd")
 var _opt_nitidez: OptionButton
@@ -166,6 +169,7 @@ var _txt_degrau: Label
 var _cache_imagens: Dictionary = {}
 var _botao_livre: Button
 var _corte: CheckBox
+var _modo_cena: CheckBox
 var _opt_passo_giro: OptionButton
 var _edit_nome: LineEdit
 var _lista_mapas: OptionButton
@@ -600,6 +604,14 @@ func _ready() -> void:
 	var b_limpar := _botao("Limpar tudo", func() -> void: pediu_limpar.emit())
 	b_limpar.tooltip_text = "Apaga todas as peças (Ctrl+Z desfaz)"
 	co.add_child(b_limpar)
+	_modo_cena = CheckBox.new()
+	_modo_cena.text = "Cenário de conversa (sem combate)"
+	_modo_cena.tooltip_text = "No teste (F1) este mapa vira cenário: só anda e conversa, sem armas, pontos nem criaturas.\nUse as peças da categoria Cena (Pessoa, Gato, Área de cena, Objeto de cena).\nO rótulo de cada uma é o nome do diálogo em dados/dialogos/<rótulo>.txt. Fica salvo no mapa."
+	_modo_cena.focus_mode = Control.FOCUS_NONE
+	_modo_cena.toggled.connect(func(v: bool) -> void:
+		if not _atualizando:
+			construtor.definir_modo_cena(v))
+	co.add_child(_modo_cena)
 	co.add_child(_titulo_secao("Vista"))
 	_opt_andar_cima = OptionButton.new()
 	for t in ["Escondido", "Fantasma fraco", "Fantasma forte"]:
@@ -687,6 +699,20 @@ func _ready() -> void:
 	_opt_nitidez.focus_mode = Control.FOCUS_NONE
 	_opt_nitidez.item_selected.connect(func(i: int) -> void: pediu_nitidez.emit(TelaPS1Script.ALTURAS[i]))
 	co.add_child(_linha("Nitidez", _opt_nitidez))
+	_chk_contorno = CheckBox.new()
+	_chk_contorno.text = "Contorno de HQ"
+	_chk_contorno.button_pressed = true
+	_chk_contorno.tooltip_text = "Linha grossa escura em volta de tudo, como desenho de quadrinho. Um passe de tela, leve"
+	_chk_contorno.focus_mode = Control.FOCUS_NONE
+	_chk_contorno.toggled.connect(func(_v: bool) -> void: pediu_estilo_hq.emit(_chk_contorno.button_pressed, _chk_cel.button_pressed))
+	co.add_child(_chk_contorno)
+	_chk_cel = CheckBox.new()
+	_chk_cel.text = "Luz em tons"
+	_chk_cel.button_pressed = true
+	_chk_cel.tooltip_text = "A luz vira poucos tons, como desenho. Desligado = luz macia de antes"
+	_chk_cel.focus_mode = Control.FOCUS_NONE
+	_chk_cel.toggled.connect(func(_v: bool) -> void: pediu_estilo_hq.emit(_chk_contorno.button_pressed, _chk_cel.button_pressed))
+	co.add_child(_chk_cel)
 	var linha3 := HBoxContainer.new()
 	linha3.add_child(_botao("Estande de tiro", func() -> void: pediu_estande.emit()))
 	linha3.add_child(_botao("Tela cheia (F11)", func() -> void: pediu_tela_cheia.emit()))
@@ -977,6 +1003,8 @@ func atualizar() -> void:
 	_opt_grade.select(maxi(Construtor.PASSOS.find(construtor.passo), 0))
 	_empilhar.set_pressed_no_signal(construtor.empilhar)
 	_ima.set_pressed_no_signal(construtor.ima)
+	if _modo_cena:
+		_modo_cena.set_pressed_no_signal(construtor.modo_cena)
 	_desfazer.disabled = not construtor.pode_desfazer()
 	_refazer.disabled = not construtor.pode_refazer()
 
@@ -1168,6 +1196,12 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			if j.visible:
 				j.visible = false
 				get_viewport().set_input_as_handled()
+
+
+func definir_estilo_hq(contorno: bool, cel: bool) -> void:
+	if _chk_contorno:
+		_chk_contorno.set_pressed_no_signal(contorno)
+		_chk_cel.set_pressed_no_signal(cel)
 
 
 func definir_nitidez(altura: int) -> void:

@@ -50,14 +50,23 @@ def giro_para(nx, nz):
 
 # ------------------------------------------------------------------ zonas
 # nome no jogo (rótulo), retângulo, altura, piso, parede (textura, cor)
+# texturas no estilo "cartum pintado à mão" (ferramentas/texturas_estilos.py, prefixo ct_)
+# rodape: cor do rodapé (12 cm). meia: (textura, cor) da meia-parede de 1,1 m com friso, ou None.
 ZONAS = {
-    "salao": dict(nome="Início", r=(14, 12, 26, 20), h=ALT, piso=("ps1_terrazzo", "F6D3DC"), parede=("ps1_gesso", "F7C9D4"), teto="FBEFF2"),
-    "rec": dict(nome="Recepção", r=(0, 12, 14, 20), h=ALT, piso=("ps1_piso_xadrez", "DCE9F7"), parede=("ps1_gesso", "BFDDF7"), teto="EEF5FC"),
-    "copa": dict(nome="Copa", r=(0, 0, 14, 12), h=ALT, piso=("ps1_ladrilho_hidraulico", "F7E9C0"), parede=("ps1_azulejo_branco", "FBEFC8"), teto="FDF8EA"),
-    "est": dict(nome="Estúdio", r=(14, 0, 18, 12), h=ALT, piso=("ps1_taco_madeira", "D9CBEA"), parede=("ps1_gesso", "D5CAF5"), teto="F1EDFB"),
-    "srv": dict(nome="Servidores", r=(32, 0, 32, 12), h=ALT, piso=("ps1_cimento_queimado", "C9E6D7"), parede=("ps1_reboco", "BFE8D3"), teto="EAF6F0"),
-    "gal": dict(nome="Galpão", r=(40, 12, 24, 20), h=ALT_GALPAO, piso=("ps1_cimento_batido", "EAD2BE"), parede=("ps1_tijolinho", "F2C7A8"), teto=None),
-    "pat": dict(nome="Pátio", r=(0, 32, 64, 12), h=ALT_MURO, piso=("ps1_cimento_batido", "D3D6DC"), parede=("ps1_reboco", "C9CCD4"), teto=None),
+    "salao": dict(nome="Início", r=(14, 12, 26, 20), h=ALT, piso=("ct_piso_carpete", "FFFFFF"), parede=("ct_parede_pintada", "FFD6E2"), teto="FFFFFF",
+                  rodape="8B4E6A", meia=("ct_parede_pintada", "F59BB6")),
+    "rec": dict(nome="Recepção", r=(0, 12, 14, 20), h=ALT, piso=("ct_piso_porcelanato", "FFFFFF"), parede=("ct_parede_pintada", "D2E8FF"), teto="FFFFFF",
+                rodape="3F6390", meia=("ct_parede_pintada", "8FC0F2")),
+    "copa": dict(nome="Copa", r=(0, 0, 14, 12), h=ALT, piso=("ct_piso_ladrilho", "FFFFFF"), parede=("ct_parede_metro", "FFFFFF"), teto="FFFFFF",
+                 rodape="9A6A2A", meia=None),
+    "est": dict(nome="Estúdio", r=(14, 0, 18, 12), h=ALT, piso=("ct_piso_madeira", "FFFFFF"), parede=("ct_parede_pintada", "E6DDFF"), teto="FFFFFF",
+                rodape="5B3E8C", meia=("ct_parede_pintada", "B7A4F0")),
+    "srv": dict(nome="Servidores", r=(32, 0, 32, 12), h=ALT, piso=("ct_piso_elevado", "FFFFFF"), parede=("ct_parede_bloco", "D9FFEA"), teto="FFFFFF",
+                rodape="3C7A62", meia=None),
+    "gal": dict(nome="Galpão", r=(40, 12, 24, 20), h=ALT_GALPAO, piso=("ct_piso_concreto", "FFF0E2"), parede=("ct_parede_bloco", "FFE2CF"), teto=None,
+                rodape="8A5A3C", meia=None),
+    "pat": dict(nome="Pátio", r=(0, 32, 64, 12), h=ALT_MURO, piso=("ct_piso_concreto", "E8EAF2"), parede=("ct_parede_pintada", "DDE0EE"), teto=None,
+                rodape=None, meia=None),
 }
 PRECOS = {"Recepção": 750, "Copa": 1000, "Estúdio": 1000, "Servidores": 1250, "Galpão": 1500, "Pátio": 2000}
 
@@ -107,7 +116,10 @@ def aberturas_na_linha(eixo, c, a, b):
     return sorted(out)
 
 
-def parede_lado(eixo, c, a, b, dentro, h, textura, cor, alturas=None):
+RODAPE_H, MEIA_H, FRISO_H = 0.12, 1.1, 0.07
+
+
+def parede_lado(eixo, c, a, b, dentro, h, textura, cor, alturas=None, rodape=None, meia=None):
     """Pele de parede da zona na linha eixo=c, de a até b. dentro = +1/-1: lado da zona.
     alturas: lista [(a, b, h)] para trechos com altura diferente (fachada do galpão)."""
     pos = c + dentro * (ESP / 2 + 0.01)
@@ -131,6 +143,20 @@ def parede_lado(eixo, c, a, b, dentro, h, textura, cor, alturas=None):
         if vao:
             kw.update(ab_tipo="vao", ab_w=vao[0], ab_h=vao[1], ab_off=0.0)
         add("parede", x, z, giro=giro, **kw)
+        # rodapé e meia-parede: faixas finas por cima da pele; no vão, só nos dois lados da abertura
+        trechos = [(m0, m1)]
+        if vao:
+            lado = (L - vao[0]) / 2
+            trechos = [(m0, m0 + lado), (m1 - lado, m1)]
+        for (t0, t1) in trechos:
+            tm = (t0 + t1) / 2
+            tx, tz = (pos, tm) if eixo == "x" else (tm, pos)
+            sx = (t1 - t0) / 2
+            if meia:
+                add("parede", tx, tz, giro=giro, sx=sx, sy=MEIA_H / 3, sz=0.12 / 0.2, textura=meia[0], cor=meia[1])
+                add("parede", tx, tz, y=MEIA_H - 0.04, giro=giro, sx=sx, sy=FRISO_H / 3, sz=0.15 / 0.2, cor=rodape)
+            if rodape:
+                add("parede", tx, tz, giro=giro, sx=sx, sy=RODAPE_H / 3, sz=0.14 / 0.2, cor=rodape)
 
     cortes = []
     if alturas:
@@ -164,7 +190,7 @@ for chave, zn in ZONAS.items():
     add("chao", x0 + w / 2, z0 + d / 2, sx=w / 2, sz=d / 2, textura=zn["piso"][0], cor=zn["piso"][1])
     # teto
     if zn["teto"]:
-        add("laje", x0 + w / 2, z0 + d / 2, y=h + 0.2, sx=w / 2, sz=d / 2, cor=zn["teto"], textura="ps1_gesso")
+        add("laje", x0 + w / 2, z0 + d / 2, y=h + 0.2, sx=w / 2, sz=d / 2, cor=zn["teto"], textura="ct_forro")
     # paredes (cada zona tem a própria pele, por dentro)
     m = ESP + 0.02
     if chave == "pat":
@@ -172,12 +198,13 @@ for chave, zn in ZONAS.items():
         parede_lado("z", z1, x0, x1, -1, ALT_MURO, tex, cor)
         parede_lado("x", x0, z0 + m, z1 - m, 1, ALT_MURO, tex, cor)
         parede_lado("x", x1, z0 + m, z1 - m, -1, ALT_MURO, tex, cor)
-        parede_lado("z", z0, x0, x1, 1, ALT, "ps1_tijolinho", "E7D3C8", alturas=[(40, 64, ALT_GALPAO)])
+        parede_lado("z", z0, x0, x1, 1, ALT, "ct_parede_bloco", "FFE6DA", alturas=[(40, 64, ALT_GALPAO)])
         continue
-    parede_lado("z", z0, x0, x1, 1, h, tex, cor)
-    parede_lado("z", z1, x0, x1, -1, h, tex, cor)
-    parede_lado("x", x0, z0 + m, z1 - m, 1, h, tex, cor)
-    parede_lado("x", x1, z0 + m, z1 - m, -1, h, tex, cor)
+    deco = dict(rodape=zn["rodape"], meia=zn["meia"])
+    parede_lado("z", z0, x0, x1, 1, h, tex, cor, **deco)
+    parede_lado("z", z1, x0, x1, -1, h, tex, cor, **deco)
+    parede_lado("x", x0, z0 + m, z1 - m, 1, h, tex, cor, **deco)
+    parede_lado("x", x1, z0 + m, z1 - m, -1, h, tex, cor, **deco)
     # marcador da zona (invisível no jogo): diz em que zona o jogador está
     add("marcador_zona", x0 + w / 2, z0 + d / 2, sx=w / 2, sz=d / 2, rotulo=zn["nome"], variante=list(ZONAS).index(chave) % 5)
 
@@ -297,7 +324,7 @@ for i in range(3):
 for j in range(4):
     add("trelica_galpao", 52, 14.5 + j * 5, alt=round(ALT_GALPAO - 2.8, 3), sx=24 / 22)
 # teto do galpão (madeira) em 6 m
-add("laje", 52, 22, y=ALT_GALPAO + 0.2, sx=12, sz=10, textura="ps1_madeira_tabuas", cor="E8CBA8")
+add("laje", 52, 22, y=ALT_GALPAO + 0.2, sx=12, sz=10, textura="ct_piso_madeira", cor="F6E0CC")
 
 # Pátio: caminhonete e hatch no meio (loop), baú 2, kit e munição
 add("caminhonete_madeira", 27, 38.5, giro=90)

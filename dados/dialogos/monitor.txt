@@ -1,0 +1,4 @@
+@aviso olhar a tela
+: Na tela: "Build falhou. 37 erros."
+Você: Clássico.
+: Embaixo do erro, um alerta que você nunca viu: "Sensor do galpão: movimento detectado (12)".

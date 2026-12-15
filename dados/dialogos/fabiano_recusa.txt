@@ -1,0 +1,6 @@
+@efeito matrix
+Fabiano [triste]: Entendo. Não é uma escolha fácil.
+Fabiano: Volta pra sua mesa. Se mudar de ideia, eu tô aqui.
+: Quando você pisca, está sentado na sua mesa de novo. O café continua frio.
+@marca recusou
+@depois inicio

@@ -1,0 +1,4 @@
+@se chave_fabiano -> gato_dica_chave
+@se falou_gabi -> gato_dica_noc
+@se procurar_gabi -> gato_dica_gabi
+Gato: Fala com o pessoal das mesas. Alguém aqui sabe de alguma coisa.

@@ -87,6 +87,15 @@ func _exit_tree() -> void:
 		_visor_principal.disable_3d = _desabilitado_antes
 
 
+func ativo() -> bool:
+	return _origem != null
+
+
+## Altura em pixels em que o mundo está sendo desenhado agora.
+func altura_visor() -> int:
+	return _visor.size.y
+
+
 func definir_altura(a: int) -> void:
 	altura = a
 	_redimensionar()

@@ -97,6 +97,8 @@ var _giro_txt_t := 0.0
 var altura_pouso := 0.0
 var pecas: Array[Dictionary] = []
 var estilo_ps1 := false
+## Mapa de cenário (cenas.gd): no teste só anda e conversa, sem armas, pontos nem criaturas.
+var modo_cena := false
 var selecao: Array[int] = []
 ## true quando há mudança não salva.
 var sujo := false
@@ -1762,6 +1764,7 @@ static func _normalizar(d: Dictionary) -> Dictionary:
 
 func _criar_no_de(d: Dictionary) -> Node3D:
 	var no := Catalogo.criar_no(d["id"], d["variante"], true, _esc(d), _cor_ou_null(d["cor"]), d["textura"], d["degraus"])
+	PessoaNpc.vestir(no, d["id"], String(d["rotulo"]).strip_edges())  # quem tem modelo 3D
 	if d.has("ab_tipo"):
 		Catalogo.abrir_vao(no, _esc(d), d["ab_tipo"], d["ab_w"], d["ab_h"], d["ab_off"], true, float(d.get("ab_y", 0.0)))
 	if d.has("grafite"):
@@ -1828,7 +1831,7 @@ func agrupar_malhas(ligar: bool) -> void:
 			continue  # bonecos se mexem: ficam de fora
 		for filho in no.find_children("*", "MeshInstance3D", true, false):
 			var mi := filho as MeshInstance3D
-			if mi.mesh == null or not mi.visible or mi.material_override == null:
+			if mi.mesh == null or not mi.visible or mi.material_override == null or mi.has_meta("pessoa"):
 				continue
 			var mat := mi.material_override
 			var p := mi.global_position
@@ -2857,6 +2860,8 @@ func exportar() -> Dictionary:
 	var dados := {"versao": 2, "pecas": pecas}
 	if estilo_ps1:
 		dados["ambientacao"] = "ps1_pastel"
+	if modo_cena:
+		dados["modo"] = "cena"
 	return dados
 
 
@@ -2864,6 +2869,7 @@ func importar(dados: Dictionary) -> int:
 	_set_selecao([])
 	_limpar_nos()
 	estilo_ps1 = dados.get("ambientacao", "") == "ps1_pastel"
+	modo_cena = dados.get("modo", "") == "cena"
 	var lista: Array = dados.get("pecas", [])
 	for item in lista:
 		if item is Dictionary and Catalogo.pecas().has(String(item.get("id", ""))):
@@ -2875,6 +2881,17 @@ func importar(dados: Dictionary) -> int:
 	versao += 1
 	estado_mudou.emit()
 	return pecas.size()
+
+
+## Liga e desliga o modo cenário (Opções do Montador). Fica salvo no mapa.
+func definir_modo_cena(v: bool) -> void:
+	if modo_cena == v:
+		return
+	modo_cena = v
+	sujo = true
+	sujo_auto = true
+	estado_mudou.emit()
+	aviso.emit("Cenário de conversa: %s" % ("ligado (no teste só anda e conversa)" if v else "desligado"))
 
 
 func posicao_inicio() -> Vector3:

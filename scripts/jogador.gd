@@ -37,6 +37,8 @@ var voando := false
 var travado := false
 ## Segurando Ctrl/C. Fica true até ter espaço para levantar (embaixo de mesa continua agachado).
 var agachado := false
+## Sentado numa cadeira (cena de acordar na mesa, cenas.gd): fica com o olho baixo até soltar.
+var sentado := false
 
 var _inclinacao := 0.0
 var _forma: CollisionShape3D
@@ -99,6 +101,15 @@ func olhar_para(alvo: Vector3) -> void:
 	_inclinacao = atan2(d.y, Vector2(d.x, d.z).length())
 
 
+## Olhar para cima/baixo (radianos, + = para cima). Usado pelas cenas.
+func definir_inclinacao(v: float) -> void:
+	_inclinacao = clampf(v, -1.45, 1.45)
+
+
+func inclinacao() -> float:
+	return _inclinacao
+
+
 func _process(_delta: float) -> void:
 	camera.rotation = Vector3(clampf(_inclinacao + recuo.x, -1.5, 1.5), recuo.y, rolagem)
 
@@ -126,7 +137,7 @@ func _physics_process(delta: float) -> void:
 		global_position += dir.normalized() * rapido * delta if dir.length() > 0.01 else Vector3.ZERO
 		return
 
-	var quer_agachar := not travado and (Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C))
+	var quer_agachar := sentado or (not travado and (Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C)))
 	if quer_agachar and not agachado:
 		_agachar(true)
 	elif not quer_agachar and agachado and _cabe_em_pe():

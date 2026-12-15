@@ -1,0 +1,7 @@
+Renatinho [preocupado]: Os servidores respondem antes da gente perguntar. O relógio do NOC andou pra trás duas vezes hoje.
+Renatinho [assustado]: Tem pacote chegando de um endereço que não existe. Nenhum lugar daqui, pelo menos.
+Renatinho [determinado]: Vai chegar uma hora em que você vai ter que escolher. Escolhe certo.
+@gesto renatinho entregando
+@som chave
+: Ele te entrega uma chave. No chaveiro, uma etiqueta: FABIANO.
+@marca chave_fabiano
