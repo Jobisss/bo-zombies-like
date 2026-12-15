@@ -59,6 +59,17 @@ São geradas por `ferramentas/gerar_texturas.py`. Para trocar uma, basta substit
 
 **Grafites** (`dados/grafites`): logo RD, mapa-múndi da Estase, Referência Digital, KIDS, Bitonet, Estase, gato, respingos e seta de saída.
 
+## Mapa térreo estilo modo zumbi (2026-12-14)
+
+- Mapa novo `mapas/referencia_terreo.json`, aberto ao iniciar o jogo. O `sala1_referencia_otimizada` continua no projeto.
+- Gerado por `ferramentas/mapa_terreo.py` a partir da planta aprovada (https://claude.ai/artifact/Mfg1WAufqoeXVPR2StAes5). Depois de mexer no Montador, não rode o gerador de novo: ele sobrescreve o mapa.
+- Um andar só, 64 × 44 m, 7 zonas: Salão (início), Recepção 750, Copa 1.000, Estúdio 1.000, Servidores 1.250, Galpão 1.500, Pátio 2.000. Portas pagas de 4 m; cada zona tem um loop (ilhas de mesas, balcão, cabine de vidro, racks, paletes, caminhonete).
+- 19 janelas com barricada (`scripts/barricadas.gd`): a criatura nasce 2,5 m para fora, para na janela e arranca 1 tábua a cada 1,5 s; o jogador segura E do lado de dentro para pregar de volta (+10 por tábua). O jogador nunca passa pela janela, o tiro passa.
+- "Marcador de zona" com o nome da área: só nascem criaturas na zona do jogador e nas vizinhas com porta aberta (`Progressao.pontos_ativos`). Mapa sem marcador funciona como antes.
+- Desempenho: o mapa cabe num lote de 64 m do construtor; ~180 draws e ~200 mil triângulos na pior vista.
+- Testes: `tests/teste_terreo.gd`. Fotos: `tests/_vistas_cod.gd`, `tests/_foto_janela.gd`. Simulação de ondas: `tests/_simular_terreo.gd`.
+- Ainda decorativos: Baú do Gato, Máquina de Café, Gerador e interfone.
+
 ## Em aberto
 
 - Quais 2 ou 3 coisas do Montador ainda mais incomodam (o Jobiss achou ele difícil de usar).

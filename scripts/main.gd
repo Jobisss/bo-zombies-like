@@ -29,6 +29,8 @@ var progressao: Progressao
 ## Ondas de criaturas da Estase (horda.gd, zumbi.gd, modelo_zumbi.gd).
 var horda: Horda
 var loja: Loja
+## Janelas com tábuas que as criaturas arrancam e o jogador conserta (barricadas.gd).
+var barricadas: Barricadas
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -42,7 +44,7 @@ var _faixas_terreno: Array[Rect2] = []
 const TAM_TERRENO := 160.0
 
 
-const MAPA_INICIAL := "sala1_referencia_otimizada"
+const MAPA_INICIAL := "referencia_terreo"
 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
@@ -584,6 +586,7 @@ func _entrar_no_teste() -> void:
 	interativos.preparar(construtor)  # fecha as portas antes de juntar as malhas
 	Progressao.esconder_marcadores(construtor)  # marcadores do Montador não vão para os lotes
 	Loja.esconder(construtor)  # caixa de munição e kit médico viram modelos próprios
+	Barricadas.esconder(construtor)  # as tábuas das janelas viram um MultiMesh próprio
 	construtor.agrupar_malhas(true)
 	iluminacao._versao = -1
 	painel.visible = false
@@ -612,6 +615,10 @@ func _entrar_no_teste() -> void:
 	horda.name = "Horda"
 	add_child(horda)
 	horda.ligar(construtor, jogador, progressao, interativos, get_node("Hud") as CanvasLayer, luz_assada)
+	barricadas = Barricadas.new()
+	barricadas.name = "Barricadas"
+	add_child(barricadas)
+	barricadas.ligar(construtor, jogador, progressao, horda, get_node("Hud") as CanvasLayer)
 	# sobrevivência (mapa com pontos de nascimento): começa só com a pistola, munição infinita;
 	# o resto se compra na parede. No estande e em mapas sem criaturas, todas as armas.
 	if not progressao.nascimentos.is_empty():
@@ -677,6 +684,10 @@ func _sair_do_teste() -> void:
 		loja.desligar()
 		loja.queue_free()
 		loja = null
+	if barricadas:
+		barricadas.desligar()
+		barricadas.queue_free()
+		barricadas = null
 	if horda:
 		horda.desligar()
 		horda.queue_free()
