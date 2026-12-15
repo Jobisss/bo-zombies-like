@@ -4,6 +4,7 @@
 @olhar coronel
 : ...
 : Um teclado marcando a sua bochecha. Cheiro de café frio.
+@gesto coronel acenando
 Coronel [surpreso]: Ei. Ei! Acorda.
 Você [assustado]: Hã...? Que horas são?
 Coronel [preocupado]: Hora de levantar dessa mesa antes que alguém veja.

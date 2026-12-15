@@ -93,6 +93,7 @@ var _soltas: Dictionary = {}  # i -> true: peças que saíram do lote (portas ab
 var _ocupado := false  # transição de tela em andamento
 ## Colegas nos lugares deles (digitar, olhar em volta, ir sentar).
 var lugares: LugaresNpc
+var sons: SonsCenas
 
 
 ## Some com as peças que só existem no Montador ANTES de juntar as malhas.
@@ -189,6 +190,10 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 	lugares = LugaresNpc.new()
 	lugares.name = "LugaresNpc"
 	add_child(lugares)
+	sons = SonsCenas.new()
+	sons.name = "SonsCenas"
+	add_child(sons)
+	sons.ligar(c, j, self)
 	lugares.ligar(c, j, self)
 	if _chegar_branco:
 		_chegar_branco = false
@@ -292,6 +297,7 @@ func usar(a: Dictionary) -> bool:
 		if marcas.has(marca):
 			_abrir_porta(a)
 			return true
+		sons.tocar("porta_trancada")
 		if not tocar(marca + "_trancada", false, true, true):
 			_avisar("Trancada.")
 		return true
@@ -386,6 +392,7 @@ func _ao_acabar(proxima: String) -> void:
 		"mapa":
 			# teletransporte: tela fica branca e o main troca de mapa
 			_ocupado = true
+			sons.tocar("luz_branca")
 			_fade(Color(1, 1, 1, 1), 1.4, func() -> void:
 				_chegar_branco = true
 				_ocupado = false
@@ -449,6 +456,7 @@ func _virar_jogador_para(p: Vector3) -> void:
 
 func _abrir_porta(a: Dictionary) -> void:
 	a["aberta"] = true
+	sons.tocar("porta_abre")
 	var no: Node3D = a["no"]
 	_soltas[a["i"]] = true
 	construtor.soltar_malhas(no)
@@ -503,14 +511,20 @@ func carregar_cena(id: String) -> Dictionary:
 ##   @efeito matrix                     chuva de letras verdes durante a cena
 ##   @efeito acordar                    começa de olho fechado, sentado, e abre os olhos
 ##   @olhar coronel                     vira o jogador para a peça com esse rótulo
+##   @gesto renatinho entregando        a pessoa faz a animação junto com a PRÓXIMA fala (docs/animacoes.md)
+##   @som chave                         toca o som junto com a PRÓXIMA fala (docs/sons.md)
 ##   @aviso olhar a tela                texto do "E: ..." quando chega perto
 func ler_texto(texto: String) -> Dictionary:
 	var cena := {"falas": [], "uma_vez": null, "depois": {}, "aviso": "", "marcar": [], "desmarcar": [],
 		"condicoes": [], "efeitos": [], "olhar": ""}
 	var falas: Array = cena["falas"]
+	var juntos := {}  # @gesto e @som esperando a próxima fala
 	var re := RegEx.new()
 	re.compile("^([^:\\[\\(]+?)\\s*(?:\\[([^\\]]*)\\])?\\s*(?:\\(([^)]*)\\))?\\s*:\\s*(.*)$")
 	for bruta in texto.split("\n"):
+		if not juntos.is_empty() and int(juntos["n"]) < falas.size():
+			(falas[juntos["n"]] as Dictionary).merge(juntos["o_que"], true)
+			juntos = {}
 		var l := bruta.strip_edges()
 		if l == "" or l.begins_with("#") or l.begins_with("//"):
 			continue
@@ -544,6 +558,13 @@ func ler_texto(texto: String) -> Dictionary:
 				"efeito":
 					for e in partes.slice(1):
 						(cena["efeitos"] as Array).append(e.to_lower())
+				"gesto", "som":
+					if juntos.is_empty():
+						juntos = {"n": falas.size(), "o_que": {}}
+					if partes[0].to_lower() == "som" and partes.size() >= 2:
+						juntos["o_que"]["som"] = partes[1]
+					elif partes.size() >= 3:
+						juntos["o_que"]["gesto"] = [partes[1], partes[2]]
 				"olhar":
 					if partes.size() >= 2:
 						cena["olhar"] = partes[1]
@@ -571,6 +592,8 @@ func ler_texto(texto: String) -> Dictionary:
 			continue
 		falas.append(_fala(m.get_string(1).strip_edges(), m.get_string(2).strip_edges(),
 			m.get_string(3).strip_edges(), m.get_string(4)))
+	if not juntos.is_empty() and int(juntos["n"]) < falas.size():
+		(falas[juntos["n"]] as Dictionary).merge(juntos["o_que"], true)
 	return cena
 
 
@@ -599,7 +622,7 @@ func _fala(quem: String, expressao: String, lado_txt: String, texto: String) -> 
 		if tex != null and caminho.get_extension().to_lower() == "png":
 			falando = _textura(caminho.get_basename() + "_falando.png")
 	return {"nome": p["nome"], "cor": p["cor"], "lado": lado, "texto": texto.strip_edges(),
-		"retrato": tex, "retrato_falando": falando}
+		"retrato": tex, "retrato_falando": falando, "expressao": chave_de(expressao), "voz": p["voz"]}
 
 
 ## "Você" -> "voce", "Dona Maria" -> "dona_maria".
@@ -646,7 +669,8 @@ func _personagem(chave: String, nome_escrito: String) -> Dictionary:
 		cor = Color.from_string(String(p["cor"]), padrao_cor)
 	var lado := String(p.get("lado", "direita" if chave_de(chave) in ["voce", "eu"] else "esquerda"))
 	return {"nome": String(p.get("nome", nome_escrito)), "cor": cor, "lado": lado,
-		"retrato": p.get("retrato", "")}
+		"retrato": p.get("retrato", ""),
+		"voz": float(p.get("voz", 0.85 + absi(hash(chave_de(chave))) % 5 * 0.08))}
 
 
 ## Carrega uma imagem: importada pelo Godot ou, se acabou de ser posta na pasta, direto do PNG.

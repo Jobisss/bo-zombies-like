@@ -9,5 +9,7 @@ Renatinho [preocupado]: As coisas estão complicadas. Mais do que parece.
 - Como assim, mudando? -> renatinho_explica
 - Só me dá a chave, Renatinho.
 Renatinho [determinado]: Vai chegar uma hora em que você vai ter que escolher. Escolhe certo.
+@gesto renatinho entregando
+@som chave
 : Ele te entrega uma chave. No chaveiro, uma etiqueta: FABIANO.
 @marca chave_fabiano

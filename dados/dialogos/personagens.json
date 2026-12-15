@@ -1,13 +1,13 @@
 {
-	"voce": {"nome": "Você", "cor": "#B49BE0", "lado": "direita"},
-	"coronel": {"nome": "Coronel", "cor": "#E2C15B"},
-	"bia": {"nome": "Bia", "cor": "#D06A82"},
-	"joao": {"nome": "João", "cor": "#7FC29B"},
-	"gustavo": {"nome": "Gustavo", "cor": "#ECE8E0"},
-	"salgadinho": {"nome": "Salgadinho", "cor": "#6F9FD8"},
-	"gabi": {"nome": "Gabi", "cor": "#C76B86"},
-	"renatinho": {"nome": "Renatinho", "cor": "#6FAE8C"},
-	"fabiano": {"nome": "Fabiano", "cor": "#5FD08A"},
-	"gato": {"nome": "Gato", "cor": "#E59A4E"},
-	"ping": {"nome": "Ping", "cor": "#82C8BD"}
+	"voce": {"nome": "Você", "cor": "#B49BE0", "voz": 1.0, "lado": "direita"},
+	"coronel": {"nome": "Coronel", "cor": "#E2C15B", "voz": 0.68},
+	"bia": {"nome": "Bia", "cor": "#D06A82", "voz": 1.42},
+	"joao": {"nome": "João", "cor": "#7FC29B", "voz": 0.95},
+	"gustavo": {"nome": "Gustavo", "cor": "#ECE8E0", "voz": 0.84},
+	"salgadinho": {"nome": "Salgadinho", "cor": "#6F9FD8", "voz": 1.08},
+	"gabi": {"nome": "Gabi", "cor": "#C76B86", "voz": 1.5},
+	"renatinho": {"nome": "Renatinho", "cor": "#6FAE8C", "voz": 0.9},
+	"fabiano": {"nome": "Fabiano", "cor": "#5FD08A", "voz": 0.76},
+	"gato": {"nome": "Gato", "cor": "#E59A4E", "voz": 1.9},
+	"ping": {"nome": "Ping", "cor": "#82C8BD", "voz": 2.2}
 }

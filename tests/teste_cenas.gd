@@ -55,14 +55,10 @@ func _alvo(ce: Cenas, rotulo: String) -> Dictionary:
 func _pose(s: Dictionary) -> Array:
 	if s.is_empty():
 		return []
-	if s["mat"]:  # modelo 3D: a cabeça e as mãos mexem no shader
-		var mat: ShaderMaterial = s["mat"]
-		return [snappedf((s["no"] as Node3D).rotation.y, 0.001),
-			(mat.get_shader_parameter("cabeca") as Vector2).snapped(Vector2.ONE * 0.001),
-			snappedf(mat.get_shader_parameter("digitar"), 0.001)]
+	var ossos: Skeleton3D = (s["no"] as Node3D).find_children("*", "Skeleton3D", true, false)[0]
 	return [snappedf((s["no"] as Node3D).rotation.y, 0.001),
-		(s["bracos"][0] as Node3D).transform.origin.snapped(Vector3.ONE * 0.001),
-		(s["cabeca"][0] as Node3D).basis.get_euler().snapped(Vector3.ONE * 0.001)]
+		ossos.get_bone_global_pose(ossos.find_bone("LeftHand")).origin.snapped(Vector3.ONE * 0.001),
+		ossos.get_bone_global_pose(ossos.find_bone("Head")).basis.get_euler().snapped(Vector3.ONE * 0.001)]
 
 
 func _apertar(tecla: Key) -> void:
@@ -113,6 +109,8 @@ func _initialize() -> void:
 	_confere(lida["efeitos"] == ["matrix"] and lida["olhar"] == "gabi", "@efeito / @olhar")
 	_confere(Cenas.chave_de("Você") == "voce" and Cenas.chave_de("Dona Maria") == "dona_maria", "nome vira chave do arquivo")
 	_confere(cz.nome_de("joao") == "João" and cz.nome_de("fabiano_2") == "Fabiano", "nome no aviso vem do personagens.json")
+	var com_gesto: Dictionary = cz.ler_texto("Gabi: Oi.\n@gesto renatinho entregando\n@som chave\n: Ele te dá a chave.")["falas"][1]
+	_confere(com_gesto.get("gesto", []) == ["renatinho", "entregando"] and com_gesto.get("som", "") == "chave", "@gesto e @som vão com a próxima fala")
 	cz.free()
 	var faltando := []
 	var dir := DirAccess.open("res://dados/dialogos")
@@ -166,7 +164,7 @@ func _initialize() -> void:
 		_confere(livre and absf(wrapf(c.giro_inicio() - PI, -PI, PI)) < 0.1, "ninguém (nem cadeira solta) no seu lugar, virado para os seus monitores")
 		_confere(p_g.z < -28.4 and p_s.z < -28.4 and p_g.x > p_s.x and p_g.x > p_c.x,
 			"do outro lado, perto do ar-condicionado: Gustavo e do lado dele o Salgadinho")
-		_confere(not no_de["coronel"].visible and _alvo(ce, "coronel")["no"].visible, "na intro o Coronel está em pé te olhando")
+		_confere(not PessoaNpc.de(no_de["coronel"]).visible and no_de["coronel"].visible and _alvo(ce, "coronel")["no"].visible, "na intro o Coronel está em pé te olhando, com a cadeira dele vazia")
 	var sem_modelo := []
 	for a in ce.alvos:
 		if String(a["tipo"]) in ["npc", "npc_cabelo_longo", "npc_sentado"] and PessoaNpc.de(a["no"]) == null:
@@ -176,6 +174,18 @@ func _initialize() -> void:
 	for i in c.pecas.size():
 		if c.pecas[i]["id"] in ["arma_parede", "ponto_nascimento", "objeto_cena", "gatilho_cena", "porta_paga"] and c._nos[i].visible:
 			escondidas = false
+	var falta_anim := []
+	for p in lug._pessoas:
+		for n in ["sentado_digitando", "sentado_falando", "sentado_ouvindo", "sentado_lendo", "sentado_pensando", "sentado_espreguicando", "sentando"] if p["sentado"] \
+				else ["parado", "falando", "bracos_cruzados", "entregando", "acenando", "apontando", "negando", "concordando", "susto"]:
+			if not (p["ap"] as AnimationPlayer).has_animation(n):
+				falta_anim.append("%s: %s" % [p["rotulo"], n])
+	_confere(falta_anim.is_empty() and lug._pessoas.size() == 9, "todos têm as animações (%s)" % str(falta_anim))
+	var falta_som := []
+	for n in SonsCenas.VOLUME:
+		if n not in ["voz", "passo", "passo_npc"] and ce.sons._som(n) == null:
+			falta_som.append(n)
+	_confere(falta_som.is_empty(), "todos os sons das cenas existem (%s)" % str(falta_som))
 	_confere(escondidas, "armas, pontos de nascimento, portas pagas e marcadores de cena não aparecem")
 	_confere(ce.atual == "intro" and ce.dialogo.ativo, "o jogo começa com a intro (%s)" % ce.atual)
 	_confere(j.sentado and ce._tela.color.a > 0.9, "acordando: sentado e de olho fechado")
@@ -193,7 +203,10 @@ func _initialize() -> void:
 	j.global_position = Vector3(-27.4, j.global_position.y, -26.1)
 	j.rotation.y = 0.0  # olhando para -Z (para a mesa)
 	j.definir_inclinacao(-0.3)
-	await _quadros(3)
+	for k in 30:  # PC lento: vários quadros de física cabem num só de tela
+		await _quadros(3)
+		if not ce._perto.is_empty():
+			break
 	_confere(ce._perto.get("id", "") == "bia" and ce._aviso.text == "E: falar com Bia",
 		"perto da Bia: %s" % ce._aviso.text)
 	await _apertar(KEY_E)
@@ -201,8 +214,9 @@ func _initialize() -> void:
 	await _espera(1.0)
 	var no_bia: Node3D = col2["no"]
 	_confere(absf(wrapf(no_bia.rotation.y - deg_to_rad(180.0), -PI, PI)) > 0.8, "a Bia gira a cadeira para você")
-	_confere(float(PessoaNpc.de(no_bia).material_override.get_shader_parameter("descanso")) > 0.99, "conversando, a Bia abaixa as mãos para o colo")
-	var r_esq: Panel = ce.dialogo._lados["esquerda"]["caixa"]
+	var pb: Dictionary = lug._pessoa_de(no_bia)
+	_confere(pb["base"] in ["sentado_falando", "sentado_ouvindo"], "conversando, a Bia fala e escuta (%s)" % pb["base"])
+	var r_esq: Control = ce.dialogo._lados["esquerda"]["caixa"]
 	var img_esq: TextureRect = ce.dialogo._lados["esquerda"]["img"]
 	_confere(r_esq.visible and img_esq.visible and img_esq.texture != null and not ce.dialogo._lados["esquerda"]["inicial"].visible,
 		"retrato da Bia à esquerda (foto dela, não a inicial)")
@@ -215,12 +229,12 @@ func _initialize() -> void:
 	_ate_opcoes(ce.dialogo)
 	await _espera(4.5)
 	_confere(absf(wrapf(no_bia.rotation.y - deg_to_rad(180.0), -PI, PI)) < 0.6, "fim da conversa: a Bia volta para o monitor")
-	_confere(float(PessoaNpc.de(no_bia).material_override.get_shader_parameter("descanso")) < 0.01, "e volta as mãos para o teclado")
+	_confere(pb["base"] == "sentado_digitando" or lug.sentados[0]["estado"] == "pausa", "e volta a trabalhar (%s)" % pb["base"])
 	for k in 40:
 		if not _alvo(ce, "coronel")["no"].visible:
 			break
 		await _espera(0.5)
-	_confere(not _alvo(ce, "coronel")["no"].visible and no_de.get("coronel", no_bia).visible,
+	_confere(not _alvo(ce, "coronel")["no"].visible and PessoaNpc.de(no_de.get("coronel", no_bia)).visible,
 		"o Coronel andou até a cadeira dele e sentou")
 	var sentou: Dictionary = {}
 	for a in ce.alvos:

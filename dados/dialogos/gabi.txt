@@ -1,5 +1,6 @@
 @se chave_fabiano -> gabi_com_chave
 @se falou_gabi -> gabi_de_novo
+@gesto gabi acenando
 Gabi [bravo]: Até que enfim! Tava te procurando faz uma hora.
 Gabi [preocupado]: O Fabiano tá te esperando na sala dele, lá em cima. Disse que é urgente.
 Você [preocupado]: E por que ele mesmo não veio?

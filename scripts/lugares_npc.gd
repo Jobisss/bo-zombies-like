@@ -9,7 +9,10 @@ extends Node
 ##     intro): a sentada começa escondida. No fim da conversa em que a pessoa em pé fala, ela vai
 ##     andando até a cadeira e, chegando, vira a sentada.
 ## Longe do jogador (ou em outro andar) ninguém se mexe: nada é calculado.
-## Quem tem modelo 3D (PessoaNpc) faz as mesmas coisas, mas a cabeça e as mãos mexem no shader.
+## Quem tem modelo 3D (PessoaNpc) usa as animações do esqueleto (docs/animacoes.md): cada um tem uma
+## animação de base (o que está fazendo) e às vezes um gesto por cima, que toca uma vez e volta.
+## Na conversa, quem está com a fala usa a animação de falar e o gesto sai da expressão da fala
+## (GESTOS) ou de um @gesto no .txt. Longe ou em outro andar a animação para.
 ## Custo: antes de juntar os lotes (preparar), as 23 caixinhas de cada sentado viram 3 grupos
 ## (corpo com a cadeira, cabeça, braços), cada grupo uma malha por material: ~9 desenhos por pessoa
 ## em vez de 23, e ninguém precisa sair dos lotes depois.
@@ -30,6 +33,17 @@ const P_PIVO_OMBRO := Vector3(0, 1.45, 0)
 const LONGE := 18.0
 const VELOCIDADE_ANDAR := 1.4
 
+## Expressão da fala -> gesto de quem fala: [em pé, sentado].
+const GESTOS := {
+	"feliz": ["concordando", "sentado_concordando"],
+	"bravo": ["negando", "sentado_negando"],
+	"surpreso": ["susto", "sentado_susto"],
+	"assustado": ["susto", "sentado_susto"],
+	"determinado": ["apontando", "sentado_concordando"],
+}
+## Hipótese de cada coisa que o sentado faz entre uma digitada e outra.
+const PAUSAS := [["sentado_lendo", 0.45], ["sentado_pensando", 0.35], ["sentado_espreguicando", 0.2]]
+
 var construtor: Construtor
 var jogador: Jogador
 var cenas: Cenas
@@ -39,7 +53,8 @@ var sentados: Array = []
 ## Em pé que vão sentar: [{no, i, alvo (o dict da Cenas), sentado (dict acima), mis, base, andando,
 ##   caminho: Array[Vector3], fase, espera, rotulo, y0}]
 var em_pe: Array = []
-## Modelos 3D que leem a luz assada do lugar: [{no, mi, mat, altura, t}]
+## Modelos 3D que leem a luz assada do lugar: e tocam animação:
+## [{no, mi, ap, mat, altura, t, rotulo, sentado, base, gesto_t, ultimo, escondida, troca_t, teclado}]
 var _pessoas: Array = []
 var _rng := RandomNumberGenerator.new()
 
@@ -94,11 +109,12 @@ func ligar(c: Construtor, j: Jogador, ce: Cenas) -> void:
 	cenas = ce
 	_rng.randomize()
 	var por_rotulo := {}
+	ce.dialogo.fala_comecou.connect(_fala_comecou)
+	ce.dialogo.fala_completa.connect(_fala_completa)
 	for a in ce.alvos:
 		var pessoa := PessoaNpc.de(a["no"])
 		if pessoa:
-			_pessoas.append({"no": a["no"], "mi": pessoa, "mat": pessoa.material_override, "t": 0.0,
-				"altura": 1.0 if String(a["tipo"]) == "npc_sentado" else 1.3})
+			_pessoas.append(_nova_pessoa(a, pessoa))
 		if String(a["tipo"]) == "npc_sentado":
 			var s := _novo_sentado(a)
 			sentados.append(s)
@@ -108,6 +124,129 @@ func ligar(c: Construtor, j: Jogador, ce: Cenas) -> void:
 			var s: Dictionary = por_rotulo[String(a["id"])]
 			em_pe.append(_novo_em_pe(a, s))
 			_mostrar_sentado(s, false)
+
+
+func _nova_pessoa(a: Dictionary, mi: MeshInstance3D) -> Dictionary:
+	var sentado := String(a["tipo"]) == "npc_sentado"
+	var no: Node3D = a["no"]
+	var p := {"no": no, "mi": mi, "ap": PessoaNpc.anim(no), "mat": mi.material_override, "t": 0.0,
+		"altura": 1.0 if sentado else 1.3, "rotulo": String(a["id"]), "sentado": sentado, "base": "",
+		"gesto_t": 0.0, "ultimo": "", "escondida": false, "troca_t": _rng.randf_range(5.0, 12.0), "teclado": null}
+	if sentado and cenas.sons:
+		var som := cenas.sons.criar_3d("teclado", 8.0, true)
+		som.position = Vector3(0, 0.8, 0.5)
+		som.pitch_scale = _rng.randf_range(0.92, 1.08)
+		no.add_child(som)
+		p["teclado"] = som
+	_base(p, "sentado_digitando" if sentado else "parado", 0.0)
+	# cada um começa num ponto diferente do ciclo
+	var ap: AnimationPlayer = p["ap"]
+	ap.seek(_rng.randf() * ap.current_animation_length, true)
+	return p
+
+
+func _pessoa_de(no: Node3D) -> Dictionary:
+	for p in _pessoas:
+		if p["no"] == no:
+			return p
+	return {}
+
+
+## O que a pessoa fica fazendo (volta para isto depois de um gesto).
+func _base(p: Dictionary, nome: String, mistura: float = 0.35) -> void:
+	if p["base"] == nome:
+		return
+	p["base"] = nome
+	if float(p["gesto_t"]) <= 0.0:
+		(p["ap"] as AnimationPlayer).play(nome, mistura)
+	var som: AudioStreamPlayer3D = p["teclado"]
+	if som:
+		if nome == "sentado_digitando" and not p["escondida"]:
+			som.play(_rng.randf() * 6.0)
+		else:
+			som.stop()
+
+
+## Toca uma animação uma vez por cima da base. Devolve quanto dura (0 = não tem).
+func gesto(p: Dictionary, nome: String, mistura: float = 0.2) -> float:
+	var ap: AnimationPlayer = p.get("ap")
+	if ap == null or not ap.has_animation(nome):
+		return 0.0
+	ap.play(nome, mistura)
+	ap.seek(0.0)
+	p["gesto_t"] = ap.get_animation(nome).length
+	p["ultimo"] = nome
+	return p["gesto_t"]
+
+
+func _passo_pessoa(p: Dictionary, delta: float, pj: Vector3) -> void:
+	var no: Node3D = p["no"]
+	if not is_instance_valid(no):
+		return
+	# dois andares ou mais de distância: nem desenha (como os lotes)
+	var mesmo_andar := absi(Construtor.faixa_andar(no.global_position.y) - Construtor.faixa_andar(pj.y)) <= 1
+	(p["mi"] as Node3D).visible = mesmo_andar and not p["escondida"]
+	_luz_da_pessoa(p, delta, pj)
+	var ap: AnimationPlayer = p["ap"]
+	var perto: bool = (p["mi"] as Node3D).visible and no.visible and no.global_position.distance_to(pj) < LONGE * 1.5
+	if ap.active != perto:
+		ap.active = perto
+	if not perto:
+		return
+	if float(p["gesto_t"]) > 0.0:
+		p["gesto_t"] = float(p["gesto_t"]) - delta
+		if float(p["gesto_t"]) <= 0.25:  # emenda antes de acabar, sem tranco
+			p["gesto_t"] = 0.0
+			ap.play(p["base"], 0.3)
+	if not p["sentado"] and p["base"] in ["parado", "bracos_cruzados"] and not cenas.dialogo.ativo:
+		p["troca_t"] = float(p["troca_t"]) - delta
+		if float(p["troca_t"]) <= 0.0:
+			p["troca_t"] = _rng.randf_range(7.0, 15.0)
+			_base(p, "bracos_cruzados" if p["base"] == "parado" else "parado", 0.6)
+
+
+## Uma fala apareceu: quem fala gesticula, os outros da conversa escutam.
+func _fala_comecou(f: Dictionary) -> void:
+	var nome := String(f.get("nome", ""))
+	var pedido: Array = f.get("gesto", [])
+	for p in _pessoas:
+		if p["escondida"] or p["base"] == "andando":
+			continue
+		var sentado: bool = p["sentado"]
+		var fala: bool = nome != "" and cenas.nome_de(p["rotulo"]) == nome
+		if sentado and not _conversa_com(p):
+			continue
+		if fala:
+			_base(p, "sentado_falando" if sentado else "falando")
+		elif p["base"] in ["falando", "bracos_cruzados", "sentado_falando"]:
+			_base(p, "sentado_ouvindo" if sentado else "parado")
+		if pedido.size() == 2 and p["rotulo"] == pedido[0]:
+			var g := String(pedido[1])
+			if sentado and not g.begins_with("sentado_"):
+				g = "sentado_" + g
+			gesto(p, g)
+		elif fala and pedido.is_empty() and GESTOS.has(f.get("expressao", "")):
+			var g: String = GESTOS[f["expressao"]][1 if sentado else 0]
+			if g != p["ultimo"]:
+				gesto(p, g)
+			else:
+				p["ultimo"] = ""  # não repete o mesmo gesto em duas falas seguidas
+
+
+## O texto terminou de aparecer: para de falar.
+func _fala_completa(_f: Dictionary) -> void:
+	for p in _pessoas:
+		if p["base"] == "falando":
+			_base(p, "parado", 0.5)
+		elif p["base"] == "sentado_falando":
+			_base(p, "sentado_ouvindo", 0.5)
+
+
+func _conversa_com(p: Dictionary) -> bool:
+	for s in sentados:
+		if s["no"] == p["no"]:
+			return s["conversando"]
+	return false
 
 
 func _partes(no: Node3D) -> Array:
@@ -130,11 +269,10 @@ func _novo_sentado(a: Dictionary) -> Dictionary:
 				cabeca.append(f)
 			elif f.get_meta("grupo_lugar") == "bracos":
 				bracos.append(f)
-	var pessoa := PessoaNpc.de(no)
-	var s := {"no": no, "i": a["i"], "alvo": a, "mat": pessoa.material_override if pessoa else null, "rotulo": String(a["id"]), "giro0": no.rotation.y,
+	var s := {"no": no, "i": a["i"], "alvo": a, "pessoa": _pessoa_de(no), "sentando": 0.0, "rotulo": String(a["id"]), "giro0": no.rotation.y,
 		"cabeca": cabeca, "bracos": bracos, "fase": _rng.randf() * TAU, "estado": "digitar",
 		"t": _rng.randf_range(0.5, 4.0), "digitar": 1.0, "cab_yaw": 0.0, "cab_pitch": 0.05, "cadeira": 0.0,
-		"descanso": 0.0, "alvo_digitar": 1.0, "alvo_yaw": 0.0, "alvo_pitch": 0.05, "alvo_cadeira": 0.0,
+		"alvo_digitar": 1.0, "alvo_yaw": 0.0, "alvo_pitch": 0.05, "alvo_cadeira": 0.0,
 		"conversando": false, "escondido": false}
 	return s
 
@@ -158,7 +296,17 @@ func _soltar(a: Dictionary) -> void:
 
 func _mostrar_sentado(s: Dictionary, sim: bool) -> void:
 	s["escondido"] = not sim
-	(s["no"] as Node3D).visible = sim
+	var p: Dictionary = s["pessoa"]
+	if p.is_empty():
+		(s["no"] as Node3D).visible = sim
+	else:
+		# a cadeira vazia fica no lugar, virada para quem vai chegar
+		p["escondida"] = not sim
+		(p["mi"] as Node3D).visible = sim
+		if not sim:
+			s["cadeira"] = PI
+			(s["no"] as Node3D).rotation.y = float(s["giro0"]) + PI
+			(p["teclado"] as AudioStreamPlayer3D).stop()
 	(s["alvo"] as Dictionary)["oculto"] = not sim
 	for f in (s["no"] as Node3D).find_children("*", "CollisionShape3D", true, false):
 		(f as CollisionShape3D).set_deferred("disabled", not sim)
@@ -177,11 +325,30 @@ func conversar(no: Node3D, virar: bool) -> void:
 	for s in sentados:
 		if s["no"] == no:
 			s["conversando"] = virar
+			var p: Dictionary = s["pessoa"]
+			if not p.is_empty():
+				_base(p, "sentado_ouvindo" if virar else "sentado_digitando", 0.45)
+				_som_em(s["no"], "cadeira")
 			if not virar:
 				s["estado"] = "digitar"
 				s["t"] = _rng.randf_range(2.0, 4.0)
 				s["alvo_cadeira"] = 0.0
 				s["alvo_digitar"] = 1.0
+
+
+func _som_em(no: Node3D, nome: String, stream: AudioStream = null) -> void:
+	if cenas.sons == null:
+		return
+	var som: AudioStreamPlayer3D = no.get_node_or_null("Som")
+	if som == null:
+		som = cenas.sons.criar_3d("cadeira", 12.0)
+		som.name = "Som"
+		som.position.y = 0.2
+		no.add_child(som)
+	som.stream = stream if stream else cenas.sons._som(nome)
+	som.volume_db = SonsCenas.VOLUME.get(nome, -8.0)
+	som.pitch_scale = _rng.randf_range(0.92, 1.08)
+	som.play()
 
 
 ## Fim de uma cena: quem está em pé e falou nela (ou foi olhado) vai sentar.
@@ -207,6 +374,9 @@ func _ir_sentar(p: Dictionary) -> void:
 	atras.y = no.global_position.y
 	p["caminho"] = _rota(no, atras, lugar.global_position + frente * 0.7)
 	p["andando"] = true
+	var pessoa := _pessoa_de(no)
+	if not pessoa.is_empty():
+		_base(pessoa, "andando", 0.3)
 	(p["alvo"] as Dictionary)["oculto"] = true  # andando ninguém conversa com ele
 
 
@@ -294,7 +464,7 @@ func _process(delta: float) -> void:
 	for p in em_pe:
 		_passo_em_pe(p, delta)
 	for p in _pessoas:
-		_luz_da_pessoa(p, delta, pj)
+		_passo_pessoa(p, delta, pj)
 	for s in sentados:
 		var no: Node3D = s["no"]
 		if s["escondido"] or not is_instance_valid(no):
@@ -312,10 +482,8 @@ func _process(delta: float) -> void:
 func _luz_da_pessoa(p: Dictionary, delta: float, pj: Vector3) -> void:
 	p["t"] = float(p["t"]) - delta
 	var no: Node3D = p["no"]
-	if float(p["t"]) > 0.0 or not is_instance_valid(no):
+	if float(p["t"]) > 0.0 or p["escondida"]:
 		return
-	# dois andares ou mais de distância: nem desenha (como os lotes)
-	(p["mi"] as Node3D).visible = absi(Construtor.faixa_andar(no.global_position.y) - Construtor.faixa_andar(pj.y)) <= 1
 	if no.global_position.distance_to(pj) > PessoaNpc.ALCANCE:
 		return
 	p["t"] = 1.0 + _rng.randf() * 0.5
@@ -349,6 +517,12 @@ func _passo_em_pe(p: Dictionary, delta: float) -> void:
 		no.global_position += para / dist * passo
 		var giro := atan2(para.x, para.z)  # o +Z da peça é a frente
 		no.rotation.y = lerp_angle(no.rotation.y, giro, 1.0 - exp(-10.0 * delta))
+	if PessoaNpc.de(no):
+		var antes := floorf(float(p["fase"]))
+		p["fase"] = float(p["fase"]) + delta * 2.0 / 1.33  # dois passos por volta da animação
+		if floorf(float(p["fase"])) != antes and cenas.sons:
+			_som_em(no, "passo_npc", cenas.sons.proximo_passo())
+		return
 	p["fase"] = float(p["fase"]) + delta * VELOCIDADE_ANDAR * 5.5
 	var f: float = p["fase"]
 	no.position.y = float(p["y0"]) + absf(sin(f)) * 0.035
@@ -357,10 +531,6 @@ func _passo_em_pe(p: Dictionary, delta: float) -> void:
 
 ## Pernas e braços balançando (cada caixa gira em volta do quadril / ombro).
 func _pose_andar(p: Dictionary, s: float) -> void:
-	var pessoa := PessoaNpc.de(p["no"])
-	if pessoa:
-		(pessoa.material_override as ShaderMaterial).set_shader_parameter("passo", s)
-		return
 	var mis: Array = p["mis"]
 	var base: Array = p["base"]
 	for lado in 2:
@@ -377,6 +547,10 @@ func _pose_andar(p: Dictionary, s: float) -> void:
 func _chegou(p: Dictionary) -> void:
 	p["andando"] = false
 	var no: Node3D = p["no"]
+	var pessoa := _pessoa_de(no)
+	if not pessoa.is_empty():
+		_sentar_com_modelo(p, pessoa)
+		return
 	no.visible = false
 	for f in no.find_children("*", "CollisionShape3D", true, false):
 		(f as CollisionShape3D).set_deferred("disabled", true)
@@ -388,9 +562,42 @@ func _chegou(p: Dictionary) -> void:
 	s["t"] = 1.2
 
 
+## Vira de costas para a cadeira (que está virada para ele), senta e gira para a mesa.
+func _sentar_com_modelo(p: Dictionary, pessoa: Dictionary) -> void:
+	var no: Node3D = p["no"]
+	var s: Dictionary = p["sentado"]
+	var lugar: Node3D = s["no"]
+	var giro: float = float(s["giro0"]) + PI
+	var ponto := lugar.global_position + Vector3(sin(giro), 0, cos(giro)) * 0.19
+	ponto.y = no.global_position.y
+	_base(pessoa, "parado", 0.3)
+	var tw := no.create_tween().set_parallel()
+	tw.tween_property(no, "rotation:y", no.rotation.y + wrapf(giro - no.rotation.y, -PI, PI), 0.6)
+	tw.tween_property(no, "global_position", ponto, 0.6)
+	tw.chain().tween_callback(func() -> void:
+		no.visible = false
+		for f in no.find_children("*", "CollisionShape3D", true, false):
+			(f as CollisionShape3D).set_deferred("disabled", true)
+		_mostrar_sentado(s, true)
+		var q: Dictionary = s["pessoa"]
+		_base(q, "sentado_ouvindo", 0.0)
+		q["t"] = 0.0
+		s["sentando"] = gesto(q, "sentando", 0.0) + 0.3
+		s["cadeira"] = PI
+		_som_em(lugar, "cadeira"))
+
+
 func _passo_sentado(s: Dictionary, delta: float, pj: Vector3) -> void:
 	var no: Node3D = s["no"]
-	if s["conversando"]:
+	if float(s["sentando"]) > 0.0:
+		s["sentando"] = float(s["sentando"]) - delta
+		s["alvo_cadeira"] = PI
+		if float(s["sentando"]) <= 0.0:
+			s["estado"] = "girar"
+			s["alvo_cadeira"] = 0.0
+			s["t"] = 1.4
+			_som_em(no, "cadeira")
+	elif s["conversando"]:
 		var para := pj - no.global_position
 		s["alvo_cadeira"] = wrapf(atan2(para.x, para.z) - float(s["giro0"]), -PI, PI)
 		s["alvo_digitar"] = 0.0
@@ -410,14 +617,8 @@ func _passo_sentado(s: Dictionary, delta: float, pj: Vector3) -> void:
 	# digitando: os braços balançam em volta do eixo da frente (uma mão sobe, a outra desce)
 	var dig: float = s["digitar"]
 	var aceno := sin(t * 1.7) * 0.025 * dig
-	if s["mat"]:
-		var mat: ShaderMaterial = s["mat"]
-		mat.set_shader_parameter("cabeca", Vector2(float(s["cab_yaw"]), float(s["cab_pitch"]) + aceno))
-		# conversando: tira as mãos do teclado e apoia nas coxas
-		s["descanso"] = move_toward(float(s["descanso"]), 1.0 if s["conversando"] else 0.0, delta * 3.0)
-		mat.set_shader_parameter("descanso", smoothstep(0.0, 1.0, float(s["descanso"])))
-		mat.set_shader_parameter("digitar", sin(t * 17.0) * sin(t * 2.3) * 0.014 * dig)
-		return
+	if not (s["pessoa"] as Dictionary).is_empty():
+		return  # o resto é a animação do esqueleto
 	var rolar := sin(t * 17.0) * sin(t * 2.3) * 0.06 * dig
 	var tr_bracos := _girado(Transform3D.IDENTITY, S_PIVO_BRACOS, Basis(Vector3.BACK, rolar))
 	tr_bracos.origin.y += absf(sin(t * 17.0)) * 0.004 * dig
@@ -433,6 +634,10 @@ func _passo_sentado(s: Dictionary, delta: float, pj: Vector3) -> void:
 func _proximo_estado(s: Dictionary) -> void:
 	var r := _rng.randf()
 	var antes := String(s["estado"])
+	var p: Dictionary = s["pessoa"]
+	if not p.is_empty():
+		_proximo_da_pessoa(s, p, antes, r)
+		return
 	if antes == "digitar" and r < 0.55:
 		s["estado"] = "olhar"
 		s["t"] = _rng.randf_range(1.2, 2.6)
@@ -454,6 +659,28 @@ func _proximo_estado(s: Dictionary) -> void:
 		s["alvo_cadeira"] = 0.0
 		s["alvo_yaw"] = _rng.randf_range(-0.08, 0.08)
 		s["alvo_pitch"] = _rng.randf_range(0.0, 0.12)
+
+
+## Digita um tempo, faz uma pausa (lê, pensa ou se espreguiça) e volta a digitar.
+func _proximo_da_pessoa(s: Dictionary, p: Dictionary, antes: String, r: float) -> void:
+	s["alvo_cadeira"] = 0.0
+	if antes != "digitar":
+		s["estado"] = "digitar"
+		s["t"] = _rng.randf_range(6.0, 14.0)
+		_base(p, "sentado_digitando", 0.45)
+		return
+	s["estado"] = "pausa"
+	for q in PAUSAS:
+		r -= float(q[1])
+		if r <= 0.0:
+			if q[0] in PessoaNpc.REPETEM:
+				_base(p, q[0], 0.5)
+				s["t"] = _rng.randf_range(4.0, 8.0)
+				s["alvo_cadeira"] = _rng.randf_range(-0.25, 0.25)
+			else:
+				_base(p, "sentado_lendo", 0.4)
+				s["t"] = gesto(p, q[0], 0.35) + 0.5
+			return
 
 
 ## base girada por "giro" em volta de "pivo" (no espaço da peça).

@@ -3,6 +3,7 @@ extends Control
 ## Caixa de diálogo na parte de baixo da tela, estilo jogo antigo.
 ##   - Quem fala aparece com o retrato à ESQUERDA ou à DIREITA da caixa. O último que falou do
 ##     outro lado continua lá, mais apagado (dá para ver os dois conversando).
+##     Sem moldura: só uma vinheta fraca atrás, e o retrato some aos poucos atrás da caixa.
 ##   - O texto vai aparecendo letra por letra. E, Espaço, Enter ou clique: completa o texto / passa.
 ##   - Fala com opções: ↑ ↓ (ou W S) escolhem, E/Enter confirmam, ou aperte o número da opção.
 ##   - Esc pula a cena inteira.
@@ -12,9 +13,19 @@ extends Control
 
 ## proxima = para onde a opção escolhida leva ("" = só acabou).
 signal acabou(proxima: String)
+## Para os sons e as animações (sons_cenas.gd, lugares_npc.gd).
+signal fala_comecou(fala: Dictionary)
+signal fala_completa(fala: Dictionary)
+signal letra(fala: Dictionary, letra: String)
+signal passou
+signal escolheu
+signal confirmou
 
 const LETRAS_POR_SEG := 48.0
-const TAM_RETRATO := 220.0
+const TAM_RETRATO := 240.0
+## Escuro atrás do retrato no ponto mais forte (0 a 1) e quanto ele passa do retrato.
+const VINHETA := 0.3
+const VINHETA_TAM := 1.55
 const ALT_CAIXA := 168.0
 const MARGEM := 48.0
 const COR_FUNDO := Color(0.13, 0.11, 0.17, 0.94)
@@ -28,6 +39,7 @@ var _k := 0
 var _letras := 0.0
 var _escolha := 0
 var _t := 0.0
+var _avisou := true  # fala_completa já foi emitido nesta fala
 var _fonte := SystemFont.new()
 var _caixa: Panel
 var _nome: Label
@@ -35,7 +47,7 @@ var _texto: Label
 var _seta: Label
 var _dica: Label
 var _opcoes: VBoxContainer
-## "esquerda"/"direita" -> {caixa: Panel, img: TextureRect, inicial: Label, estilo: StyleBoxFlat, nome: String}
+## "esquerda"/"direita" -> {caixa: Control, img: TextureRect, inicial: Label, nome: String}
 var _lados: Dictionary = {}
 
 
@@ -113,7 +125,7 @@ func _rotulo(tam: int, cor: Color) -> Label:
 
 
 func _criar_retrato(lado: String) -> Dictionary:
-	var p := Panel.new()
+	var p := Control.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.anchor_top = 1.0
 	p.anchor_bottom = 1.0
@@ -131,19 +143,21 @@ func _criar_retrato(lado: String) -> Dictionary:
 		p.offset_left = -MARGEM - 18.0 - TAM_RETRATO
 		p.offset_right = -MARGEM - 18.0
 	p.pivot_offset = Vector2(TAM_RETRATO * 0.5, TAM_RETRATO)
-	var est := StyleBoxFlat.new()
-	est.bg_color = Color("#3A3350")
-	est.border_color = COR_BORDA
-	est.set_border_width_all(3)
-	est.set_corner_radius_all(6)
-	p.add_theme_stylebox_override("panel", est)
+	var vin := TextureRect.new()
+	vin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vin.texture = _textura_vinheta()
+	vin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var sobra := TAM_RETRATO * (VINHETA_TAM - 1.0) * 0.5
+	vin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vin.offset_left = -sobra
+	vin.offset_top = -sobra
+	vin.offset_right = sobra
+	vin.offset_bottom = sobra
+	p.add_child(vin)
 	var img := TextureRect.new()
 	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	img.offset_left = 3
-	img.offset_top = 3
-	img.offset_right = -3
-	img.offset_bottom = -3
+	img.material = _material_base()
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # pixel nítido, combina com o PS1
@@ -155,7 +169,32 @@ func _criar_retrato(lado: String) -> Dictionary:
 	p.add_child(ini)
 	p.visible = false
 	add_child(p)
-	return {"caixa": p, "img": img, "inicial": ini, "estilo": est, "nome": ""}
+	return {"caixa": p, "img": img, "inicial": ini, "nome": ""}
+
+
+## Mancha escura redonda que some antes da borda (sem canto reto).
+func _textura_vinheta() -> Texture2D:
+	var g := Gradient.new()
+	g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+	g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	g.colors = PackedColorArray([Color(0.05, 0.04, 0.08, VINHETA), Color(0.05, 0.04, 0.08, VINHETA * 0.6), Color(0.05, 0.04, 0.08, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 128
+	t.height = 128
+	return t
+
+
+## A base do retrato some aos poucos, para não parecer cortada na caixa.
+func _material_base() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR.a *= 1.0 - smoothstep(0.80, 0.93, UV.y); }"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
 
 
 ## Começa uma lista de falas (ver o formato no topo).
@@ -163,7 +202,7 @@ func tocar(falas: Array) -> void:
 	_falas = falas
 	_k = -1
 	for lado in _lados:
-		(_lados[lado]["caixa"] as Panel).visible = false
+		(_lados[lado]["caixa"] as Control).visible = false
 		_lados[lado]["nome"] = ""
 	ativo = true
 	visible = true
@@ -191,24 +230,23 @@ func _proxima_fala() -> void:
 	_texto.add_theme_color_override("font_color", COR_TEXTO if nome != "" else Color("#D9D2F0"))
 	for l in _lados:
 		var r: Dictionary = _lados[l]
-		(r["caixa"] as Panel).modulate = Color(1, 1, 1, 1) if l == lado else Color(0.45, 0.43, 0.52, 0.85)
-		(r["caixa"] as Panel).scale = Vector2.ONE
+		(r["caixa"] as Control).modulate = Color(1, 1, 1, 1) if l == lado else Color(0.45, 0.43, 0.52, 0.85)
+		(r["caixa"] as Control).scale = Vector2.ONE
 	if lado in _lados:
 		_mostrar_retrato(_lados[lado], f, nome, cor)
 	_montar_opcoes(f)
+	_avisou = false
+	fala_comecou.emit(f)
 
 
 func _mostrar_retrato(r: Dictionary, f: Dictionary, nome: String, cor: Color) -> void:
 	var tex: Texture2D = f.get("retrato", null)
-	var est: StyleBoxFlat = r["estilo"]
-	est.bg_color = cor.darkened(0.45)
-	est.border_color = cor.lightened(0.4)
 	(r["img"] as TextureRect).texture = tex
 	var ini: Label = r["inicial"]
 	ini.visible = tex == null
 	ini.text = nome.left(1).to_upper() if nome != "" else "?"
 	ini.add_theme_color_override("font_color", cor.lightened(0.55))
-	(r["caixa"] as Panel).visible = true
+	(r["caixa"] as Control).visible = true
 	r["nome"] = nome
 
 
@@ -237,8 +275,14 @@ func _process(delta: float) -> void:
 	_t += delta
 	if not _texto_completo():
 		_letras += delta * LETRAS_POR_SEG
+		var tinha := _texto.visible_characters
 		_texto.visible_characters = int(_letras)
+		if int(_letras) > tinha and tinha < _texto.text.length():
+			letra.emit(_falas[_k], _texto.text[tinha])
 	var completo := _texto_completo()
+	if completo and not _avisou:
+		_avisou = true
+		fala_completa.emit(_falas[_k])
 	if _k >= 0 and _k < _falas.size():
 		var fala: Dictionary = _falas[_k]
 		var lado := String(fala.get("lado", ""))
@@ -249,7 +293,7 @@ func _process(delta: float) -> void:
 				(_lados[lado]["img"] as TextureRect).texture = falando if boca_aberta else fala.get("retrato")
 			else:
 				var s := 1.0 + (0.018 * sin(_t * 18.0) if not completo else 0.0)
-				(_lados[lado]["caixa"] as Panel).scale = Vector2(s, s)
+				(_lados[lado]["caixa"] as Control).scale = Vector2(s, s)
 	var com_op := completo and _tem_opcoes()
 	if com_op and not _opcoes.visible:
 		_opcoes.visible = true
@@ -300,6 +344,7 @@ func _mover_escolha(d: int) -> void:
 	if _tem_opcoes() and _texto_completo():
 		var n := _opcoes.get_child_count()
 		_escolha = (_escolha + d + n) % n
+		escolheu.emit()
 
 
 ## E / Espaço / clique: completa o texto que está aparecendo, ou passa para a próxima fala.
@@ -314,11 +359,14 @@ func avancar() -> void:
 			(_lados[lado]["img"] as TextureRect).texture = fala.get("retrato")
 		return
 	if _tem_opcoes():
+		confirmou.emit()
 		var op: Dictionary = (_falas[_k]["opcoes"] as Array)[_escolha]
 		var vai := String(op.get("vai", ""))
 		if vai != "":
 			_fim(vai)
 			return
+	else:
+		passou.emit()
 	_proxima_fala()
 
 
