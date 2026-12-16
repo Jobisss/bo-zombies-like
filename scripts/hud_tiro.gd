@@ -22,7 +22,6 @@ const ICONES := {
 ## Adesivos das Ping & Pong (cor de cada pistola) e da katana.
 const MENTA := Color("#74D4AA")
 const LILAS := Color("#C8A2EA")
-const TINTA := Color("#2A1B2E")
 
 enum Reserva { PENTE, CARTUCHO, CARGA }
 
@@ -130,26 +129,6 @@ func _desenhar_mira_katana(c: Vector2) -> void:
 	var fim := -PI * 0.5 + TAU * k
 	draw_arc(c, 15.0, -PI * 0.5, fim, 32, CONTORNO, 5.0, true)
 	draw_arc(c, 15.0, -PI * 0.5, fim, 32, cor, 2.5, true)
-
-
-## Adesivo inclinado (estilo HQ): fundo colorido, borda de nanquim, título pequeno e número.
-func _adesivo(centro: Vector2, tam: Vector2, giro: float, fundo: Color, titulo: String, valor: String, cor_valor := TINTA) -> void:
-	draw_set_transform(centro, giro)
-	var caixa := StyleBoxFlat.new()
-	caixa.bg_color = fundo
-	caixa.border_color = CONTORNO
-	caixa.set_border_width_all(3)
-	caixa.set_corner_radius_all(9)
-	caixa.shadow_color = Color(0, 0, 0, 0.35)
-	caixa.shadow_offset = Vector2(2, 3)
-	caixa.shadow_size = 1
-	draw_style_box(caixa, Rect2(-tam * 0.5, tam))
-	# brilhinho de adesivo no canto
-	draw_line(Vector2(-tam.x * 0.5 + 8, -tam.y * 0.5 + 5), Vector2(-tam.x * 0.5 + 18, -tam.y * 0.5 + 5), Color(1, 1, 1, 0.55), 2.0)
-	draw_string(_fonte, Vector2(-tam.x * 0.5 + 8, 5), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, TINTA)
-	var w := _largura_texto(valor, 22)
-	draw_string(_fonte, Vector2(tam.x * 0.5 - 8 - w, 8), valor, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, cor_valor)
-	draw_set_transform(Vector2.ZERO, 0.0)
 
 
 ## Ping & Pong: um adesivo por pistola, na cor dela; o da vez fica maior.

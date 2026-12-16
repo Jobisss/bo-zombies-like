@@ -48,15 +48,22 @@ func _draw() -> void:
 	var x_direita := roundf(size.x - MARGEM)
 	var cor := GANHO if _variacao > 0 else GASTO
 	var pulso := 1.0 - smoothstep(0.05, 0.27, _tempo)
-	var tamanho := 26 + roundi(3.0 * pulso)
-	var saldo := "%d pts" % roundi(_exibido)
-	var x := x_direita - _largura_texto(saldo, tamanho)
-	_texto(saldo, Vector2(x, BASE_Y), tamanho, DOURADO.lerp(cor, pulso * 0.35))
+	# adesivo dourado com a moedinha; dá um pulinho a cada ganho/gasto
+	var saldo := str(roundi(_exibido))
+	var larg := maxf(150.0, _largura_texto(saldo, 22) + 108.0)
+	var centro := Vector2(x_direita - larg * 0.5, BASE_Y - 10)
+	var fundo := Color("#FBE29A").lerp(cor, pulso * 0.5)
+	_adesivo(centro, Vector2(larg, 36) * (1.0 + 0.08 * pulso), 0.04, fundo, "     PONTOS", saldo)
+	_moeda(centro + Vector2(-larg * 0.5 + 6, -2).rotated(0.04), 13.0 * (1.0 + 0.15 * pulso))
 
+	# +60 / -1000 num adesivinho que sobe e some ao lado
 	if _tempo < DURACAO:
 		var texto := "%+d" % _variacao
-		var x_delta := x - 14 - _largura_texto(texto, 19)
-		var sobe := 8.0 * smoothstep(0.08, DURACAO, _tempo)
-		var y := BASE_Y - 2.0 - sobe * signi(_variacao)
 		var opacidade := 1.0 - smoothstep(0.43, DURACAO, _tempo)
-		_texto(texto, Vector2(x_delta, y), 19, Color(cor, opacidade))
+		var sobe := 10.0 * smoothstep(0.08, DURACAO, _tempo) * signi(_variacao)
+		var w := _largura_texto(texto, 18) + 18.0
+		var c := Vector2(centro.x - larg * 0.5 - 16 - w * 0.5, BASE_Y - 12 - sobe)
+		_caixa_adesivo(c, Vector2(w, 26), -0.08, Color(cor, opacidade), 2)
+		draw_set_transform(c, -0.08)
+		draw_string(_fonte, Vector2(-w * 0.5 + 9, 7), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(TINTA, opacidade))
+		draw_set_transform(Vector2.ZERO, 0.0)
