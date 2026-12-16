@@ -176,5 +176,32 @@
 		"cor": "#6E72D8",
 		"som": "faca",
 		"dano_carregado": 170
+	},
+	{
+		"id": "grampeador",
+		"nome": "Grampeador Pneumático",
+		"modo": "auto",
+		"dano": 16,
+		"rpm": 600,
+		"pente": 40,
+		"reserva": 240,
+		"recarga": 2.0,
+		"por_cartucho": false,
+		"bagos": 1,
+		"disp_quadril": 2.0,
+		"disp_mira": 0.9,
+		"bloom": 0.2,
+		"recuo_v": 0.45,
+		"recuo_h": 0.35,
+		"recuperacao": 13,
+		"chute": 0.016,
+		"tremor": 0.06,
+		"alcance": 35,
+		"penetracao": 0,
+		"explosao": 0,
+		"cor": "#86B4EC",
+		"som": "grampo",
+		"prende": 1.5,
+		"membro": 0.0
 	}
 ]

@@ -52,6 +52,14 @@ const PERFIS := {
 		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
 		"pose": Vector3.ZERO, "queda": 0.0,
 	},
+	# Grampeador Pneumático: direita no cabo, esquerda espalmada em cima da tampa (desce junto no
+	# "tchac"; Atirador.desloc_apoio). Na recarga busca a barra de grampos embaixo e põe no trilho.
+	"grampeador": {
+		"direita": Vector3(0, -0.072, 0.05), "apoio": Vector3(0, 0.108, -0.126),
+		"recarga": Vector3(0.0, 0.05, -0.14), "buscar": Vector3(-0.12, -0.30, -0.02),
+		"giro_apoio": 0.0, "giro_apoio_v": Vector3(0.0, 0.0, 3.0),
+		"pose": Vector3(0.2, 0.15, 0.45), "queda": 0.03,
+	},
 	"biatrix": {
 		"direita": Vector3(0, -0.134, -0.017), "apoio": Vector3(-0.012, -0.139, -0.272),
 		"recarga": Vector3(-0.077, -0.057, 0.095), "buscar": Vector3(-0.19, -0.36, -0.04),
@@ -113,6 +121,11 @@ func montar(id: String, apoio_movel: Node3D) -> void:
 	_direita.rotation = Vector3(-0.25, 0.0, -0.15)
 	_esquerda.position = _perfil["apoio"]
 	atualizar(0.0, false, 0.0)
+
+
+## Onde está a mão esquerda agora (espaço da arma).
+func posicao_esquerda() -> Vector3:
+	return _esquerda.position if _esquerda else Vector3.ZERO
 
 
 func bater(intervalo: float) -> void:

@@ -19,7 +19,8 @@ const LARGURA_ARMA := 0.82  # m que a arma ocupa na placa
 ## Outros nomes que a gente escreve no rótulo
 const APELIDOS := {"escopeta": "escopta", "metralhadora": "smg", "furafila": "lutogun",
 	"bia": "biatrix", "pistolard": "pistola", "ping": "pingpong", "pong": "pingpong",
-	"pistolasduplas": "pingpong", "fibra": "katana", "espada": "katana"}
+	"pistolasduplas": "pingpong", "fibra": "katana", "espada": "katana",
+	"grampo": "grampeador", "grampeadorpneumatico": "grampeador"}
 
 var construtor: Construtor
 var jogador: Jogador
@@ -147,6 +148,8 @@ func _modelo_arma(id: String) -> Node3D:
 		return ModeloEscopta.criar()
 	if id == "katana":
 		return ModeloKatana.criar()
+	if id == "grampeador":
+		return ModeloGrampeador.criar()
 	if id == "pingpong":
 		var par := Node3D.new()
 		par.add_child(ModeloPingPong.criar(ModeloPingPong.PING))

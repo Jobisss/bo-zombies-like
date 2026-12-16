@@ -18,12 +18,13 @@ const ICONES := {
 	"escopta": preload("res://dados/hud/escopta.png"),
 	"pingpong": preload("res://dados/hud/pingpong.png"),
 	"katana": preload("res://dados/hud/katana.png"),
+	"grampeador": preload("res://dados/hud/grampeador.png"),
 }
 ## Adesivos das Ping & Pong (cor de cada pistola) e da katana.
 const MENTA := Color("#74D4AA")
 const LILAS := Color("#C8A2EA")
 
-enum Reserva { PENTE, CARTUCHO, CARGA }
+enum Reserva { PENTE, CARTUCHO, CARGA, GRAMPOS }
 
 var atirador: Atirador
 var _marca_t := 0.0
@@ -183,6 +184,7 @@ const TEMAS := {
 	"biatrix": {"fundo": Color("#B4E88F"), "titulo": "BIA", "fita": "bateria", "giro": 0.05},
 	"escopta": {"fundo": Color("#F59A9E"), "titulo": "PT", "fita": "cartuchos", "giro": -0.06},
 	"katana": {"fundo": Color("#A9B0F2"), "titulo": "FIBRA", "fita": "carga", "giro": 0.05},
+	"grampeador": {"fundo": Color("#A6CCF4"), "titulo": "TCHAC", "fita": "grampos", "giro": -0.05},
 }
 const TEMA_PADRAO := {"fundo": Color("#F4E4C1"), "titulo": "", "fita": "risquinhos", "giro": 0.0}
 const LATAO := Color("#E9C47E")
@@ -303,6 +305,20 @@ func _fita(centro: Vector2, largura: float, giro: float, fundo: Color, tipo: Str
 				draw_rect(Rect2(Vector2(x - w * 0.5, 3), Vector2(w, 3)), LATAO if tem else vazio)
 				if tem:
 					draw_line(Vector2(x - w * 0.5 + 2, -4), Vector2(x - w * 0.5 + 2, 1), Color(1, 1, 1, 0.5), 1.5)
+		"grampos":
+			# barra de grampos (como no adesivo da arte): uma fileira de "U" prateados que somem
+			# de um em um; o lado vazio fica só com o trilho
+			draw_rect(Rect2(Vector2(x0 - 2, 3), Vector2(util + 4, 3)), Color(TINTA, 0.35))
+			var passo := util / total
+			for i in total:
+				var x := x0 + passo * (i + 0.5)
+				var tem := i < int(cheio)
+				var w := maxf(passo * 0.62, 1.0)
+				if tem:
+					draw_rect(Rect2(Vector2(x - w * 0.5, -6), Vector2(w, 11)), Color("#C9CED8"))
+					draw_line(Vector2(x - w * 0.5, -6), Vector2(x - w * 0.5, 5), Color(TINTA, 0.6), 1.0)
+				else:
+					draw_rect(Rect2(Vector2(x - w * 0.5, 2), Vector2(w, 3)), vazio)
 		"bateria", "carga":
 			# 5 células acendendo; a ponta de bateria fica do lado direito
 			if tipo == "bateria":
@@ -374,6 +390,8 @@ func _desenhar_arma() -> void:
 
 
 func _tipo_reserva(arma: Dictionary) -> Reserva:
+	if arma["id"] == "grampeador":
+		return Reserva.GRAMPOS
 	if arma["id"] == "biatrix":
 		return Reserva.CARGA
 	if arma["id"] == "escopta" or arma["por_cartucho"]:
@@ -385,7 +403,7 @@ func _texto_reserva(tipo: Reserva, capacidade: int) -> String:
 	if atirador.infinita():
 		return "∞"
 	var balas := atirador.reserva()
-	if tipo != Reserva.PENTE:
+	if tipo != Reserva.PENTE and tipo != Reserva.GRAMPOS:
 		return "×%d" % balas
 	@warning_ignore("integer_division")
 	var pentes := balas / capacidade
@@ -403,6 +421,12 @@ func _desenhar_reserva(tipo: Reserva, pos: Vector2) -> void:
 			draw_rect(Rect2(pos + Vector2(2, -1), Vector2(9, 16)), CONTORNO)
 			draw_rect(Rect2(pos + Vector2(4, 1), Vector2(5, 10)), VERMELHO)
 			draw_rect(Rect2(pos + Vector2(3, 11), Vector2(7, 2)), MARFIM)
+		Reserva.GRAMPOS:
+			# barrinha de grampos em pé, com o "U" na ponta
+			draw_rect(Rect2(pos + Vector2(1, 2), Vector2(12, 12)), CONTORNO)
+			draw_rect(Rect2(pos + Vector2(3, 4), Vector2(8, 8)), Color("#C9CED8"))
+			for k in 3:
+				draw_line(pos + Vector2(4 + k * 2.5, 4), pos + Vector2(4 + k * 2.5, 12), Color(TINTA, 0.5), 1.0)
 		Reserva.CARGA:
 			draw_rect(Rect2(pos + Vector2(2, 1), Vector2(10, 13)), CONTORNO)
 			draw_rect(Rect2(pos + Vector2(5, -1), Vector2(4, 3)), CONTORNO)

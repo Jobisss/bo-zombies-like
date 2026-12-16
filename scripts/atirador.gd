@@ -47,6 +47,17 @@ const KATANA_FORTE_EMPURRAO := 14.0
 const KATANA_DASH_DIST := 5.5
 const KATANA_DASH_TEMPO := 0.22
 const KATANA_DASH_RECARGA := 2.5
+## Grampeador Pneumático: segura no cabo com a direita, a esquerda em cima da tampa.
+const POS_QUADRIL_GRAMPEADOR := Vector3(0.17, -0.21, -0.4)
+const ESCALA_GRAMPEADOR := 0.72
+const POS_MIRA_GRAMPEADOR := Vector3(0.0, -0.13, -0.36)
+## Tampa: quanto desce no "tchac" do tiro e quanto abre na recarga (rad).
+const TAMPA_TCHAC := 0.1
+const TAMPA_ABERTA := 0.75
+## Onde a mão esquerda apoia na tampa (espaço da tampa, relativo à dobradiça).
+const APOIO_TAMPA := Vector3(0, 0.062, -0.2)
+const GRAMPO_VEL := 45.0
+const GRAMPO_FICA := 3.0
 const MODELOS := {
 	"pistola": preload("res://scenes/pistola_rd.tscn"),
 	"smg": preload("res://scenes/metralhaping.tscn"),
@@ -158,6 +169,13 @@ var _traco_i := 0
 var _sons: Array[AudioStreamPlayer] = []
 var _som_i := 0
 var _streams: Dictionary = {}
+## Grampeador: nó da dobradiça (gira a tampa), "tchac" do tiro (1 -> 0), barra de grampos da
+## recarga e os grampos voando/cravados [{no, de, ate, t, dur, fica}].
+var _dobradica: Node3D
+var _tchac := 0.0
+var _barra_grampos: MeshInstance3D
+var _grampos: Array = []
+var _grampo_i := 0
 
 
 func configurar(p_jogador: Jogador) -> void:
@@ -448,6 +466,7 @@ func _disparar() -> void:
 	_cooldown = 60.0 / maxf(float(a["rpm"]), 1.0)
 	_maos.bater(_cooldown)
 	var pingpong: bool = a["id"] == "pingpong" and _pp.size() == 2
+	var grampeador: bool = a["id"] == "grampeador"
 	var mao := mao_da_vez()
 	if pingpong:
 		# o tiro sai da pistola da vez (Ping na direita, Pong na esquerda)
@@ -470,7 +489,9 @@ func _disparar() -> void:
 		var ponto := _raio(origem, dir, float(a["alcance"]), float(a["dano"]), int(a["penetracao"]), alvos, b < 4, biatrix)
 		if primeiro_ponto == null:
 			primeiro_ponto = ponto
-		if b == 0 and (biatrix or _tiro_n % 3 == 1 or bagos > 1):
+		if grampeador:
+			_soltar_grampo(_cano.global_position, ponto)
+		elif b == 0 and (biatrix or _tiro_n % 3 == 1 or bagos > 1):
 			_traco(_cano.global_position, ponto, biatrix)
 
 	if float(a["explosao"]) > 0.0 and primeiro_ponto != null:
@@ -478,9 +499,15 @@ func _disparar() -> void:
 		_explodir(primeiro_ponto, float(a["explosao"]), float(a["dano"]), alvos, cor_impacto)
 
 	# aplica o dano somado por boneco (escopeta soma os bagos num número só, por região)
-	var matou_cabeca := _aplicar_alvos(alvos, origem)
+	var matou_cabeca := _aplicar_alvos(alvos, origem, float(a.get("membro", 1.0)))
 	if matou_cabeca:
 		_hitstop(0.05)
+	# grampo prende o pé no chão
+	var prende := float(a.get("prende", 0.0))
+	if prende > 0.0:
+		for boneco in alvos:
+			if is_instance_valid(boneco) and boneco.has_method("grampear") and not boneco.morto:
+				boneco.grampear(prende)
 
 	# recuo e sensação
 	var reducao := lerpf(1.0, 0.6, mira_t)
@@ -490,7 +517,7 @@ func _disparar() -> void:
 	_kick += float(a["chute"]) * (0.4 if pingpong else 1.0)
 	_kick_lado = (1.0 if mao == 0 else -1.0) if pingpong else randf_range(-1.0, 1.0)
 	_trauma = minf(_trauma + float(a["tremor"]) * lerpf(1.0, 0.6, mira_t), 1.0)
-	_flash_t = 0.09 if biatrix else 0.04
+	_flash_t = 0.09 if biatrix else (0.0 if grampeador else 0.04)
 	(_flash.material_override as StandardMaterial3D).albedo_color = COR_BIATRIX if biatrix else Color.WHITE
 	_luz.light_color = COR_BIATRIX if biatrix else COR_CLARAO
 	_flash.rotation.z = randf() * TAU
@@ -498,6 +525,9 @@ func _disparar() -> void:
 	_flash.scale = Vector3.ONE * clampf(esc, 0.7, 2.2) * randf_range(0.85, 1.15)
 	if biatrix:
 		_energia_biatrix.disparar()
+	elif grampeador:
+		# sem cápsula: a tampa desce (tchac) e o grampo sai voando
+		_tchac = 1.0
 	else:
 		var de := _modelo.global_transform
 		if pingpong:
@@ -688,6 +718,8 @@ func _montar_modelo() -> void:
 		_modelo.queue_free()
 	_visores_lutogun.clear()
 	_energia_biatrix = null
+	_dobradica = null
+	_barra_grampos = null
 	_pp.clear()
 	carga = -1.0
 	_golpe_t = -1.0
@@ -696,7 +728,7 @@ func _montar_modelo() -> void:
 	var id := String(a["id"])
 	_modelo = Node3D.new()
 	_modelo.name = "ArmaNaMao"
-	_modelo.scale = Vector3.ONE * (ESCALA_METRALHAPING if id == "smg" else (ESCALA_PINGPONG if id == "pingpong" else ESCALA_MAO))
+	_modelo.scale = Vector3.ONE * (ESCALA_METRALHAPING if id == "smg" else (ESCALA_PINGPONG if id == "pingpong" else (ESCALA_GRAMPEADOR if id == "grampeador" else ESCALA_MAO)))
 	add_child(_modelo)
 	_modelo.position = POS_QUADRIL + Vector3(0, -0.3, 0)
 	var cor := Color(String(a["cor"]))
@@ -733,6 +765,17 @@ func _montar_modelo() -> void:
 			_pp.assign([ping, pong])
 			_pp_kick.assign([0.0, 0.0])
 			pos_cano = ModeloPingPong.BOCA
+		"grampeador":
+			var g := ModeloGrampeador.criar()
+			_modelo.add_child(g)
+			_dobradica = g.get_node("Dobradica") as Node3D
+			_barra_grampos = MeshInstance3D.new()
+			_barra_grampos.name = "BarraDeGrampos"
+			_barra_grampos.mesh = ModeloGrampeador.malha_barra()
+			_barra_grampos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_barra_grampos.visible = false
+			_modelo.add_child(_barra_grampos)
+			pos_cano = ModeloGrampeador.BOCA
 		"katana":
 			var pivo := Node3D.new()
 			pivo.name = "Katana"
@@ -809,6 +852,10 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	elif id == "katana":
 		pos_quadril = POS_KATANA
 		pos_mira = POS_KATANA
+	elif id == "grampeador":
+		pos_quadril = POS_QUADRIL_GRAMPEADOR
+		pos_mira = POS_MIRA_GRAMPEADOR
+		_animar_grampeador(dt)
 	var pos := pos_quadril.lerp(pos_mira, suave) + bob + respira + sway
 	pos.z += _kick
 	pos.x += _kick * _kick_lado * 0.2
@@ -818,6 +865,8 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		giro_quadril = 3.0  # as duas apontam para a frente
 	elif id == "katana":
 		giro_quadril = 0.0
+	elif id == "grampeador":
+		giro_quadril = 55.0  # de lado, mostrando a tampa e a mangueira (como na arte)
 	rot.y += deg_to_rad(giro_quadril) * (1.0 - suave)
 	var giro_katana := Quaternion.IDENTITY
 	if id == "katana":
@@ -865,6 +914,73 @@ func _atualizar_tremor(dt: float) -> void:
 	cam.h_offset = 0.05 * s * _ruido.get_noise_2d(_t * 40.0, 0.0)
 	cam.v_offset = 0.05 * s * _ruido.get_noise_2d(0.0, _t * 40.0)
 	jogador.rolagem = deg_to_rad(3.0) * s * _ruido.get_noise_2d(_t * 40.0, 100.0)
+
+
+# ------------------------------------------------------------ grampeador
+## Tampa: desce no tiro (tchac) e abre na recarga; a mão esquerda vai junto com a tampa. Na
+## recarga a esquerda busca uma barra de grampos embaixo, põe no trilho e fecha a tampa com um tapa.
+func _animar_grampeador(dt: float) -> void:
+	if not is_instance_valid(_dobradica):
+		return
+	_tchac = move_toward(_tchac, 0.0, dt * 12.0)
+	var p := progresso_recarga() if recarregando else 0.0
+	var abre := smoothstep(0.0, 0.2, p) * (1.0 - smoothstep(0.8, 0.92, p)) if recarregando else 0.0
+	var ang := abre * TAMPA_ABERTA - TAMPA_TCHAC * sin(_tchac * PI)
+	_dobradica.rotation.x = ang
+	# a mão esquerda segue o ponto da tampa onde apoia (o perfil dela está com a tampa fechada)
+	var apoio := ModeloGrampeador.DOBRADICA + Basis(Vector3.RIGHT, ang) * APOIO_TAMPA
+	_maos.desloc_apoio = apoio - (ModeloGrampeador.DOBRADICA + APOIO_TAMPA)
+	if is_instance_valid(_barra_grampos):
+		_barra_grampos.visible = recarregando and p > 0.22 and p < 0.74
+		if _barra_grampos.visible:
+			_barra_grampos.position = _maos.posicao_esquerda() + Vector3(0.0, 0.035, -0.06)
+
+
+func _soltar_grampo(de: Vector3, ate: Vector3) -> void:
+	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
+		return
+	if _grampos.size() < 14:
+		var mi := MeshInstance3D.new()
+		mi.mesh = ModeloGrampeador.malha_grampo()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_efeitos.add_child(mi)
+		_grampos.append({"no": mi})
+	var g: Dictionary = _grampos[_grampo_i % _grampos.size()]
+	_grampo_i = (_grampo_i + 1) % 14
+	g["de"] = de
+	g["ate"] = ate
+	g["t"] = 0.0
+	g["dur"] = maxf(de.distance_to(ate) / GRAMPO_VEL, 0.02)
+	g["fica"] = GRAMPO_FICA
+	(g["no"] as Node3D).visible = true
+
+
+## Grampos voando girando até o ponto; lá ficam cravados um tempo e somem.
+func _atualizar_grampos(dt: float) -> void:
+	for g in _grampos:
+		var no: Node3D = g["no"]
+		if not no.visible or not g.has("de"):
+			continue
+		var de: Vector3 = g["de"]
+		var ate: Vector3 = g["ate"]
+		var dir := ate - de
+		if dir.length() < 0.05:
+			no.visible = false
+			continue
+		dir = dir.normalized()
+		var cima := Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP
+		var olhar := Basis.looking_at(dir, cima)
+		if g["t"] < g["dur"]:
+			g["t"] += dt
+			var k := minf(g["t"] / g["dur"], 1.0)
+			# voa girando em volta da direção do voo
+			no.global_transform = Transform3D(olhar * Basis(Vector3.FORWARD, g["t"] * 40.0) * Basis.from_scale(Vector3.ONE * 2.2), de.lerp(ate, k))
+		else:
+			g["fica"] -= dt
+			# cravado: pernas para a frente (para dentro da parede ou da criatura)
+			no.global_transform = Transform3D(olhar * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * 2.2), ate - dir * 0.01)
+			if g["fica"] <= 0.0:
+				no.visible = false
 
 
 # ----------------------------------------------------------------- katana
@@ -1287,6 +1403,7 @@ func _atualizar_efeitos(dt: float) -> void:
 	_flash.visible = _flash_t > 0.0
 	_luz.light_energy = 1.5 if _flash_t > 0.0 else 0.0
 	_estojos.atualizar(dt, jogador.camera.global_basis)
+	_atualizar_grampos(dt)
 	for i in _tracos.size():
 		if _tracos_t[i] > 0.0:
 			_tracos_t[i] -= dt

@@ -65,6 +65,8 @@ var dano_membro: Dictionary = {}
 var rastejando := false
 ## O que soltou no último golpe: [{regiao, ponto}] (o Atirador põe o sangue e o "puf").
 var ultimos_soltos: Array = []
+## Pé grampeado no chão (Grampeador Pneumático): segundos que ainda faltam; 0 = solto.
+var grampeado := 0.0
 
 var _visual: Node3D
 var _esq: Skeleton3D
@@ -99,6 +101,7 @@ var _escalando := -1.0
 var _esc_de := Vector3.ZERO
 var _esc_ate := Vector3.ZERO
 var _t_escalar := 0.0
+var _x_grampos: MeshInstance3D
 const TEMPO_ESCALAR := 0.65
 const ALTURA_ESCALAR := 1.25
 
@@ -342,6 +345,42 @@ func levar_dano(valor: float) -> bool:
 	return false
 
 
+## Grampo no pé: fica parada no lugar (ainda dá patada em quem chegar perto) e aparece um X de
+## grampos no chão. O Pesado se solta na metade do tempo.
+func grampear(segundos: float) -> void:
+	if morto or so_visual:
+		return
+	if tipo == Tipo.PESADO:
+		segundos *= 0.5
+	grampeado = maxf(grampeado, segundos)
+	if _x_grampos == null:
+		_x_grampos = MeshInstance3D.new()
+		_x_grampos.name = "XDeGrampos"
+		_x_grampos.mesh = _malha_x_grampos()
+		_x_grampos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_x_grampos.position.y = 0.07  # as pernas do grampo entram no chão
+		add_child(_x_grampos)
+	_x_grampos.visible = true
+
+
+static var _malha_x: ArrayMesh
+
+
+## Dois grampos grandes cruzados, deitados no chão.
+static func _malha_x_grampos() -> ArrayMesh:
+	if _malha_x:
+		return _malha_x
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var g := ModeloGrampeador.malha_grampo()
+	for ang in [PI * 0.25, -PI * 0.25]:
+		var b := Basis(Vector3.UP, ang) * Basis.from_scale(Vector3(10, 6, 24))
+		st.append_from(g, 0, Transform3D(b, Vector3.ZERO))
+	_malha_x = st.commit()
+	_malha_x.surface_set_material(0, g.surface_get_material(0))
+	return _malha_x
+
+
 func corpos_rids() -> Array[RID]:
 	var l: Array[RID] = [get_rid(), _cabeca.get_rid()]
 	for parte in _acertos:
@@ -528,6 +567,9 @@ func _morrer() -> void:
 		for f in (_acertos[parte] as Node).get_children():
 			(f as CollisionShape3D).set_deferred("disabled", true)
 	remove_from_group("bonecos")
+	grampeado = 0.0
+	if _x_grampos:
+		_x_grampos.visible = false
 	if horda and horda.has_method("criatura_morreu"):
 		horda.criatura_morreu(self)
 	# cai para trás (pivô no pé), fica um pouco e afunda no chão; rastejando, só deita de cara
@@ -615,7 +657,9 @@ func _animar(delta: float) -> void:
 	var incl := 0.08 + (0.26 if corre else 0.0) + (0.35 if _escalando >= 0.0 else 0.0)
 	if _ataque >= 0.0 and sem_bracos():
 		incl += 0.55 * sin(clampf(_ataque / 0.6, 0.0, 1.0) * PI)  # sem braços: dá uma cabeçada
-	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch, 0, -s * balanco * 0.55 * anda))
+	# pé grampeado: puxa o pé preso, balançando para a frente e para trás
+	var puxa := sin(_t * 9.0) * 0.22 if grampeado > 0.0 else 0.0
+	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch + puxa, 0, -s * balanco * 0.55 * anda))
 	# cabeça mole
 	var mole := sin(_t * 1.3 + _fase * 0.25) * 0.12
 	_pose(Osso.CABECA, Vector3.ZERO, Vector3(-0.08 * anda + _flinch * 0.6 + c2 * 0.03 + (0.25 if corre else 0.0), mole * 0.5, mole + s * 0.05))
@@ -740,6 +784,12 @@ func _physics_process(delta: float) -> void:
 				_ataque = -1.0
 				_espera_ataque = 0.6
 	var vel := velocidade()
+	if grampeado > 0.0:
+		grampeado = maxf(grampeado - delta, 0.0)
+		vel = 0.0  # pé grampeado no chão
+		_preso = 0.0
+		if grampeado <= 0.0 and _x_grampos:
+			_x_grampos.visible = false
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada
 	if dist < (1.2 * _esc if rastejando else 0.75) and acima < 0.4:
