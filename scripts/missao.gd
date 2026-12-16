@@ -30,6 +30,10 @@ const TEXTOS := {
 	7: "Libertar a Pong na Arena das Antenas",
 	8: "Chamar o elevador no Retorno",
 }
+## Onda mínima para cada passo poder ser usado (antes disso o passo fica trancado e o adesivo
+## diz "Sobreviva até a onda N"). Sem isso a missão acabava em 5 a 10 minutos (Jobiss, 16/12).
+## Alvo: chegar no elevador perto da onda 15, uns 40 minutos. Números a calibrar.
+const ONDA_MINIMA := {1: 0, 2: 3, 3: 5, 4: 7, 5: 9, 6: 11, 7: 13, 8: 15}
 ## Portões da história: [zona, zona, passo que abre, aviso enquanto trancado].
 const PORTOES := [
 	["Galpão", "Pátio", 5, "o portão só abre com o módulo do Encarregado"],
@@ -108,6 +112,7 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 		_portoes.append([p, int(g[2])])
 	cenas.cena_acabou.connect(_ao_acabar_cena)
 	horda.caiu.connect(_ao_cair)
+	horda.onda_mudou.connect(func(_n: int) -> void: _atualizar_alvo())
 	_marcador = Label3D.new()
 	_marcador.name = "MarcadorObjetivo"
 	_marcador.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -165,7 +170,7 @@ func _ir_para(n: int) -> void:
 
 ## O passo atual só pode ser usado quando nada está segurando (chefe vivo, defesa, fuga).
 func _atualizar_alvo() -> void:
-	var livre := fase == "" and not vitoria
+	var livre := fase == "" and not vitoria and onda_ok()
 	if passo == 5 and not _chefes_mortos.has("encarregado"):
 		livre = false
 	if passo == 7 and not _chefes_mortos.has("no_fantasma"):
@@ -173,6 +178,11 @@ func _atualizar_alvo() -> void:
 	if _alvos.has(passo):
 		(_alvos[passo] as Dictionary)["oculto"] = not livre
 	_atualizar_texto()
+
+
+## A onda atual já deixa usar o passo atual?
+func onda_ok() -> bool:
+	return horda.onda >= int(ONDA_MINIMA.get(passo, 1))
 
 
 func _atualizar_texto() -> void:
@@ -190,7 +200,9 @@ func _atualizar_texto() -> void:
 			objetivo = "Aguente até o elevador chegar (fique no Retorno)"
 		_:
 			objetivo = TEXTOS.get(passo, "")
-			if passo == 7 and not _chefes_mortos.has("no_fantasma"):
+			if not onda_ok():
+				objetivo = "Sobreviva até a onda %d" % int(ONDA_MINIMA.get(passo, 1))
+			elif passo == 7 and not _chefes_mortos.has("no_fantasma"):
 				objetivo = "Entre na Arena das Antenas"
 
 
@@ -254,7 +266,7 @@ func _process(delta: float) -> void:
 			elif not is_instance_valid(_chefe) and horda._caido <= 0.0:
 				_nascer_chefe(fase)  # o jogador caiu e as criaturas sumiram: o chefe volta
 	# o Nó Fantasma acorda quando o jogador entra na Arena
-	if passo == 7 and fase == "" and not _chefes_mortos.has("no_fantasma") \
+	if passo == 7 and fase == "" and onda_ok() and not _chefes_mortos.has("no_fantasma") \
 			and progressao.zona_jogador == CHEFES["no_fantasma"]["zona"]:
 		_chamar_chefe("no_fantasma")
 	if fase != "":
@@ -273,7 +285,7 @@ func _mover_marcador() -> void:
 		if not a.get("oculto", false):
 			alvo = (a["pos"] as Vector3) + Vector3.UP * 0.6
 			tem = true
-		elif passo == 7:
+		elif passo == 7 and onda_ok():
 			alvo = CHEFES["no_fantasma"]["pos"] + Vector3.UP * 2.0
 			tem = true
 	_marcador.visible = tem

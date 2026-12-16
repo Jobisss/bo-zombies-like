@@ -48,6 +48,12 @@ func _initialize() -> void:
 	_checar(m.passo == 1, "começa no passo 1")
 	_checar(not m.energia and is_equal_approx(m.brilho, Missao.BRILHO_SEM_ENERGIA), "sem energia no começo (luz fraca)")
 	_checar(not m._alvos[1].get("oculto", false) and m._alvos[2].get("oculto", false), "só o passo atual aparece")
+	_checar(m._alvos[1].get("oculto", false) == false, "passo 1 já no começo")
+	h.onda = 1
+	m._ir_para(2)
+	_checar(m._alvos[2].get("oculto", false) and m.objetivo.begins_with("Sobreviva até a onda"), "passo 2 trancado antes da onda mínima (%s)" % m.objetivo)
+	h.onda = 99
+	m._ir_para(1)
 	_checar(m._portoes.size() == 4, "4 portões da história (%d)" % m._portoes.size())
 	var portao_patio := pr.porta_entre("Galpão", "Pátio")
 	_checar(portao_patio.get("missao", false), "portão Galpão > Pátio é da história")
