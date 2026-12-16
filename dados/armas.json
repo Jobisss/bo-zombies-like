@@ -153,7 +153,7 @@
 		"id": "katana",
 		"nome": "Katana Fibra",
 		"modo": "corpo",
-		"dano": 70,
+		"dano": 50,
 		"rpm": 160,
 		"pente": 1,
 		"reserva": 0,
@@ -168,11 +168,11 @@
 		"recuperacao": 10,
 		"chute": 0,
 		"tremor": 0.15,
-		"alcance": 2.4,
+		"alcance": 3.2,
 		"penetracao": 0,
 		"explosao": 0,
 		"cor": "#6E72D8",
 		"som": "faca",
-		"dano_carregado": 240
+		"dano_carregado": 170
 	}
 ]

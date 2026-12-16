@@ -31,8 +31,8 @@ const GIRO_KATANA := 1.15
 ## Giro da katana parada (mostra o lado chato da lâmina, inclinada para dentro da tela).
 var ROT_KATANA := Vector3(0.0, 1.1, 0.3)
 const KATANA_CARGA := 0.55
-const KATANA_ALCANCE := 2.4
-const KATANA_ANGULO := 65.0
+const KATANA_ALCANCE := 3.2
+const KATANA_ANGULO := 75.0
 const KATANA_EMPURRAO := 4.0
 ## Bônus no limite do membro no golpe carregado (corta o membro mirado).
 const KATANA_BONUS_MEMBRO := 3.0
@@ -109,6 +109,11 @@ var _ultimo_golpe := "diagonal_sobe"
 ## Sangue na lâmina (0 a 1): suja a cada acerto e vai se limpando com o tempo.
 var sujeira_katana := 0.0
 var _mat_sangue_katana: ShaderMaterial
+## Rastro do corte: fita entre a base e a ponta da lâmina nos últimos quadros (espaço da câmera).
+var rastro_vida := 0.14  # var: as fotos do container (quadro lento) aumentam
+var _rastro: MeshInstance3D
+var _rastro_pts: Array = []  # [base, ponta, idade]
+var _pivo_katana: Node3D
 var _katana_gatilho_antes := false
 
 var _modelo: Node3D
@@ -726,6 +731,14 @@ func _montar_modelo() -> void:
 			sangue_lamina.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pivo.add_child(sangue_lamina)
 			_modelo.add_child(pivo)
+			_pivo_katana = pivo
+			_rastro = MeshInstance3D.new()
+			_rastro.name = "RastroCorte"
+			_rastro.mesh = ImmediateMesh.new()
+			_rastro.material_override = _material_rastro()
+			_rastro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_modelo.add_child(_rastro)
+			_rastro_pts.clear()
 			pos_cano = pivo.transform * ModeloKatana.PONTA
 		_:
 			_caixa(Vector3(0.06, 0.08, 0.3), Vector3(0, 0, -0.08), cor)
@@ -820,6 +833,9 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		_modelo.position = _modelo.position.lerp(pos, 1.0 - exp(-vel * dt))
 		var alvo_q := giro_katana * Quaternion.from_euler(rot - Vector3(0, deg_to_rad(giro_quadril) * (1.0 - suave), 0))
 		_modelo.quaternion = _modelo.quaternion.slerp(alvo_q, 1.0 - exp(-vel * dt))
+		# o ombro acompanha a mão: o braço inteiro atravessa a tela, não só o antebraço
+		_maos.desloc_ombro = (_modelo.position - POS_KATANA) * 0.85
+		_atualizar_rastro(dt)
 	else:
 		_modelo.position = _modelo.position.lerp(pos, 1.0 - exp(-28.0 * dt))
 		_modelo.rotation = _modelo.rotation.lerp(rot, 1.0 - exp(-22.0 * dt))
@@ -896,7 +912,7 @@ func _acertar_katana(carregado: bool) -> void:
 	if carregado:
 		var alvo := _alvo_mirado(origem, frente, KATANA_ALCANCE + 0.4)
 		if not alvo.is_empty():
-			var d := float(a.get("dano_carregado", 240.0)) * (2.0 if alvo["regiao"] == "cabeca" else 1.0)
+			var d := float(a.get("dano_carregado", 170.0)) * (2.0 if alvo["regiao"] == "cabeca" else 1.0)
 			_somar_alvo(alvos, alvo["boneco"], alvo["regiao"], d, alvo["ponto"], frente)
 	else:
 		var plano := Vector3(frente.x, 0, frente.z).normalized()
@@ -988,6 +1004,54 @@ func _animar_katana(dt: float) -> Array:
 			p[0] += Vector3(sin(_t * 70.0) * 0.003, 0, 0)
 		return p
 	return [Vector3.ZERO, parado]
+
+
+func _material_rastro() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a;
+}"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+
+## Guarda onde a lâmina passou e desenha a fita (some em rastro_vida s). Só existe no golpe.
+func _atualizar_rastro(dt: float) -> void:
+	if not is_instance_valid(_rastro) or not is_instance_valid(_pivo_katana):
+		return
+	for p in _rastro_pts:
+		p[2] += dt
+	while not _rastro_pts.is_empty() and _rastro_pts[0][2] > rastro_vida:
+		_rastro_pts.pop_front()
+	var gg := _golpe_t / float(GolpesKatana.DURACAO.get(golpe_nome, 0.34)) if _golpe_t >= 0.0 else -1.0
+	if gg > 0.22 and gg < 0.72:  # só a parte que corta (sem a preparação nem a volta)
+		var t := _modelo.transform * _pivo_katana.transform
+		_rastro_pts.append([t * Vector3(0, 0.01, -0.2), t * ModeloKatana.PONTA, 0.0])
+		if _rastro_pts.size() > 24:
+			_rastro_pts.pop_front()
+	# a fita fica no espaço da câmera: desfaz o transform do modelo
+	_rastro.transform = _modelo.transform.affine_inverse()
+	var im: ImmediateMesh = _rastro.mesh
+	im.clear_surfaces()
+	if _rastro_pts.size() < 2:
+		return
+	var carregado := golpe_nome == "cima_baixo"
+	var cor_ponta := Color("#7FE3B6") if not carregado else Color("#F4E4C1")
+	var cor_base := Color("#A9B0F2")
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for p in _rastro_pts:
+		var a := clampf(1.0 - float(p[2]) / rastro_vida, 0.0, 1.0)
+		var b: Vector3 = p[0]
+		var c: Vector3 = p[1]
+		im.surface_set_color(Color(cor_base, 0.0))
+		im.surface_add_vertex(b.lerp(c, 0.35))
+		im.surface_set_color(Color(cor_ponta, 0.75 * a * a))
+		im.surface_add_vertex(c)
+	im.surface_end()
 
 
 ## Suja a lâmina (acerto). O sangue some aos poucos (manchas vão sumindo, as maiores por último).

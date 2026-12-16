@@ -92,6 +92,7 @@ var _apoio_reposo := Vector3.ZERO
 var _duracao_ciclo := 0.0
 var _tempo_ciclo := 0.0
 ## Deslocamento extra das mãos (Ping & Pong: cada mão acompanha o chute da sua pistola).
+var desloc_ombro := Vector3.ZERO
 var desloc_direita := Vector3.ZERO
 var desloc_apoio := Vector3.ZERO
 
@@ -158,7 +159,7 @@ func atualizar(delta: float, recarregando: bool, progresso: float) -> void:
 	_punho_esquerda.visible = mostrar_esquerda
 	# A arma gira na recarga, mas as mangas continuam vindo da câmera.
 	var camera_para_arma := (get_parent() as Node3D).transform.affine_inverse()
-	_ligar_antebraco(_direita, _antebraco_direito, _punho_direita, camera_para_arma * OMBRO_DIREITO, 1.0)
+	_ligar_antebraco(_direita, _antebraco_direito, _punho_direita, camera_para_arma * (OMBRO_DIREITO + desloc_ombro), 1.0)
 	if mostrar_esquerda:
 		_ligar_antebraco(_esquerda, _antebraco_esquerdo, _punho_esquerda, camera_para_arma * OMBRO_ESQUERDO, -1.0)
 

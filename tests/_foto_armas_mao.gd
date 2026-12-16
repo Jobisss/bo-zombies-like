@@ -77,9 +77,11 @@ func _initialize() -> void:
 			at.golpe_nome = nome
 			at._golpe_carregado = true
 			at._golpe_acertou = true
-			at._golpe_t = g * float(GolpesKatana.DURACAO[nome])
-			for f in 8:
-				at._golpe_t = g * float(GolpesKatana.DURACAO[nome])
+			at.rastro_vida = 60.0
+			at._rastro_pts.clear()
+			for f in 10:
+				# anda até g aos poucos para o rastro ter por onde passar
+				at._golpe_t = maxf(g - 0.2 + 0.02 * mini(f, 10), 0.0) * float(GolpesKatana.DURACAO[nome])
 				await process_frame
 			_foto(a[1], "5_%s_%d" % [nome, int(g * 100)])
 	at._golpe_t = -1.0

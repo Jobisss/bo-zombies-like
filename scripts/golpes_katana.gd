@@ -46,6 +46,8 @@ const GOLPES := {
 		[1.0, Vector3.ZERO, null, null],
 	],
 }
+## Quanto a mão anda (escala das chaves): 1,7 = o golpe usa a tela quase inteira.
+const AMPLITUDE := Vector3(1.7, 1.5, 1.2)
 ## Momento (fração do golpe) em que a lâmina passa na frente: é quando o golpe acerta.
 const IMPACTO := {"direita_esquerda": 0.38, "esquerda_direita": 0.38, "diagonal_desce": 0.38,
 	"diagonal_sobe": 0.38, "cima_baixo": 0.45}
@@ -90,7 +92,7 @@ static func pose(nome: String, g: float, parado: Quaternion, giro_pivo: float) -
 	# mão numa curva que passa pelas chaves
 	var p_antes: Vector3 = chaves[maxi(i - 1, 0)][1]
 	var p_depois: Vector3 = chaves[mini(i + 2, chaves.size() - 1)][1]
-	var pos := _catmull(p_antes, k0[1], k1[1], p_depois, us)
+	var pos := _catmull(p_antes, k0[1], k1[1], p_depois, us) * AMPLITUDE
 	var q0 := parado if k0[2] == null else giro(k0[2], k0[3], giro_pivo)
 	var q1 := parado if k1[2] == null else giro(k1[2], k1[3], giro_pivo)
 	return [pos, q0.slerp(q1, us)]
