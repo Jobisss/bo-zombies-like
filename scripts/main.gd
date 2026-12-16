@@ -46,7 +46,7 @@ var _terreno_forma: StaticBody3D
 var _versao_terreno := -1
 var _buracos_feitos: Array = []
 var _faixas_terreno: Array[Rect2] = []
-const TAM_TERRENO := 160.0
+const TAM_TERRENO := 240.0  # 160 deixava o lado de fora do térreo expandido (x > 80) sem chão
 
 
 ## O jogo abre no cenário de conversa; a última conversa leva ao mapa térreo (@depois mapa).
