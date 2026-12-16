@@ -100,9 +100,15 @@ var _pp: Array[Node3D] = []
 var _pp_kick: Array[float] = [0.0, 0.0]
 ## Katana: tempo segurando o botão (-1 = não está carregando), golpe em andamento (1 -> 0).
 var carga := -1.0
-var _golpe := 0.0
+## Golpe em andamento (GolpesKatana): nome, tempo dentro dele (-1 = nenhum), se já acertou.
+var golpe_nome := ""
+var _golpe_t := -1.0
+var _golpe_acertou := true
 var _golpe_carregado := false
-var _golpe_lado := 1.0
+var _ultimo_golpe := "diagonal_sobe"
+## Sangue na lâmina (0 a 1): suja a cada acerto e vai se limpando com o tempo.
+var sujeira_katana := 0.0
+var _mat_sangue_katana: ShaderMaterial
 var _katana_gatilho_antes := false
 
 var _modelo: Node3D
@@ -663,7 +669,8 @@ func _montar_modelo() -> void:
 	_energia_biatrix = null
 	_pp.clear()
 	carga = -1.0
-	_golpe = 0.0
+	_golpe_t = -1.0
+	_golpe_acertou = true
 	var a := arma()
 	var id := String(a["id"])
 	_modelo = Node3D.new()
@@ -710,6 +717,14 @@ func _montar_modelo() -> void:
 			pivo.name = "Katana"
 			pivo.rotation.x = GIRO_KATANA
 			pivo.add_child(ModeloKatana.criar())
+			if _mat_sangue_katana == null:
+				_mat_sangue_katana = ModeloKatana.material_sangue()
+			var sangue_lamina := MeshInstance3D.new()
+			sangue_lamina.name = "SangueNaLamina"
+			sangue_lamina.mesh = ModeloKatana.malha_sangue()
+			sangue_lamina.material_override = _mat_sangue_katana
+			sangue_lamina.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pivo.add_child(sangue_lamina)
 			_modelo.add_child(pivo)
 			pos_cano = pivo.transform * ModeloKatana.PONTA
 		_:
@@ -775,10 +790,11 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	elif id == "katana":
 		giro_quadril = 0.0
 	rot.y += deg_to_rad(giro_quadril) * (1.0 - suave)
+	var giro_katana := Quaternion.IDENTITY
 	if id == "katana":
 		var k := _animar_katana(dt)
 		pos += k[0]
-		rot += k[1]
+		giro_katana = k[1]
 	if _pp.size() == 2:
 		# cada pistola tem o seu chute (volta e sobe o cano); a mão vai junto
 		for i in 2:
@@ -798,8 +814,15 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		var k := sin(_faca_anim * PI)
 		pos += Vector3(-0.12, 0.02, -0.15) * k
 		rot.y += 0.8 * k
-	_modelo.position = _modelo.position.lerp(pos, 1.0 - exp(-28.0 * dt))
-	_modelo.rotation = _modelo.rotation.lerp(rot, 1.0 - exp(-22.0 * dt))
+	if id == "katana":
+		# golpe rápido: segue quase direto (senão o atraso come o corte)
+		var vel := 60.0 if _golpe_t >= 0.0 else 26.0
+		_modelo.position = _modelo.position.lerp(pos, 1.0 - exp(-vel * dt))
+		var alvo_q := giro_katana * Quaternion.from_euler(rot - Vector3(0, deg_to_rad(giro_quadril) * (1.0 - suave), 0))
+		_modelo.quaternion = _modelo.quaternion.slerp(alvo_q, 1.0 - exp(-vel * dt))
+	else:
+		_modelo.position = _modelo.position.lerp(pos, 1.0 - exp(-28.0 * dt))
+		_modelo.rotation = _modelo.rotation.lerp(rot, 1.0 - exp(-22.0 * dt))
 	_maos.atualizar(dt, recarregando, progresso_recarga())
 
 
@@ -816,6 +839,13 @@ func _atualizar_tremor(dt: float) -> void:
 ## Clique rápido = varrida curta (vários alvos, empurra para longe). Segurar KATANA_CARGA s e soltar
 ## = golpe carregado: mais lento, um alvo, favorece o membro mirado (bônus no limite do membro).
 func _processar_katana(delta: float, gatilho: bool) -> void:
+	if _golpe_t >= 0.0:
+		_golpe_t += delta
+		var dur: float = GolpesKatana.DURACAO[golpe_nome]
+		if not _golpe_acertou and _golpe_t / dur >= float(GolpesKatana.IMPACTO[golpe_nome]):
+			_acertar_katana(_golpe_carregado)
+		if _golpe_t >= dur:
+			_golpe_t = -1.0
 	if gatilho and not _katana_gatilho_antes and _cooldown <= 0.0 and _trocando <= 0.0:
 		carga = 0.0
 	if carga >= 0.0:
@@ -835,15 +865,30 @@ func progresso_carga() -> float:
 	return -1.0 if carga < 0.0 else clampf(carga / KATANA_CARGA, 0.0, 1.0)
 
 
-func golpe_katana(carregado: bool) -> void:
+## Começa um golpe: a animação anda e o dano entra quando a lâmina passa na frente
+## (GolpesKatana.IMPACTO). imediato = acerta já (testes).
+func golpe_katana(carregado: bool, imediato := false) -> void:
+	if jogador == null:
+		return
+	golpe_nome = "cima_baixo" if carregado else GolpesKatana.proximo(_ultimo_golpe)
+	if not carregado:
+		_ultimo_golpe = golpe_nome
+	var dur: float = GolpesKatana.DURACAO[golpe_nome]
+	_cooldown = dur * (0.95 if carregado else 0.8)
+	# o carregado já está com a lâmina lá em cima (pose de carregar): começa dali
+	_golpe_t = dur * 0.25 if carregado else 0.0
+	_golpe_carregado = carregado
+	_golpe_acertou = false
+	_tocar("faca", 0.75 if carregado else randf_range(1.0, 1.12))
+	if imediato:
+		_acertar_katana(carregado)
+
+
+func _acertar_katana(carregado: bool) -> void:
+	_golpe_acertou = true
 	if jogador == null:
 		return
 	var a := arma()
-	_cooldown = 0.7 if carregado else 0.36
-	_golpe = 1.0
-	_golpe_carregado = carregado
-	_golpe_lado = -_golpe_lado
-	_tocar("faca", 0.75 if carregado else randf_range(1.0, 1.12))
 	var cam := jogador.camera
 	var origem := cam.global_position
 	var frente := -cam.global_basis.z
@@ -884,6 +929,7 @@ func golpe_katana(carregado: bool) -> void:
 		info["cabeca"] = info["cabeca"] and carregado
 		_sangue(origem, info["ponto"], 2.0 if carregado else 1.2, false, false, boneco)
 	_aplicar_alvos(alvos, origem, KATANA_BONUS_MEMBRO if carregado else 1.0)
+	sujar_katana(0.55 if carregado else 0.3 * alvos.size())
 	_trauma = minf(_trauma + (0.4 if carregado else 0.18), 1.0)
 	if carregado:
 		_hitstop(0.05)
@@ -924,36 +970,29 @@ func _alvo_mirado(origem: Vector3, frente: Vector3, alcance: float) -> Dictionar
 
 
 ## Animação da katana: [deslocamento, giro] somados na arma na mão.
+## Animação da katana: [deslocamento da mão, giro] (GolpesKatana). Carregando, vai para o
+## começo do corte de cima para baixo (lâmina lá em cima) e treme quando está pronta.
 func _animar_katana(dt: float) -> Array:
-	# as mãos ficam quase no lugar (senão os antebraços enchem a tela): quem mexe é a lâmina,
-	# girando em volta do cabo como um limpador de para-brisa
-	var pos := Vector3.ZERO
-	var rot := ROT_KATANA
+	var parado := Quaternion.from_euler(ROT_KATANA)
+	sujeira_katana = maxf(sujeira_katana - dt * 0.07, 0.0)  # limpa sozinha em ~10 s
+	if is_instance_valid(_mat_sangue_katana):
+		_mat_sangue_katana.set_shader_parameter("sujeira", sujeira_katana)
+	if _golpe_t >= 0.0:
+		var dur: float = GolpesKatana.DURACAO[golpe_nome]
+		return GolpesKatana.pose(golpe_nome, _golpe_t / dur, parado, GIRO_KATANA)
 	var k := progresso_carga()
-	if k >= 0.0:
-		# carregando: deita a lâmina para trás, por cima do ombro; carregada, treme
+	if k > 0.0:
 		var s := k * k * (3.0 - 2.0 * k)
-		pos += Vector3(0.03, 0.03, 0.0) * s
-		rot += Vector3(0.15, 0.0, -0.5) * s
+		var p := GolpesKatana.pose("cima_baixo", 0.25 * s, parado, GIRO_KATANA)
 		if k >= 1.0:
-			pos.x += sin(_t * 70.0) * 0.003
-	if _golpe > 0.0:
-		_golpe = maxf(_golpe - dt / (0.4 if _golpe_carregado else 0.24), 0.0)
-		var g := 1.0 - _golpe
-		var volta := 1.0 - smoothstep(0.7, 1.0, g)
-		var e := smoothstep(0.0, 0.5, g)
-		if _golpe_carregado:
-			# de cima (por cima do ombro) para baixo e para a frente, na diagonal
-			pos += Vector3(lerpf(0.03, -0.06, e), lerpf(0.03, -0.05, e), -0.05 * sin(g * PI)) * volta
-			rot += Vector3(lerpf(0.15, -0.9, e), 0.0, lerpf(-0.5, 1.0, e)) * volta
-		else:
-			# varrida de um lado para o outro (alterna o lado a cada golpe)
-			var l := _golpe_lado
-			var de := -0.6 if l > 0.0 else 1.3
-			var ate := 1.3 if l > 0.0 else -0.6
-			pos += Vector3(lerpf(0.03, -0.08, e) * l, 0.0, -0.04 * sin(g * PI)) * volta
-			rot += Vector3(-0.3 * sin(g * PI), 0.0, lerpf(de, ate, e)) * volta
-	return [pos, rot]
+			p[0] += Vector3(sin(_t * 70.0) * 0.003, 0, 0)
+		return p
+	return [Vector3.ZERO, parado]
+
+
+## Suja a lâmina (acerto). O sangue some aos poucos (manchas vão sumindo, as maiores por último).
+func sujar_katana(qtd: float) -> void:
+	sujeira_katana = minf(sujeira_katana + qtd, 1.0)
 
 
 # --------------------------------------------------------------- efeitos

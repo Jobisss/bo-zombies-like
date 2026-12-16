@@ -118,5 +118,63 @@ static func malha() -> ArrayMesh:
 	return mesh
 
 
+## Camada de sangue por cima das duas faces da lâmina (UV: x ao longo da lâmina, y do gume às
+## costas). O shader mostra manchas conforme "sujeira" (0 a 1): sujando, as manchas crescem;
+## limpando, somem aos poucos. Sem transparência (descarta pixel): barato na GT 710.
+static func malha_sangue() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 12
+	for lado in [-1.0, 1.0]:
+		var x: float = 0.0068 * lado
+		for i in n:
+			var t0 := float(i) / n
+			var t1 := float(i + 1) / n
+			var pts: Array[Vector3] = []
+			var uvs: Array[Vector2] = []
+			for t: float in [t0, t1]:
+				var z := lerpf(-0.06, -0.80, t)
+				var curva := 0.03 * t * t
+				var largura := lerpf(1.0, 0.75, t)  # afina para a ponta
+				pts.append(Vector3(x, -0.0175 + curva, z))
+				pts.append(Vector3(x, -0.0175 + curva + 0.033 * largura, z))
+				uvs.append(Vector2(t, 0.0))
+				uvs.append(Vector2(t, 1.0))
+			var ordem := [0, 1, 3, 0, 3, 2] if lado > 0.0 else [0, 3, 1, 0, 2, 3]
+			for k in ordem:
+				st.set_normal(Vector3(lado, 0, 0))
+				st.set_uv(uvs[k])
+				st.add_vertex(pts[k])
+	return st.commit()
+
+
+static func material_sangue() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float sujeira = 0.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ruido(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void fragment() {
+	float n = ruido(UV * vec2(16.0, 3.0)) * 0.65 + ruido(UV * vec2(42.0, 7.0)) * 0.35;
+	// mais sangue perto do gume e da ponta
+	float perto = (1.0 - UV.y) * 0.45 + UV.x * 0.3;
+	if (n * 0.7 + perto * 0.5 < 1.15 - sujeira) {
+		discard;
+	}
+	ALBEDO = mix(vec3(0.55, 0.04, 0.1), vec3(0.91, 0.14, 0.23), smoothstep(0.3, 0.8, n));
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+
 static func _ponta_2d() -> Vector2:
 	return Vector2(PONTA.z, PONTA.y)

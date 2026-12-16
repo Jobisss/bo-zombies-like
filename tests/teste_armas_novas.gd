@@ -122,7 +122,7 @@ func _initialize() -> void:
 	j.olhar_para(Vector3(0, 1.0, -3.0))
 	await _quadros(1)
 	a._cooldown = 0.0
-	a.golpe_katana(false)
+	a.golpe_katana(false, true)
 	_confere(z2.vida < 500.0 and z3.vida < 500.0, "varrida pega as duas da frente (%.0f, %.0f)" % [z2.vida, z3.vida])
 	_confere(z2.empurrao.length() > 2.0, "e empurra para longe (%.1f)" % z2.empurrao.length())
 	# golpe carregado mirando a perna da z2
@@ -130,10 +130,28 @@ func _initialize() -> void:
 	var perna := sk2 * (z2._esq.get_bone_global_pose(ModeloZumbi.Osso.PERNA_E) * Vector3(0, -0.2, 0))
 	j.olhar_para(perna)
 	await _quadros(1)
+	a._cooldown = 0.0
 	a.carga = Atirador.KATANA_CARGA + 0.1
 	a._processar_katana(0.016, false)
+	_confere(a.golpe_nome == "cima_baixo" and not z2.soltos.has("perna_e"), "golpe carregado é o de cima para baixo e só acerta quando a lâmina desce")
+	for k in 40:
+		a._processar_katana(0.016, false)
 	_confere(z2.soltos.has("perna_e") and z2.rastejando, "golpe carregado na perna corta a perna (rasteja)")
 	_confere(not z2.soltos.has("braco_e"), "e só ela")
+	_confere(a.sujeira_katana > 0.3, "lâmina fica suja de sangue (%.2f)" % a.sujeira_katana)
+	var suja := a.sujeira_katana
+	await create_timer(1.0).timeout
+	_confere(a.sujeira_katana < suja, "e vai se limpando (%.2f)" % a.sujeira_katana)
+	var nomes := {}
+	var ultimo := "diagonal_sobe"
+	for k in 40:
+		ultimo = GolpesKatana.proximo(ultimo)
+		nomes[ultimo] = true
+	_confere(nomes.size() == 4 and GolpesKatana.GOLPES.size() == 5, "5 cortes: 4 rápidos que se alternam + o de cima para baixo")
+	var parado := Quaternion.from_euler(a.ROT_KATANA)
+	var p0: Array = GolpesKatana.pose("direita_esquerda", 0.2, parado, Atirador.GIRO_KATANA)
+	var p1: Array = GolpesKatana.pose("direita_esquerda", 0.62, parado, Atirador.GIRO_KATANA)
+	_confere((p0[0] as Vector3).x - (p1[0] as Vector3).x > 0.35, "varrida leva a mão da direita para a esquerda da tela")
 	await _quadros(30)
 
 	print("\n%s (%d erros)" % ["PASSOU" if _erros == 0 else "FALHOU", _erros])

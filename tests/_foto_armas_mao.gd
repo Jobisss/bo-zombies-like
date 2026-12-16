@@ -54,33 +54,35 @@ func _initialize() -> void:
 	if OS.get_environment("KAT_POS") != "":
 		var v := OS.get_environment("KAT_POS").split_floats(",")
 		at.set("ROT_KATANA", Vector3(v[0], v[1], v[2]))
-	if OS.get_environment("SO") == "katana":
-		at.trocar_para(at.indice_de("katana"))
+	if OS.get_environment("SO") != "katana":
+		at.trocar_para(at.indice_de("pingpong"))
 		await create_timer(0.6).timeout
-		_foto(a[1], "3_katana")
-		quit()
-		return
-	at.trocar_para(at.indice_de("pingpong"))
-	await create_timer(0.6).timeout
-	_foto(a[1], "1_pingpong")
-	at.municao[at.indice]["pente"] -= 5
-	at._pp_kick[1] = 1.0
-	at._flash_t = 0.04
-	await process_frame
-	_foto(a[1], "2_pingpong_tiro")
+		_foto(a[1], "1_pingpong")
+		at.municao[at.indice]["pente"] -= 5
+		at._pp_kick[1] = 1.0
+		at._flash_t = 0.04
+		await process_frame
+		_foto(a[1], "2_pingpong_tiro")
 
 	at.trocar_para(at.indice_de("katana"))
 	await create_timer(0.6).timeout
 	_foto(a[1], "3_katana")
-	at.carga = 1.0
-	await create_timer(0.3).timeout
-	_foto(a[1], "4_katana_carregada")
 	at.carga = -1.0
-	at._golpe = 0.55
-	at._golpe_carregado = false
-	at._golpe_lado = 1.0
-	await process_frame
-	_foto(a[1], "5_katana_varrida")
+	at.sujar_katana(1.0)
+	# os 5 cortes, cada um em 3 momentos (começo, meio, fim); tempo quase parado (o golpe não anda
+	# enquanto o llvmpipe desenha, mas a mão ainda alcança a pose)
+	Engine.time_scale = 0.001
+	for nome in GolpesKatana.GOLPES:
+		for g in [0.2, 0.42, 0.62]:
+			at.golpe_nome = nome
+			at._golpe_carregado = true
+			at._golpe_acertou = true
+			at._golpe_t = g * float(GolpesKatana.DURACAO[nome])
+			for f in 8:
+				at._golpe_t = g * float(GolpesKatana.DURACAO[nome])
+				await process_frame
+			_foto(a[1], "5_%s_%d" % [nome, int(g * 100)])
+	at._golpe_t = -1.0
 	quit()
 
 
