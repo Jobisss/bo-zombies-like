@@ -834,7 +834,7 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		var alvo_q := giro_katana * Quaternion.from_euler(rot - Vector3(0, deg_to_rad(giro_quadril) * (1.0 - suave), 0))
 		_modelo.quaternion = _modelo.quaternion.slerp(alvo_q, 1.0 - exp(-vel * dt))
 		# o ombro acompanha a mão: o braço inteiro atravessa a tela, não só o antebraço
-		_maos.desloc_ombro = (_modelo.position - POS_KATANA) * 0.85
+		_maos.desloc_ombro = (_modelo.position - POS_KATANA) * 1.0
 		_atualizar_rastro(dt)
 	else:
 		_modelo.position = _modelo.position.lerp(pos, 1.0 - exp(-28.0 * dt))
@@ -916,27 +916,42 @@ func _acertar_katana(carregado: bool) -> void:
 			_somar_alvo(alvos, alvo["boneco"], alvo["regiao"], d, alvo["ponto"], frente)
 	else:
 		var plano := Vector3(frente.x, 0, frente.z).normalized()
+		if plano.length() < 0.1:
+			plano = -cam.global_basis.z.slide(Vector3.UP).normalized()
 		var espaco := get_world_3d().direct_space_state
+		# o que está na mira sempre entra (mesmo se a conta do cone falhar)
+		var mirado := _alvo_mirado(origem, frente, KATANA_ALCANCE)
+		if not mirado.is_empty():
+			var dm: Vector3 = (mirado["ponto"] - origem).slide(Vector3.UP).normalized()
+			_somar_alvo(alvos, mirado["boneco"], "tronco", float(a["dano"]), mirado["ponto"], dm if dm.length() > 0.1 else plano)
 		for b in get_tree().get_nodes_in_group("bonecos"):
 			var boneco: Variant = b
+			if alvos.has(boneco) or alvos.size() >= 5:
+				continue
 			if not boneco.has_method("levar_dano") or boneco.morto or not boneco.is_visible_in_tree():
 				continue
 			var c: Vector3 = boneco.centro()
 			var d := c - origem
 			var dp := Vector3(d.x, 0, d.z)
-			if absf(d.y) > 1.7 or dp.length() > KATANA_ALCANCE:
+			if absf(d.y) > 2.0 or dp.length() > KATANA_ALCANCE:
 				continue
-			if dp.length() > 0.4 and dp.normalized().dot(plano) < cos(deg_to_rad(KATANA_ANGULO)):
+			if dp.length() > 0.6 and dp.normalized().dot(plano) < cos(deg_to_rad(KATANA_ANGULO)):
 				continue
-			var q := PhysicsRayQueryParameters3D.create(origem, c, 1, [jogador.get_rid()])
-			if not espaco.intersect_ray(q).is_empty():
-				continue  # parede no meio
+			# parede no meio? testa peito, cabeça e joelho: basta um livre
+			var livre := dp.length() < 1.2
+			if not livre:
+				for alt in [0.0, 0.5, -0.45]:
+					var q := PhysicsRayQueryParameters3D.create(origem, c + Vector3(0, alt, 0), 1, [jogador.get_rid()])
+					if espaco.intersect_ray(q).is_empty():
+						livre = true
+						break
+			if not livre:
+				continue
 			var dir := dp.normalized() if dp.length() > 0.05 else plano
 			_somar_alvo(alvos, boneco, "tronco", float(a["dano"]), c, dir)
+		for boneco in alvos:
 			if boneco.get("empurrao") != null:
-				boneco.empurrao += dir * KATANA_EMPURRAO
-			if alvos.size() >= 5:
-				break
+				boneco.empurrao += (alvos[boneco]["dir"] as Vector3) * KATANA_EMPURRAO
 	if alvos.is_empty():
 		_trauma = minf(_trauma + 0.05, 1.0)
 		return

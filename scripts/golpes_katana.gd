@@ -46,8 +46,8 @@ const GOLPES := {
 		[1.0, Vector3.ZERO, null, null],
 	],
 }
-## Quanto a mão anda (escala das chaves): 1,7 = o golpe usa a tela quase inteira.
-const AMPLITUDE := Vector3(1.7, 1.5, 1.2)
+## Quanto a mão anda (escala das chaves): 2,3 = o golpe atravessa a tela inteira.
+const AMPLITUDE := Vector3(2.3, 2.0, 1.4)
 ## Momento (fração do golpe) em que a lâmina passa na frente: é quando o golpe acerta.
 const IMPACTO := {"direita_esquerda": 0.38, "esquerda_direita": 0.38, "diagonal_desce": 0.38,
 	"diagonal_sobe": 0.38, "cima_baixo": 0.45}
