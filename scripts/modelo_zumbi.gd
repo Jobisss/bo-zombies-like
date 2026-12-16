@@ -47,6 +47,10 @@ static func parametros(tipo: int) -> Dictionary:
 		"escala": 1.0, "corpo": Vector3(0.26, 0.24, 0.2), "barriga": 0.0, "cabeca": 0.39,
 		"perna": Vector3(0.13, 0.17, 0.14), "ombro": 0.27, "fone": false, "bravo": false, "gosma": false,
 	}
+	if tem_modelo(tipo):
+		# modelo novo (dados/zumbis): a cabeça de acerto vem da malha
+		var d := _modelo(tipo)
+		p["cabeca"] = float(d["raio_cabeca"]) * 0.92
 	match tipo:
 		Tipo.CORREDOR:
 			p["escala"] = 0.86
@@ -65,6 +69,8 @@ static func parametros(tipo: int) -> Dictionary:
 
 ## Posição de repouso de cada osso (em relação ao pai), já com a escala do tipo.
 static func ossos(tipo: int) -> Array:
+	if tem_modelo(tipo):
+		return _ossos_modelo(tipo)
 	var p := parametros(tipo)
 	var e: float = p["escala"]
 	var c: Vector3 = p["corpo"]
@@ -93,8 +99,9 @@ static func _ossos_globais(tipo: int) -> Array[Vector3]:
 ## Ossos que podem se soltar (desmembramento): cada um vira uma peça própria.
 const OSSOS_SOLTOS := [Osso.CABECA, Osso.BRACO_E, Osso.BRACO_D, Osso.PERNA_E, Osso.PERNA_D]
 ## Cor do "encaixe de boneco" que aparece no toco e na peça solta.
-const ENCAIXE := Color("#B48ED0")
-const ENCAIXE_DENTRO := Color("#6E4F8C")
+## Alfa 0 = cor pura (no modelo com textura, só o que tem alfa 1 pega a textura).
+const ENCAIXE := Color("#B48ED000")
+const ENCAIXE_DENTRO := Color("#6E4F8C00")
 
 static var _pecas: Dictionary = {}
 
@@ -111,6 +118,8 @@ var _e := 1.0
 
 
 static func criar_malha(tipo: int) -> ArrayMesh:
+	if tem_modelo(tipo):
+		return _criar_malha_modelo(tipo)
 	var m := ModeloZumbi.new()
 	var malha := m._montar(tipo)
 	var pecas := {}
@@ -669,3 +678,143 @@ static func _base_olhando(dir: Vector3) -> Basis:
 	var x := y.cross(frente).normalized()
 	var z := x.cross(y).normalized()
 	return Basis(x, y, z)
+
+
+# ------------------------------------------------------------------ modelos novos (dados/zumbis)
+## Os infectados feitos em 3D (Tripo) convertidos por ferramentas/converter_zumbis.py: uma malha de
+## ~3.000 triângulos com textura de 512, cada vértice preso a um dos 7 ossos do jogo (a mesma
+## animação, caixas de acerto e desmembramento dos modelos de código). Sem o arquivo, fica o antigo.
+const PASTA_MODELOS := "res://dados/zumbis"
+const ARQUIVOS := ["errante", "corredor", "pesado", "gotejador"]
+static var _modelos: Dictionary = {}
+static var _esqueletos: Dictionary = {}
+static var _texturas: Dictionary = {}
+## false = força os modelos de código (comparar / testes antigos).
+static var usar_modelos := true
+
+
+static func tem_modelo(tipo: int) -> bool:
+	return usar_modelos and FileAccess.file_exists("%s/%s.bin" % [PASTA_MODELOS, ARQUIVOS[tipo]])
+
+
+static func textura(tipo: int) -> Texture2D:
+	if not tem_modelo(tipo):
+		return null
+	if not _texturas.has(tipo):
+		var img := (load("%s/%s.png" % [PASTA_MODELOS, ARQUIVOS[tipo]]) as Texture2D).get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.generate_mipmaps()
+		_texturas[tipo] = ImageTexture.create_from_image(img)
+	return _texturas[tipo]
+
+
+## Dados do .bin + a parte dele no esqueletos.json.
+static func _modelo(tipo: int) -> Dictionary:
+	if _modelos.has(tipo):
+		return _modelos[tipo]
+	if _esqueletos.is_empty():
+		_esqueletos = JSON.parse_string(FileAccess.get_file_as_string(PASTA_MODELOS + "/esqueletos.json"))
+	var d: Dictionary = (_esqueletos[ARQUIVOS[tipo]] as Dictionary).duplicate()
+	var b := FileAccess.get_file_as_bytes("%s/%s.bin" % [PASTA_MODELOS, ARQUIVOS[tipo]])
+	var n := b.decode_u32(0)
+	var ni := b.decode_u32(4)
+	var i := 8
+	var pos := b.slice(i, i + n * 12).to_float32_array()
+	i += n * 12
+	var nrm := b.slice(i, i + n * 12).to_float32_array()
+	i += n * 12
+	var uv := b.slice(i, i + n * 8).to_float32_array()
+	i += n * 8
+	var osso := b.slice(i, i + n)
+	i += n
+	var idx := b.slice(i, i + ni * 4).to_int32_array()
+	var v := PackedVector3Array()
+	var vn := PackedVector3Array()
+	var vt := PackedVector2Array()
+	v.resize(n)
+	vn.resize(n)
+	vt.resize(n)
+	for k in n:
+		v[k] = Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2])
+		vn[k] = Vector3(nrm[k * 3], nrm[k * 3 + 1], nrm[k * 3 + 2])
+		vt[k] = Vector2(uv[k * 2], uv[k * 2 + 1])
+	d["v"] = v
+	d["n"] = vn
+	d["uv"] = vt
+	d["osso"] = osso
+	d["idx"] = idx
+	_modelos[tipo] = d
+	return d
+
+
+static func _junta(tipo: int, nome: String) -> Vector3:
+	var a: Array = (_modelo(tipo)["ossos"] as Dictionary)[nome]
+	return Vector3(a[0], a[1], a[2])
+
+
+static func _ossos_modelo(tipo: int) -> Array:
+	var raiz := _junta(tipo, "raiz")
+	var tronco := _junta(tipo, "tronco")
+	return [
+		["raiz", -1, raiz],
+		["tronco", Osso.RAIZ, tronco - raiz],
+		["cabeca", Osso.TRONCO, _junta(tipo, "cabeca") - tronco],
+		["braco_e", Osso.TRONCO, _junta(tipo, "braco_e") - tronco],
+		["braco_d", Osso.TRONCO, _junta(tipo, "braco_d") - tronco],
+		["perna_e", Osso.RAIZ, _junta(tipo, "perna_e") - raiz],
+		["perna_d", Osso.RAIZ, _junta(tipo, "perna_d") - raiz],
+	]
+
+
+static func _criar_malha_modelo(tipo: int) -> ArrayMesh:
+	var d := _modelo(tipo)
+	var v: PackedVector3Array = d["v"]
+	var osso: PackedByteArray = d["osso"]
+	var n := v.size()
+	var ossos := PackedInt32Array()
+	var pesos := PackedFloat32Array()
+	var cores := PackedColorArray()
+	ossos.resize(n * 4)
+	pesos.resize(n * 4)
+	cores.resize(n)
+	for k in n:
+		ossos[k * 4] = osso[k]
+		pesos[k * 4] = 1.0
+		cores[k] = Color.WHITE
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = d["n"]
+	arr[Mesh.ARRAY_TEX_UV] = d["uv"]
+	arr[Mesh.ARRAY_COLOR] = cores
+	arr[Mesh.ARRAY_BONES] = ossos
+	arr[Mesh.ARRAY_WEIGHTS] = pesos
+	arr[Mesh.ARRAY_INDEX] = d["idx"]
+	var malha := ArrayMesh.new()
+	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	# peças que soltam: os triângulos do osso, com a origem no osso e o encaixe lilás na junta
+	var globais := _ossos_globais(tipo)
+	var idx: PackedInt32Array = d["idx"]
+	var nrm: PackedVector3Array = d["n"]
+	var uv: PackedVector2Array = d["uv"]
+	var e := float(parametros(tipo)["escala"])
+	var pecas := {}
+	for o in OSSOS_SOLTOS:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for t in range(0, idx.size(), 3):
+			var conta := int(osso[idx[t]] == o) + int(osso[idx[t + 1]] == o) + int(osso[idx[t + 2]] == o)
+			if conta < 2:
+				continue
+			for c in 3:
+				var k := idx[t + c]
+				st.set_color(Color.WHITE)
+				st.set_normal(nrm[k])
+				st.set_uv(uv[k])
+				st.add_vertex(v[k] - globais[o])
+		_encaixe(st, Vector3.ZERO, -eixo_junta(o), raio_junta(o) * e)
+		pecas[o] = st.commit()
+	_pecas[tipo] = pecas
+	return malha
+

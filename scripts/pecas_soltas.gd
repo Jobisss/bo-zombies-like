@@ -39,7 +39,7 @@ func soltar(malha: Mesh, onde: Transform3D, dir: Vector3, luz: ShaderMaterial, f
 	mi.visible = true
 	var mat: ShaderMaterial = p["mat"]
 	if luz:
-		for k in ["luz_amb", "luz_cor", "luz_dir"]:
+		for k in ["luz_amb", "luz_cor", "luz_dir", "pele", "usa_pele"]:
 			mat.set_shader_parameter(k, luz.get_shader_parameter(k))
 	var plano := Vector3(dir.x, 0, dir.z)
 	plano = plano.normalized() if plano.length() > 0.01 else Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()

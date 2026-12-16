@@ -54,7 +54,7 @@ func _initialize() -> void:
 	var lugares := [Vector3(3.6, 0.2, 0.3), Vector3(4.2, 0.12, -0.3), Vector3(3.5, 0.15, -0.6)]
 	var ossos := [ModeloZumbi.Osso.CABECA, ModeloZumbi.Osso.BRACO_D, ModeloZumbi.Osso.PERNA_E]
 	for i in 3:
-		var no := p.soltar(ModeloZumbi.malha_peca(tipo, ossos[i]), Transform3D(Basis.from_euler(Vector3(0.3, 0.8 * i, 0.4 if i == 1 else 0.0)), lugares[i]), Vector3.ZERO, null)
+		var no := p.soltar(ModeloZumbi.malha_peca(tipo, ossos[i]), Transform3D(Basis.from_euler(Vector3(0.3, 0.8 * i, 0.4 if i == 1 else 0.0)), lugares[i]), Vector3.ZERO, _mat_pele(tipo))
 		p._pecas[(p._i + PecasSoltas.LIMITE - 1) % PecasSoltas.LIMITE]["parada"] = true
 		if i == 1:
 			no.rotation = Vector3(PI * 0.5, 0.6, 0)
@@ -70,3 +70,12 @@ func _initialize() -> void:
 	for k in 8: await process_frame
 	root.get_texture().get_image().save_png(a[0])
 	quit()
+
+
+func _mat_pele(tipo: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Zumbi.shader()
+	m.set_shader_parameter("pele", ModeloZumbi.textura(tipo))
+	m.set_shader_parameter("usa_pele", ModeloZumbi.textura(tipo) != null)
+	return m
+

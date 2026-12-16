@@ -124,7 +124,10 @@ uniform float flash = 0.0;
 uniform float sumir = 0.0;
 // estilo HQ: luz em 2 tons (lado iluminado e lado da sombra), corte curto e liso
 global uniform float cel;
-varying vec3 v_cor;
+// modelos novos (dados/zumbis): textura; vértice com alfa 0 (encaixe lilás) fica na cor pura
+uniform sampler2D pele : source_color, filter_linear_mipmap, hint_default_white;
+uniform bool usa_pele = false;
+varying vec3 v_luz;
 varying float v_d;
 varying float v_cima;
 void vertex() {
@@ -132,17 +135,21 @@ void vertex() {
 	v_d = dot(n, normalize(luz_dir));
 	v_cima = n.y * 0.5 + 0.5;
 	float d = max(v_d, 0.0);
-	v_cor = COLOR.rgb * (luz_amb * (0.78 + 0.22 * v_cima) + luz_cor * d);
+	v_luz = luz_amb * (0.78 + 0.22 * v_cima) + luz_cor * d;
 }
 void fragment() {
-	vec3 c = v_cor;
+	vec3 base = COLOR.rgb;
+	if (usa_pele && COLOR.a > 0.5) {
+		base *= texture(pele, UV).rgb;
+	}
+	vec3 c = base * v_luz;
 	if (cel > 0.0) {
 		float w = fwidth(v_d) + 0.03;
 		float d = smoothstep(0.05 - w, 0.05 + w, v_d);
-		vec3 cc = COLOR.rgb * (luz_amb * (0.84 + 0.1 * step(0.5, v_cima)) * mix(0.78, 1.0, d) + luz_cor * d * 0.9);
+		vec3 cc = base * (luz_amb * (0.84 + 0.1 * step(0.5, v_cima)) * mix(0.78, 1.0, d) + luz_cor * d * 0.9);
 		c = mix(c, cc, cel);
 	}
-	ALBEDO = mix(min(c, COLOR.rgb * 1.12 + 0.03), vec3(1.0), flash);
+	ALBEDO = mix(min(c, base * 1.12 + 0.03), vec3(1.0), flash);
 }
 """
 	return _shader
@@ -182,6 +189,10 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 	_malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mat = ShaderMaterial.new()
 	_mat.shader = shader()
+	var pele := ModeloZumbi.textura(tipo)
+	if pele:
+		_mat.set_shader_parameter("pele", pele)
+		_mat.set_shader_parameter("usa_pele", true)
 	_malha.material_override = _mat
 	_esq.add_child(_malha)
 	_malha.skeleton = NodePath("..")
