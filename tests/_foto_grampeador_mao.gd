@@ -55,9 +55,15 @@ func _initialize() -> void:
 		var v := OS.get_environment("GIRO").split_floats(",")
 		var pf: Dictionary = at._maos._perfil.duplicate()
 		pf["giro_apoio_v"] = Vector3(v[0], v[1], v[2])
+		if OS.get_environment("APOIO") != "":
+			var w := OS.get_environment("APOIO").split_floats(",")
+			pf["apoio"] = Vector3(w[0], w[1], w[2])
 		at._maos._perfil = pf
 		await create_timer(0.3).timeout
 	_foto(a[1], "1_parado")
+	if OS.get_environment("SO_PARADO") != "":
+		quit()
+		return
 	# atira na criatura da esquerda: grampos voando e o X no chão
 	j.olhar_para(zs[0].centro())
 	await process_frame

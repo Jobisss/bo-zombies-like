@@ -65,6 +65,12 @@ var dano_membro: Dictionary = {}
 var rastejando := false
 ## O que soltou no último golpe: [{regiao, ponto}] (o Atirador põe o sangue e o "puf").
 var ultimos_soltos: Array = []
+## Rede de segurança da Horda: melhor distância até o jogador e há quanto tempo não melhora.
+var melhor_dist := INF
+var sem_avanco := 0.0
+## ... e onde estava quando a Horda olhou, e há quanto tempo não sai de perto dali.
+var ancora := Vector3.INF
+var parada := 0.0
 ## Pé grampeado no chão (Grampeador Pneumático): segundos que ainda faltam; 0 = solto.
 var grampeado := 0.0
 
@@ -102,6 +108,8 @@ var _esc_de := Vector3.ZERO
 var _esc_ate := Vector3.ZERO
 var _t_escalar := 0.0
 var _x_grampos: MeshInstance3D
+var _t_malha := 0.0
+var _volta_malha := Vector3.ZERO
 const TEMPO_ESCALAR := 0.65
 const ALTURA_ESCALAR := 1.25
 
@@ -361,6 +369,23 @@ func grampear(segundos: float) -> void:
 		_x_grampos.position.y = 0.07  # as pernas do grampo entram no chão
 		add_child(_x_grampos)
 	_x_grampos.visible = true
+
+
+## Volta a nascer em outro lugar (empacou longe do jogador): zera rota, escalada e janela.
+func reposicionar(pos: Vector3) -> void:
+	global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3))
+	velocity = Vector3.ZERO
+	empurrao = Vector3.ZERO
+	na_janela = Vector3.INF
+	_escalando = -1.0
+	_preso = 0.0
+	_t_rota = 0.0
+	_volta_malha = Vector3.ZERO
+	_ultimo_pos = global_position
+	melhor_dist = INF
+	sem_avanco = 0.0
+	ancora = Vector3.INF
+	parada = 0.0
 
 
 static var _malha_x: ArrayMesh
@@ -924,6 +949,15 @@ func _rumo(alvo_p: Vector3, delta: float) -> Vector3:
 		if _t_rota <= 0.0:
 			_t_rota = 0.35 + randf() * 0.2
 			_agente.target_position = alvo_p
+		# fora da navmesh (empurrado rente a uma parede): o ponto mais perto da malha pode estar do
+		# OUTRO lado da parede, e aí o caminho atravessa a parede e a criatura empaca para sempre
+		# (zumbi que não entrava no mapa). Volta para a malha do seu lado antes de seguir.
+		_t_malha -= delta
+		if _t_malha <= 0.0:
+			_t_malha = 0.25
+			_volta_malha = _voltar_para_malha()
+		if _volta_malha != Vector3.ZERO:
+			return _volta_malha
 		var prox := _agente.get_next_path_position()
 		var d := prox - global_position
 		d.y = 0.0
@@ -936,6 +970,41 @@ func _rumo(alvo_p: Vector3, delta: float) -> Vector3:
 	var r := alvo_p - global_position
 	r.y = 0.0
 	return r.normalized() if r.length() > 0.01 else Vector3.ZERO
+
+
+## Direção para voltar para a navmesh do lado certo da parede (ZERO = está na malha).
+func _voltar_para_malha() -> Vector3:
+	var mapa := get_world_3d().navigation_map
+	var perto := NavigationServer3D.map_get_closest_point(mapa, global_position)
+	var fora := Vector3(perto.x - global_position.x, 0, perto.z - global_position.z)
+	if fora.length() < 0.2 or absf(perto.y - global_position.y) > 1.0:
+		return Vector3.ZERO
+	var de := global_position + Vector3(0, 0.45, 0)
+	var ate := Vector3(perto.x, global_position.y + 0.45, perto.z)
+	var q := PhysicsRayQueryParameters3D.create(de, ate, 1, [get_rid()])
+	if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		return fora.normalized()  # malha logo ali, sem parede no meio: vai até ela
+	# parede no meio: procura em volta um pedaço da malha do lado de cá (sem parede no caminho)
+	var espaco := get_world_3d().direct_space_state
+	var melhor := Vector3.ZERO
+	var melhor_d := INF
+	for raio: float in [1.0, 2.5, 4.5]:
+		for k in 8:
+			var ang := TAU * k / 8.0
+			var amostra := global_position + Vector3(cos(ang), 0, sin(ang)) * raio
+			var c := NavigationServer3D.map_get_closest_point(mapa, amostra)
+			if absf(c.y - global_position.y) > 1.0:
+				continue
+			var dd := Vector2(c.x - global_position.x, c.z - global_position.z).length()
+			if dd >= melhor_d or dd < 0.05:
+				continue
+			var q2 := PhysicsRayQueryParameters3D.create(de, Vector3(c.x, global_position.y + 0.45, c.z), 1, [get_rid()])
+			if espaco.intersect_ray(q2).is_empty():
+				melhor_d = dd
+				melhor = Vector3(c.x - global_position.x, 0, c.z - global_position.z)
+		if melhor != Vector3.ZERO:
+			break
+	return melhor.normalized()  # ZERO: não achou; a Horda traz de volta se empacar
 
 
 ## Mesmo truque do jogador: degrau baixo à frente, sobe nele.

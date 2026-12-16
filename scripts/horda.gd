@@ -14,6 +14,12 @@ extends Node3D
 signal onda_mudou(n: int)
 
 const MAX_VIVOS := 24
+## Rede de segurança: criatura que fica PARADA_MAX s sem sair de 1,5 m do lugar, ou SEM_AVANCO s
+## sem chegar 0,5 m mais perto do jogador (rodando em volta), fora de vista e sem estar
+## arrancando tábua, volta a nascer num ponto ativo. Pegava rodada que não acabava porque um
+## zumbi empacou no caminho do lado de fora do mapa.
+const PARADA_MAX := 10.0
+const SEM_AVANCO := 30.0
 const VIDA_JOGADOR := 100.0
 ## A vida volta sozinha só até REGEN_ATE (devagar); acima disso, só com kit médico.
 const REGEN_ESPERA := 4.0
@@ -58,6 +64,11 @@ var _hud_onda: HudOnda
 var _vinheta: TextureRect
 var _hud_vida: HudVida
 var _fonte := SystemFont.new()
+var _t_vigia := 0.0
+## Quantas criaturas a rede de segurança já trouxe de volta (para os testes).
+var reposicionados := 0
+## Onde estavam e por quê (os últimos 20), para achar lugar ruim no mapa.
+var trazidos: Array = []
 
 
 func ligar(c: Construtor, j: Jogador, prog: Progressao, inter: Interativos, hud: CanvasLayer, luz: LuzAssada) -> void:
@@ -303,6 +314,10 @@ func _process(delta: float) -> void:
 	_atualizar_pocas(delta)
 	if not ligada or _caido > 0.0:
 		return
+	_t_vigia -= delta
+	if _t_vigia <= 0.0:
+		_t_vigia = 1.0
+		_vigiar_travados(1.0)
 	if faltam <= 0 and vivos.is_empty():
 		_t_pausa -= delta
 		if _t_pausa <= 0.0:
@@ -319,6 +334,44 @@ func _process(delta: float) -> void:
 				nascer(t[0], t[1], n["pos"], n.get("giro", 0.0))
 				faltam -= 1
 				_atualizar_hud()
+
+
+## Uma vez por segundo: quem não chega mais perto do jogador há SEM_AVANCO s (ou caiu do
+## mapa) e não está à vista volta a nascer num ponto ativo perto dele.
+func _vigiar_travados(dt: float) -> void:
+	var olho := jogador.camera.global_position
+	var espaco := get_world_3d().direct_space_state
+	for z in vivos:
+		if z.morto or z._nascendo > 0.0 or z.so_visual:
+			continue
+		var p := z.global_position
+		var d := p.distance_to(jogador.global_position)
+		var caiu := p.y < jogador.global_position.y - 12.0
+		var ocupada := d < 3.0 or z.grampeado > 0.0 or (z.na_janela != Vector3.INF and d < 25.0)
+		if ocupada or d < z.melhor_dist - 0.5:
+			z.melhor_dist = d
+			z.sem_avanco = 0.0
+		else:
+			z.sem_avanco += dt
+		if ocupada or z.ancora == Vector3.INF or p.distance_to(z.ancora) > 1.5:
+			z.ancora = p
+			z.parada = 0.0
+		else:
+			z.parada += dt
+		if not caiu and z.parada < PARADA_MAX and z.sem_avanco < SEM_AVANCO:
+			continue
+		# à vista do jogador não some do nada (a não ser que tenha caído do mapa)
+		var q := PhysicsRayQueryParameters3D.create(olho, z.centro(), 1)
+		if not caiu and espaco.intersect_ray(q).is_empty() and d < 30.0:
+			continue
+		var n := _escolher_ponto()
+		if n.is_empty():
+			continue
+		trazidos.append({"pos": p, "motivo": "caiu" if caiu else ("parada" if z.parada >= PARADA_MAX else "sem_avanco"), "janela": z.na_janela != Vector3.INF, "dist": d})
+		if trazidos.size() > 20:
+			trazidos.pop_front()
+		z.reposicionar(n["pos"])
+		reposicionados += 1
 
 
 func _physics_process(_delta: float) -> void:
