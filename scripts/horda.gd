@@ -54,6 +54,7 @@ var _mm_pocas: MultiMeshInstance3D
 var _ciclo := 0
 var _txt_onda: Label
 var _anuncio: Label
+var _hud_onda: HudOnda
 var _vinheta: TextureRect
 var _hud_vida: HudVida
 var _fonte := SystemFont.new()
@@ -87,7 +88,7 @@ func desligar() -> void:
 	vivos.clear()
 	if is_instance_valid(jogador):
 		jogador.lento = 0.0
-	for n in [_txt_onda, _anuncio, _vinheta, _hud_vida]:
+	for n in [_txt_onda, _anuncio, _vinheta, _hud_vida, _hud_onda]:
 		if is_instance_valid(n):
 			n.queue_free()
 
@@ -229,7 +230,7 @@ func criatura_morreu(z: Zumbi) -> void:
 
 
 func ferir_jogador(dano: float, _quem: Node3D) -> void:
-	if _caido > 0.0 or jogador.voando:
+	if _caido > 0.0 or jogador.voando or jogador.invulneravel():
 		return
 	vida_jogador -= dano
 	_t_dano = 0.0
@@ -532,6 +533,13 @@ func _montar_hud(hud: CanvasLayer) -> void:
 	_estilo(_anuncio, 48, Color("#FFF0CF"))
 	_anuncio.modulate.a = 0.0
 	hud.add_child(_anuncio)
+	# os Labels guardam texto/fade (testes leem); quem desenha é o HudOnda, em adesivo
+	_txt_onda.visible = false
+	_anuncio.self_modulate.a = 0.0
+	_hud_onda = HudOnda.new()
+	_hud_onda.name = "OndaAdesivo"
+	_hud_onda.horda = self
+	hud.add_child(_hud_onda)
 
 
 func _estilo(l: Label, tam: int, cor: Color) -> void:

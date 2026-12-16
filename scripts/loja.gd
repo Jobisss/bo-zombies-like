@@ -18,7 +18,9 @@ const TAMPA_ABERTA := -1.95
 const LARGURA_ARMA := 0.82  # m que a arma ocupa na placa
 ## Outros nomes que a gente escreve no rótulo
 const APELIDOS := {"escopeta": "escopta", "metralhadora": "smg", "furafila": "lutogun",
-	"bia": "biatrix", "pistolard": "pistola"}
+	"bia": "biatrix", "pistolard": "pistola", "ping": "pingpong", "pong": "pingpong",
+	"pistolasduplas": "pingpong", "fibra": "katana", "espada": "katana",
+	"grampo": "grampeador", "grampeadorpneumatico": "grampeador"}
 
 var construtor: Construtor
 var jogador: Jogador
@@ -144,6 +146,17 @@ func _montar_posto(i: int) -> void:
 func _modelo_arma(id: String) -> Node3D:
 	if id == "escopta":
 		return ModeloEscopta.criar()
+	if id == "katana":
+		return ModeloKatana.criar()
+	if id == "grampeador":
+		return ModeloGrampeador.criar()
+	if id == "pingpong":
+		var par := Node3D.new()
+		par.add_child(ModeloPingPong.criar(ModeloPingPong.PING))
+		var pong := ModeloPingPong.criar(ModeloPingPong.PONG)
+		pong.position = Vector3(-0.06, -0.035, 0.1)  # uma atrás da outra na placa
+		par.add_child(pong)
+		return par
 	if Atirador.MODELOS.has(id):
 		var n := (Atirador.MODELOS[id] as PackedScene).instantiate() as Node3D
 		for e in n.find_children("*", "Label3D", true, false):
@@ -350,6 +363,8 @@ func texto_do_aviso(x: Dictionary) -> Array:
 				return ["E: comprar %s  (%d pts)" % [arma["nome"], preco], true]
 			return ["%s: precisa de %d pts" % [arma["nome"], preco], false]
 		var pm := _preco_municao(x)
+		if atirador.corpo_a_corpo(x["arma"]):
+			return ["%s: já é sua" % arma["nome"], false]
 		if not atirador.precisa_municao(x["arma"]):
 			return ["%s: munição cheia" % arma["nome"], false]
 		if progressao.pontos >= pm:

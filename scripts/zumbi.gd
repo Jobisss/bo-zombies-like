@@ -12,6 +12,15 @@ const Osso := ModeloZumbi.Osso
 
 ## Camada de física das criaturas (o jogador e as criaturas esbarram nelas).
 const CAMADA := 8
+## Caixas de acerto presas nos ossos (tronco, braços, pernas): só o tiro enxerga essa camada.
+const CAMADA_ACERTO := 512
+## Desmembramento: cada membro tem um limite de dano próprio; passou, o membro solta.
+const MEMBROS := {"braco_e": Osso.BRACO_E, "braco_d": Osso.BRACO_D, "perna_e": Osso.PERNA_E, "perna_d": Osso.PERNA_D}
+## Quanto do dano num membro vai para a vida (o resto fica só no membro: assim ele solta antes de morrer).
+const FATOR_VIDA_MEMBRO := 0.75
+const PONTA_BRACO := Vector3(0, -0.05, -0.42)
+const PONTA_PERNA := Vector3(0, -0.33, -0.03)
+const GIRO_RASTEJO := -1.32
 const GRAVIDADE := 14.0
 const DEGRAU := 0.45
 const ALCANCE_PATADA := 1.15
@@ -30,6 +39,8 @@ static var luz: LuzAssada
 ## Camadas a mais que seguram a criatura (Barricadas põe as tábuas das janelas aqui).
 static var mascara_extra := 0
 static var _malhas: Dictionary = {}
+## Pedaços soltos (braço, perna, cabeça) de todas as criaturas: um pool só.
+static var pecas: PecasSoltas
 static var _shader: Shader
 
 var tipo := Tipo.ERRANTE
@@ -46,12 +57,24 @@ var horda: Node
 var empurrao := Vector3.ZERO
 ## Parada numa janela com tábuas, arrancando (Barricadas): ponto da janela; INF = não está.
 var na_janela := Vector3.INF
+## Membros que já soltaram ("braco_e", "perna_d", "cabeca"...).
+var soltos: Dictionary = {}
+## Dano acumulado em cada membro.
+var dano_membro: Dictionary = {}
+## Perdeu uma perna: caiu e anda rastejando.
+var rastejando := false
+## O que soltou no último golpe: [{regiao, ponto}] (o Atirador põe o sangue e o "puf").
+var ultimos_soltos: Array = []
+## Pé grampeado no chão (Grampeador Pneumático): segundos que ainda faltam; 0 = solto.
+var grampeado := 0.0
 
 var _visual: Node3D
 var _esq: Skeleton3D
 var _malha: MeshInstance3D
 var _mat: ShaderMaterial
 var _cabeca: StaticBody3D
+var _acertos: Dictionary = {}
+var _anexos: Dictionary = {}
 var _forma: CollisionShape3D
 var _agente: NavigationAgent3D
 var _fase := 0.0
@@ -78,6 +101,7 @@ var _escalando := -1.0
 var _esc_de := Vector3.ZERO
 var _esc_ate := Vector3.ZERO
 var _t_escalar := 0.0
+var _x_grampos: MeshInstance3D
 const TEMPO_ESCALAR := 0.65
 const ALTURA_ESCALAR := 1.25
 
@@ -103,7 +127,10 @@ uniform float flash = 0.0;
 uniform float sumir = 0.0;
 // estilo HQ: luz em 2 tons (lado iluminado e lado da sombra), corte curto e liso
 global uniform float cel;
-varying vec3 v_cor;
+// modelos novos (dados/zumbis): textura; vértice com alfa 0 (encaixe lilás) fica na cor pura
+uniform sampler2D pele : source_color, filter_linear_mipmap, hint_default_white;
+uniform bool usa_pele = false;
+varying vec3 v_luz;
 varying float v_d;
 varying float v_cima;
 void vertex() {
@@ -111,17 +138,21 @@ void vertex() {
 	v_d = dot(n, normalize(luz_dir));
 	v_cima = n.y * 0.5 + 0.5;
 	float d = max(v_d, 0.0);
-	v_cor = COLOR.rgb * (luz_amb * (0.78 + 0.22 * v_cima) + luz_cor * d);
+	v_luz = luz_amb * (0.78 + 0.22 * v_cima) + luz_cor * d;
 }
 void fragment() {
-	vec3 c = v_cor;
+	vec3 base = COLOR.rgb;
+	if (usa_pele && COLOR.a > 0.5) {
+		base *= texture(pele, UV).rgb;
+	}
+	vec3 c = base * v_luz;
 	if (cel > 0.0) {
 		float w = fwidth(v_d) + 0.03;
 		float d = smoothstep(0.05 - w, 0.05 + w, v_d);
-		vec3 cc = COLOR.rgb * (luz_amb * (0.84 + 0.1 * step(0.5, v_cima)) * mix(0.78, 1.0, d) + luz_cor * d * 0.9);
+		vec3 cc = base * (luz_amb * (0.84 + 0.1 * step(0.5, v_cima)) * mix(0.78, 1.0, d) + luz_cor * d * 0.9);
 		c = mix(c, cc, cel);
 	}
-	ALBEDO = mix(min(c, COLOR.rgb * 1.12 + 0.03), vec3(1.0), flash);
+	ALBEDO = mix(min(c, base * 1.12 + 0.03), vec3(1.0), flash);
 }
 """
 	return _shader
@@ -161,6 +192,10 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 	_malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mat = ShaderMaterial.new()
 	_mat.shader = shader()
+	var pele := ModeloZumbi.textura(tipo)
+	if pele:
+		_mat.set_shader_parameter("pele", pele)
+		_mat.set_shader_parameter("usa_pele", true)
 	_malha.material_override = _mat
 	_esq.add_child(_malha)
 	_malha.skeleton = NodePath("..")
@@ -193,8 +228,71 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 	_cabeca.add_child(cs)
 	anexo.add_child(_cabeca)
 	add_collision_exception_with(_cabeca)
+	_anexos[Osso.CABECA] = anexo
+
+	# caixas de acerto dos membros e do tronco (presas nos ossos, seguem a animação)
+	var e := _esc
+	var c: Vector3 = p["corpo"]
+	var caixa := BoxShape3D.new()
+	caixa.size = Vector3(c.x * 2.1, c.y * 2.1, c.z * 2.0 + float(p["barriga"])) * e
+	var cxt := ModeloZumbi.caixa_osso(tipo, Osso.TRONCO)
+	if cxt.size != Vector3.ZERO:
+		caixa.size = cxt.size
+		_criar_acerto("tronco", Osso.TRONCO, caixa, cxt.get_center(), Vector3.ZERO)
+	else:
+		_criar_acerto("tronco", Osso.TRONCO, caixa, Vector3(0, c.y * 0.75, 0) * e, Vector3.ZERO)
+	for nome in ["braco_e", "braco_d"]:
+		var cxb := ModeloZumbi.caixa_osso(tipo, MEMBROS[nome])
+		if cxb.size != Vector3.ZERO:
+			# modelo novo: caixa do braço inteiro (até a mão), um pouco mais gorda que a malha
+			var bx := BoxShape3D.new()
+			bx.size = cxb.size + Vector3(0.06, 0.06, 0.04)
+			_criar_acerto(nome, MEMBROS[nome], bx, cxb.get_center(), Vector3.ZERO)
+			continue
+		var cb := CapsuleShape3D.new()
+		cb.radius = 0.13 * e
+		cb.height = 0.62 * e
+		_criar_acerto(nome, MEMBROS[nome], cb, Vector3(0, -0.06, -0.26) * e, Vector3(PI * 0.5, 0, 0))
+	var pe: Vector3 = p["perna"]
+	for nome in ["perna_e", "perna_d"]:
+		var cxp := ModeloZumbi.caixa_osso(tipo, MEMBROS[nome])
+		if cxp.size != Vector3.ZERO:
+			var bp := BoxShape3D.new()
+			bp.size = cxp.size + Vector3(0.04, 0.0, 0.04)
+			_criar_acerto(nome, MEMBROS[nome], bp, cxp.get_center(), Vector3.ZERO)
+			continue
+		var cp := CapsuleShape3D.new()
+		cp.radius = pe.x * 1.05 * e
+		cp.height = maxf(0.4 * e, cp.radius * 2.0 + 0.02)
+		_criar_acerto(nome, MEMBROS[nome], cp, Vector3(0, -0.18, -0.01) * e, Vector3.ZERO)
 
 	_fase = randf() * TAU
+
+
+func _anexo(osso: int) -> BoneAttachment3D:
+	if not _anexos.has(osso):
+		var a := BoneAttachment3D.new()
+		a.bone_name = ModeloZumbi.NOMES_OSSOS[osso]
+		_esq.add_child(a)
+		_anexos[osso] = a
+	return _anexos[osso]
+
+
+func _criar_acerto(parte: String, osso: int, forma: Shape3D, pos: Vector3, giro: Vector3) -> void:
+	var corpo := StaticBody3D.new()
+	corpo.name = "Acerto_" + parte
+	corpo.collision_layer = CAMADA_ACERTO
+	corpo.collision_mask = 0
+	corpo.set_meta("boneco", self)
+	corpo.set_meta("parte", parte)
+	var cs := CollisionShape3D.new()
+	cs.shape = forma
+	cs.position = pos
+	cs.rotation = giro
+	corpo.add_child(cs)
+	_anexo(osso).add_child(corpo)
+	add_collision_exception_with(corpo)
+	_acertos[parte] = corpo
 
 
 func _ready() -> void:
@@ -226,9 +324,12 @@ func escala() -> float:
 
 
 func velocidade() -> float:
+	var v := float(DADOS[tipo]["vel"])
 	if tipo == Tipo.ERRANTE and correndo:
-		return 3.6
-	return float(DADOS[tipo]["vel"])
+		v = 3.6
+	if rastejando:
+		return clampf(v * 0.35, 0.55, 1.0)  # se arrastando no chão, até o Corredor fica lento
+	return v
 
 
 # ------------------------------------------------------------------ dano (mesma cara do Boneco)
@@ -244,8 +345,208 @@ func levar_dano(valor: float) -> bool:
 	return false
 
 
+## Grampo no pé: fica parada no lugar (ainda dá patada em quem chegar perto) e aparece um X de
+## grampos no chão. O Pesado se solta na metade do tempo.
+func grampear(segundos: float) -> void:
+	if morto or so_visual:
+		return
+	if tipo == Tipo.PESADO:
+		segundos *= 0.5
+	grampeado = maxf(grampeado, segundos)
+	if _x_grampos == null:
+		_x_grampos = MeshInstance3D.new()
+		_x_grampos.name = "XDeGrampos"
+		_x_grampos.mesh = _malha_x_grampos()
+		_x_grampos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_x_grampos.position.y = 0.07  # as pernas do grampo entram no chão
+		add_child(_x_grampos)
+	_x_grampos.visible = true
+
+
+static var _malha_x: ArrayMesh
+
+
+## Dois grampos grandes cruzados, deitados no chão.
+static func _malha_x_grampos() -> ArrayMesh:
+	if _malha_x:
+		return _malha_x
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var g := ModeloGrampeador.malha_grampo()
+	for ang in [PI * 0.25, -PI * 0.25]:
+		var b := Basis(Vector3.UP, ang) * Basis.from_scale(Vector3(10, 6, 24))
+		st.append_from(g, 0, Transform3D(b, Vector3.ZERO))
+	_malha_x = st.commit()
+	_malha_x.surface_set_material(0, g.surface_get_material(0))
+	return _malha_x
+
+
 func corpos_rids() -> Array[RID]:
-	return [get_rid(), _cabeca.get_rid()]
+	var l: Array[RID] = [get_rid(), _cabeca.get_rid()]
+	for parte in _acertos:
+		l.append((_acertos[parte] as StaticBody3D).get_rid())
+	return l
+
+
+# ------------------------------------------------------------------ desmembramento
+## Limite de dano do membro antes de soltar (cresce com a vida da onda, com piso e teto).
+func limite_membro(nome: String) -> float:
+	# (Jobiss: "muito difícil desmembrar, principalmente a mão") - limites baixos
+	if nome.begins_with("braco"):
+		return clampf(vida_max * 0.2, 35.0, 120.0)
+	return clampf(vida_max * 0.28, 45.0, 160.0)
+
+
+## Qual região do corpo o ponto acertou: "cabeca", "tronco", "braco_e/d" ou "perna_e/d".
+## "parte" é a meta do corpo de colisão atingido (caixas dos membros já dizem a região).
+func regiao_do_ponto(ponto: Vector3, parte: String = "corpo") -> String:
+	if parte != "corpo":
+		return parte
+	var sk := _esq.global_transform
+	var raiz := sk * _esq.get_bone_global_pose(Osso.RAIZ).origin
+	var cab := sk * _esq.get_bone_global_pose(Osso.CABECA).origin
+	var melhor := "tronco"
+	var md := _dist_seg(ponto, raiz, cab) - 0.22 * _esc
+	for nome in MEMBROS:
+		if soltos.has(nome):
+			continue
+		var t := sk * _esq.get_bone_global_pose(MEMBROS[nome])
+		var braco: bool = nome.begins_with("braco")
+		var ponta := t * ((PONTA_BRACO if braco else PONTA_PERNA) * _esc)
+		var d := _dist_seg(ponto, t.origin, ponta) - (0.09 if braco else 0.12) * _esc
+		if d < md:
+			md = d
+			melhor = nome
+	return melhor
+
+
+## Golpe que "escolhe" o membro (katana carregada): qual região passa mais perto da linha da
+## mira. O tronco conta mais fino aqui, para o membro mirado ganhar quando a linha passa perto dele.
+func regiao_da_linha(origem: Vector3, dir: Vector3) -> String:
+	var sk := _esq.global_transform
+	dir = dir.normalized()
+	var melhor := "tronco"
+	var raiz := sk * _esq.get_bone_global_pose(Osso.RAIZ).origin
+	var cab_o := sk * _esq.get_bone_global_pose(Osso.CABECA).origin
+	var md := _dist_linha_seg(origem, dir, raiz, cab_o) - 0.1 * _esc
+	var r_cab := float(ModeloZumbi.parametros(tipo)["cabeca"]) * _esc
+	var centro_cab := cab_o + (sk.basis * _esq.get_bone_global_pose(Osso.CABECA).basis) * Vector3(0, r_cab * 0.92, 0)
+	var dc := _dist_linha_seg(origem, dir, centro_cab, centro_cab) - r_cab
+	if dc < md:
+		md = dc
+		melhor = "cabeca"
+	for nome in MEMBROS:
+		if soltos.has(nome):
+			continue
+		var t := sk * _esq.get_bone_global_pose(MEMBROS[nome])
+		var braco: bool = nome.begins_with("braco")
+		var ponta := t * ((PONTA_BRACO if braco else PONTA_PERNA) * _esc)
+		var d := _dist_linha_seg(origem, dir, t.origin, ponta) - (0.09 if braco else 0.12) * _esc
+		if d < md:
+			md = d
+			melhor = nome
+	return melhor
+
+
+static func _dist_linha_seg(o: Vector3, dir: Vector3, a: Vector3, b: Vector3) -> float:
+	var m := INF
+	for k in 7:
+		var p := a.lerp(b, k / 6.0)
+		var t := maxf((p - o).dot(dir), 0.0)
+		m = minf(m, p.distance_to(o + dir * t))
+	return m
+
+
+static func _dist_seg(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+## Dano por região (o tiro soma os bagos da escopeta por região e chama uma vez só).
+## regioes = {regiao: dano}; a cabeça já vem com o ×2. bonus_membro multiplica o dano que vai
+## para o limite do membro (golpe carregado da katana). Devolve true se matou.
+func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_membro: float = 1.0) -> bool:
+	ultimos_soltos.clear()
+	if morto or _nascendo > 0.6:
+		return false
+	var dano_vida := 0.0
+	var arrancar: Array[String] = []
+	for r in regioes:
+		var d: float = regioes[r]
+		if MEMBROS.has(r) and not soltos.has(r):
+			dano_membro[r] = float(dano_membro.get(r, 0.0)) + d * bonus_membro
+			dano_vida += d * FATOR_VIDA_MEMBRO
+			if dano_membro[r] >= limite_membro(r):
+				arrancar.append(r)
+		else:
+			dano_vida += d
+	if regioes.has("tronco"):
+		# tranco: o tronco recebe o impacto e a criatura dá um passo para trás
+		_flinch = minf(_flinch + 0.25, 0.7)
+		var plano := Vector3(dir.x, 0, dir.z)
+		if plano.length() > 0.01:
+			empurrao += plano.normalized() * 1.6
+	var matou := levar_dano(dano_vida)
+	for r in arrancar:
+		soltar(r, dir)
+	# a cabeça só sai quando o tiro na cabeça mata
+	if matou and regioes.has("cabeca"):
+		soltar("cabeca", dir)
+	return matou
+
+
+## Solta o membro (ou a cabeça): some do corpo, aparece o encaixe lilás de boneco no toco
+## e o pedaço sai voando. Perna solta = cai e rasteja.
+func soltar(nome: String, dir: Vector3 = Vector3.ZERO) -> void:
+	if soltos.has(nome):
+		return
+	var osso: int = Osso.CABECA if nome == "cabeca" else int(MEMBROS.get(nome, -1))
+	if osso < 0:
+		return
+	soltos[nome] = true
+	var pose := _esq.global_transform * _esq.get_bone_global_pose(osso)
+	_esq.set_bone_pose_scale(osso, Vector3.ONE * 0.001)
+	var corpo: StaticBody3D = _cabeca if osso == Osso.CABECA else _acertos.get(nome)
+	if corpo:
+		for f in corpo.get_children():
+			(f as CollisionShape3D).set_deferred("disabled", true)
+	# encaixe de boneco no corpo, preso no osso pai (o osso do membro ficou com escala ~0)
+	var info: Array = ModeloZumbi.ossos(tipo)[osso]
+	var toco := MeshInstance3D.new()
+	toco.name = "Toco_" + nome
+	toco.mesh = ModeloZumbi.malha_toco(ModeloZumbi.eixo_junta(osso), ModeloZumbi.raio_junta(osso) * _esc)
+	toco.material_override = _mat
+	toco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	toco.position = info[2]
+	_anexo(int(info[1])).add_child(toco)
+	ultimos_soltos.append({"regiao": nome, "ponto": pose.origin})
+	if is_inside_tree():
+		if pecas == null or not is_instance_valid(pecas) or not pecas.is_inside_tree():
+			pecas = PecasSoltas.new()
+			pecas.name = "PecasSoltas"
+			get_parent().add_child(pecas)
+		pecas.soltar(ModeloZumbi.malha_peca(tipo, osso), Transform3D(pose.basis.orthonormalized(), pose.origin), dir, _mat,
+			1.3 if osso == Osso.CABECA else 1.0)
+	if nome.begins_with("perna") and not rastejando and not morto:
+		_comecar_rastejo()
+
+
+func sem_bracos() -> bool:
+	return soltos.has("braco_e") and soltos.has("braco_d")
+
+
+func _comecar_rastejo() -> void:
+	rastejando = true
+	_ataque = -1.0
+	_escalando = -1.0
+	# a cápsula vira baixinha (a criatura está no chão)
+	var cap := _forma.shape as CapsuleShape3D
+	cap.height = cap.radius * 2.0 + 0.05
+	_forma.position.y = cap.height * 0.5
+	var tw := create_tween()
+	tw.tween_property(_visual, "rotation:x", GIRO_RASTEJO, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_visual, "position:y", 0.16 * _esc, 0.35)
 
 
 func centro() -> Vector3:
@@ -262,13 +563,23 @@ func _morrer() -> void:
 	_forma.set_deferred("disabled", true)
 	for f in _cabeca.get_children():
 		(f as CollisionShape3D).set_deferred("disabled", true)
+	for parte in _acertos:
+		for f in (_acertos[parte] as Node).get_children():
+			(f as CollisionShape3D).set_deferred("disabled", true)
 	remove_from_group("bonecos")
+	grampeado = 0.0
+	if _x_grampos:
+		_x_grampos.visible = false
 	if horda and horda.has_method("criatura_morreu"):
 		horda.criatura_morreu(self)
-	# cai para trás (pivô no pé), fica um pouco e afunda no chão
+	# cai para trás (pivô no pé), fica um pouco e afunda no chão; rastejando, só deita de cara
 	var tw := create_tween()
-	tw.tween_property(_visual, "rotation:x", PI * 0.47, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(_visual, "position:z", 0.25 * _esc, 0.45)
+	if rastejando:
+		tw.tween_property(_visual, "rotation:x", -PI * 0.49, 0.3)
+		tw.parallel().tween_property(_visual, "position:y", 0.12 * _esc, 0.3)
+	else:
+		tw.tween_property(_visual, "rotation:x", PI * 0.47, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(_visual, "position:z", 0.25 * _esc, 0.45)
 	tw.tween_interval(TEMPO_AFUNDAR)
 	tw.tween_property(_visual, "position:y", -0.9 * _esc, 1.2)
 	tw.tween_callback(queue_free)
@@ -328,6 +639,9 @@ func _animar(delta: float) -> void:
 	var anda := clampf(_vel_atual / maxf(velocidade(), 0.1), 0.0, 1.0)
 	if so_visual:
 		anda = 1.0
+	if rastejando:
+		_animar_rastejo(delta, anda)
+		return
 	var corre := correndo
 	var ritmo: float = DADOS[tipo]["passo"] * (1.0 if not (corre and tipo == Tipo.ERRANTE) else 2.1)
 	_fase += delta * ritmo * maxf(anda, 0.15)
@@ -341,7 +655,11 @@ func _animar(delta: float) -> void:
 		Vector3(_flinch * 0.5, sin(_fase) * 0.12 * anda, s * balanco * anda))
 	# tronco: inclina para a frente (corredor bem mais), segura o balanço
 	var incl := 0.08 + (0.26 if corre else 0.0) + (0.35 if _escalando >= 0.0 else 0.0)
-	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch, 0, -s * balanco * 0.55 * anda))
+	if _ataque >= 0.0 and sem_bracos():
+		incl += 0.55 * sin(clampf(_ataque / 0.6, 0.0, 1.0) * PI)  # sem braços: dá uma cabeçada
+	# pé grampeado: puxa o pé preso, balançando para a frente e para trás
+	var puxa := sin(_t * 9.0) * 0.22 if grampeado > 0.0 else 0.0
+	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch + puxa, 0, -s * balanco * 0.55 * anda))
 	# cabeça mole
 	var mole := sin(_t * 1.3 + _fase * 0.25) * 0.12
 	_pose(Osso.CABECA, Vector3.ZERO, Vector3(-0.08 * anda + _flinch * 0.6 + c2 * 0.03 + (0.25 if corre else 0.0), mole * 0.5, mole + s * 0.05))
@@ -371,6 +689,24 @@ func _animar(delta: float) -> void:
 		_pose(ob, Vector3.ZERO, Vector3(rx - _flinch * 0.8, ry, 0))
 
 
+## Rastejando (perdeu perna): corpo deitado de cara, braços puxando o chão, cabeça levantada
+## olhando o jogador; a perna que sobrou só arrasta. A patada é um tapa de um braço.
+func _animar_rastejo(delta: float, anda: float) -> void:
+	_fase += delta * 4.2 * maxf(anda, 0.25)
+	var s := sin(_fase)
+	_pose(Osso.RAIZ, Vector3.ZERO, Vector3(0, 0, s * 0.1 * anda))
+	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(_flinch * 0.5, 0, -s * 0.12 * anda))
+	_pose(Osso.CABECA, Vector3.ZERO, Vector3(0.95 + sin(_t * 1.7) * 0.08, s * 0.15, 0))
+	for lado in [-1.0, 1.0]:
+		var ob: int = Osso.BRACO_E if lado < 0 else Osso.BRACO_D
+		var rx := 1.35 + sin(_fase + (0.0 if lado < 0 else PI)) * 0.55 * maxf(anda, 0.3)
+		if _ataque >= 0.0 and (lado > 0 or soltos.has("braco_d")):
+			rx = 1.35 + 0.9 * sin(clampf(_ataque / 0.6, 0.0, 1.0) * PI)
+		_pose(ob, Vector3.ZERO, Vector3(rx - _flinch * 0.6, -0.25 * lado, 0))
+		var op: int = Osso.PERNA_E if lado < 0 else Osso.PERNA_D
+		_pose(op, Vector3.ZERO, Vector3(0.15 + s * 0.12 * lado * anda, 0, 0.08 * lado))
+
+
 func _pose(osso: int, desl: Vector3, ang: Vector3) -> void:
 	_esq.set_bone_pose_position(osso, _pos_base[osso] + desl * _esc)
 	_esq.set_bone_pose_rotation(osso, Quaternion.from_euler(ang))
@@ -384,6 +720,13 @@ func pose_teste(qual: String) -> void:
 			_ataque = 0.28
 		"corre":
 			correndo = true
+		"sem_braco":
+			soltar("braco_d", Vector3.RIGHT)
+		"rastejar":
+			soltar("perna_e", Vector3.LEFT)
+			rastejando = true
+			_visual.rotation.x = GIRO_RASTEJO
+			_visual.position.y = 0.16 * _esc
 	_animar(0.05)
 
 
@@ -422,22 +765,34 @@ func _physics_process(delta: float) -> void:
 			dir = _rumo(alvo_p, delta)
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
-		if _ataque < 0.0 and dist < ALCANCE_PATADA and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0:
+		var alcance := ALCANCE_PATADA + (0.5 * _esc if rastejando else 0.0)  # deitado, a cabeça fica lá na frente
+		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0:
 			_ataque = 0.0
 			_ataque_acertou = false
 		if _ataque >= 0.0:
 			_ataque += delta
 			if _ataque >= 0.38 and not _ataque_acertou:
 				_ataque_acertou = true
-				if dist < ALCANCE_PATADA + 0.35 and mesmo_andar and horda and horda.has_method("ferir_jogador"):
-					horda.ferir_jogador(float(DADOS[tipo]["dano"]), self)
+				if dist < alcance + 0.35 and mesmo_andar and horda and horda.has_method("ferir_jogador"):
+					var dano := float(DADOS[tipo]["dano"])
+					if sem_bracos():
+						dano *= 0.5  # cabeçada/mordida
+					if rastejando:
+						dano *= 0.7
+					horda.ferir_jogador(dano, self)
 			if _ataque >= 0.8:
 				_ataque = -1.0
 				_espera_ataque = 0.6
 	var vel := velocidade()
+	if grampeado > 0.0:
+		grampeado = maxf(grampeado - delta, 0.0)
+		vel = 0.0  # pé grampeado no chão
+		_preso = 0.0
+		if grampeado <= 0.0 and _x_grampos:
+			_x_grampos.visible = false
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada
-	if dist < 0.75 and acima < 0.4:
+	if dist < (1.2 * _esc if rastejando else 0.75) and acima < 0.4:
 		vel = 0.0  # não empurra o jogador para dentro da parede
 	if _t_desvio > 0.0:
 		_t_desvio -= delta
@@ -461,7 +816,7 @@ func _physics_process(delta: float) -> void:
 	if no_chao and dir.length() > 0.1 and andou < vel * delta * 0.5:
 		_subir_degrau(dir * maxf(vel * delta, 0.05))
 		# bateu em mesa/móvel: escala se o jogador está lá em cima ou se empacou
-		if _t_escalar <= 0.0 and ((acima > 0.3 and dist < 4.0) or _preso > 0.5):
+		if not rastejando and _t_escalar <= 0.0 and ((acima > 0.3 and dist < 4.0) or _preso > 0.5):
 			_t_escalar = 0.4
 			_tentar_escalar(dir)
 	# vira para onde anda (ou para o jogador quando ataca)
