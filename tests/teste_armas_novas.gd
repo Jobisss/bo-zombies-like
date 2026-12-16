@@ -131,8 +131,7 @@ func _initialize() -> void:
 	j.olhar_para(perna)
 	await _quadros(1)
 	a._cooldown = 0.0
-	a.carga = Atirador.KATANA_CARGA + 0.1
-	a._processar_katana(0.016, false)
+	a.golpe_katana(true)
 	_confere(a.golpe_nome == "cima_baixo" and not z2.soltos.has("perna_e"), "golpe carregado é o de cima para baixo e só acerta quando a lâmina desce")
 	for k in 40:
 		a._processar_katana(0.016, false)
@@ -142,6 +141,38 @@ func _initialize() -> void:
 	var suja := a.sujeira_katana
 	await create_timer(1.0).timeout
 	_confere(a.sujeira_katana < suja, "e vai se limpando (%.2f)" % a.sujeira_katana)
+	print("Katana: combo e dash")
+	a.combo_katana = 0
+	var fortes := 0
+	for k in 10:
+		a._cooldown = 0.0
+		a.golpe_katana(false)
+		if a._golpe_forte:
+			fortes += 1
+			_confere(k == 4 or k == 9, "o golpe forte é o 5º e o 10º (corte %d)" % (k + 1))
+		a._golpe_t = -1.0
+	_confere(fortes == 2, "a cada 5 cortes, 1 forte (%d)" % fortes)
+	var z4 := h.nascer(ModeloZumbi.Tipo.ERRANTE, false, Vector3(0.2, 0.05, -2.0))
+	z4.vida_max = 2000.0
+	z4.vida = 2000.0
+	z4.set_physics_process(false)
+	z4._nascendo = 0.0
+	j.global_position = Vector3(0, 0.05, 0)
+	j.olhar_para(Vector3(0, 1.0, -5.0))
+	j.set_physics_process(true)
+	await _quadros(2)
+	a.dash_recarga = 0.0
+	var antes := j.global_position
+	a.katana_dash()
+	_confere(j.em_dash() and j.invulneravel(), "dash: jogador dispara e não leva dano")
+	for k in 30:
+		await physics_frame
+		a._processar_katana(1.0 / 60.0, false)
+	var andou := antes.distance_to(j.global_position)
+	_confere(andou > 3.5, "dash leva o jogador longe (%.1f m), atravessando a criatura" % andou)
+	_confere(z4.vida < 2000.0, "quem estava no caminho levou o corte (%.0f)" % z4.vida)
+	_confere(a.dash_recarga > 0.0, "dash tem recarga")
+	j.set_physics_process(false)
 	var nomes := {}
 	var ultimo := "diagonal_sobe"
 	for k in 40:

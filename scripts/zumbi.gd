@@ -232,14 +232,32 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 	var c: Vector3 = p["corpo"]
 	var caixa := BoxShape3D.new()
 	caixa.size = Vector3(c.x * 2.1, c.y * 2.1, c.z * 2.0 + float(p["barriga"])) * e
-	_criar_acerto("tronco", Osso.TRONCO, caixa, Vector3(0, c.y * 0.75, 0) * e, Vector3.ZERO)
+	var cxt := ModeloZumbi.caixa_osso(tipo, Osso.TRONCO)
+	if cxt.size != Vector3.ZERO:
+		caixa.size = cxt.size
+		_criar_acerto("tronco", Osso.TRONCO, caixa, cxt.get_center(), Vector3.ZERO)
+	else:
+		_criar_acerto("tronco", Osso.TRONCO, caixa, Vector3(0, c.y * 0.75, 0) * e, Vector3.ZERO)
 	for nome in ["braco_e", "braco_d"]:
+		var cxb := ModeloZumbi.caixa_osso(tipo, MEMBROS[nome])
+		if cxb.size != Vector3.ZERO:
+			# modelo novo: caixa do braço inteiro (até a mão), um pouco mais gorda que a malha
+			var bx := BoxShape3D.new()
+			bx.size = cxb.size + Vector3(0.06, 0.06, 0.04)
+			_criar_acerto(nome, MEMBROS[nome], bx, cxb.get_center(), Vector3.ZERO)
+			continue
 		var cb := CapsuleShape3D.new()
-		cb.radius = 0.1 * e
-		cb.height = 0.56 * e
-		_criar_acerto(nome, MEMBROS[nome], cb, Vector3(0, -0.04, -0.22) * e, Vector3(PI * 0.5, 0, 0))
+		cb.radius = 0.13 * e
+		cb.height = 0.62 * e
+		_criar_acerto(nome, MEMBROS[nome], cb, Vector3(0, -0.06, -0.26) * e, Vector3(PI * 0.5, 0, 0))
 	var pe: Vector3 = p["perna"]
 	for nome in ["perna_e", "perna_d"]:
+		var cxp := ModeloZumbi.caixa_osso(tipo, MEMBROS[nome])
+		if cxp.size != Vector3.ZERO:
+			var bp := BoxShape3D.new()
+			bp.size = cxp.size + Vector3(0.04, 0.0, 0.04)
+			_criar_acerto(nome, MEMBROS[nome], bp, cxp.get_center(), Vector3.ZERO)
+			continue
 		var cp := CapsuleShape3D.new()
 		cp.radius = pe.x * 1.05 * e
 		cp.height = maxf(0.4 * e, cp.radius * 2.0 + 0.02)
@@ -334,9 +352,10 @@ func corpos_rids() -> Array[RID]:
 # ------------------------------------------------------------------ desmembramento
 ## Limite de dano do membro antes de soltar (cresce com a vida da onda, com piso e teto).
 func limite_membro(nome: String) -> float:
+	# (Jobiss: "muito difícil desmembrar, principalmente a mão") - limites baixos
 	if nome.begins_with("braco"):
-		return clampf(vida_max * 0.35, 60.0, 220.0)
-	return clampf(vida_max * 0.45, 70.0, 260.0)
+		return clampf(vida_max * 0.2, 35.0, 120.0)
+	return clampf(vida_max * 0.28, 45.0, 160.0)
 
 
 ## Qual região do corpo o ponto acertou: "cabeca", "tronco", "braco_e/d" ou "perna_e/d".

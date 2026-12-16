@@ -228,16 +228,27 @@ func _desenhar_katana(arma: Dictionary) -> void:
 	draw_circle(g + Vector2(0, 2), 6.5, vermelho)
 	draw_circle(g + Vector2(-2, 0), 1.8, Color(1, 1, 1, 0.6 * suj))
 	draw_set_transform(Vector2.ZERO, 0.0)
-	_fita(base + Vector2(-86, -52), 156.0, -0.03, tema["fundo"], "carga", k, 1)
+	# fita: carregando = carga do dash; senão, o combo (5 cortes = golpe forte)
+	var combo := float(atirador.combo_katana) / float(Atirador.KATANA_COMBO)
+	if k > 0.0:
+		_fita(base + Vector2(-86, -52), 156.0, -0.03, tema["fundo"], "carga", k, 1)
+	else:
+		var proximo_forte := atirador.combo_katana == Atirador.KATANA_COMBO - 1
+		_fita(base + Vector2(-86, -52), 156.0, -0.03, MENTA if proximo_forte else tema["fundo"], "carga", combo, 1)
 	_nome_e_icone(arma, base, 72)
-	var texto := "Clique: varrida  ·  Segure: golpe carregado"
+	var texto := "Clique: corte (5º = forte)  ·  Segure: dash"
 	var cor := SECUNDARIO
+	if atirador.dash_recarga > 0.0:
+		texto = "Dash em %.1f s" % atirador.dash_recarga
 	if k >= 1.0:
-		texto = "Solte: golpe carregado!"
+		texto = "Solte: dash!"
 		cor = MENTA
 	elif k > 0.0:
-		texto = "Carregando..."
+		texto = "Carregando o dash..." if atirador.dash_recarga <= 0.0 else "Dash recarregando..."
 		cor = MARFIM
+	elif atirador.combo_katana == Atirador.KATANA_COMBO - 1:
+		texto = "Próximo corte: golpe forte!"
+		cor = MENTA
 	_texto(texto, base - Vector2(_largura_texto(texto, 13), -9), 13, cor)
 
 

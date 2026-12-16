@@ -36,6 +36,17 @@ const KATANA_ANGULO := 75.0
 const KATANA_EMPURRAO := 4.0
 ## Bônus no limite do membro no golpe carregado (corta o membro mirado).
 const KATANA_BONUS_MEMBRO := 3.0
+## Katana: a cada KATANA_COMBO cortes rápidos, o seguinte é o golpe forte (de cima, mais dano,
+## mais largo e empurra longe). O combo zera se ficar KATANA_COMBO_PAUSA s sem cortar.
+const KATANA_COMBO := 5
+const KATANA_COMBO_PAUSA := 3.0
+const KATANA_FORTE_DANO := 2.0
+const KATANA_FORTE_EMPURRAO := 14.0
+## Segurar e soltar = dash: avança na direção que você anda (ou para onde olha), atravessa as
+## criaturas sem ser tocado e corta quem estava no caminho. Bom para sair de um cerco.
+const KATANA_DASH_DIST := 5.5
+const KATANA_DASH_TEMPO := 0.22
+const KATANA_DASH_RECARGA := 2.5
 const MODELOS := {
 	"pistola": preload("res://scenes/pistola_rd.tscn"),
 	"smg": preload("res://scenes/metralhaping.tscn"),
@@ -106,6 +117,11 @@ var _golpe_t := -1.0
 var _golpe_acertou := true
 var _golpe_carregado := false
 var _ultimo_golpe := "diagonal_sobe"
+var combo_katana := 0
+var _golpe_forte := false
+var _t_sem_corte := 0.0
+var dash_recarga := 0.0
+var _dash_de := Vector3.ZERO
 ## Sangue na lâmina (0 a 1): suja a cada acerto e vai se limpando com o tempo.
 var sujeira_katana := 0.0
 var _mat_sangue_katana: ShaderMaterial
@@ -180,11 +196,11 @@ func arma() -> Dictionary:
 	return armas[indice]
 
 
-## Munição infinita na arma atual (painel F2, ou a pistola no modo sobrevivência).
+## Munição infinita na arma atual (painel F2, arma com "infinita" no armas.json, ou de golpe).
 func infinita(i: int = -1) -> bool:
 	if i < 0:
 		i = indice
-	return municao_infinita or (sobrevivencia and armas[i]["id"] == "pistola") or corpo_a_corpo(i)
+	return municao_infinita or bool(armas[i].get("infinita", false)) or corpo_a_corpo(i)
 
 
 ## Arma de golpe (Katana Fibra): sem munição, sem recarga.
@@ -855,6 +871,13 @@ func _atualizar_tremor(dt: float) -> void:
 ## Clique rápido = varrida curta (vários alvos, empurra para longe). Segurar KATANA_CARGA s e soltar
 ## = golpe carregado: mais lento, um alvo, favorece o membro mirado (bônus no limite do membro).
 func _processar_katana(delta: float, gatilho: bool) -> void:
+	dash_recarga = maxf(dash_recarga - delta, 0.0)
+	_t_sem_corte += delta
+	if _t_sem_corte > KATANA_COMBO_PAUSA and _golpe_t < 0.0:
+		combo_katana = 0
+	if _dash_de != Vector3.ZERO and jogador and not jogador.em_dash():
+		_cortar_no_caminho(_dash_de, jogador.global_position)
+		_dash_de = Vector3.ZERO
 	if _golpe_t >= 0.0:
 		_golpe_t += delta
 		var dur: float = GolpesKatana.DURACAO[golpe_nome]
@@ -864,6 +887,8 @@ func _processar_katana(delta: float, gatilho: bool) -> void:
 			_golpe_t = -1.0
 	if gatilho and not _katana_gatilho_antes and _cooldown <= 0.0 and _trocando <= 0.0:
 		carga = 0.0
+	if carga >= KATANA_CARGA and dash_recarga > 0.0:
+		carga = KATANA_CARGA * 0.99  # dash ainda recarregando: não fica pronto
 	if carga >= 0.0:
 		if gatilho:
 			var antes := carga
@@ -871,7 +896,10 @@ func _processar_katana(delta: float, gatilho: bool) -> void:
 			if antes < KATANA_CARGA and carga >= KATANA_CARGA:
 				_tocar("troca", 1.4, -4.0)  # "tlim": carregou
 		else:
-			golpe_katana(carga >= KATANA_CARGA)
+			if carga >= KATANA_CARGA:
+				katana_dash()
+			else:
+				golpe_katana(false)
 			carga = -1.0
 	_katana_gatilho_antes = gatilho
 
@@ -886,8 +914,15 @@ func progresso_carga() -> float:
 func golpe_katana(carregado: bool, imediato := false) -> void:
 	if jogador == null:
 		return
-	golpe_nome = "cima_baixo" if carregado else GolpesKatana.proximo(_ultimo_golpe)
+	_golpe_forte = false
 	if not carregado:
+		combo_katana += 1
+		_t_sem_corte = 0.0
+		if combo_katana >= KATANA_COMBO:
+			_golpe_forte = true
+			combo_katana = 0
+	golpe_nome = "cima_baixo" if carregado or _golpe_forte else GolpesKatana.proximo(_ultimo_golpe)
+	if not carregado and not _golpe_forte:
 		_ultimo_golpe = golpe_nome
 	var dur: float = GolpesKatana.DURACAO[golpe_nome]
 	_cooldown = dur * (0.95 if carregado else 0.8)
@@ -926,16 +961,16 @@ func _acertar_katana(carregado: bool) -> void:
 			_somar_alvo(alvos, mirado["boneco"], "tronco", float(a["dano"]), mirado["ponto"], dm if dm.length() > 0.1 else plano)
 		for b in get_tree().get_nodes_in_group("bonecos"):
 			var boneco: Variant = b
-			if alvos.has(boneco) or alvos.size() >= 5:
+			if alvos.has(boneco) or alvos.size() >= (8 if _golpe_forte else 5):
 				continue
 			if not boneco.has_method("levar_dano") or boneco.morto or not boneco.is_visible_in_tree():
 				continue
 			var c: Vector3 = boneco.centro()
 			var d := c - origem
 			var dp := Vector3(d.x, 0, d.z)
-			if absf(d.y) > 2.0 or dp.length() > KATANA_ALCANCE:
+			if absf(d.y) > 2.0 or dp.length() > KATANA_ALCANCE + (0.8 if _golpe_forte else 0.0):
 				continue
-			if dp.length() > 0.6 and dp.normalized().dot(plano) < cos(deg_to_rad(KATANA_ANGULO)):
+			if dp.length() > 0.6 and dp.normalized().dot(plano) < cos(deg_to_rad(105.0 if _golpe_forte else KATANA_ANGULO)):
 				continue
 			# parede no meio? testa peito, cabeça e joelho: basta um livre
 			var livre := dp.length() < 1.2
@@ -950,8 +985,13 @@ func _acertar_katana(carregado: bool) -> void:
 			var dir := dp.normalized() if dp.length() > 0.05 else plano
 			_somar_alvo(alvos, boneco, "tronco", float(a["dano"]), c, dir)
 		for boneco in alvos:
+			if _golpe_forte:
+				var info_f: Dictionary = alvos[boneco]
+				info_f["dano"] = float(info_f["dano"]) * KATANA_FORTE_DANO
+				for r in info_f["regioes"]:
+					info_f["regioes"][r] = float(info_f["regioes"][r]) * KATANA_FORTE_DANO
 			if boneco.get("empurrao") != null:
-				boneco.empurrao += (alvos[boneco]["dir"] as Vector3) * KATANA_EMPURRAO
+				boneco.empurrao += (alvos[boneco]["dir"] as Vector3) * (KATANA_FORTE_EMPURRAO if _golpe_forte else KATANA_EMPURRAO)
 	if alvos.is_empty():
 		_trauma = minf(_trauma + 0.05, 1.0)
 		return
@@ -960,10 +1000,57 @@ func _acertar_katana(carregado: bool) -> void:
 		info["cabeca"] = info["cabeca"] and carregado
 		_sangue(origem, info["ponto"], 2.0 if carregado else 1.2, false, false, boneco)
 	_aplicar_alvos(alvos, origem, KATANA_BONUS_MEMBRO if carregado else 1.0)
-	sujar_katana(0.55 if carregado else 0.3 * alvos.size())
-	_trauma = minf(_trauma + (0.4 if carregado else 0.18), 1.0)
-	if carregado:
+	sujar_katana(0.55 if carregado or _golpe_forte else 0.3 * alvos.size())
+	_trauma = minf(_trauma + (0.4 if carregado or _golpe_forte else 0.18), 1.0)
+	if carregado or _golpe_forte:
 		_hitstop(0.05)
+
+
+## Dash da katana (segurar e soltar): o jogador dispara para a frente (ou para onde anda) e
+## atravessa as criaturas; no fim, quem estava no caminho leva o corte e é jogado para o lado.
+func katana_dash() -> void:
+	if jogador == null or dash_recarga > 0.0:
+		return
+	var dir := jogador.direcao_andando()
+	if dir.length() < 0.1:
+		dir = -jogador.camera.global_basis.z
+	dir.y = 0.0
+	dir = dir.normalized()
+	_dash_de = jogador.global_position
+	jogador.dar_dash(dir * KATANA_DASH_DIST / KATANA_DASH_TEMPO, KATANA_DASH_TEMPO)
+	dash_recarga = KATANA_DASH_RECARGA
+	golpe_nome = "esquerda_direita"
+	_golpe_t = 0.0
+	_golpe_acertou = true  # o dano vem do caminho (_cortar_no_caminho), não do cone
+	_golpe_forte = false
+	_cooldown = KATANA_DASH_TEMPO + 0.15
+	_tocar("faca", 0.7)
+	_trauma = minf(_trauma + 0.25, 1.0)
+
+
+func _cortar_no_caminho(de: Vector3, ate: Vector3) -> void:
+	var a := arma()
+	var alvos := {}
+	var lado := (ate - de).cross(Vector3.UP).normalized()
+	for b in get_tree().get_nodes_in_group("bonecos"):
+		var boneco: Variant = b
+		if not boneco.has_method("levar_dano") or boneco.morto or not boneco.is_visible_in_tree():
+			continue
+		var c: Vector3 = boneco.centro()
+		var p := Geometry3D.get_closest_point_to_segment(Vector3(c.x, de.y, c.z), de, ate)
+		if Vector3(c.x, de.y, c.z).distance_to(p) > 1.5 or absf(c.y - de.y - 0.9) > 1.6:
+			continue
+		var fora: Vector3 = lado * signf((c - p).dot(lado) + 0.001)
+		_somar_alvo(alvos, boneco, "tronco", float(a.get("dano_carregado", 170.0)), c, fora)
+		if boneco.get("empurrao") != null:
+			boneco.empurrao += fora * KATANA_FORTE_EMPURRAO * 0.6
+	if alvos.is_empty():
+		return
+	for boneco in alvos:
+		_sangue(de, alvos[boneco]["ponto"], 1.6, false, false, boneco)
+	_aplicar_alvos(alvos, de, 1.5)
+	sujar_katana(0.5)
+	_hitstop(0.04)
 
 
 ## Alvo do golpe carregado: o que a mira acerta, ou (com folga) a criatura mais perto da linha da
@@ -1054,7 +1141,7 @@ func _atualizar_rastro(dt: float) -> void:
 	im.clear_surfaces()
 	if _rastro_pts.size() < 2:
 		return
-	var carregado := golpe_nome == "cima_baixo"
+	var carregado := golpe_nome == "cima_baixo" or (jogador != null and jogador.em_dash())
 	var cor_ponta := Color("#7FE3B6") if not carregado else Color("#F4E4C1")
 	var cor_base := Color("#A9B0F2")
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)

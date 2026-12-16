@@ -3,7 +3,7 @@
 		"id": "pistola",
 		"nome": "Pistola RD",
 		"modo": "semi",
-		"dano": 40,
+		"dano": 25,
 		"rpm": 400,
 		"pente": 8,
 		"reserva": 80,
@@ -22,7 +22,9 @@
 		"penetracao": 0,
 		"explosao": 0,
 		"cor": "#517B61",
-		"som": "pistola"
+		"som": "pistola",
+		"infinita": true,
+		"pontos": 2.0
 	},
 	{
 		"id": "smg",

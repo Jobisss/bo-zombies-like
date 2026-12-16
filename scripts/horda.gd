@@ -230,7 +230,7 @@ func criatura_morreu(z: Zumbi) -> void:
 
 
 func ferir_jogador(dano: float, _quem: Node3D) -> void:
-	if _caido > 0.0 or jogador.voando:
+	if _caido > 0.0 or jogador.voando or jogador.invulneravel():
 		return
 	vida_jogador -= dano
 	_t_dano = 0.0

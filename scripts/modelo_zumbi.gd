@@ -745,7 +745,32 @@ static func _modelo(tipo: int) -> Dictionary:
 	d["osso"] = osso
 	d["idx"] = idx
 	_modelos[tipo] = d
+	# caixa de cada osso (em volta dos vértices dele, a partir da junta): as caixas de acerto
+	# cobrem o membro inteiro, mão e pé incluídos
+	var nomes_j := ["raiz", "tronco", "cabeca", "braco_e", "braco_d", "perna_e", "perna_d"]
+	var caixas := {}
+	for o in 7:
+		var j := _junta(tipo, nomes_j[o])
+		var cx := AABB()
+		var primeiro := true
+		for k in n:
+			if osso[k] != o:
+				continue
+			if primeiro:
+				cx = AABB(v[k] - j, Vector3.ZERO)
+				primeiro = false
+			else:
+				cx = cx.expand(v[k] - j)
+		caixas[o] = cx
+	d["caixas"] = caixas
 	return d
+
+
+## Caixa (em volta dos vértices) do osso no modelo novo, relativa à junta; size zero = sem modelo.
+static func caixa_osso(tipo: int, osso: int) -> AABB:
+	if not tem_modelo(tipo):
+		return AABB()
+	return (_modelo(tipo)["caixas"] as Dictionary).get(osso, AABB())
 
 
 static func _junta(tipo: int, nome: String) -> Vector3:
