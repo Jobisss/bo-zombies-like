@@ -8,6 +8,8 @@ extends Node3D
 signal arma_trocada
 ## tipo: "corpo", "cabeca" ou "morte"
 signal acertou(tipo: String, dano: int)
+## Um membro (ou a cabeça) soltou de uma criatura: "braco_e", "perna_d", "cabeca"...
+signal membro_solto(regiao: String)
 
 ## O tiro atravessa a janela com barricada (as tábuas e o "vidro" que só segura o jogador).
 const MASCARA_TIRO := 0xFFFFFFFF & ~(Barricadas.CAMADA_JANELA | Barricadas.CAMADA_TABUAS)
@@ -390,28 +392,8 @@ func _disparar() -> void:
 		var cor_impacto := COR_BIATRIX if biatrix else Color("#F7E7A1")
 		_explodir(primeiro_ponto, float(a["explosao"]), float(a["dano"]), alvos, cor_impacto)
 
-	# aplica o dano somado por boneco (escopeta soma os bagos num número só)
-	var matou_cabeca := false
-	for boneco in alvos:
-		var info: Dictionary = alvos[boneco]
-		var dano: float = info["dano"]
-		var matou: bool = boneco.levar_dano(dano)
-		ultimo_dano = int(dano)
-		ultimo_cabeca = info["cabeca"]
-		_numero_dano(info["ponto"], int(dano), info["cabeca"], matou)
-		if matou:
-			abates += 1
-			if a["id"] == "lutogun":
-				_nome_lutogun_i = (_nome_lutogun_i + 1) % NOMES_LUTOGUN.size()
-				_atualizar_visores_lutogun()
-			_sangue(origem, info["ponto"], info["forca"], info["cabeca"], true, boneco)
-			_tocar("morte")
-			acertou.emit("morte", int(dano))
-			if info["cabeca"]:
-				matou_cabeca = true
-		else:
-			_tocar("cabeca" if info["cabeca"] else "acerto", 1.0, -4.0)
-			acertou.emit("cabeca" if info["cabeca"] else "corpo", int(dano))
+	# aplica o dano somado por boneco (escopeta soma os bagos num número só, por região)
+	var matou_cabeca := _aplicar_alvos(alvos, origem)
 	if matou_cabeca:
 		_hitstop(0.05)
 
@@ -450,13 +432,10 @@ func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: 
 		var col: Object = r["collider"]
 		if col and col.has_meta("boneco"):
 			var boneco: Variant = col.get_meta("boneco")
-			var cabeca: bool = col.get_meta("parte") == "cabeca"
+			var regiao := regiao_de(boneco, col, r["position"])
+			var cabeca := regiao == "cabeca"
 			var d := dano * (2.0 if cabeca else 1.0)
-			if not alvos.has(boneco):
-				alvos[boneco] = {"dano": 0.0, "cabeca": false, "ponto": r["position"], "forca": 0.0}
-			alvos[boneco]["dano"] += d
-			alvos[boneco]["cabeca"] = alvos[boneco]["cabeca"] or cabeca
-			alvos[boneco]["forca"] += 1.0
+			_somar_alvo(alvos, boneco, regiao, d, r["position"], dir)
 			if com_efeito:
 				_sangue(r["position"] - dir, r["position"], 1.0, cabeca, false, boneco)
 			if parar_no_alvo and passo == penetra:
@@ -479,6 +458,84 @@ func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: 
 	return fim
 
 
+## Região do corpo que o raio acertou (criaturas dividem em cabeça, tronco, braços e pernas;
+## o boneco de treino só tem cabeça e corpo).
+static func regiao_de(boneco: Variant, col: Object, ponto: Vector3) -> String:
+	var parte := String(col.get_meta("parte")) if col.has_meta("parte") else "corpo"
+	if parte == "cabeca":
+		return "cabeca"
+	if boneco.has_method("regiao_do_ponto"):
+		return boneco.regiao_do_ponto(ponto, parte)
+	return "tronco"
+
+
+## Soma o acerto no alvo, por região (os bagos da escopeta somam e entram uma vez só na vida).
+static func _somar_alvo(alvos: Dictionary, boneco: Variant, regiao: String, d: float, ponto: Vector3, dir: Vector3) -> void:
+	if not alvos.has(boneco):
+		alvos[boneco] = {"dano": 0.0, "cabeca": false, "ponto": ponto, "forca": 0.0, "regioes": {}, "dir": dir}
+	var info: Dictionary = alvos[boneco]
+	info["dano"] += d
+	info["cabeca"] = info["cabeca"] or regiao == "cabeca"
+	info["forca"] += 1.0
+	var reg: Dictionary = info["regioes"]
+	reg[regiao] = float(reg.get(regiao, 0.0)) + d
+
+
+## Aplica o dano somado de cada alvo, com número, sangue, sons e o que soltou.
+## Devolve true se alguma morte foi com tiro na cabeça (hitstop).
+func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.0) -> bool:
+	var a := arma()
+	var matou_cabeca := false
+	for boneco in alvos:
+		var info: Dictionary = alvos[boneco]
+		var dano: float = info["dano"]
+		var matou: bool
+		if boneco.has_method("levar_dano_regioes"):
+			var reg: Dictionary = info.get("regioes", {})
+			if reg.is_empty():
+				reg = {"tronco": dano}
+			matou = boneco.levar_dano_regioes(reg, info.get("dir", Vector3.ZERO), bonus_membro)
+			_efeito_soltos(boneco, origem)
+		else:
+			matou = boneco.levar_dano(dano)
+		ultimo_dano = int(dano)
+		ultimo_cabeca = info["cabeca"]
+		_numero_dano(info["ponto"], int(dano), info["cabeca"], matou)
+		if matou:
+			abates += 1
+			if a["id"] == "lutogun":
+				_nome_lutogun_i = (_nome_lutogun_i + 1) % NOMES_LUTOGUN.size()
+				_atualizar_visores_lutogun()
+			_sangue(origem, info["ponto"], info["forca"], info["cabeca"], true, boneco)
+			_tocar("morte")
+			acertou.emit("morte", int(dano))
+			if info["cabeca"]:
+				matou_cabeca = true
+		else:
+			_tocar("cabeca" if info["cabeca"] else "acerto", 1.0, -4.0)
+			acertou.emit("cabeca" if info["cabeca"] else "corpo", int(dano))
+	return matou_cabeca
+
+
+## Membro (ou cabeça) que soltou: jorro de sangue no toco e um "puf" lilás de boneco desmontando.
+func _efeito_soltos(boneco: Variant, origem: Vector3) -> void:
+	var soltos: Array = boneco.get("ultimos_soltos") if boneco.get("ultimos_soltos") != null else []
+	for s in soltos:
+		var ponto: Vector3 = s["ponto"]
+		_sangue(origem, ponto, 3.0, s["regiao"] == "cabeca", true, boneco)
+		var p := _proxima_particula()
+		p.global_position = ponto
+		p.color = Color("#D9B8F0")
+		p.amount = 14
+		p.lifetime = 0.45
+		p.initial_velocity_min = 1.2
+		p.initial_velocity_max = 3.0
+		p.restart()
+		_trauma = minf(_trauma + 0.12, 1.0)
+		_tocar("morte", 1.35, -6.0)
+		membro_solto.emit(String(s["regiao"]))
+
+
 func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary, cor: Color) -> void:
 	_trauma = minf(_trauma + 0.35, 1.0)
 	_tocar("explosao", randf_range(0.95, 1.05))
@@ -496,7 +553,9 @@ func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary, cor:
 			continue
 		var dist: float = boneco.centro().distance_to(ponto)
 		if dist <= raio:
-			alvos[boneco] = {"dano": dano * (1.0 - 0.5 * dist / raio), "cabeca": false, "ponto": boneco.centro(), "forca": 2.0}
+			var d := dano * (1.0 - 0.5 * dist / raio)
+			alvos[boneco] = {"dano": d, "cabeca": false, "ponto": boneco.centro(), "forca": 2.0,
+				"regioes": {"tronco": d}, "dir": (boneco.centro() - ponto).normalized()}
 
 
 func facada() -> void:
@@ -519,21 +578,13 @@ func facada() -> void:
 		_trauma = minf(_trauma + 0.15, 1.0)
 	elif col and col.has_meta("boneco"):
 		var boneco: Variant = col.get_meta("boneco")
-		var matou: bool = boneco.levar_dano(FACA_DANO)
+		var alvos := {}
+		_somar_alvo(alvos, boneco, regiao_de(boneco, col, r["position"]), FACA_DANO, r["position"], dir)
+		alvos[boneco]["cabeca"] = false  # facada não conta como tiro na cabeça
 		_sangue(cam.global_position, r["position"], 1.5, false, false, boneco)
-		_numero_dano(r["position"], int(FACA_DANO), false, matou)
 		_trauma = minf(_trauma + 0.25, 1.0)
-		ultimo_dano = int(FACA_DANO)
-		ultimo_cabeca = false
-		if matou:
-			abates += 1
-			_sangue(cam.global_position, r["position"], 1.5, false, true, boneco)
-			_tocar("morte")
-			acertou.emit("morte", int(FACA_DANO))
+		if _aplicar_alvos(alvos, cam.global_position) or boneco.morto:
 			_hitstop(0.06)
-		else:
-			_tocar("acerto")
-			acertou.emit("corpo", int(FACA_DANO))
 	else:
 		_poeira(r["position"], r["normal"])
 
