@@ -16,7 +16,13 @@ const ICONES := {
 	"lutogun": preload("res://dados/hud/lutogun.png"),
 	"biatrix": preload("res://dados/hud/biatrix.png"),
 	"escopta": preload("res://dados/hud/escopta.png"),
+	"pingpong": preload("res://dados/hud/pingpong.png"),
+	"katana": preload("res://dados/hud/katana.png"),
 }
+## Adesivos das Ping & Pong (cor de cada pistola) e da katana.
+const MENTA := Color("#74D4AA")
+const LILAS := Color("#C8A2EA")
+const TINTA := Color("#2A1B2E")
 
 enum Reserva { PENTE, CARTUCHO, CARGA }
 
@@ -67,6 +73,8 @@ func _draw() -> void:
 	var abre := tan(deg_to_rad(atirador.dispersao())) / tan(fov * 0.5) * size.y * 0.5
 	if atirador.arma()["id"] == "escopta":
 		_desenhar_mira_escopeta(c, abre)
+	elif atirador.corpo_a_corpo():
+		_desenhar_mira_katana(c)
 	else:
 		_desenhar_mira_padrao(c, abre)
 	if _marca_t > 0.0:
@@ -110,8 +118,114 @@ func _desenhar_mira_escopeta(c: Vector2, abertura: float) -> void:
 		draw_polyline(arco, Color(MARFIM, alfa), 2.0, true)
 
 
+## Katana: pontinho e um arco que enche enquanto carrega o golpe.
+func _desenhar_mira_katana(c: Vector2) -> void:
+	draw_rect(Rect2(c - Vector2(2, 2), Vector2(5, 5)), CONTORNO)
+	draw_rect(Rect2(c - Vector2(1, 1), Vector2(3, 3)), MARFIM)
+	var k := atirador.progresso_carga()
+	if k <= 0.0:
+		return
+	var cor := MENTA if k >= 1.0 else MARFIM
+	var fim := -PI * 0.5 + TAU * k
+	draw_arc(c, 15.0, -PI * 0.5, fim, 32, CONTORNO, 5.0, true)
+	draw_arc(c, 15.0, -PI * 0.5, fim, 32, cor, 2.5, true)
+
+
+## Adesivo inclinado (estilo HQ): fundo colorido, borda de nanquim, título pequeno e número.
+func _adesivo(centro: Vector2, tam: Vector2, giro: float, fundo: Color, titulo: String, valor: String, cor_valor := TINTA) -> void:
+	draw_set_transform(centro, giro)
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = fundo
+	caixa.border_color = CONTORNO
+	caixa.set_border_width_all(3)
+	caixa.set_corner_radius_all(9)
+	caixa.shadow_color = Color(0, 0, 0, 0.35)
+	caixa.shadow_offset = Vector2(2, 3)
+	caixa.shadow_size = 1
+	draw_style_box(caixa, Rect2(-tam * 0.5, tam))
+	# brilhinho de adesivo no canto
+	draw_line(Vector2(-tam.x * 0.5 + 8, -tam.y * 0.5 + 5), Vector2(-tam.x * 0.5 + 18, -tam.y * 0.5 + 5), Color(1, 1, 1, 0.55), 2.0)
+	draw_string(_fonte, Vector2(-tam.x * 0.5 + 8, 5), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, TINTA)
+	var w := _largura_texto(valor, 22)
+	draw_string(_fonte, Vector2(tam.x * 0.5 - 8 - w, 8), valor, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, cor_valor)
+	draw_set_transform(Vector2.ZERO, 0.0)
+
+
+## Ping & Pong: um adesivo por pistola, na cor dela; o da vez fica maior.
+func _desenhar_pingpong(arma: Dictionary) -> void:
+	var base := (size - Vector2(MARGEM, MARGEM)).round()
+	var balas := atirador.balas_pingpong()
+	var vez := atirador.mao_da_vez()
+	var tam := Vector2(84, 32)
+	# Pong (esquerda) e Ping (direita), como nas mãos
+	var lugares := [base + Vector2(-tam.x * 0.5, -18), base + Vector2(-tam.x * 1.5 - 8, -18)]
+	var cores := [MENTA, LILAS]
+	var titulos := ["PING", "PONG"]
+	for i in [1, 0]:
+		var b: int = balas[i]
+		var fundo: Color = cores[i] if b > 0 else Color(cores[i], 1.0).darkened(0.45)
+		var t := tam * (1.08 if i == vez and not atirador.recarregando else 1.0)
+		_adesivo(lugares[i], t, (0.05 if i == 0 else -0.06), fundo, titulos[i], str(b), TINTA if b > 0 else VERMELHO)
+	var reserva := "∞" if atirador.infinita() else "×%d" % atirador.reserva()
+	var x_res := base.x - tam.x * 2.0 - 20.0 - _largura_texto(reserva, 16)
+	_texto(reserva, Vector2(x_res, base.y - 12), 16, SECUNDARIO)
+	var nome: String = arma["nome"]
+	var pos_nome := base - Vector2(_largura_texto(nome, 15), 46)
+	_texto(nome, pos_nome, 15)
+	var icone: Texture2D = ICONES.get(arma["id"])
+	if icone:
+		draw_texture_rect(icone, Rect2(pos_nome - Vector2(TAMANHO_ICONE.x + 8, 20), TAMANHO_ICONE), false)
+	var status := ""
+	var cor := AMARELO
+	if atirador.recarregando:
+		status = "Recarregando"
+		cor = AZUL
+	elif atirador.pente() == 0:
+		status = "R para recarregar" if atirador.infinita() or atirador.reserva() > 0 else "Sem munição"
+		cor = AMARELO if status != "Sem munição" else SEM_MUNICAO
+	if not status.is_empty():
+		var pos_status := base - Vector2(_largura_texto(status, 13), -9)
+		_texto(status, pos_status, 13, cor)
+		if atirador.recarregando:
+			var r := Rect2(pos_status - Vector2(57, 8), Vector2(48, 3))
+			_trilho(r)
+			draw_rect(Rect2(r.position, Vector2(r.size.x * atirador.progresso_recarga(), r.size.y)), cor)
+
+
+## Katana: nome, ícone e a dica/barra do golpe carregado.
+func _desenhar_katana(arma: Dictionary) -> void:
+	var base := (size - Vector2(MARGEM, MARGEM)).round()
+	var nome: String = arma["nome"]
+	var pos_nome := base - Vector2(_largura_texto(nome, 15), 30)
+	_texto(nome, pos_nome, 15)
+	var icone: Texture2D = ICONES.get(arma["id"])
+	if icone:
+		draw_texture_rect(icone, Rect2(pos_nome - Vector2(TAMANHO_ICONE.x + 8, 20), TAMANHO_ICONE), false)
+	var k := atirador.progresso_carga()
+	var texto := "Clique: varrida  ·  Segure: golpe carregado"
+	var cor := SECUNDARIO
+	if k >= 1.0:
+		texto = "Solte: golpe carregado!"
+		cor = MENTA
+	elif k > 0.0:
+		texto = "Carregando..."
+		cor = MARFIM
+	var pos := base - Vector2(_largura_texto(texto, 13), 6)
+	_texto(texto, pos, 13, cor)
+	if k > 0.0:
+		var r := Rect2(pos - Vector2(57, 8), Vector2(48, 3))
+		_trilho(r)
+		draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), cor)
+
+
 func _desenhar_arma() -> void:
 	var arma := atirador.arma()
+	if arma["id"] == "pingpong":
+		_desenhar_pingpong(arma)
+		return
+	if atirador.corpo_a_corpo():
+		_desenhar_katana(arma)
+		return
 	var capacidade := maxi(1, int(arma["pente"]))
 	var pente := atirador.pente()
 	var tipo := _tipo_reserva(arma)

@@ -38,6 +38,20 @@ const PERFIS := {
 		"recarga": Vector3(-0.066, -0.009, -0.156), "buscar": Vector3(-0.24, -0.20, -0.17),
 		"giro_apoio": 1.28, "pose": Vector3(-0.15, 0.28, 0.40), "queda": 0.04,
 	},
+	# duas pistolas: a mão esquerda segura a Pong, ao lado (Atirador.SEPARACAO_PP)
+	"pingpong": {
+		"direita": Vector3(0, -0.08, 0.045), "apoio": Vector3(-0.58, -0.08, 0.045),
+		"recarga": Vector3(-0.58, -0.08, 0.045), "buscar": Vector3(-0.58, -0.08, 0.045),
+		"giro_apoio": 0.15, "giro_apoio_v": Vector3(-0.25, 0.0, 0.15),
+		"pose": Vector3(-0.45, 0.0, 0.0), "queda": 0.05,
+	},
+	# katana numa mão só, no alto do cabo (cabo girado Atirador.GIRO_KATANA). Com as duas mãos
+	# o antebraço esquerdo atravessava a tela inteira nos golpes.
+	"katana": {
+		"direita": Vector3(0, -0.0593, 0.0266), "apoio": FORA,
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
 	"biatrix": {
 		"direita": Vector3(0, -0.134, -0.017), "apoio": Vector3(-0.012, -0.139, -0.272),
 		"recarga": Vector3(-0.077, -0.057, 0.095), "buscar": Vector3(-0.19, -0.36, -0.04),
@@ -77,6 +91,9 @@ var _apoio_movel: Node3D
 var _apoio_reposo := Vector3.ZERO
 var _duracao_ciclo := 0.0
 var _tempo_ciclo := 0.0
+## Deslocamento extra das mãos (Ping & Pong: cada mão acompanha o chute da sua pistola).
+var desloc_direita := Vector3.ZERO
+var desloc_apoio := Vector3.ZERO
 
 
 func montar(id: String, apoio_movel: Node3D) -> void:
@@ -112,8 +129,9 @@ func queda_recarga() -> float:
 
 
 func atualizar(delta: float, recarregando: bool, progresso: float) -> void:
-	var apoio: Vector3 = _perfil["apoio"]
-	var giro := Vector3(-0.22, -0.06, float(_perfil["giro_apoio"]))
+	var apoio: Vector3 = _perfil["apoio"] + desloc_apoio
+	var giro: Vector3 = _perfil.get("giro_apoio_v", Vector3(-0.22, -0.06, float(_perfil["giro_apoio"])))
+	_direita.position = _perfil["direita"] + desloc_direita
 	if _apoio_movel:
 		_tempo_ciclo = maxf(0.0, _tempo_ciclo - delta)
 		var fase := 1.0 - _tempo_ciclo / maxf(_duracao_ciclo, 0.001)

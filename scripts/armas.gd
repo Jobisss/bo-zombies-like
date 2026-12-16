@@ -62,7 +62,7 @@ static func _ler(caminho: String) -> Array:
 static func _acrescentar_armas_novas(lista: Array) -> void:
 	var ids := lista.map(func(a: Dictionary) -> String: return a["id"])
 	for arma in _ler(DADOS_PADRAO):
-		if arma["id"] in ["lutogun", "biatrix"] and not ids.has(arma["id"]):
+		if arma["id"] in ["lutogun", "biatrix", "escopta", "pingpong", "katana"] and not ids.has(arma["id"]):
 			lista.append(arma)
 			ids.append(arma["id"])
 

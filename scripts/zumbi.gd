@@ -351,6 +351,43 @@ func regiao_do_ponto(ponto: Vector3, parte: String = "corpo") -> String:
 	return melhor
 
 
+## Golpe que "escolhe" o membro (katana carregada): qual região passa mais perto da linha da
+## mira. O tronco conta mais fino aqui, para o membro mirado ganhar quando a linha passa perto dele.
+func regiao_da_linha(origem: Vector3, dir: Vector3) -> String:
+	var sk := _esq.global_transform
+	dir = dir.normalized()
+	var melhor := "tronco"
+	var raiz := sk * _esq.get_bone_global_pose(Osso.RAIZ).origin
+	var cab_o := sk * _esq.get_bone_global_pose(Osso.CABECA).origin
+	var md := _dist_linha_seg(origem, dir, raiz, cab_o) - 0.1 * _esc
+	var r_cab := float(ModeloZumbi.parametros(tipo)["cabeca"]) * _esc
+	var centro_cab := cab_o + (sk.basis * _esq.get_bone_global_pose(Osso.CABECA).basis) * Vector3(0, r_cab * 0.92, 0)
+	var dc := _dist_linha_seg(origem, dir, centro_cab, centro_cab) - r_cab
+	if dc < md:
+		md = dc
+		melhor = "cabeca"
+	for nome in MEMBROS:
+		if soltos.has(nome):
+			continue
+		var t := sk * _esq.get_bone_global_pose(MEMBROS[nome])
+		var braco: bool = nome.begins_with("braco")
+		var ponta := t * ((PONTA_BRACO if braco else PONTA_PERNA) * _esc)
+		var d := _dist_linha_seg(origem, dir, t.origin, ponta) - (0.09 if braco else 0.12) * _esc
+		if d < md:
+			md = d
+			melhor = nome
+	return melhor
+
+
+static func _dist_linha_seg(o: Vector3, dir: Vector3, a: Vector3, b: Vector3) -> float:
+	var m := INF
+	for k in 7:
+		var p := a.lerp(b, k / 6.0)
+		var t := maxf((p - o).dot(dir), 0.0)
+		m = minf(m, p.distance_to(o + dir * t))
+	return m
+
+
 static func _dist_seg(p: Vector3, a: Vector3, b: Vector3) -> float:
 	var ab := b - a
 	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)

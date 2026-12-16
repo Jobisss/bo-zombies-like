@@ -20,6 +20,22 @@ const POS_QUADRIL_BIATRIX := Vector3(0.246, -0.205, -0.39)
 const POS_MIRA := Vector3(0.0, -0.052, -0.26)
 const POS_MIRA_METRALHAPING := Vector3(0.0, -0.091, -0.34)
 const POS_MIRA_BIATRIX := Vector3(0.0, -0.165, -0.39)
+## Ping & Pong: Ping (menta) na mão direita, Pong (lilás) na esquerda, a SEPARACAO_PP dela.
+const POS_QUADRIL_PINGPONG := Vector3(0.2, -0.165, -0.4)
+const POS_MIRA_PINGPONG := Vector3(0.15, -0.13, -0.38)
+const ESCALA_PINGPONG := 0.66
+const SEPARACAO_PP := 0.58
+## Katana Fibra: segura na direita, lâmina para cima e para a frente.
+const POS_KATANA := Vector3(0.3, -0.2, -0.46)
+const GIRO_KATANA := 1.15
+## Giro da katana parada (mostra o lado chato da lâmina, inclinada para dentro da tela).
+var ROT_KATANA := Vector3(0.0, 1.1, 0.3)
+const KATANA_CARGA := 0.55
+const KATANA_ALCANCE := 2.4
+const KATANA_ANGULO := 65.0
+const KATANA_EMPURRAO := 4.0
+## Bônus no limite do membro no golpe carregado (corta o membro mirado).
+const KATANA_BONUS_MEMBRO := 3.0
 const MODELOS := {
 	"pistola": preload("res://scenes/pistola_rd.tscn"),
 	"smg": preload("res://scenes/metralhaping.tscn"),
@@ -79,6 +95,15 @@ var _bob := 0.0
 var _t := 0.0
 var _ruido := FastNoiseLite.new()
 var _tiro_n := 0
+## Ping & Pong: as duas pistolas e o chute de cada uma.
+var _pp: Array[Node3D] = []
+var _pp_kick: Array[float] = [0.0, 0.0]
+## Katana: tempo segurando o botão (-1 = não está carregando), golpe em andamento (1 -> 0).
+var carga := -1.0
+var _golpe := 0.0
+var _golpe_carregado := false
+var _golpe_lado := 1.0
+var _katana_gatilho_antes := false
 
 var _modelo: Node3D
 var _maos: MaosArma
@@ -148,7 +173,32 @@ func arma() -> Dictionary:
 func infinita(i: int = -1) -> bool:
 	if i < 0:
 		i = indice
-	return municao_infinita or (sobrevivencia and armas[i]["id"] == "pistola")
+	return municao_infinita or (sobrevivencia and armas[i]["id"] == "pistola") or corpo_a_corpo(i)
+
+
+## Arma de golpe (Katana Fibra): sem munição, sem recarga.
+func corpo_a_corpo(i: int = -1) -> bool:
+	if i < 0:
+		i = indice
+	return armas[i]["modo"] == "corpo"
+
+
+## Ping & Pong: qual pistola atira agora (0 = Ping, direita; 1 = Pong, esquerda).
+## Os tiros alternam: dá para saber pelo que já saiu do pente.
+func mao_da_vez() -> int:
+	return (int(arma()["pente"]) - pente()) % 2
+
+
+## Ping & Pong: balas de cada pistola [Ping, Pong] (cada uma tem metade do pente).
+func balas_pingpong(i: int = -1) -> Array[int]:
+	if i < 0:
+		i = indice
+	var cap := int(armas[i]["pente"])
+	@warning_ignore("integer_division")
+	var meio := cap / 2
+	var saiu := cap - int(municao[i]["pente"])
+	@warning_ignore("integer_division")
+	return [maxi(cap - meio - (saiu + 1) / 2, 0), maxi(meio - saiu / 2, 0)]
 
 
 func indice_de(id: String) -> int:
@@ -281,7 +331,7 @@ func ajustar_municao() -> void:
 func recarregar() -> void:
 	var a := arma()
 	var m: Dictionary = municao[indice]
-	if recarregando or _trocando > 0.0 or m["pente"] >= int(a["pente"]):
+	if corpo_a_corpo() or recarregando or _trocando > 0.0 or m["pente"] >= int(a["pente"]):
 		return
 	if m["reserva"] <= 0 and not infinita():
 		return
@@ -324,7 +374,7 @@ func _process(delta: float) -> void:
 	var a := arma()
 	var ativo := not bloqueado and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var gatilho := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	var mirar := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _trocando <= 0.0
+	var mirar := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _trocando <= 0.0 and not corpo_a_corpo()
 	if gatilho and not _gatilho_antes:
 		_buffer = 0.12
 	_gatilho_antes = gatilho
@@ -337,7 +387,9 @@ func _process(delta: float) -> void:
 		elif _tempo_recarga <= 0.0:
 			_terminar_recarga_passo()
 
-	if not recarregando and _trocando <= 0.0 and _cooldown <= 0.0:
+	if corpo_a_corpo():
+		_processar_katana(delta, gatilho)
+	elif not recarregando and _trocando <= 0.0 and _cooldown <= 0.0:
 		var quer := _buffer > 0.0 if a["modo"] == "semi" else gatilho
 		if quer:
 			_buffer = 0.0
@@ -368,6 +420,12 @@ func _disparar() -> void:
 	var biatrix: bool = a["id"] == "biatrix"
 	_cooldown = 60.0 / maxf(float(a["rpm"]), 1.0)
 	_maos.bater(_cooldown)
+	var pingpong: bool = a["id"] == "pingpong" and _pp.size() == 2
+	var mao := mao_da_vez()
+	if pingpong:
+		# o tiro sai da pistola da vez (Ping na direita, Pong na esquerda)
+		_cano.position = _pp[mao].position + ModeloPingPong.BOCA
+		_pp_kick[mao] = 1.0
 	municao[indice]["pente"] -= 1
 	_tiro_n += 1
 
@@ -402,8 +460,8 @@ func _disparar() -> void:
 	jogador.recuo.x += deg_to_rad(float(a["recuo_v"]) * reducao)
 	jogador.recuo.y += deg_to_rad(randf_range(-1.0, 1.0) * float(a["recuo_h"]) * reducao)
 	bloom = minf(bloom + float(a["bloom"]), 4.0)
-	_kick += float(a["chute"])
-	_kick_lado = randf_range(-1.0, 1.0)
+	_kick += float(a["chute"]) * (0.4 if pingpong else 1.0)
+	_kick_lado = (1.0 if mao == 0 else -1.0) if pingpong else randf_range(-1.0, 1.0)
 	_trauma = minf(_trauma + float(a["tremor"]) * lerpf(1.0, 0.6, mira_t), 1.0)
 	_flash_t = 0.09 if biatrix else 0.04
 	(_flash.material_override as StandardMaterial3D).albedo_color = COR_BIATRIX if biatrix else Color.WHITE
@@ -414,7 +472,10 @@ func _disparar() -> void:
 	if biatrix:
 		_energia_biatrix.disparar()
 	else:
-		_estojos.ejetar(String(a["id"]), _modelo.global_transform, base)
+		var de := _modelo.global_transform
+		if pingpong:
+			de = de * _pp[mao].transform
+		_estojos.ejetar("pistola" if pingpong else String(a["id"]), de, base)
 	_tocar(String(a["som"]), randf_range(0.95, 1.05))
 
 
@@ -600,11 +661,14 @@ func _montar_modelo() -> void:
 		_modelo.queue_free()
 	_visores_lutogun.clear()
 	_energia_biatrix = null
+	_pp.clear()
+	carga = -1.0
+	_golpe = 0.0
 	var a := arma()
 	var id := String(a["id"])
 	_modelo = Node3D.new()
 	_modelo.name = "ArmaNaMao"
-	_modelo.scale = Vector3.ONE * (ESCALA_METRALHAPING if id == "smg" else ESCALA_MAO)
+	_modelo.scale = Vector3.ONE * (ESCALA_METRALHAPING if id == "smg" else (ESCALA_PINGPONG if id == "pingpong" else ESCALA_MAO))
 	add_child(_modelo)
 	_modelo.position = POS_QUADRIL + Vector3(0, -0.3, 0)
 	var cor := Color(String(a["cor"]))
@@ -632,6 +696,22 @@ func _montar_modelo() -> void:
 		"escopta":
 			_modelo.add_child(ModeloEscopta.criar())
 			pos_cano = Vector3(0, 0.022, ModeloEscopta.CANO_Z)
+		"pingpong":
+			var ping := ModeloPingPong.criar(ModeloPingPong.PING)
+			var pong := ModeloPingPong.criar(ModeloPingPong.PONG)
+			pong.position = Vector3(-SEPARACAO_PP, 0, 0)
+			_modelo.add_child(ping)
+			_modelo.add_child(pong)
+			_pp.assign([ping, pong])
+			_pp_kick.assign([0.0, 0.0])
+			pos_cano = ModeloPingPong.BOCA
+		"katana":
+			var pivo := Node3D.new()
+			pivo.name = "Katana"
+			pivo.rotation.x = GIRO_KATANA
+			pivo.add_child(ModeloKatana.criar())
+			_modelo.add_child(pivo)
+			pos_cano = pivo.transform * ModeloKatana.PONTA
 		_:
 			_caixa(Vector3(0.06, 0.08, 0.3), Vector3(0, 0, -0.08), cor)
 	if _cano.get_parent():
@@ -679,11 +759,35 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	if id == "biatrix":
 		pos_quadril = POS_QUADRIL_BIATRIX
 		pos_mira = POS_MIRA_BIATRIX
+	elif id == "pingpong":
+		pos_quadril = POS_QUADRIL_PINGPONG
+		pos_mira = POS_MIRA_PINGPONG
+	elif id == "katana":
+		pos_quadril = POS_KATANA
+		pos_mira = POS_KATANA
 	var pos := pos_quadril.lerp(pos_mira, suave) + bob + respira + sway
 	pos.z += _kick
 	pos.x += _kick * _kick_lado * 0.2
 	var rot := Vector3(_kick * 3.0, -_sway.x * 0.0008 * mult, _kick * _kick_lado * 0.5)
-	rot.y += deg_to_rad(GIRO_QUADRIL) * (1.0 - suave)
+	var giro_quadril := GIRO_QUADRIL
+	if id == "pingpong":
+		giro_quadril = 3.0  # as duas apontam para a frente
+	elif id == "katana":
+		giro_quadril = 0.0
+	rot.y += deg_to_rad(giro_quadril) * (1.0 - suave)
+	if id == "katana":
+		var k := _animar_katana(dt)
+		pos += k[0]
+		rot += k[1]
+	if _pp.size() == 2:
+		# cada pistola tem o seu chute (volta e sobe o cano); a mão vai junto
+		for i in 2:
+			_pp_kick[i] = move_toward(_pp_kick[i], 0.0, dt * 9.0)
+			var kk := _pp_kick[i] * _pp_kick[i]
+			_pp[i].position = Vector3(-SEPARACAO_PP * i, 0.0, 0.045 * kk)
+			_pp[i].rotation.x = 0.32 * kk
+		_maos.desloc_direita = _pp[0].position + Vector3(0, 0, 0)
+		_maos.desloc_apoio = _pp[1].position + Vector3(SEPARACAO_PP, 0, 0)
 	if recarregando:
 		pos.y -= _maos.queda_recarga()
 		rot += _maos.giro_recarga()
@@ -706,6 +810,150 @@ func _atualizar_tremor(dt: float) -> void:
 	cam.h_offset = 0.05 * s * _ruido.get_noise_2d(_t * 40.0, 0.0)
 	cam.v_offset = 0.05 * s * _ruido.get_noise_2d(0.0, _t * 40.0)
 	jogador.rolagem = deg_to_rad(3.0) * s * _ruido.get_noise_2d(_t * 40.0, 100.0)
+
+
+# ----------------------------------------------------------------- katana
+## Clique rápido = varrida curta (vários alvos, empurra para longe). Segurar KATANA_CARGA s e soltar
+## = golpe carregado: mais lento, um alvo, favorece o membro mirado (bônus no limite do membro).
+func _processar_katana(delta: float, gatilho: bool) -> void:
+	if gatilho and not _katana_gatilho_antes and _cooldown <= 0.0 and _trocando <= 0.0:
+		carga = 0.0
+	if carga >= 0.0:
+		if gatilho:
+			var antes := carga
+			carga = minf(carga + delta, 2.0)
+			if antes < KATANA_CARGA and carga >= KATANA_CARGA:
+				_tocar("troca", 1.4, -4.0)  # "tlim": carregou
+		else:
+			golpe_katana(carga >= KATANA_CARGA)
+			carga = -1.0
+	_katana_gatilho_antes = gatilho
+
+
+## Progresso da carga da katana (0 a 1), ou -1 quando não está carregando.
+func progresso_carga() -> float:
+	return -1.0 if carga < 0.0 else clampf(carga / KATANA_CARGA, 0.0, 1.0)
+
+
+func golpe_katana(carregado: bool) -> void:
+	if jogador == null:
+		return
+	var a := arma()
+	_cooldown = 0.7 if carregado else 0.36
+	_golpe = 1.0
+	_golpe_carregado = carregado
+	_golpe_lado = -_golpe_lado
+	_tocar("faca", 0.75 if carregado else randf_range(1.0, 1.12))
+	var cam := jogador.camera
+	var origem := cam.global_position
+	var frente := -cam.global_basis.z
+	var alvos := {}
+	if carregado:
+		var alvo := _alvo_mirado(origem, frente, KATANA_ALCANCE + 0.4)
+		if not alvo.is_empty():
+			var d := float(a.get("dano_carregado", 240.0)) * (2.0 if alvo["regiao"] == "cabeca" else 1.0)
+			_somar_alvo(alvos, alvo["boneco"], alvo["regiao"], d, alvo["ponto"], frente)
+	else:
+		var plano := Vector3(frente.x, 0, frente.z).normalized()
+		var espaco := get_world_3d().direct_space_state
+		for b in get_tree().get_nodes_in_group("bonecos"):
+			var boneco: Variant = b
+			if not boneco.has_method("levar_dano") or boneco.morto or not boneco.is_visible_in_tree():
+				continue
+			var c: Vector3 = boneco.centro()
+			var d := c - origem
+			var dp := Vector3(d.x, 0, d.z)
+			if absf(d.y) > 1.7 or dp.length() > KATANA_ALCANCE:
+				continue
+			if dp.length() > 0.4 and dp.normalized().dot(plano) < cos(deg_to_rad(KATANA_ANGULO)):
+				continue
+			var q := PhysicsRayQueryParameters3D.create(origem, c, 1, [jogador.get_rid()])
+			if not espaco.intersect_ray(q).is_empty():
+				continue  # parede no meio
+			var dir := dp.normalized() if dp.length() > 0.05 else plano
+			_somar_alvo(alvos, boneco, "tronco", float(a["dano"]), c, dir)
+			if boneco.get("empurrao") != null:
+				boneco.empurrao += dir * KATANA_EMPURRAO
+			if alvos.size() >= 5:
+				break
+	if alvos.is_empty():
+		_trauma = minf(_trauma + 0.05, 1.0)
+		return
+	for boneco in alvos:
+		var info: Dictionary = alvos[boneco]
+		info["cabeca"] = info["cabeca"] and carregado
+		_sangue(origem, info["ponto"], 2.0 if carregado else 1.2, false, false, boneco)
+	_aplicar_alvos(alvos, origem, KATANA_BONUS_MEMBRO if carregado else 1.0)
+	_trauma = minf(_trauma + (0.4 if carregado else 0.18), 1.0)
+	if carregado:
+		_hitstop(0.05)
+
+
+## Alvo do golpe carregado: o que a mira acerta, ou (com folga) a criatura mais perto da linha da
+## mira. A região é a do ponto da mira mais perto dela: assim o membro mirado é o que leva o golpe.
+func _alvo_mirado(origem: Vector3, frente: Vector3, alcance: float) -> Dictionary:
+	var espaco := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(origem, origem + frente * alcance, MASCARA_TIRO, [jogador.get_rid()])
+	var r := espaco.intersect_ray(q)
+	if not r.is_empty():
+		var col: Object = r["collider"]
+		if col and col.has_meta("boneco"):
+			var boneco: Variant = col.get_meta("boneco")
+			var regiao := regiao_de(boneco, col, r["position"])
+			if boneco.has_method("regiao_da_linha"):
+				regiao = boneco.regiao_da_linha(origem, frente)
+			return {"boneco": boneco, "regiao": regiao, "ponto": r["position"]}
+		alcance = origem.distance_to(r["position"])
+	var melhor := {}
+	var md := 0.75
+	for b in get_tree().get_nodes_in_group("bonecos"):
+		var boneco: Variant = b
+		if not boneco.has_method("levar_dano") or boneco.morto or not boneco.is_visible_in_tree():
+			continue
+		var c: Vector3 = boneco.centro()
+		var t := clampf((c - origem).dot(frente), 0.3, alcance)
+		var p := origem + frente * t
+		var dist := p.distance_to(c) - 0.35
+		if dist < md:
+			md = dist
+			var regiao := "tronco"
+			if boneco.has_method("regiao_da_linha"):
+				regiao = boneco.regiao_da_linha(origem, frente)
+			melhor = {"boneco": boneco, "regiao": regiao, "ponto": p}
+	return melhor
+
+
+## Animação da katana: [deslocamento, giro] somados na arma na mão.
+func _animar_katana(dt: float) -> Array:
+	# as mãos ficam quase no lugar (senão os antebraços enchem a tela): quem mexe é a lâmina,
+	# girando em volta do cabo como um limpador de para-brisa
+	var pos := Vector3.ZERO
+	var rot := ROT_KATANA
+	var k := progresso_carga()
+	if k >= 0.0:
+		# carregando: deita a lâmina para trás, por cima do ombro; carregada, treme
+		var s := k * k * (3.0 - 2.0 * k)
+		pos += Vector3(0.03, 0.03, 0.0) * s
+		rot += Vector3(0.15, 0.0, -0.5) * s
+		if k >= 1.0:
+			pos.x += sin(_t * 70.0) * 0.003
+	if _golpe > 0.0:
+		_golpe = maxf(_golpe - dt / (0.4 if _golpe_carregado else 0.24), 0.0)
+		var g := 1.0 - _golpe
+		var volta := 1.0 - smoothstep(0.7, 1.0, g)
+		var e := smoothstep(0.0, 0.5, g)
+		if _golpe_carregado:
+			# de cima (por cima do ombro) para baixo e para a frente, na diagonal
+			pos += Vector3(lerpf(0.03, -0.06, e), lerpf(0.03, -0.05, e), -0.05 * sin(g * PI)) * volta
+			rot += Vector3(lerpf(0.15, -0.9, e), 0.0, lerpf(-0.5, 1.0, e)) * volta
+		else:
+			# varrida de um lado para o outro (alterna o lado a cada golpe)
+			var l := _golpe_lado
+			var de := -0.6 if l > 0.0 else 1.3
+			var ate := 1.3 if l > 0.0 else -0.6
+			pos += Vector3(lerpf(0.03, -0.08, e) * l, 0.0, -0.04 * sin(g * PI)) * volta
+			rot += Vector3(-0.3 * sin(g * PI), 0.0, lerpf(de, ate, e)) * volta
+	return [pos, rot]
 
 
 # --------------------------------------------------------------- efeitos
