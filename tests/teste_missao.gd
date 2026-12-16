@@ -61,6 +61,14 @@ func _initialize() -> void:
 	_checar(not pr.comprar(portao_patio), "portão da história não se compra")
 	pr.liberar("Galpão")
 	_checar(not portao_patio["aberta"], "liberar o Galpão não abre o portão da história")
+	var luz_ok := false
+	for i in main.construtor.pecas.size():
+		var d: Dictionary = main.construtor.pecas[i]
+		if d["id"] == "lampada_porta_salao" and absf(float(d["x"]) - 39.88) < 0.1:
+			for mi in main.construtor._nos[i].find_children("*", "MeshInstance3D", true, false):
+				if mi.has_meta("tela") and mi.visible and mi.material_override == Catalogo.material(Progressao.COR_LUZ_ABERTA, true):
+					luz_ok = true
+	_checar(luz_ok, "luz da porta do Galpão fica ciano ao abrir")
 	# perks sem energia
 	_checar(pk.postos.size() == 5, "4 vantagens + Retransmissor no mapa (%d)" % pk.postos.size())
 	var fibra: Dictionary = {}

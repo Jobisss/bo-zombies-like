@@ -7,6 +7,7 @@ extends RefCounted
 
 const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Marcenaria", "Veículos", "Jogabilidade", "Cena"]
 const ModelosCopa = preload("res://scripts/modelos_copa.gd")
+const ModelosSalao = preload("res://scripts/modelos_salao.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -277,6 +278,15 @@ static func _montar() -> void:
 	_montar_equipamentos_audio()
 	PecasExtras.montar(_pecas)
 	_pecas.merge(ModelosCopa.pecas(_p))
+	_pecas.merge(ModelosSalao.pecas(_p))
+	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
+	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
+	sos["nome"] = "Monitor do SOS (tela âmbar)"
+	sos["cat"] = "Salão"
+	for parte in sos["partes"]:
+		if parte.get("face", "") == "monitor":
+			parte["face"] = "sos"
+	_pecas["monitor_sos"] = sos
 	_pecas["cadeira_cromada"] = {
 		"nome": "Cadeira alta cromada", "cat": "Escritório", "solido": false,
 		"partes": _partes_cadeira_cromada(),
@@ -1592,8 +1602,14 @@ varying vec3 v_mundo;
 varying vec3 v_n;
 varying vec3 v_local;
 varying vec3 v_n_local;
+#ifdef V_PALETA
+varying vec3 v_cor;
+#endif
 
 void vertex() {
+#ifdef V_PALETA
+	v_cor = vec3(floor(UV2.x) / 255.0, floor(fract(UV2.x) * 256.0 + 0.5) / 255.0, UV2.y);
+#endif
 	v_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	v_local = VERTEX;
@@ -1652,6 +1668,10 @@ vec4 triplanar(vec3 p, vec3 n) {
 
 void fragment() {
 	vec4 c = cor;
+#ifdef V_PALETA
+	c = vec4(v_cor, 1.0);
+	// PALETA_SRGB
+#endif
 #ifdef V_TEX_UV
 	c *= texture(tex, UV);
 #endif
@@ -1716,7 +1736,32 @@ static func material_assado(defs: Array[String], cor: Color, textura: Texture2D 
 	if textura:
 		m.set_shader_parameter("tex", textura)
 	m.set_shader_parameter("escala", escala)
+	if not defs.has("ALPHA") and not defs.has("PALETA"):
+		# nos lotes, peças com o mesmo shader e a mesma textura dividem um material só; a cor
+		# (que aqui é o "cor" do material) vai no UV2 de cada vértice (ver Construtor.agrupar_malhas)
+		m.set_meta("paleta_cor", cor)
+		m.set_meta("paleta_base", [defs.duplicate(), textura, escala])
 	return m
+
+
+## Material único dos lotes para todas as peças de cor lisa: a cor de cada vértice vai no UV2
+## (ver Construtor.agrupar_malhas). 200 cores viravam 200 desenhos; assim viram 1 por lote.
+static var _mats_paleta: Dictionary = {}
+static func material_paleta(de: Material) -> ShaderMaterial:
+	var base: Array = de.get_meta("paleta_base")
+	var defs: Array[String] = []
+	defs.assign(base[0])
+	var tex: Texture2D = base[1]
+	var chave := "%s|%d|%s" % [",".join(defs), tex.get_instance_id() if tex else 0, base[2]]
+	if not _mats_paleta.has(chave):
+		defs.append("PALETA")
+		_mats_paleta[chave] = material_assado(defs, Color.WHITE, tex, float(base[2]))
+	return _mats_paleta[chave]
+
+
+## Cor guardada no UV2: x = R + G/256 (R, G de 0 a 255), y = B (0 a 1).
+static func uv2_da_cor(c: Color) -> Vector2:
+	return Vector2(float(c.r8) + float(c.g8) / 256.0, c.b)
 
 
 static var _globais_ok := false
@@ -1840,6 +1885,9 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	elif nome == "mapa_mundi":
 		imagem_face = _textura_mapa_mundi()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "sos":
+		imagem_face = _textura_sos()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "teclado":
 		imagem_face = Image.create_empty(256, 96, false, Image.FORMAT_RGB8)
 		imagem_face.fill(Color("#39353F"))
@@ -1876,6 +1924,40 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	_materiais[chave] = m
 	return m
+
+
+## Tela do SOS do Salão: fundo marrom-escuro, grade, pulso âmbar e as letras SOS em blocos.
+static func _textura_sos() -> Image:
+	var img := Image.create_empty(256, 144, false, Image.FORMAT_RGB8)
+	var fundo := Color("#3A1E22")
+	var ambar := Color("#FFB347")
+	img.fill(fundo)
+	for x in range(0, 256, 32):
+		img.fill_rect(Rect2i(x, 0, 1, 144), fundo.lightened(0.08))
+	for y in range(0, 144, 24):
+		img.fill_rect(Rect2i(0, y, 256, 1), fundo.lightened(0.08))
+	# pulso (batimento): linha reta, pico, vale, linha reta
+	var pts := [Vector2(10, 80), Vector2(90, 80), Vector2(104, 50), Vector2(118, 112), Vector2(132, 30), Vector2(146, 92), Vector2(158, 80), Vector2(246, 80)]
+	for k in pts.size() - 1:
+		var a: Vector2 = pts[k]
+		var b: Vector2 = pts[k + 1]
+		var n := int(a.distance_to(b))
+		for t in n + 1:
+			var q := a.lerp(b, float(t) / maxf(n, 1))
+			img.fill_rect(Rect2i(int(q.x) - 3, int(q.y) - 3, 7, 7), ambar.darkened(0.55))
+			img.fill_rect(Rect2i(int(q.x) - 1, int(q.y) - 1, 3, 3), ambar)
+	# letras S O S (grade 3x5, bloco de 5 px)
+	var letras := {"S": ["111", "100", "111", "001", "111"], "O": ["111", "101", "101", "101", "111"]}
+	var x0 := 14
+	for ch in "SOS":
+		var g: Array = letras[ch]
+		for lin in 5:
+			for col in 3:
+				if String(g[lin])[col] == "1":
+					img.fill_rect(Rect2i(x0 + col * 5, 10 + lin * 5, 5, 5), ambar)
+		x0 += 20
+	img.fill_rect(Rect2i(232, 10, 12, 12), Color("#E8505B"))  # luz de gravação
+	return img
 
 
 ## Silhuetas num mapa de 160×80 pixels. O contorno faz parte da própria textura.

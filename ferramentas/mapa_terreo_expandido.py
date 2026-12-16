@@ -268,39 +268,107 @@ def objetivo(n, x, z, y=0.9):
 
 
 # ------------------------------------------------------------------ Salão (Início)
-# blocagem dos setores da planta revisada do Salão (planta-salao-revisada.png)
+# Etapa 3: móveis de verdade nos setores A a H da planta revisada (planta-salao-revisada.png;
+# modelos 01-16 em scripts/modelos_salao.gd). Coordenadas lidas da planta (x 14-40, z 12-32).
 add("spawn_jogador", 21, 30, giro=0)
-bloco(20.5, 25.6, 6.0, 1.6, 0.75)                      # A Plantão: mesa em L
-bloco(23.0, 26.9, 1.0, 1.2, 0.75)
-add("monitor_refinado", 18.6, 25.3, y=0.75, giro=0, cor="665175")
-add("cadeira_refinada", 18.6, 24.3, giro=180, cor="A088AD")
-objetivo(1, 18.6, 26.4)                                 # 1: SOS
-bloco(15.8, 25.5, 1.0, 3.0, 0.8)                        # B Espera: sofá
-bloco(17.3, 26.0, 0.8, 0.8, 0.4)
-bloco(22.0, 13.4, 9.0, 1.2, 1.1)                        # C Impressão e arquivo
-bloco(19.6, 18.7, 4.2, 1.5, 0.75)                       # D Operações: bancada curva
-bloco(26.2, 18.4, 4.0, 1.5, 0.75)                       # D mesa em L
-for (x, z) in [(18.6, 19.9), (20.6, 19.9), (25.4, 19.8), (27.4, 19.8)]:
-    add("cadeira_refinada", x, z, giro=180, cor="A088AD")
-for (x, z) in [(18.6, 18.4), (20.6, 18.4), (25.4, 18.2), (27.4, 18.2)]:
-    add("monitor_refinado", x, z, y=0.75, giro=0, cor="665175")
-for (dx, g) in [(-3, 0), (3, 0)]:                       # E Reunião: vidro com 2 vãos
-    add("painel_vidro", 31.0 + dx, 17.6, giro=90, cor="665175")
-    add("painel_vidro", 31.0 + dx, 21.2, giro=90, cor="665175")
-add("painel_vidro", 30.0, 16.6, giro=0, cor="665175")
-add("painel_vidro", 32.0, 16.6, giro=0, cor="665175")
-bloco(31.0, 19.4, 3.3, 2.1, 0.75, cor="B8E3D6")         # mesa oval
-bloco(28.2, 26.4, 5.2, 1.0, 1.0)                        # F Projetos: bancada alta
-bloco(32.8, 26.6, 0.6, 3.4, 1.8)                        # F nichos
-bloco(26.9, 28.6, 3.0, 0.8, 0.9)                        # F expositor (teclado E2)
-bloco(38.8, 14.6, 1.0, 3.8, 2.2)                        # G armários altos
-bloco(16.0, 16.6, 0.8, 4.0, 1.4)                        # H mural e acervo
-bloco(22.0, 31.4, 2.0, 0.5, 0.9)                        # armários baixos entre janelas
-bloco(31.5, 31.4, 2.0, 0.5, 0.9)
+MON = dict(cor="665175")
+CAD = dict(cor="A088AD")
+VASO = dict(cor="EDABC2")
+
+
+def posto(x, z, giro_mon, y=0.75, sos=False):
+    """Monitor + teclado sobre a mesa. giro_mon = 0: a tela olha para o sul (+z)."""
+    import math
+    r = math.radians(giro_mon)
+    fx, fz = math.sin(r), math.cos(r)
+    add("monitor_sos" if sos else "monitor_refinado", x, z, y=y, giro=giro_mon, **({} if sos else MON))
+    add("teclado_refinado", round(x + fx * 0.38, 3), round(z + fz * 0.38, 3), y=y, giro=giro_mon)
+
+
+# A · Plantão / SOS: mesa em L (retorno ao sul), o posto do SOS fica livre pelo lado sul
+add("mesa_l_salao", 22.35, 25.45, giro=0, sx=1.57, sz=1.25)
+posto(21.0, 25.2, 0, sos=True)
+objetivo(1, 21.0, 25.6, y=0.95)                         # 1: SOS (examina pelo sul)
+add("caneca_salao", 21.75, 25.55, y=0.75, giro=20)
+posto(23.3, 25.65, 180)
+add("cadeira_refinada", 23.3, 24.55, giro=0, **CAD)
+# B · Espera junto à Recepção
+add("sofa_salao", 15.05, 26.0, giro=90)
+add("mesa_centro_salao", 16.35, 26.0)
+add("revista_salao", 16.3, 25.95, y=0.445, giro=25)
+add("cabideiro_salao", 14.8, 28.3)
+add("samambaia_refinada", 14.9, 30.0, **VASO)
+# C · Impressão e arquivo (encostado na parede norte, fora da passagem do Estúdio)
+add("arquivo_baixo_salao", 20.45, 12.6, giro=0, sx=2.9)
+add("impressora_salao", 23.1, 12.75, giro=0)
+add("arquivo_baixo_salao", 25.0, 12.6, giro=0, sx=1.8)  # bancada auxiliar de papel (05 adaptado)
+add("bandeja_papel_salao", 24.6, 12.6, y=0.78, giro=0)
+add("caixa_suprimentos_salao", 25.45, 12.6, y=0.78, giro=-8)
+add("samambaia_refinada", 14.8, 12.8, **VASO)
 add("arma_parede", 17.5, 12 + 0.12, giro=0, rotulo="LutoGun", preco=1000)
-add("caixa_municao", 38.6, 17.0, giro=270)
-for (x, z) in [(15, 13), (15, 31), (39, 31)]:
-    add("samambaia_refinada", x, z, cor="EDABC2")
+# D · Operações: bancada curva (3 postos) e mesa em L (2 postos), gaveteiro separando
+add("bancada_curva_salao", 21.75, 19.3, giro=0)
+for (dx, dz, g) in [(-1.15, -0.27, 22), (0.0, -0.05, 0), (1.15, -0.27, -22)]:
+    posto(round(21.75 + dx, 3), round(19.3 + dz, 3), g)
+for (x, z) in [(20.6, 20.35), (21.75, 20.45), (22.9, 20.35)]:
+    add("cadeira_refinada", x, z, giro=180, **CAD)
+add("mesa_l_salao", 26.95, 18.85, giro=0, sx=1.28, sz=1.3)
+posto(25.8, 18.7, 0)
+posto(27.3, 18.7, 0)
+for x in (25.8, 27.3):
+    add("cadeira_refinada", x, 19.85, giro=180, **CAD)
+add("arquivo_baixo_salao", 24.45, 21.0, giro=180, sx=1.5)
+add("samambaia_refinada", 29.0, 21.2, **VASO)
+# E · Reunião envidraçada (2 vãos: oeste e sul)
+VID = dict(cor="665175")
+for (x, z, g, sx) in [(30.45, 18.1, 90, 1.0), (30.45, 21.375, 90, 0.875),          # oeste (vão z 19,1-20,5)
+                      (31.45, 22.25, 0, 1.0), (35.25, 22.25, 0, 1.0),              # sul (vão x 32,45-34,25)
+                      (31.45, 17.1, 0, 1.0), (33.45, 17.1, 0, 1.0), (35.35, 17.1, 0, 0.9),
+                      (36.25, 18.1, 90, 1.0), (36.25, 20.1, 90, 1.0), (36.25, 21.675, 90, 0.575)]:
+    add("painel_vidro", x, z, giro=g, sx=sx, **VID)
+add("mesa_oval_salao", 33.3, 19.7)
+add("bloco_salao", 33.3, 19.7, y=0.75, giro=12)
+for (x, z, g) in [(32.25, 18.35, 0), (34.2, 18.35, 0), (32.25, 21.05, 180), (34.2, 21.05, 180), (35.3, 19.7, 270)]:
+    add("cadeira_refinada", x, z, giro=g, **CAD)
+add("quadro_branco_salao", 33.55, 17.2, giro=0)
+add("samambaia_refinada", 35.7, 21.65, **VASO)
+# F · Projetos
+add("bancada_alta_salao", 30.1, 25.6, giro=0)
+add("amostras_salao", 28.1, 25.5, y=1.0)
+add("prototipo_salao", 28.9, 25.5, y=1.0, giro=-10)
+add("ficha_salao", 29.8, 25.55, y=1.0)
+add("caixa_suprimentos_salao", 31.6, 25.5, y=1.0, giro=6)
+for x in (28.25, 31.05):
+    add("banqueta_salao", x, 26.95)
+add("expositor_salao", 29.75, 27.75, giro=180, sx=1.35)
+posto(29.2, 27.6, 0, y=0.74)                            # K: teclado do easter egg
+add("armario_nichos", 33.45, 26.4, giro=270, sx=0.7, sy=0.8)
+# G · Apoio perto do NOC e do Galpão
+for z in (12.95, 13.95, 16.4):
+    add("armario_alto_salao", 39.45, z, giro=270)
+add("caixa_municao", 38.7, 15.0, giro=270)
+add("carrinho_salao", 39.0, 26.2, giro=90)
+add("caixa_carrinho_salao", 38.95, 25.85, y=0.5, giro=90)
+add("caixa_carrinho_menta_salao", 39.0, 26.55, y=0.5, giro=90)
+add("caixa_carrinho_salao", 39.0, 26.2, y=0.17, giro=95)
+add("samambaia_refinada", 39.6, 24.6, **VASO)
+add("samambaia_refinada", 39.35, 31.1, **VASO)
+# H · Mural e acervo de rede (corredor oeste)
+add("mural_turnos_salao", 14.12, 15.3, giro=90)
+add("arquivo_baixo_salao", 14.95, 17.45, giro=90, sx=1.5)
+for (z, cor) in [(16.95, "modem_salao"), (17.45, "modem_lilas_salao"), (17.95, "modem_salao")]:
+    add(cor, 14.95, z, y=0.78, giro=90)
+# perímetro sul: armários baixos entre as janelas (cobertura baixa) e vasos
+add("arquivo_baixo_salao", 23.7, 31.4, giro=180, sx=1.6)
+add("arquivo_baixo_salao", 32.15, 31.4, giro=180, sx=1.6)
+add("samambaia_refinada", 24.95, 31.35, **VASO)
+add("samambaia_refinada", 30.95, 31.25, **VASO)
+# acessos: placa ao lado de cada porta e luz no alto (âmbar trancada, ciano aberta)
+for (x, z, g, destino) in [(14.12, 25.0, 90, "Recepção"), (25.7, 12.12, 0, "Estúdio"),
+                           (39.3, 12.12, 0, "NOC"), (39.88, 25.0, 270, "Galpão")]:
+    add("placa_saida_salao", x, z, giro=g, rotulo=destino)
+for (x, z, g) in [(14.12, 22.0, 90), (29.0, 12.12, 0), (36.0, 12.12, 0), (39.88, 22.0, 270)]:
+    add("lampada_porta_salao", x, z, giro=g)
 
 # ------------------------------------------------------------------ Recepção
 bloco(7.0, 21.5, 5.0, 1.2, 1.1, cor="C9B6E8")           # 17 balcão curvo

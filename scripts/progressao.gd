@@ -242,6 +242,24 @@ func _abrir(p: Dictionary) -> void:
 	var tw := no.create_tween()
 	tw.tween_property(no, "position:y", no.position.y - 3.3, TEMPO_ABRIR).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void: no.visible = false)
+	_acender_luzes_porta(no.global_position)
+
+
+## Luz da porta (lampada_porta_salao): âmbar enquanto trancada, ciano quando abre.
+const COR_LUZ_ABERTA := Color("#5FE3F0")
+func _acender_luzes_porta(centro: Vector3) -> void:
+	for i in construtor.pecas.size():
+		var id := String(construtor.pecas[i]["id"])
+		if not Catalogo.pecas()[id].get("luz_porta", false):
+			continue
+		var luz: Node3D = construtor._nos[i]
+		if Vector2(luz.global_position.x - centro.x, luz.global_position.z - centro.z).length() > 3.2:
+			continue
+		construtor.soltar_malhas(luz)
+		_refazer[i] = true
+		for mi in luz.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).has_meta("tela"):
+				(mi as MeshInstance3D).material_override = Catalogo.material(COR_LUZ_ABERTA, true)
 
 
 func _atualizar_bonecos() -> void:

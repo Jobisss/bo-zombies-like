@@ -1781,6 +1781,18 @@ func _criar_no_de(d: Dictionary) -> Node3D:
 		etiqueta.font_size = 56
 		etiqueta.outline_size = 10
 		etiqueta.position = Vector3(0, Catalogo.aabb(d["id"], _esc(d)).end.y + 0.4, 0)
+		var placa: Dictionary = Catalogo.pecas()[d["id"]].get("placa", {})
+		if not placa.is_empty():
+			# placa (ex.: saída do Salão): o rótulo fica escrito na frente da placa, sem girar
+			etiqueta.text = String(d["rotulo"]).to_upper()
+			etiqueta.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			etiqueta.pixel_size = 0.0035
+			etiqueta.font_size = int(placa.get("tam", 30))
+			etiqueta.outline_size = 12
+			etiqueta.modulate = Color("#FFF5E4")
+			etiqueta.outline_modulate = Color("#2A1B2E")
+			etiqueta.position = Vector3(0, float(placa["y"]), float(placa["z"]))
+			etiqueta.set_meta("placa", true)
 		no.add_child(etiqueta)
 	_aplicar_vis(no, d)
 	return no
@@ -1804,6 +1816,8 @@ var _lotes_sujos: Dictionary = {}
 ## por zona em vez do quadrado de 64 m, e mostrar_zonas() esconde as zonas longe do jogador.
 ## Cada item: {"nome": String, "r": Rect2 (x, z)}. Vazio = como antes.
 var zonas_vis: Array = []
+## Lotes de cor lisa num material só (cor no UV2). false = um material por cor, como antes.
+var usar_paleta := true
 var _lotes_zona: Dictionary = {}  # MeshInstance3D -> nome da zona ("" = fora de todas, sempre aparece)
 var _zonas_visiveis: Dictionary = {}
 
@@ -1842,6 +1856,10 @@ func agrupar_malhas(ligar: bool) -> void:
 			if mi.mesh == null or not mi.visible or mi.material_override == null or mi.has_meta("pessoa"):
 				continue
 			var mat := mi.material_override
+			# cor lisa: todas no mesmo material, com a cor no UV2 (paleta)
+			var cor_paleta: Variant = mat.get_meta("paleta_cor") if usar_paleta and mat.has_meta("paleta_cor") else null
+			if cor_paleta != null:
+				mat = Catalogo.material_paleta(mat)
 			var p := mi.global_position
 			for s in mi.mesh.get_surface_count():
 				# só junta malhas do mesmo formato (normal/UV/tangente/índice): misturar faz partes sumirem
@@ -1860,12 +1878,25 @@ func agrupar_malhas(ligar: bool) -> void:
 					var c := Vector3(float(pecas[i]["x"]), 0.0, float(pecas[i]["z"]))
 					lx = _zona_lote(c)
 					lz = 0
+				var fonte: Mesh = mi.mesh
+				var sup := s
+				if cor_paleta != null:
+					var n: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+					var uv2 := PackedVector2Array()
+					uv2.resize(n)
+					uv2.fill(Catalogo.uv2_da_cor(cor_paleta))
+					arr[Mesh.ARRAY_TEX_UV2] = uv2
+					var tmp := ArrayMesh.new()
+					tmp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+					fonte = tmp
+					sup = 0
+					formato += "p"
 				var chave := "%d_%d_%d_%s_%d" % [mat.get_instance_id(), lx, lz, formato, faixa]
 				if not grupos.has(chave):
 					var st := SurfaceTool.new()
 					st.begin(Mesh.PRIMITIVE_TRIANGLES)
 					grupos[chave] = [st, mat]
-				(grupos[chave][0] as SurfaceTool).append_from(mi.mesh, s, mi.global_transform)
+				(grupos[chave][0] as SurfaceTool).append_from(fonte, sup, mi.global_transform)
 				var qtd: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 				var ini: int = contagem.get(chave, 0)
 				contagem[chave] = ini + qtd
