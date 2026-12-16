@@ -1,0 +1,353 @@
+class_name Missao
+extends Node
+## Missão do térreo expandido (etapa 2): os 8 passos da rota em ordem, por cima das ondas sem fim.
+## Os passos são objetos de cena com rótulo "terreo_N" (dados/dialogos/terreo_N.txt). Só o passo
+## atual pode ser usado; os outros ficam ocultos. Também cuida de:
+## - energia: antes do gerador (passo 4) a luz do mapa fica fraca e perks/Pack-a-Punch não funcionam;
+## - defesa do gerador (segurar alguns segundos com mais criaturas);
+## - chefes provisórios: Encarregado no Galpão (libera o passo 5) e Nó Fantasma na Arena (passo 7);
+## - portões da história (não se compram: abrem pela missão);
+## - fuga pelo elevador (passo 8): aguentar 90 s no Retorno e vencer.
+
+signal passo_mudou(n: int)
+signal energia_mudou(ligada: bool)
+signal venceu
+
+const PREFIXO := "terreo_"
+const TOTAL := 8
+const BRILHO_SEM_ENERGIA := 0.6
+const DEFESA_GERADOR := 30.0
+const TEMPO_ELEVADOR := 90.0
+const ZONA_FUGA := "Retorno"
+## Texto do adesivo de objetivo de cada passo.
+const TEXTOS := {
+	1: "Atender o SOS no Salão",
+	2: "Ler o registro da Recepção",
+	3: "Sintonizar o retransmissor do Estúdio",
+	4: "Religar o gerador do NOC",
+	5: "Pegar o módulo do Encarregado no Galpão",
+	6: "Instalar o módulo no portão da Arena",
+	7: "Libertar a Pong na Arena das Antenas",
+	8: "Chamar o elevador no Retorno",
+}
+## Portões da história: [zona, zona, passo que abre, aviso enquanto trancado].
+const PORTOES := [
+	["Galpão", "Pátio", 5, "o portão só abre com o módulo do Encarregado"],
+	["Pátio", "Arena", 6, "falta instalar o módulo no portão"],
+	["Galpão", "Arena", 6, "trancado pelo outro lado"],
+	["Arena", "Retorno", 7, "o Nó Fantasma tranca a passagem"],
+]
+## Chefes provisórios (etapa 4 troca pelos de verdade): tipo, vida x, onde nasce, nome.
+const CHEFES := {
+	"encarregado": {"tipo": ModeloZumbi.Tipo.PESADO, "vida": 8.0, "pos": Vector3(52, 0, 24), "nome": "ENCARREGADO", "zona": "Galpão"},
+	"no_fantasma": {"tipo": ModeloZumbi.Tipo.GOTEJADOR, "vida": 14.0, "pos": Vector3(76, 0, 31), "nome": "NÓ FANTASMA", "zona": "Arena"},
+}
+
+var cenas: Cenas
+var horda: Horda
+var progressao: Progressao
+var jogador: Jogador
+var construtor: Construtor
+
+var ativa := false
+var passo := 1
+var energia := false
+## Texto do objetivo agora (o HUD lê).
+var objetivo := ""
+## Segundos que faltam (defesa do gerador / elevador); -1 = sem contagem.
+var contagem := -1.0
+var vitoria := false
+## Brilho da luz agora (luz_brilho do shader; o RenderingServer não deixa ler de volta no jogo).
+var brilho := 1.0
+## "": nada; "defesa": segurando o gerador; "encarregado"/"no_fantasma": chefe vivo; "fuga": elevador vindo.
+var fase := ""
+
+var _alvos: Dictionary = {}  # n -> alvo do Cenas
+var _portoes: Array = []  # [porta, passo]
+var _chefe: Zumbi
+var _chefe_nome := ""
+var _chefes_mortos: Dictionary = {}
+var _t_reforco := 0.0
+var _marcador: Label3D
+var _hud: Control
+var _fonte := SystemFont.new()
+
+
+## Tem missão neste mapa? (objetos de cena terreo_1 .. terreo_8)
+static func tem_missao(c: Construtor) -> bool:
+	var achou := {}
+	for d in c.pecas:
+		var r := String(d.get("rotulo", ""))
+		if String(d["id"]) == "objeto_cena" and r.begins_with(PREFIXO):
+			achou[r] = true
+	return achou.size() >= TOTAL
+
+
+func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud: CanvasLayer) -> void:
+	construtor = c
+	jogador = j
+	cenas = cn
+	horda = h
+	progressao = prog
+	for a in cenas.alvos:
+		var id := String(a["id"])
+		if id.begins_with(PREFIXO) and id.substr(PREFIXO.length()).is_valid_int():
+			_alvos[int(id.substr(PREFIXO.length()))] = a
+	if _alvos.size() < TOTAL:
+		return
+	ativa = true
+	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
+	_fonte.font_weight = 700
+	for g in PORTOES:
+		var p := progressao.porta_entre(g[0], g[1])
+		if p.is_empty():
+			push_warning("Missão: sem porta entre %s e %s" % [g[0], g[1]])
+			continue
+		p["missao"] = true
+		p["dica"] = g[3]
+		_portoes.append([p, int(g[2])])
+	cenas.cena_acabou.connect(_ao_acabar_cena)
+	horda.caiu.connect(_ao_cair)
+	_marcador = Label3D.new()
+	_marcador.name = "MarcadorObjetivo"
+	_marcador.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_marcador.no_depth_test = true
+	_marcador.fixed_size = true
+	_marcador.pixel_size = 0.0011
+	_marcador.font = _fonte
+	_marcador.font_size = 30
+	_marcador.outline_size = 10
+	_marcador.modulate = Color("#F7D154")
+	_marcador.outline_modulate = Color("#211C2B")
+	_marcador.render_priority = 10
+	add_child(_marcador)
+	_hud = HudMissao.new()
+	_hud.name = "Objetivo"
+	_hud.missao = self
+	hud.add_child(_hud)
+	definir_energia(false)
+	_ir_para(1)
+
+
+func desligar() -> void:
+	_brilho(1.0)
+	if is_instance_valid(_hud):
+		_hud.queue_free()
+	ativa = false
+
+
+func definir_energia(ligada: bool) -> void:
+	energia = ligada
+	if not ligada:
+		_brilho(BRILHO_SEM_ENERGIA)
+	else:
+		# as luzes voltam em degraus, como um gerador pegando
+		var tw := create_tween()
+		for b in [0.85, 0.65, 1.0]:
+			tw.tween_method(_brilho, brilho, b, 0.35)
+			tw.tween_interval(0.15)
+	energia_mudou.emit(ligada)
+
+
+func _brilho(v: float) -> void:
+	brilho = v
+	RenderingServer.global_shader_parameter_set("luz_brilho", v)
+
+
+## Vai para o passo n: só ele fica visível para usar.
+func _ir_para(n: int) -> void:
+	passo = n
+	for k in _alvos:
+		(_alvos[k] as Dictionary)["oculto"] = true
+	_atualizar_alvo()
+	passo_mudou.emit(n)
+
+
+## O passo atual só pode ser usado quando nada está segurando (chefe vivo, defesa, fuga).
+func _atualizar_alvo() -> void:
+	var livre := fase == "" and not vitoria
+	if passo == 5 and not _chefes_mortos.has("encarregado"):
+		livre = false
+	if passo == 7 and not _chefes_mortos.has("no_fantasma"):
+		livre = false
+	if _alvos.has(passo):
+		(_alvos[passo] as Dictionary)["oculto"] = not livre
+	_atualizar_texto()
+
+
+func _atualizar_texto() -> void:
+	if vitoria:
+		objetivo = "Você escapou com o Ping e a Pong!"
+		return
+	match fase:
+		"defesa":
+			objetivo = "Segure o gerador"
+		"encarregado":
+			objetivo = "Derrote o Encarregado no Galpão"
+		"no_fantasma":
+			objetivo = "Derrote o Nó Fantasma"
+		"fuga":
+			objetivo = "Aguente até o elevador chegar (fique no Retorno)"
+		_:
+			objetivo = TEXTOS.get(passo, "")
+			if passo == 7 and not _chefes_mortos.has("no_fantasma"):
+				objetivo = "Entre na Arena das Antenas"
+
+
+func _ao_acabar_cena(id: String) -> void:
+	if not id.begins_with(PREFIXO):
+		return
+	var n := int(id.substr(PREFIXO.length()))
+	if n != passo:
+		return
+	for g in _portoes:
+		if int(g[1]) == n:
+			progressao.abrir_pela_missao(g[0])
+	match n:
+		4:
+			definir_energia(true)
+			fase = "defesa"
+			contagem = DEFESA_GERADOR
+			_t_reforco = 1.0
+			horda._anunciar("Energia! Segure o gerador")
+		8:
+			fase = "fuga"
+			contagem = TEMPO_ELEVADOR
+			_t_reforco = 1.0
+			horda._anunciar("O elevador está vindo!")
+	if n < TOTAL:
+		_ir_para(n + 1)
+	else:
+		_atualizar_alvo()
+
+
+func _process(delta: float) -> void:
+	if not ativa or not is_instance_valid(jogador):
+		return
+	match fase:
+		"defesa":
+			contagem -= delta
+			_reforcos(delta, 2.2)
+			if contagem <= 0.0:
+				contagem = -1.0
+				fase = ""
+				_chamar_chefe("encarregado")
+		"fuga":
+			contagem -= delta
+			_reforcos(delta, 1.1)
+			if contagem <= 0.0:
+				contagem = -1.0
+				fase = ""
+				if progressao.zona_em(jogador.global_position) == ZONA_FUGA:
+					_vencer()
+				else:
+					horda._anunciar("O elevador foi embora sem você")
+					_ir_para(TOTAL)
+		"encarregado", "no_fantasma":
+			if is_instance_valid(_chefe) and _chefe.morto:
+				_chefes_mortos[fase] = true
+				horda._anunciar("%s derrotado!" % String(CHEFES[fase]["nome"]).capitalize())
+				progressao.dar_pontos(1000)
+				_chefe = null
+				fase = ""
+				_atualizar_alvo()
+			elif not is_instance_valid(_chefe) and horda._caido <= 0.0:
+				_nascer_chefe(fase)  # o jogador caiu e as criaturas sumiram: o chefe volta
+	# o Nó Fantasma acorda quando o jogador entra na Arena
+	if passo == 7 and fase == "" and not _chefes_mortos.has("no_fantasma") \
+			and progressao.zona_jogador == CHEFES["no_fantasma"]["zona"]:
+		_chamar_chefe("no_fantasma")
+	if fase != "":
+		_atualizar_texto()
+	_mover_marcador()
+
+
+func _mover_marcador() -> void:
+	var alvo := Vector3.ZERO
+	var tem := false
+	if fase in ["encarregado", "no_fantasma"] and is_instance_valid(_chefe):
+		alvo = _chefe.global_position + Vector3.UP * 2.6
+		tem = true
+	elif not vitoria and fase == "" and _alvos.has(passo):
+		var a: Dictionary = _alvos[passo]
+		if not a.get("oculto", false):
+			alvo = (a["pos"] as Vector3) + Vector3.UP * 0.6
+			tem = true
+		elif passo == 7:
+			alvo = CHEFES["no_fantasma"]["pos"] + Vector3.UP * 2.0
+			tem = true
+	_marcador.visible = tem
+	if tem:
+		_marcador.global_position = alvo
+		_marcador.text = "▼\n%d m" % roundi(alvo.distance_to(jogador.global_position))
+
+
+## Mais criaturas enquanto segura o gerador ou espera o elevador.
+func _reforcos(delta: float, intervalo: float) -> void:
+	if not horda.ligada or horda._caido > 0.0:
+		return
+	_t_reforco -= delta
+	if _t_reforco > 0.0:
+		return
+	_t_reforco = intervalo
+	if horda.vivos.size() >= Horda.MAX_VIVOS:
+		return
+	var ponto := horda._escolher_ponto(6.0)
+	if ponto.is_empty():
+		return
+	var t := horda._sortear_tipo()
+	horda.nascer(t[0], t[1] or randf() < 0.4, ponto["pos"], ponto.get("giro", 0.0))
+
+
+func _chamar_chefe(qual: String) -> void:
+	fase = qual
+	_nascer_chefe(qual)
+	horda._anunciar("%s apareceu!" % String(CHEFES[qual]["nome"]).capitalize())
+	_atualizar_alvo()
+
+
+func _nascer_chefe(qual: String) -> void:
+	var c: Dictionary = CHEFES[qual]
+	_chefe = horda.nascer(int(c["tipo"]), false, c["pos"], 0.0)
+	_chefe.vida_max *= float(c["vida"])
+	_chefe.vida = _chefe.vida_max
+	_chefe_nome = String(c["nome"])
+	var nome := Label3D.new()
+	nome.text = _chefe_nome
+	nome.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	nome.font = _fonte
+	nome.font_size = 48
+	nome.outline_size = 12
+	nome.pixel_size = 0.0032
+	nome.modulate = Color("#E8A0A8")
+	nome.outline_modulate = Color("#211C2B")
+	nome.position = Vector3.UP * 2.4
+	_chefe.add_child(nome)
+
+
+## Vida do chefe vivo (0..1), ou -1.
+func vida_chefe() -> float:
+	if not is_instance_valid(_chefe) or _chefe.morto:
+		return -1.0
+	return clampf(_chefe.vida / maxf(_chefe.vida_max, 1.0), 0.0, 1.0)
+
+
+func nome_chefe() -> String:
+	return _chefe_nome
+
+
+func _ao_cair() -> void:
+	if fase == "fuga":
+		# caiu esperando o elevador: ele volta a subir, tem que chamar de novo
+		fase = ""
+		contagem = -1.0
+		_ir_para(TOTAL)
+
+
+func _vencer() -> void:
+	vitoria = true
+	if horda.ligada:
+		horda.alternar()
+	horda._anunciar("Você escapou!")
+	_atualizar_alvo()
+	venceu.emit()

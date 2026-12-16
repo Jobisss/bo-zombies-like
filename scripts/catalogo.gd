@@ -499,6 +499,35 @@ static func _montar() -> void:
 			_p(Vector3(0.06, 0.4, 0.06), Vector3(0.3, 1.0, 0.2), vermelho),
 		],
 	}
+	# etapa 2 do térreo: vantagens (perks) e Pack-a-Punch (ver perks.gd)
+	_pecas["roteador_perk"] = {
+		"nome": "Roteador da Bitonet (vantagem)", "cat": "Jogabilidade", "solido": true,
+		"preco_padrao": 2000, "rotulo_padrao": "Fibra Blindada",
+		"partes": [
+			_p(Vector3(0.62, 0.95, 0.46), Vector3(0, 0.475, 0), Color("#F1E6C8"), {"forma": "chanfrado"}),
+			_p(Vector3(0.66, 0.05, 0.5), Vector3(0, 0.975, 0), Color("#5BA8C9")),
+			_p(Vector3(0.56, 0.14, 0.38), Vector3(0, 1.07, 0), Color("#F7F3EC"), {"forma": "tampo_chanfrado"}),
+			_p(Vector3(0.4, 0.03, 0.01), Vector3(0, 1.07, 0.195), Color("#7FE0B0"), {"emissivo": true}),
+			_p(Vector3(0.035, 0.42, 0.035), Vector3(-0.22, 1.35, -0.12), Color("#3A3F48"), {"forma": "cilindro", "radiais": 6, "aneis": 0}),
+			_p(Vector3(0.035, 0.42, 0.035), Vector3(0, 1.35, -0.14), Color("#3A3F48"), {"forma": "cilindro", "radiais": 6, "aneis": 0}),
+			_p(Vector3(0.035, 0.42, 0.035), Vector3(0.22, 1.35, -0.12), Color("#3A3F48"), {"forma": "cilindro", "radiais": 6, "aneis": 0}),
+			_p(Vector3(0.44, 0.3, 0.02), Vector3(0, 0.62, 0.235), Color("#5BA8C9")),
+			_p(Vector3(0.3, 0.08, 0.01), Vector3(0, 0.66, 0.247), Color("#F7D154"), {"emissivo": true}),
+		],
+	}
+	_pecas["pack_a_punch"] = {
+		"nome": "Retransmissor (turbina a arma)", "cat": "Jogabilidade", "solido": true,
+		"preco_padrao": 5000, "rotulo_padrao": "Retransmissor",
+		"partes": [
+			_p(Vector3(1.3, 1.1, 0.8), Vector3(0, 0.55, 0), Color("#7C5BA6"), {"forma": "chanfrado"}),
+			_p(Vector3(1.36, 0.06, 0.86), Vector3(0, 1.13, 0), Color("#F7D154")),
+			_p(Vector3(0.7, 0.36, 0.02), Vector3(0, 0.78, 0.41), Color("#7FE0B0"), {"emissivo": true}),
+			_p(Vector3(0.9, 0.08, 0.3), Vector3(0, 0.42, 0.44), Color("#3A2F45")),
+			_p(Vector3(0.12, 0.5, 0.12), Vector3(0, 1.41, -0.1), Color("#B8BEC6"), {"forma": "cilindro", "radiais": 8, "aneis": 0}),
+			_p(Vector3(0.9, 0.16, 0.9), Vector3(0, 1.72, -0.1), Color("#DDE1E6"), {"forma": "cilindro", "raio_topo": 1.0, "radiais": 12, "aneis": 0, "giro": Vector3(-25, 0, 0)}),
+			_p(Vector3(0.08, 0.08, 0.08), Vector3(0, 1.82, 0.12), Color("#E8A0A8"), {"forma": "esfera", "emissivo": true}),
+		],
+	}
 	_pecas["interfone"] = {
 		"nome": "Interfone do Fabiano", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": -0.03, "ancora": 1.5},
 		"partes": [

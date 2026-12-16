@@ -71,6 +71,8 @@ func _initialize() -> void:
 
 	for area in pr.areas():
 		pr.liberar(area)
+	for porta in pr.portas:  # portões da história (missão) também
+		pr.abrir_pela_missao(porta)
 	var t0 := Time.get_ticks_msec()
 	await _quadros(5)
 	while (not h.nav_pronta or h._assando) and Time.get_ticks_msec() - t0 < 60000:

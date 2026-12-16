@@ -12,6 +12,8 @@ extends Node3D
 ## Teclas no teste: H liga/desliga as ondas, Z faz nascer uma criatura de cada tipo (em ciclo).
 
 signal onda_mudou(n: int)
+## O jogador caiu (perde os perks).
+signal caiu
 
 const MAX_VIVOS := 24
 const VIDA_JOGADOR := 100.0
@@ -37,6 +39,8 @@ var vivos: Array[Zumbi] = []
 var nav_pronta := false
 var ligada := true
 var vida_jogador := VIDA_JOGADOR
+## Vida máxima (o perk Fibra aumenta).
+var vida_max := VIDA_JOGADOR
 ## [{pos, t, esc}]
 var pocas: Array = []
 
@@ -230,7 +234,7 @@ func criatura_morreu(z: Zumbi) -> void:
 
 
 func ferir_jogador(dano: float, _quem: Node3D) -> void:
-	if _caido > 0.0 or jogador.voando or jogador.invulneravel():
+	if _caido > 0.0 or jogador.voando or jogador.invulneravel() or jogador.travado:
 		return
 	vida_jogador -= dano
 	_t_dano = 0.0
@@ -245,7 +249,7 @@ func curar(qtd: float) -> float:
 	if _caido > 0.0:
 		return 0.0
 	var antes := vida_jogador
-	vida_jogador = minf(vida_jogador + qtd, VIDA_JOGADOR)
+	vida_jogador = minf(vida_jogador + qtd, vida_max)
 	return vida_jogador - antes
 
 
@@ -256,6 +260,7 @@ func tempo_para_regenerar() -> float:
 func _cair() -> void:
 	vida_jogador = 0.0
 	_caido = TEMPO_CAIDO
+	caiu.emit()
 	jogador.travado = true
 	_anunciar("Você caiu!")
 
@@ -267,7 +272,7 @@ func _levantar() -> void:
 	if interativos:
 		interativos.empurradores.clear()
 	pocas.clear()
-	vida_jogador = VIDA_JOGADOR
+	vida_jogador = vida_max
 	jogador.travado = false
 	jogador.lento = 0.0
 	jogador.velocity = Vector3.ZERO
@@ -368,7 +373,7 @@ func _vida_e_tela(delta: float) -> void:
 		vida_jogador = minf(vida_jogador + REGEN_VEL * delta, REGEN_ATE)
 	_flash_dano = maxf(_flash_dano - delta * 2.5, 0.0)
 	if is_instance_valid(_vinheta):
-		var falta := 1.0 - vida_jogador / VIDA_JOGADOR
+		var falta := 1.0 - vida_jogador / vida_max
 		_vinheta.modulate.a = clampf(falta * 0.55 + _flash_dano * 0.4, 0.0, 1.0)
 		_vinheta.visible = _vinheta.modulate.a > 0.01
 

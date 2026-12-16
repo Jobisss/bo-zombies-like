@@ -1,0 +1,143 @@
+extends SceneTree
+## Etapa 2 do térreo expandido: passos em ordem, portões da história, energia, chefes, perks,
+## Pack-a-Punch e fuga pelo elevador.
+## godot --headless --path . -s tests/teste_missao.gd
+var _falhas := 0
+var _ok := 0
+
+
+func _checar(cond: bool, nome: String) -> void:
+	if cond:
+		_ok += 1
+		print("  ok  ", nome)
+	else:
+		_falhas += 1
+		print("  FALHOU  ", nome)
+
+
+func _usar(main: Node, n: int) -> void:
+	var m: Missao = main.missao
+	var cn: Cenas = main.cenas
+	cn.tocar("terreo_%d" % n, false, true)
+	# fecha o diálogo (como se o jogador apertasse até o fim)
+	for k in 40:
+		await process_frame
+		if cn.dialogo.ativo:
+			cn.dialogo.acabou.emit("")
+			break
+	for k in 5:
+		await process_frame
+
+
+func _initialize() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main.carregar("terreo_expandido")
+	await process_frame
+	main._entrar_no_teste()
+	for k in 5:
+		await process_frame
+	var m: Missao = main.missao
+	var pr: Progressao = main.progressao
+	var h: Horda = main.horda
+	var pk: Perks = main.perks
+	var at: Atirador = main.atirador
+	h.ligada = false
+	_checar(m != null and m.ativa, "missão ligada no térreo expandido")
+	_checar(m.passo == 1, "começa no passo 1")
+	_checar(not m.energia and is_equal_approx(m.brilho, Missao.BRILHO_SEM_ENERGIA), "sem energia no começo (luz fraca)")
+	_checar(not m._alvos[1].get("oculto", false) and m._alvos[2].get("oculto", false), "só o passo atual aparece")
+	_checar(m._portoes.size() == 4, "4 portões da história (%d)" % m._portoes.size())
+	var portao_patio := pr.porta_entre("Galpão", "Pátio")
+	_checar(portao_patio.get("missao", false), "portão Galpão > Pátio é da história")
+	pr.dar_pontos(100000)
+	_checar(not pr.comprar(portao_patio), "portão da história não se compra")
+	pr.liberar("Galpão")
+	_checar(not portao_patio["aberta"], "liberar o Galpão não abre o portão da história")
+	# perks sem energia
+	_checar(pk.postos.size() == 5, "4 vantagens + Retransmissor no mapa (%d)" % pk.postos.size())
+	var fibra: Dictionary = {}
+	var pap: Dictionary = {}
+	for p in pk.postos:
+		if p["nome"] == "Fibra Blindada": fibra = p
+		if p["tipo"] == "pap": pap = p
+	_checar(not pk.usar(fibra), "sem energia não compra vantagem")
+	# passos 1..4
+	for n in [1, 2, 3]:
+		await _usar(main, n)
+		_checar(m.passo == n + 1, "passo %d feito, vai para %d" % [n, n + 1])
+	await _usar(main, 4)
+	_checar(m.energia, "gerador liga a energia")
+	_checar(m.fase == "defesa" and m.contagem > 0.0, "defesa do gerador começa")
+	_checar(m._alvos[5].get("oculto", false), "passo 5 travado durante a defesa")
+	# vantagens com energia
+	var vida_antes := h.vida_max
+	_checar(pk.usar(fibra) and h.vida_max == Perks.VIDA_FIBRA and vida_antes == Horda.VIDA_JOGADOR, "Fibra Blindada sobe a vida máxima")
+	_checar(not pk.usar(fibra), "não compra a mesma vantagem duas vezes")
+	for p in pk.postos:
+		if p["tipo"] == "perk" and p != fibra:
+			pk.usar(p)
+	_checar(at.mult_recarga == 0.5 and at.mult_cadencia > 1.0 and main.jogador.bonus_vel > 1.0, "Café, Ping Baixo e Banda Larga ligados")
+	var dano_antes := float(at.arma()["dano"])
+	var nome_antes := String(at.arma()["nome"])
+	_checar(pk.usar(pap) and is_equal_approx(float(at.arma()["dano"]), dano_antes * 2.0), "Retransmissor dobra o dano da arma")
+	_checar(String(at.arma()["nome"]) == nome_antes + " Turbo", "arma turbinada muda de nome")
+	_checar(not pk.usar(pap), "não turbina a mesma arma duas vezes")
+	h.ligada = true
+	h._cair()
+	_checar(pk.tem.is_empty() and h.vida_max == Horda.VIDA_JOGADOR and at.mult_recarga == 1.0, "quem cai perde as vantagens")
+	h._caido = 0.0
+	h._levantar()
+	h.ligada = false
+	# fim da defesa: Encarregado
+	m.contagem = 0.01
+	for k in 3:
+		await process_frame
+	_checar(m.fase == "encarregado" and is_instance_valid(m._chefe), "Encarregado aparece depois da defesa")
+	_checar(m._chefe.vida_max > 500.0, "Encarregado tem vida de chefe (%d)" % m._chefe.vida_max)
+	_checar(m._alvos[5].get("oculto", false), "passo 5 travado com o Encarregado vivo")
+	m._chefe._nascendo = 0.0
+	m._chefe.levar_dano(1e9)
+	for k in 3:
+		await process_frame
+	_checar(m.fase == "" and not m._alvos[5].get("oculto", false), "Encarregado derrotado libera o passo 5")
+	await _usar(main, 5)
+	_checar(portao_patio["aberta"], "passo 5 abre o portão do Pátio")
+	await _usar(main, 6)
+	_checar(pr.porta_entre("Pátio", "Arena")["aberta"] and pr.porta_entre("Galpão", "Arena")["aberta"], "passo 6 abre a Arena")
+	_checar(m._alvos[7].get("oculto", false), "passo 7 travado antes do Nó Fantasma")
+	main.jogador.global_position = Vector3(76, 0.1, 22)
+	for k in 4:
+		await process_frame
+	_checar(m.fase == "no_fantasma" and is_instance_valid(m._chefe), "Nó Fantasma acorda quando entra na Arena")
+	m._chefe._nascendo = 0.0
+	m._chefe.levar_dano(1e9)
+	for k in 3:
+		await process_frame
+	await _usar(main, 7)
+	_checar(pr.porta_entre("Arena", "Retorno")["aberta"], "passo 7 abre o Retorno")
+	_checar(m.passo == 8, "vai para o passo 8")
+	await _usar(main, 8)
+	_checar(m.fase == "fuga" and m.contagem > 80.0, "elevador: contagem de 90 s")
+	# sair do Retorno na hora: o elevador vai embora
+	main.jogador.global_position = Vector3(76, 0.1, 22)
+	m.contagem = 0.01
+	for k in 3:
+		await process_frame
+	_checar(not m.vitoria and m.passo == 8 and not m._alvos[8].get("oculto", false), "fora do Retorno o elevador vai embora (chama de novo)")
+	await _usar(main, 8)
+	main.jogador.global_position = Vector3(78, 0.1, 50)
+	for k in 3:
+		await process_frame
+	m.contagem = 0.01
+	for k in 3:
+		await process_frame
+	_checar(m.vitoria and not h.ligada, "no Retorno quando o elevador chega: vitória")
+	m.desligar()
+	_checar(is_equal_approx(m.brilho, 1.0), "sair do teste volta a luz")
+	main._sair_do_teste()
+	await process_frame
+	print("teste_missao: %d ok, %d falhas" % [_ok, _falhas])
+	print("PASSOU" if _falhas == 0 else "FALHOU")
+	quit(1 if _falhas > 0 else 0)

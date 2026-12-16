@@ -194,7 +194,7 @@ func _ao_acertar(tipo: String, _dano: int) -> void:
 
 ## Tenta abrir a porta (paga com os pontos). Devolve true se abriu.
 func comprar(p: Dictionary) -> bool:
-	if p["aberta"] or pontos < int(p["preco"]):
+	if p["aberta"] or p.get("missao", false) or pontos < int(p["preco"]):
 		return false
 	dar_pontos(-int(p["preco"]))
 	liberar(p["area"])
@@ -207,10 +207,29 @@ func liberar(area: String) -> void:
 		return
 	liberadas[area] = true
 	for p in portas:
-		if p["area"] == area and not p["aberta"]:
+		if p["area"] == area and not p["aberta"] and not p.get("missao", false):
 			_abrir(p)
 	_atualizar_bonecos()
 	area_liberada.emit(area)
+
+
+## Portão da história: abre só esta porta e libera a área dela (sem abrir as outras portas da área).
+func abrir_pela_missao(p: Dictionary) -> void:
+	if p["aberta"]:
+		return
+	_abrir(p)
+	if not liberadas.has(p["area"]):
+		liberadas[p["area"]] = true
+		_atualizar_bonecos()
+		area_liberada.emit(p["area"])
+
+
+## Porta que liga as zonas a e b (em qualquer ordem), ou {}.
+func porta_entre(a: String, b: String) -> Dictionary:
+	for l in ligacoes:
+		if (l["a"] == a and l["b"] == b) or (l["a"] == b and l["b"] == a):
+			return l["porta"]
+	return {}
 
 
 func _abrir(p: Dictionary) -> void:
@@ -297,6 +316,10 @@ func _process(_delta: float) -> void:
 		_aviso.visible = not _porta_perto.is_empty()
 		if _aviso.visible:
 			var preco: int = _porta_perto["preco"]
+			if _porta_perto.get("missao", false):
+				_aviso.text = "%s: %s" % [_porta_perto["area"], _porta_perto.get("dica", "trancado")]
+				_aviso.add_theme_color_override("font_color", Color("#E8A0A8"))
+				return
 			_aviso.text = ("E: abrir %s  (%d pts)" if pontos >= preco else "%s: precisa de %d pts") % [_porta_perto["area"], preco]
 			_aviso.add_theme_color_override("font_color", Color("#FFF0CF") if pontos >= preco else Color("#E8A0A8"))
 

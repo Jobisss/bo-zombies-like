@@ -328,7 +328,7 @@ add("arma_parede", 13.88, 10.5, giro=270, rotulo="Ping & Pong", preco=1250)
 bx, bz = 19.0, 6.0
 for (dx, dz, g) in [(-1, -2, 0), (1, -2, 0), (-1, 2, 0), (-2, -1, 90), (-2, 1, 90), (2, -1, 90), (2, 1, 90)]:
     add("painel_vidro", bx + dx, bz + dz, giro=g, cor="665175")   # cabine (abre ao sul, 2 m)
-bloco(bx, bz - 0.8, 1.2, 0.8, 2.2, cor=ROXO)            # 22 retransmissor (Pack-a-Punch)
+add("pack_a_punch", bx, bz - 0.7, giro=0, preco=5000)  # 22 retransmissor (Pack-a-Punch, etapa 2)
 objetivo(3, bx, bz + 0.2)                               # 3: sintonizar
 add("mesa_vidro", 26.5, 4.0, giro=0)
 add("mesa_audio", 26.5, 4.0, y=0.77)
@@ -337,6 +337,11 @@ for x in (25.5, 27.5):
     add("cadeira_couro", x, 5.4, giro=180)
 add("bau_gato", 30.5, 1.0, giro=0)
 add("arma_parede", 23.0, 0.12, giro=0, rotulo="Metralhaping", preco=2000)
+
+# ------------------------------------------------------------------ vantagens (etapa 2): Roteadores da Bitonet
+add("roteador_perk", 10.2, 31.45, giro=180, rotulo="Fibra Blindada", preco=2500)   # Recepção
+add("roteador_perk", 62.9, 3.0, giro=270, rotulo="Ping Baixo", preco=3000)         # NOC
+add("roteador_perk", 0.6, 44.0, giro=90, rotulo="Banda Larga", preco=2000)          # Pátio
 
 # ------------------------------------------------------------------ Servidores / NOC
 for z in (3.4, 8.0):

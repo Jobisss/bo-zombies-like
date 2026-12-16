@@ -20,6 +20,8 @@ func _initialize() -> void:
 	h._t_pausa = 0.5
 	for area in pr.areas():
 		pr.liberar(area)
+	for porta in pr.portas:  # portões da história (missão) também
+		pr.abrir_pela_missao(porta)
 	if a_pos.size() > 0:
 		main.jogador.global_position = a_pos[0]
 	var nasc := 0

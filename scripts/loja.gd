@@ -288,7 +288,7 @@ func _usar_item(it: Dictionary) -> bool:
 		tw.tween_property(it["tampa"], "rotation:x", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		(it["balas"] as Node3D).visible = false
 	else:
-		if horda == null or horda.vida_jogador >= horda.VIDA_JOGADOR - 0.5:
+		if horda == null or horda.vida_jogador >= horda.vida_max - 0.5:
 			return false
 		horda.curar(CURA)
 		it["pronto"] = false
@@ -378,7 +378,7 @@ func texto_do_aviso(x: Dictionary) -> Array:
 		return ["E: pegar munição", true]
 	if not x["pronto"]:
 		return ["Kit usado: volta em %d s" % ceili(x["t"]), false]
-	if horda == null or horda.vida_jogador >= horda.VIDA_JOGADOR - 0.5:
+	if horda == null or horda.vida_jogador >= horda.vida_max - 0.5:
 		return ["Vida cheia", false]
 	return ["E: usar kit médico  (+%d de vida)" % int(CURA), true]
 

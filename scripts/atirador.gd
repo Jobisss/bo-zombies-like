@@ -104,6 +104,9 @@ var ultimo_cabeca := false
 var _cooldown := 0.0
 var _buffer := 0.0
 var _gatilho_antes := false
+## Perks: Café Coado deixa a recarga mais curta, Ping Baixo atira mais rápido.
+var mult_recarga := 1.0
+var mult_cadencia := 1.0
 var _tempo_recarga := 0.0
 var _duracao_passo_recarga := 0.0
 var _trocando := 0.0
@@ -381,7 +384,7 @@ func recarregar() -> void:
 	if m["reserva"] <= 0 and not infinita():
 		return
 	recarregando = true
-	_duracao_passo_recarga = float(a["recarga"])
+	_duracao_passo_recarga = float(a["recarga"]) * mult_recarga
 	_tempo_recarga = _duracao_passo_recarga
 	_tocar("recarga_sai")
 
@@ -397,7 +400,7 @@ func _terminar_recarga_passo() -> void:
 	m["pente"] += qtd
 	_tocar("recarga_entra")
 	if a["por_cartucho"] and m["pente"] < int(a["pente"]) and (m["reserva"] > 0 or infinita()):
-		_duracao_passo_recarga = float(a["recarga"])
+		_duracao_passo_recarga = float(a["recarga"]) * mult_recarga
 		_tempo_recarga = _duracao_passo_recarga
 	else:
 		recarregando = false
@@ -463,7 +466,7 @@ func _process(delta: float) -> void:
 func _disparar() -> void:
 	var a := arma()
 	var biatrix: bool = a["id"] == "biatrix"
-	_cooldown = 60.0 / maxf(float(a["rpm"]), 1.0)
+	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
 	_maos.bater(_cooldown)
 	var pingpong: bool = a["id"] == "pingpong" and _pp.size() == 2
 	var grampeador: bool = a["id"] == "grampeador"

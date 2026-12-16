@@ -33,6 +33,9 @@ var loja: Loja
 var barricadas: Barricadas
 ## Conversas com pessoas, gato, objetos e áreas de cena (cenas.gd, dialogo.gd).
 var cenas: Cenas
+## Passos da história do térreo, energia, chefes e fuga (missao.gd) e vantagens/Pack-a-Punch (perks.gd).
+var missao: Missao
+var perks: Perks
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -694,6 +697,14 @@ func _entrar_no_teste() -> void:
 			add_child(_tela_ps1)
 		_tela_ps1.ligar(jogador.camera)
 	_ligar_cenas()
+	missao = Missao.new()
+	missao.name = "Missao"
+	add_child(missao)
+	missao.ligar(construtor, jogador, cenas, horda, progressao, get_node("Hud") as CanvasLayer)
+	perks = Perks.new()
+	perks.name = "Perks"
+	add_child(perks)
+	perks.ligar(construtor, jogador, atirador, progressao, horda, missao, get_node("Hud") as CanvasLayer)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -774,6 +785,14 @@ func _sair_do_teste() -> void:
 		interativos.desligar()  # as peças que mexeram voltam para o lugar
 		interativos.queue_free()
 		interativos = null
+	if perks:
+		perks.desligar()
+		perks.queue_free()
+		perks = null
+	if missao:
+		missao.desligar()
+		missao.queue_free()
+		missao = null
 	if loja:
 		loja.desligar()
 		loja.queue_free()
