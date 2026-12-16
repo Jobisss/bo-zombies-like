@@ -1,0 +1,5 @@
+# Térreo, passo 5 (Galpão): o módulo do Encarregado. Provisório (o chefe entra na etapa 4).
+@aviso pegar o módulo
+@marca terreo_5
+: Um módulo pesado, com um crachá preso: "Encarregado".
+: Ele cabe no portão do Pátio.

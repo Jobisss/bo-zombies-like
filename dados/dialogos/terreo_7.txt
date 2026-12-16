@@ -1,0 +1,5 @@
+# Térreo, passo 7 (Arena): o Nó Fantasma. Provisório (o chefe entra na etapa 4).
+@aviso aqui fica o Nó Fantasma
+@marca terreo_7
+: Aqui flutua o Nó Fantasma. Quando ele cair, o rosto da tela vira o da Pong.
+Ping: Pong! Sou eu!

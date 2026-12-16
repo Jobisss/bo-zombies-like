@@ -1,0 +1,6 @@
+# Térreo, passo 1 (Salão): o SOS. Provisório, etapa 1 (blocagem).
+@aviso examinar o monitor
+@marca terreo_1
+: Na tela, um sinal fraco pisca em âmbar.
+Ping: ...aqui é o Ping... alguém... sem resp...
+: O sinal some. No registro do monitor, um caminho: Recepção.
