@@ -6,10 +6,11 @@ extends Node3D
 ##   - "Caixa de munição": E enche a munição das armas que o jogador tem; a caixa fecha e volta
 ##     cheia depois de VOLTA_MUNICAO segundos;
 ##   - "Kit médico": E devolve CURA de vida; o kit some e volta depois de VOLTA_MEDICO segundos.
+##   - "Baú do Gato" (bau_gato): a Caixa da Bitonet (CaixaBitonet), paga e sorteia uma arma.
 ## A caixa e o kit do Montador são só rascunho: no jogo eles saem do lote e aparecem os modelos
 ## de ModeloItens (com a luz assada lida no lugar, como as criaturas).
 
-const IDS_ITENS := ["caixa_municao", "kit_medico"]
+const IDS_ITENS := ["caixa_municao", "kit_medico", "bau_gato"]
 const DIST_USAR := 1.9
 const VOLTA_MUNICAO := 60.0
 const VOLTA_MEDICO := 75.0
@@ -31,9 +32,13 @@ var horda: Horda
 var postos: Array = []
 ## [{i, tipo, no, modelo, tampa, balas, mat, centro, pronto, t}]
 var itens: Array = []
+## Caixa da Bitonet (null se o mapa não tem baú)
+var caixa: CaixaBitonet
 
 var _perto: Dictionary = {}
 var _aviso: Label
+var _recado: Label
+var _t_recado := 0.0
 var _t := 0.0
 var _t_luz := 0.0
 var _fonte := SystemFont.new()
@@ -72,18 +77,31 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, 
 	horda = h
 	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
 	_fonte.font_weight = 700
+	var baus: Array = []
 	for i in c.pecas.size():
 		match String(c.pecas[i]["id"]):
 			"arma_parede":
 				_montar_posto(i)
 			"caixa_municao", "kit_medico":
 				_montar_item(i)
+			"bau_gato":
+				baus.append(i)
+	if not baus.is_empty():
+		caixa = CaixaBitonet.new()
+		caixa.name = "CaixaBitonet"
+		add_child(caixa)
+		caixa.montar(self, atirador, c, baus)
 	_montar_hud(hud)
 
 
 func desligar() -> void:
 	if is_instance_valid(_aviso):
 		_aviso.queue_free()
+	if is_instance_valid(_recado):
+		_recado.queue_free()
+	if is_instance_valid(caixa):
+		caixa.queue_free()
+	caixa = null
 	for p in postos:
 		if is_instance_valid(p["no"]):
 			p["no"].queue_free()
@@ -245,11 +263,32 @@ func _montar_hud(hud: CanvasLayer) -> void:
 	_aviso.add_theme_constant_override("outline_size", 8)
 	_aviso.visible = false
 	hud.add_child(_aviso)
+	# recado curto no alto da tela (ex.: "A Caixa da Bitonet mudou de lugar!")
+	_recado = _aviso.duplicate() as Label
+	_recado.name = "RecadoLoja"
+	_recado.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_recado.offset_left = -360
+	_recado.offset_right = 360
+	_recado.offset_top = 120
+	_recado.offset_bottom = 160
+	_recado.add_theme_color_override("font_color", Color("#C9A6F2"))
+	hud.add_child(_recado)
+
+
+## Mostra um recado por 3 s.
+func avisar(texto: String) -> void:
+	if not is_instance_valid(_recado):
+		return
+	_recado.text = texto
+	_recado.visible = true
+	_t_recado = 3.0
 
 
 # ------------------------------------------------------------------ uso
 ## Usa o que está perto (o mesmo que apertar E). Devolve true se fez alguma coisa.
 func usar(alvo: Dictionary) -> bool:
+	if alvo.has("bau"):
+		return caixa.usar(alvo, _pagar)
 	if alvo.has("arma"):
 		return _usar_posto(alvo)
 	return _usar_item(alvo)
@@ -268,6 +307,13 @@ func _usar_posto(p: Dictionary) -> bool:
 		return false
 	progressao.dar_pontos(-preco)
 	atirador.encher_municao(k)
+	return true
+
+
+func _pagar(preco: int) -> bool:
+	if progressao == null or progressao.pontos < preco:
+		return false
+	progressao.dar_pontos(-preco)
 	return true
 
 
@@ -329,6 +375,10 @@ func _process(delta: float) -> void:
 		_t_luz = 2.0
 		for it in itens:
 			Zumbi.aplicar_luz(it["mat"], (it["no"] as Node3D).global_position + Vector3(0, 0.6, 0))
+	if _t_recado > 0.0:
+		_t_recado -= delta
+		if _t_recado <= 0.0 and is_instance_valid(_recado):
+			_recado.visible = false
 	_perto = _mais_perto()
 	_atualizar_aviso()
 
@@ -338,12 +388,17 @@ func _mais_perto() -> Dictionary:
 	var frente := -jogador.camera.global_basis.z
 	var melhor := DIST_USAR
 	var achado: Dictionary = {}
-	for lista in [postos, itens]:
+	var listas: Array = [postos, itens]
+	if caixa:
+		listas.append(caixa.alvos())
+	for lista: Array in listas:
 		for x: Dictionary in lista:
 			var c: Vector3 = x["centro"]
 			var dist := c.distance_to(olho)
 			# item no chão: conta a distância "de pé" (o olho fica 1,6 m acima)
-			if not x.has("arma"):
+			if x.has("bau"):
+				dist = Vector2(c.x - olho.x, c.z - olho.z).length() + maxf(absf(c.y - olho.y) - 1.6, 0.0) - 0.3
+			elif not x.has("arma"):
 				dist = Vector2(c.x - olho.x, c.z - olho.z).length() + maxf(absf(c.y - olho.y) - 1.6, 0.0)
 			if dist < melhor and (c - olho).normalized().dot(frente) > -0.1:
 				melhor = dist
@@ -355,6 +410,8 @@ func texto_do_aviso(x: Dictionary) -> Array:
 	## [texto, pode_usar]
 	if x.is_empty():
 		return ["", false]
+	if x.has("bau"):
+		return caixa.texto(x, progressao.pontos if progressao else 0)
 	if x.has("arma"):
 		var arma: Dictionary = atirador.armas[x["arma"]]
 		if not atirador.possui[x["arma"]]:
