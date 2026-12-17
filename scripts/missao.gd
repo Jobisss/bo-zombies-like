@@ -13,6 +13,7 @@ signal passo_mudou(n: int)
 signal energia_mudou(ligada: bool)
 signal venceu
 
+const ModelosArena = preload("res://scripts/modelos_arena.gd")
 const PREFIXO := "terreo_"
 const TOTAL := 8
 const BRILHO_SEM_ENERGIA := 0.6
@@ -132,6 +133,7 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 	_hud.missao = self
 	hud.add_child(_hud)
 	_preparar_luzes_noc()
+	_preparar_reles()
 	_mostrar_encaixe(false)
 	definir_energia(false)
 	_ir_para(1)
@@ -143,6 +145,16 @@ func desligar() -> void:
 		if int(i) < construtor._nos.size():
 			construtor._refazer_no(int(i))
 	_encaixes.clear()
+	for l in _luzes_antena:
+		if is_instance_valid(l):
+			l.queue_free()
+	_luzes_antena.clear()
+	for r in _reles:
+		if int(r["i"]) < construtor._nos.size():
+			construtor._refazer_no(int(r["i"]))
+		if is_instance_valid(r["rotulo"]):
+			r["rotulo"].queue_free()
+	_reles.clear()
 	if is_instance_valid(_modulo):
 		_modulo.queue_free()
 		if _alvos.has(5) and _alvos[5].has("i"):
@@ -277,7 +289,10 @@ func _atualizar_texto() -> void:
 		"encarregado":
 			objetivo = "Derrote o Encarregado no Galpão"
 		"no_fantasma":
-			objetivo = "Derrote o Nó Fantasma"
+			if is_instance_valid(_chefe) and _chefe.escudo:
+				objetivo = "Ligue os relés R1 e R2 para derrubar o escudo (%d/%d)" % [reles_ligados(), _reles.size()]
+			else:
+				objetivo = "Derrote o Nó Fantasma"
 		"fuga":
 			objetivo = "Aguente até o elevador chegar (fique no Retorno)"
 		_:
@@ -358,6 +373,8 @@ func _process(delta: float) -> void:
 	if passo == 7 and fase == "" and onda_ok() and not _chefes_mortos.has("no_fantasma") \
 			and progressao.zona_jogador == CHEFES["no_fantasma"]["zona"]:
 		_chamar_chefe("no_fantasma")
+	_atualizar_reles()
+	_pulsar_antena()
 	if fase != "":
 		_atualizar_texto()
 	_mover_marcador()
@@ -413,6 +430,8 @@ func _nascer_chefe(qual: String) -> void:
 	_chefe.vida_max *= float(c["vida"])
 	_chefe.vida = _chefe.vida_max
 	_chefe_nome = String(c["nome"])
+	if qual == "no_fantasma" and not _reles.is_empty() and reles_ligados() < _reles.size():
+		_por_escudo(_chefe)
 	var nome := Label3D.new()
 	nome.text = _chefe_nome
 	nome.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -439,7 +458,13 @@ func nome_chefe() -> String:
 
 ## Portão da Arena (modelo 36): o módulo encaixado só aparece no passo 6 e a luz vai de vermelha a verde.
 func _mostrar_encaixe(encaixado: bool) -> void:
+	for l in _luzes_antena:
+		if is_instance_valid(l):
+			l.queue_free()
+	_luzes_antena.clear()
 	for i in construtor.pecas.size():
+		if construtor.pecas[i]["id"] == "torre_antena" and encaixado:
+			_acender_antena(construtor._nos[i])
 		if construtor.pecas[i]["id"] != "portao_arena_patio":
 			continue
 		var no: Node3D = construtor._nos[i]
@@ -464,6 +489,153 @@ func modulo_encaixado() -> bool:
 
 
 var _encaixes: Array = []
+var _luzes_antena: Array = []
+
+
+## A antena da Arena acende quando o módulo entra no portão: uma luz vermelha que pulsa no topo
+## de cada torre (nó próprio; a torre fica no lote da paleta).
+func _acender_antena(torre: Node3D) -> void:
+	var luz := MeshInstance3D.new()
+	luz.name = "LuzAntena"
+	var m := SphereMesh.new()
+	m.radius = 0.22
+	m.height = 0.44
+	m.radial_segments = 10
+	m.rings = 5
+	luz.mesh = m
+	luz.material_override = Catalogo.material(Color("#FF5A6A"), true)
+	luz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(luz)
+	luz.global_position = torre.global_transform * ModelosArena.TOPO_LUZ
+	_luzes_antena.append(luz)
+
+
+func _pulsar_antena() -> void:
+	if _luzes_antena.is_empty():
+		return
+	var s := 1.0 + 0.45 * maxf(sin(Time.get_ticks_msec() * 0.004), 0.0)
+	for mi in _luzes_antena:
+		if is_instance_valid(mi):
+			(mi as MeshInstance3D).scale = Vector3.ONE * s
+
+
+# ------------------------------------------------------------------ relés da Arena (modelo 39)
+## Os relés R1 e R2 derrubam o escudo do Nó Fantasma: chegar perto e apertar E com o chefe vivo.
+const DIST_RELE := 2.0
+const COR_RELE_DESLIGADO := Color("#E8505B")
+const COR_RELE_LIGADO := Color("#7FE0B0")
+var _reles: Array = []  # {"i", "nome", "pos", "ligado", "rotulo"}
+var _rele_perto: Dictionary = {}
+
+
+func _preparar_reles() -> void:
+	for i in construtor.pecas.size():
+		if construtor.pecas[i]["id"] != "rele_arena":
+			continue
+		var no: Node3D = construtor._nos[i]
+		var nome := "R%d" % (int(construtor.pecas[i].get("variante", 0)) + 1)
+		var rot := Label3D.new()
+		rot.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		rot.font = _fonte
+		rot.font_size = 40
+		rot.outline_size = 10
+		rot.pixel_size = 0.004
+		rot.modulate = Color("#F7D154")
+		rot.outline_modulate = Color("#211C2B")
+		rot.visible = false
+		add_child(rot)
+		rot.global_position = no.global_position + Vector3.UP * 3.1
+		_reles.append({"i": i, "nome": nome, "pos": no.global_transform * Vector3(0, 1.0, 0.9), "ligado": false, "rotulo": rot})
+	_reles.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["nome"] < b["nome"])
+
+
+func reles_ligados() -> int:
+	var n := 0
+	for r in _reles:
+		if r["ligado"]:
+			n += 1
+	return n
+
+
+func _atualizar_reles() -> void:
+	_rele_perto = {}
+	var com_escudo := fase == "no_fantasma" and is_instance_valid(_chefe) and _chefe.escudo
+	for r in _reles:
+		var rot: Label3D = r["rotulo"]
+		rot.visible = com_escudo or (fase == "no_fantasma" and r["ligado"])
+		if not rot.visible:
+			continue
+		var perto: bool = not r["ligado"] and com_escudo and (r["pos"] as Vector3).distance_to(jogador.global_position + Vector3.UP * 0.9) < DIST_RELE
+		if perto:
+			_rele_perto = r
+		rot.text = ("%s ligado" % r["nome"]) if r["ligado"] else (("E: ligar %s" if perto else "%s") % r["nome"])
+		rot.modulate = COR_RELE_LIGADO if r["ligado"] else Color("#F7D154")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not ativa or not (event is InputEventKey) or not event.pressed or event.echo or event.keycode != KEY_E:
+		return
+	if _rele_perto.is_empty() or jogador.travado:
+		return
+	if ligar_rele(_rele_perto):
+		get_viewport().set_input_as_handled()
+
+
+## Liga um relé: a alavanca desce, a luz fica verde; com os dois ligados o escudo cai.
+func ligar_rele(r: Dictionary) -> bool:
+	if r["ligado"]:
+		return false
+	r["ligado"] = true
+	var no: Node3D = construtor._nos[int(r["i"])]
+	construtor.soltar_malhas(no)
+	var piv: Vector3 = Catalogo.pecas()["rele_arena"].get("alavanca", Vector3.ZERO)
+	for filho in no.find_children("*", "MeshInstance3D", true, false):
+		var mi := filho as MeshInstance3D
+		if mi.has_meta("luz_rele"):
+			mi.material_override = Catalogo.material(COR_RELE_LIGADO, true)
+		elif mi.has_meta("alavanca"):
+			var t0 := mi.transform
+			var t_piv := Transform3D(Basis(), piv)
+			var tw := mi.create_tween()
+			tw.tween_method(func(a: float) -> void:
+				mi.transform = t_piv * Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO) * t_piv.affine_inverse() * t0,
+				0.0, deg_to_rad(110.0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if reles_ligados() >= _reles.size():
+		if is_instance_valid(_chefe):
+			_tirar_escudo(_chefe)
+		horda._anunciar("O escudo do Nó Fantasma caiu!")
+	else:
+		horda._anunciar("%s ligado (%d/%d)" % [r["nome"], reles_ligados(), _reles.size()])
+	_atualizar_texto()
+	return true
+
+
+func _por_escudo(z: Zumbi) -> void:
+	z.escudo = true
+	var bolha := MeshInstance3D.new()
+	bolha.name = "Escudo"
+	var m := SphereMesh.new()
+	m.radius = 1.5
+	m.height = 3.0
+	m.radial_segments = 16
+	m.rings = 8
+	bolha.mesh = m
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.5, 0.95, 0.9, 0.22)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bolha.material_override = mat
+	bolha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bolha.position = Vector3.UP * 1.1
+	z.add_child(bolha)
+
+
+func _tirar_escudo(z: Zumbi) -> void:
+	z.escudo = false
+	var bolha := z.get_node_or_null("Escudo")
+	if bolha:
+		bolha.queue_free()
 
 
 ## O Encarregado cai e solta o módulo do portão (modelo 32): o passo 5 passa a ser pegar o módulo ali.

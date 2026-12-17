@@ -270,7 +270,11 @@ func _acender_luzes_porta(centro: Vector3) -> void:
 func _enrolar_portoes(centro: Vector3) -> void:
 	for i in construtor.pecas.size():
 		var id := String(construtor.pecas[i]["id"])
-		if not Catalogo.pecas()[id].get("enrolar", false):
+		var def: Dictionary = Catalogo.pecas()[id]
+		if def.get("porta_dupla", false):
+			_correr_folhas(i, centro)
+			continue
+		if not def.get("enrolar", false):
 			continue
 		var portao: Node3D = construtor._nos[i]
 		if Vector2(portao.global_position.x - centro.x, portao.global_position.z - centro.z).length() > 3.2:
@@ -290,6 +294,23 @@ func _enrolar_portoes(centro: Vector3) -> void:
 				mi.scale.y = s
 				mi.position.y = topo - (topo - y0) * s,
 				0.0, 1.0, TEMPO_ABRIR * 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Porta dupla (casa de máquinas da Arena): as folhas verdes correm para dentro dos blocos dos lados.
+func _correr_folhas(i: int, centro: Vector3) -> void:
+	var casa: Node3D = construtor._nos[i]
+	if Vector2(casa.global_position.x - centro.x, casa.global_position.z - centro.z).length() > 3.2:
+		return
+	construtor.soltar_malhas(casa)
+	_refazer[i] = true
+	for filho in casa.find_children("*", "MeshInstance3D", true, false):
+		var mi := filho as MeshInstance3D
+		var lado := -1.0 if mi.has_meta("folha_esq") else (1.0 if mi.has_meta("folha_dir") else 0.0)
+		if lado == 0.0:
+			continue
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "position:x", mi.position.x + lado * 1.95, TEMPO_ABRIR * 1.6) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _atualizar_bonecos() -> void:

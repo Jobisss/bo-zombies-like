@@ -552,13 +552,33 @@ for (x, z, g, sx) in CEU:
     add("faixa_ceu", x, z, giro=g, sx=sx)
 
 # ------------------------------------------------------------------ Arena das Antenas
-bloco(76.0, 27.0, 3.0, 3.0, 0.4, cor="BDEFE8")          # pedestal do Nó Fantasma
+# Etapa 3 (concept 03-concept-antenas.png): anel amarelo pintado no chão com o pedestal do Nó
+# Fantasma no meio (brilho ciano que pulsa), barreiras zebradas 34 em arco, relés 39 R1 (amarelo,
+# oeste) e R2 (verde, leste) virados para o centro, casa de máquinas 40 com porta dupla verde na
+# saída para o Retorno, alambrado 37 em cima do muro norte e leste, arandelas quentes no muro,
+# floreiras 27 e duas torres de antena 38 fora da área (a luz do topo acende no passo 6).
+add("anel_arena", 76.0, 27.0)
+add("pedestal_no_fantasma", 76.0, 27.0)
 objetivo(7, 76.0, 27.0, y=1.4)                          # 7: Nó Fantasma
 for (ang) in (20, 70, 110, 160, 200, 250, 290, 340):     # 34 barreiras em arco
     a = math.radians(ang)
-    bloco(76.0 + 7.0 * math.cos(a), 27.0 + 7.0 * math.sin(a), 1.6, 0.6, 0.9, cor="E8DCC8", giro=(90 - ang) % 360)
-bloco(68.0, 31.0, 1.4, 1.2, 2.0, cor="F2C94C")          # 39 relé R1 (amarelo)
-bloco(84.0, 21.0, 1.4, 1.2, 2.0, cor="8FD18A")          # 39 relé R2 (verde)
+    add("barreira_zebra", 76.0 + 7.0 * math.cos(a), 27.0 + 7.0 * math.sin(a), giro=(90 - ang) % 360)
+add("rele_arena", 68.0, 31.0, giro=90)                   # 39 relé R1 (amarelo), virado para o centro
+add("rele_arena", 84.0, 21.0, giro=270, variante=1)      # 39 relé R2 (verde)
+add("casa_maquinas_arena", 78.0, 40.0, giro=180)         # 40: porta dupla para o Retorno
+for k in range(14):                                      # 37 alambrado em cima do muro leste
+    add("alambrado_arena", 87.95, 13.0 + k * 2, y=ALT_MURO, giro=90)
+for k in range(12):                                      # e do muro norte
+    add("alambrado_arena", 65.0 + k * 2, 12.05, y=ALT_MURO)
+for z in (16.0, 26.0, 37.0):
+    add("arandela_arena", 87.9, z, giro=270)
+for x in (70.0, 82.0):
+    add("arandela_arena", x, 12.1, giro=0)
+add("floreira_noc", 86.2, 13.6, giro=0)
+add("floreira_noc", 70.0, 38.6, giro=0)
+add("floreira_noc", 65.6, 28.5, giro=90)
+add("torre_antena", 80.0, 4.0, giro=15)                  # 38: fora da área, atrás do muro norte
+add("torre_antena", 97.0, 30.0, giro=-10)                # e atrás do muro leste
 add("caixa_municao", 66.0, 14.0, giro=90)
 add("kit_medico", 86.8, 38.6, giro=270)
 

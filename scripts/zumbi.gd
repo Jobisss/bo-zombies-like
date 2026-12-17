@@ -341,8 +341,14 @@ func velocidade() -> float:
 
 
 # ------------------------------------------------------------------ dano (mesma cara do Boneco)
+## Chefe com escudo (Nó Fantasma até ligar os relés R1 e R2 da Arena): não leva dano.
+var escudo := false
+
 func levar_dano(valor: float) -> bool:
 	if morto or _nascendo > 0.6:
+		return false
+	if escudo:
+		_flash = 0.04  # pisca, mas o escudo segura
 		return false
 	vida -= valor
 	_flash = 0.07
@@ -494,6 +500,9 @@ static func _dist_seg(p: Vector3, a: Vector3, b: Vector3) -> float:
 func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_membro: float = 1.0) -> bool:
 	ultimos_soltos.clear()
 	if morto or _nascendo > 0.6:
+		return false
+	if escudo:
+		_flash = 0.04
 		return false
 	var dano_vida := 0.0
 	var arrancar: Array[String] = []

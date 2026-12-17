@@ -14,6 +14,7 @@ const ModelosEstudio = preload("res://scripts/modelos_estudio.gd")
 const ModelosNoc = preload("res://scripts/modelos_noc.gd")
 const ModelosGalpao = preload("res://scripts/modelos_galpao.gd")
 const ModelosPatio = preload("res://scripts/modelos_patio.gd")
+const ModelosArena = preload("res://scripts/modelos_arena.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -291,6 +292,7 @@ static func _montar() -> void:
 	_pecas.merge(ModelosNoc.pecas(_p))
 	_pecas.merge(ModelosGalpao.pecas(_p))
 	_pecas.merge(ModelosPatio.pecas(_p))
+	_pecas.merge(ModelosArena.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
 	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
 	sos["nome"] = "Monitor do SOS (tela âmbar)"
@@ -1246,16 +1248,18 @@ static func cor_principal(id: String, variante: int = 0) -> Color:
 	return def["partes"][0]["cor"]
 
 
-static func _aabb_base(id: String) -> AABB:
+static func _aabb_base(id: String, com_detalhes: bool = false) -> AABB:
 	var menor := Vector3(INF, INF, INF)
 	var maior := Vector3(-INF, -INF, -INF)
 	for parte in pecas()[id]["partes"]:
-		if parte.get("detalhe", false):
+		if parte.get("detalhe", false) and not com_detalhes:
 			continue
 		var t: Vector3 = parte["tam"]
 		var c: Vector3 = parte["pos"]
 		menor = menor.min(c - t * 0.5)
 		maior = maior.max(c + t * 0.5)
+	if menor.x == INF and not com_detalhes:
+		return _aabb_base(id, true)  # peça só de detalhes (céu, anel do chão): usa elas mesmas
 	return AABB(menor, maior - menor)
 
 
@@ -1904,6 +1908,9 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	elif nome == "leds_rack":
 		imagem_face = _textura_leds_rack()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "rele":
+		imagem_face = _textura_rele()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "registro":
 		imagem_face = _textura_registro()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1965,6 +1972,20 @@ static func _textura_leds_rack() -> Image:
 	return img
 
 
+## Tela do relé da Arena: fundo verde-escuro, onda de sinal e barrinhas, como no concept.
+static func _textura_rele() -> Image:
+	var img := Image.create_empty(128, 72, false, Image.FORMAT_RGB8)
+	img.fill(Color("#1F3A36"))
+	img.fill_rect(Rect2i(4, 4, 120, 64), Color("#27504A"))
+	for x in range(8, 120):
+		var y := int(26.0 + sin(x * 0.19) * 9.0 * sin(x * 0.031 + 0.6))
+		img.fill_rect(Rect2i(x, y, 1, 3), Color("#7FE8C8"))
+	for k in 6:
+		var h: int = [10, 16, 7, 20, 13, 18][k]
+		img.fill_rect(Rect2i(12 + k * 18, 62 - h, 10, h), Color("#A8F0B8").darkened(0.1 * (k % 2)))
+	return img
+
+
 ## Materiais com shader próprio (por nome).
 static func _material_shader(nome: String) -> Material:
 	var chave := "shader_" + nome
@@ -1987,6 +2008,25 @@ void fragment() {
 	c = mix(c, vec3(0.55, 0.95, 1.0), onda * (1.0 - pulso));
 	c = mix(c, vec3(1.0, 0.62, 0.25), smoothstep(0.06, 0.045, r));
 	c *= 1.0 - smoothstep(0.62, 0.72, r) * 0.45;
+	ALBEDO = c;
+}
+"""
+		"anel_arena":
+			# anel amarelo grande e anel interno pintados no chão; brilho ciano em volta do pedestal com
+			# um pulso que sai dele a cada 2 s (o "batimento" da rede). Fora dos anéis é furo.
+			sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled;
+void fragment() {
+	float r = length(UV - 0.5) * 20.0;
+	float amarelo = step(abs(r - 8.6), 0.2) + step(abs(r - 4.3), 0.14);
+	float pulso = fract(TIME * 0.5);
+	float raio_p = 1.7 + pulso * 3.0;
+	float onda = step(abs(r - raio_p), 0.08) * (1.0 - pulso);
+	float brilho = step(abs(r - 1.75), 0.12) + step(abs(r - 2.2), 0.04);
+	if (amarelo + onda + brilho < 0.05) { discard; }
+	vec3 c = vec3(0.97, 0.82, 0.33);
+	vec3 ciano = vec3(0.5, 0.95, 0.9);
+	c = mix(c, ciano, clamp(onda + brilho, 0.0, 1.0) * (1.0 - amarelo));
 	ALBEDO = c;
 }
 """

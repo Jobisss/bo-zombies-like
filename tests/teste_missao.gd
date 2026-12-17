@@ -165,12 +165,30 @@ func _initialize() -> void:
 	for k in 4:
 		await process_frame
 	_checar(m.fase == "no_fantasma" and is_instance_valid(m._chefe), "Nó Fantasma acorda quando entra na Arena")
+	_checar(m._luzes_antena.size() == 2, "as 2 antenas da Arena acendem depois do módulo")
 	m._chefe._nascendo = 0.0
+	_checar(m._reles.size() == 2 and m._chefe.escudo, "Nó Fantasma nasce com escudo (2 relés na Arena)")
+	var vida_no: float = m._chefe.vida
+	m._chefe.levar_dano(100.0)
+	_checar(m._chefe.vida == vida_no, "com escudo o Nó Fantasma não leva dano")
+	_checar(m.ligar_rele(m._reles[0]) and m._chefe.escudo, "1 relé ligado: escudo continua")
+	_checar(not m.ligar_rele(m._reles[0]), "não liga o mesmo relé duas vezes")
+	_checar(m.ligar_rele(m._reles[1]) and not m._chefe.escudo, "R1 e R2 ligados: o escudo cai")
 	m._chefe.levar_dano(1e9)
 	for k in 3:
 		await process_frame
 	await _usar(main, 7)
 	_checar(pr.porta_entre("Arena", "Retorno")["aberta"], "passo 7 abre o Retorno")
+	var folhas_ok := false
+	for i in main.construtor.pecas.size():
+		if main.construtor.pecas[i]["id"] == "casa_maquinas_arena":
+			var t_f := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t_f < 1500:
+				await process_frame
+			for mi in main.construtor._nos[i].find_children("*", "MeshInstance3D", true, false):
+				if mi.has_meta("folha_dir") and mi.position.x > 2.5:
+					folhas_ok = true
+	_checar(folhas_ok, "a porta dupla verde da casa de máquinas abre")
 	_checar(m.passo == 8, "vai para o passo 8")
 	await _usar(main, 8)
 	_checar(m.fase == "fuga" and m.contagem > 80.0, "elevador: contagem de 90 s")
