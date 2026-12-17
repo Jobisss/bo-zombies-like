@@ -1706,6 +1706,10 @@ func limpar() -> void:
 
 func _limpar_nos() -> void:
 	for no in _nos:
+		# sai da árvore já: quem lê o mapa neste mesmo quadro (ex.: a malha de navegação ao abrir
+		# o estande) não pode ver as peças do mapa anterior
+		if no.get_parent():
+			no.get_parent().remove_child(no)
 		no.queue_free()
 	_nos.clear()
 	pecas.clear()

@@ -28,6 +28,7 @@
 	},
 	{
 		"id": "smg",
+		"raridade": "comum",
 		"nome": "Metralhaping",
 		"modo": "auto",
 		"dano": 26,
@@ -53,6 +54,7 @@
 	},
 	{
 		"id": "lutogun",
+		"raridade": "comum",
 		"nome": "LutoGun",
 		"modo": "auto",
 		"dano": 20,
@@ -78,6 +80,7 @@
 	},
 	{
 		"id": "biatrix",
+		"raridade": "lendaria",
 		"nome": "BIATRIX",
 		"modo": "semi",
 		"dano": 400,
@@ -103,6 +106,7 @@
 	},
 	{
 		"id": "escopta",
+		"raridade": "incomum",
 		"nome": "EscoPTa",
 		"modo": "semi",
 		"dano": 30,
@@ -128,6 +132,7 @@
 	},
 	{
 		"id": "pingpong",
+		"raridade": "incomum",
 		"nome": "Ping & Pong",
 		"modo": "semi",
 		"dano": 30,
@@ -153,6 +158,7 @@
 	},
 	{
 		"id": "katana",
+		"raridade": "rara",
 		"nome": "Katana Fibra",
 		"modo": "corpo",
 		"dano": 50,
@@ -179,6 +185,7 @@
 	},
 	{
 		"id": "grampeador",
+		"raridade": "comum",
 		"nome": "Grampeador Pneumático",
 		"modo": "auto",
 		"dano": 16,

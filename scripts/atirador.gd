@@ -55,7 +55,7 @@ const POS_MIRA_GRAMPEADOR := Vector3(0.0, -0.13, -0.36)
 const TAMPA_TCHAC := 0.1
 const TAMPA_ABERTA := 0.75
 ## Onde a mão esquerda apoia na tampa (espaço da tampa, relativo à dobradiça).
-const APOIO_TAMPA := Vector3(0, 0.062, -0.2)
+const APOIO_TAMPA := Vector3(-0.05, 0.034, -0.194)
 const GRAMPO_VEL := 45.0
 const GRAMPO_FICA := 3.0
 const MODELOS := {

@@ -52,12 +52,12 @@ const PERFIS := {
 		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
 		"pose": Vector3.ZERO, "queda": 0.0,
 	},
-	# Grampeador Pneumático: direita no cabo, esquerda espalmada em cima da tampa (desce junto no
+	# Grampeador Pneumático: direita no cabo, esquerda segurando a lateral da tampa (desce junto no
 	# "tchac"; Atirador.desloc_apoio). Na recarga busca a barra de grampos embaixo e põe no trilho.
 	"grampeador": {
-		"direita": Vector3(0, -0.072, 0.05), "apoio": Vector3(0, 0.108, -0.126),
+		"direita": Vector3(0, -0.072, 0.05), "apoio": Vector3(-0.05, 0.08, -0.12),
 		"recarga": Vector3(0.0, 0.05, -0.14), "buscar": Vector3(-0.12, -0.30, -0.02),
-		"giro_apoio": 0.0, "giro_apoio_v": Vector3(0.0, 0.0, 3.0),
+		"giro_apoio": 1.57, "giro_apoio_v": Vector3(-0.22, -0.06, 1.57),
 		"pose": Vector3(0.2, 0.15, 0.45), "queda": 0.03,
 	},
 	"biatrix": {
