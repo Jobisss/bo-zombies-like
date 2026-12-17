@@ -163,6 +163,8 @@ func desligar() -> void:
 	_elevador_nos.clear()
 	if is_instance_valid(_visor):
 		_visor.queue_free()
+	if is_instance_valid(ping):
+		ping.queue_free()
 	if is_instance_valid(_modulo):
 		_modulo.queue_free()
 		if _alvos.has(5) and _alvos[5].has("i"):
@@ -372,6 +374,8 @@ func _process(delta: float) -> void:
 				_chefes_mortos[fase] = true
 				if fase == "encarregado":
 					_soltar_modulo(_chefe.global_position)
+				elif fase == "no_fantasma":
+					soltar_ping()
 				horda._anunciar("%s derrotado!" % String(CHEFES[fase]["nome"]).capitalize())
 				progressao.dar_pontos(1000)
 				_chefe = null
@@ -596,6 +600,45 @@ func portas_elevador_abertas() -> bool:
 	return false
 
 
+# ------------------------------------------------------------------ Ping (resgatado na Arena)
+## Ping aparece no pedestal quando o Nó Fantasma cai, acena e passa a seguir o jogador; quando o
+## elevador chega, entra na cabine e acena de lá.
+const PEDESTAL_PING := Vector3(76.0, 0.45, 27.0)
+var ping: PingNpc
+
+
+func soltar_ping() -> void:
+	if is_instance_valid(ping):
+		return
+	ping = PingNpc.new()
+	ping.name = "Ping"
+	ping.jogador = jogador
+	add_child(ping)
+	var onde := PEDESTAL_PING
+	for i in construtor.pecas.size():
+		if construtor.pecas[i]["id"] == "pedestal_no_fantasma":
+			onde = (construtor._nos[i] as Node3D).global_position + Vector3.UP * 0.45
+	ping.global_position = onde
+	ping.estado = "acenar"
+	horda._anunciar("O Ping está livre!")
+	var t := get_tree().create_timer(2.8)
+	t.timeout.connect(func() -> void:
+		if is_instance_valid(ping) and ping.estado == "acenar":
+			ping.estado = "seguir")
+
+
+func _ping_entra_no_elevador() -> void:
+	if not is_instance_valid(ping):
+		return
+	for i in construtor.pecas.size():
+		if construtor.pecas[i]["id"] == "elevador_retorno":
+			var no: Node3D = construtor._nos[i]
+			ping.ponto = no.global_transform * Vector3(0, 0.06, 0.8)  # meio da cabine
+			ping.olhar = no.global_transform.basis.z  # virado para fora
+			ping.estado = "entrar"
+			return
+
+
 # ------------------------------------------------------------------ relés da Arena (modelo 39)
 ## Os relés R1 e R2 derrubam o escudo do Nó Fantasma: chegar perto e apertar E com o chefe vivo.
 const DIST_RELE := 2.0
@@ -749,6 +792,7 @@ func _ao_cair() -> void:
 func _vencer() -> void:
 	vitoria = true
 	_estado_elevador(2)
+	_ping_entra_no_elevador()
 	if horda.ligada:
 		horda.alternar()
 	horda._anunciar("Você escapou!")

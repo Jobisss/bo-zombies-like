@@ -177,6 +177,12 @@ func _initialize() -> void:
 	m._chefe.levar_dano(1e9)
 	for k in 3:
 		await process_frame
+	_checar(is_instance_valid(m.ping) and m.ping.estado == "acenar" and m.ping.global_position.distance_to(Vector3(76, 0.45, 27)) < 0.6, "Nó Fantasma derrotado: o Ping aparece no pedestal acenando")
+	m.ping.estado = "seguir"
+	var p0: Vector3 = m.ping.global_position
+	for k in 20:
+		await process_frame
+	_checar(m.ping.global_position.distance_to(p0) > 0.05, "o Ping anda atrás do jogador")
 	await _usar(main, 7)
 	_checar(pr.porta_entre("Arena", "Retorno")["aberta"], "passo 7 abre o Retorno")
 	var folhas_ok := false
@@ -213,6 +219,7 @@ func _initialize() -> void:
 	while Time.get_ticks_msec() - t_e < 2200:
 		await process_frame
 	_checar(m.estado_elevador == 2 and m.portas_elevador_abertas(), "o elevador chega: luz verde e as portas abrem")
+	_checar(is_instance_valid(m.ping) and m.ping.estado == "entrar", "o Ping vai para dentro do elevador")
 	m.desligar()
 	_checar(is_equal_approx(m.brilho, 1.0), "sair do teste volta a luz")
 	main._sair_do_teste()
