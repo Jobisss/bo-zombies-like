@@ -131,12 +131,17 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 	_hud.name = "Objetivo"
 	_hud.missao = self
 	hud.add_child(_hud)
+	_preparar_luzes_noc()
 	definir_energia(false)
 	_ir_para(1)
 
 
 func desligar() -> void:
 	_brilho(1.0)
+	for l in _luzes_noc:
+		if int(l["i"]) < construtor._nos.size():
+			construtor._refazer_no(int(l["i"]))
+	_luzes_noc.clear()
 	if is_instance_valid(_hud):
 		_hud.queue_free()
 	ativa = false
@@ -152,7 +157,74 @@ func definir_energia(ligada: bool) -> void:
 		for b in [0.85, 0.65, 1.0]:
 			tw.tween_method(_brilho, brilho, b, 0.35)
 			tw.tween_interval(0.15)
+	_luzes_noc_acesas(ligada)
 	energia_mudou.emit(ligada)
+
+
+# ------------------------------------------------------------------ sequência de luz do NOC
+## Luminárias do NOC: apagadas sem energia; quando o gerador pega, acendem uma a uma de 0,15 em
+## 0,15 s, da mais longe do gerador (a porta) até ele.
+const PASSO_LUZ_NOC := 0.15
+const COR_LUZ_APAGADA := Color("#3A3550")
+var _luzes_noc: Array = []  # {"i", "malhas": [[MeshInstance3D, Material]]}
+
+
+func _preparar_luzes_noc() -> void:
+	_luzes_noc.clear()
+	var zona := Rect2()
+	var gerador := Vector3.INF
+	for i in construtor.pecas.size():
+		var d: Dictionary = construtor.pecas[i]
+		if d["id"] == "marcador_zona" and String(d.get("rotulo", "")) == "Servidores":
+			var sx := float(d["sx"])
+			var sz := float(d["sz"])
+			zona = Rect2(float(d["x"]) - sx, float(d["z"]) - sz, sx * 2.0, sz * 2.0)
+		elif d["id"] == "gerador_noc":
+			gerador = construtor._nos[i].global_position
+	if zona.size == Vector2.ZERO:
+		return
+	if gerador == Vector3.INF and _alvos.has(4):
+		gerador = _alvos[4]["pos"]
+	var lista: Array = []
+	for i in construtor.pecas.size():
+		var d: Dictionary = construtor.pecas[i]
+		if d["id"] != "luz_quadrada" or not zona.has_point(Vector2(float(d["x"]), float(d["z"]))):
+			continue
+		var no: Node3D = construtor._nos[i]
+		construtor.soltar_malhas(no)
+		var malhas: Array = []
+		for mi in no.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).has_meta("tela"):
+				malhas.append([mi, (mi as MeshInstance3D).material_override])
+		var dist := Vector2(no.global_position.x - gerador.x, no.global_position.z - gerador.z).length()
+		lista.append({"i": i, "malhas": malhas, "dist": dist})
+	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["dist"] > b["dist"])
+	_luzes_noc = lista
+
+
+func _luzes_noc_acesas(acesas: bool) -> void:
+	var apagada := Catalogo.material(COR_LUZ_APAGADA)
+	for k in _luzes_noc.size():
+		var l: Dictionary = _luzes_noc[k]
+		if not acesas:
+			for par in l["malhas"]:
+				(par[0] as MeshInstance3D).material_override = apagada
+			continue
+		var tw := create_tween()
+		tw.tween_interval(k * PASSO_LUZ_NOC)
+		tw.tween_callback(func() -> void:
+			for par in l["malhas"]:
+				if is_instance_valid(par[0]):
+					(par[0] as MeshInstance3D).material_override = par[1])
+
+
+## Quantas luminárias do NOC já estão acesas (para os testes).
+func luzes_noc_acesas() -> int:
+	var n := 0
+	for l in _luzes_noc:
+		if not l["malhas"].is_empty() and (l["malhas"][0][0] as MeshInstance3D).material_override == l["malhas"][0][1]:
+			n += 1
+	return n
 
 
 func _brilho(v: float) -> void:

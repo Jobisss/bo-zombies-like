@@ -454,20 +454,32 @@ add("samambaia_refinada", 31.4, 11.4, cor="D8CBFF")
 
 # ------------------------------------------------------------------ vantagens (etapa 2): Roteadores da Bitonet
 add("roteador_perk", 10.2, 31.45, giro=180, rotulo="Fibra Blindada", preco=2500)   # Recepção
-add("roteador_perk", 62.9, 3.0, giro=270, rotulo="Ping Baixo", preco=3000)         # NOC
+add("roteador_perk", 62.9, 4.3, giro=270, rotulo="Ping Baixo", preco=3000)         # NOC
 add("roteador_perk", 0.6, 44.0, giro=90, rotulo="Banda Larga", preco=2000)          # Pátio
 
 # ------------------------------------------------------------------ Servidores / NOC
-for z in (3.4, 8.0):
-    for x0 in (35.5, 48.5):
-        for k in range(4):
-            add("rack_servidor", x0 + 1.0 + k * 2.0, z, sx=2.9, giro=0 if z < 6 else 180)
-    bloco(45.0, z, 2.0, 0.9, 0.7, cor="B8D8B0")         # 27 floreira (cobertura baixa)
-bloco(60.0, 9.8, 3.0, 1.6, 1.8, cor="F2C94C")           # gerador grande (amarelo)
-add("gerador", 60.0, 8.2, giro=180)
-objetivo(4, 60.0, 7.6)                                  # 4: religar o gerador
+# Etapa 3 (concept 01-concept-noc.png): corredor de racks verdes com base iluminada, floreiras de
+# cobertura no meio, canos de cobre com luz verde no teto, o gerador amarelo no fundo (leste) com a
+# janela-radar ao lado, a mesa do NOC e o canto de descanso com sofá verde (oeste).
+for (z, g) in [(3.0, 0), (8.5, 180)]:
+    for cx in (37.0, 50.0):
+        add("rack_servidor_fileira", cx, z, giro=g)
+    add("floreira_noc", 43.5, z, giro=g)                # 27 floreira (cobertura baixa)
+for k in range(15):                                      # 25 canos de cobre no teto
+    add("cano_cobre_noc", 34.0 + k * 2.0, 5.75, alt=round(ALT - 2.8, 3))
+add("gerador_noc", 62.9, 9.6, giro=270)                  # gerador grande (amarelo, zebrado)
+objetivo(4, 61.1, 9.6)                                   # 4: religar o gerador
+add("janela_radar_noc", 63.88, 2.6, giro=270)            # 26 radar
+add("mesa_l_salao", 59.0, 1.0, giro=0, sx=1.2)
+posto(58.45, 0.75, 0)
+posto(59.55, 0.75, 0)
+add("cadeira_refinada", 59.0, 1.95, giro=180, cor="9DCFB4")
+add("samambaia_refinada", 61.4, 0.6, cor="E2CFF2")
 add("video_wall_noc", 44.0, 0.15, giro=0)
-add("caixa_municao", 62.6, 11.2, giro=270)
+add("sofa_salao", 34.4, 0.6, giro=0, cor="9DBFA4")       # canto de descanso
+add("mesa_centro_salao", 34.4, 1.75)
+add("samambaia_refinada", 32.6, 0.6, cor="E2CFF2")
+add("caixa_municao", 57.0, 11.4, giro=180)
 
 # ------------------------------------------------------------------ Galpão
 for i in range(3):                                      # 29 caixas sobre palete: coberturas do chefe

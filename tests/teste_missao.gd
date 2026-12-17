@@ -87,6 +87,7 @@ func _initialize() -> void:
 	_checar(portao_estudio.get("missao", false) and not portao_estudio["aberta"], "porta do Estúdio é da história e começa fechada")
 	_checar(not pr.comprar(portao_estudio), "porta do Estúdio não se compra")
 	_checar(pk.estado_retransmissor() == 0, "Retransmissor apagado antes do passo 3")
+	_checar(m._luzes_noc.size() >= 10 and m.luzes_noc_acesas() == 0, "luminárias do NOC apagadas sem energia (%d)" % m._luzes_noc.size())
 	for n in [1, 2, 3]:
 		await _usar(main, n)
 		_checar(m.passo == n + 1, "passo %d feito, vai para %d" % [n, n + 1])
@@ -97,6 +98,10 @@ func _initialize() -> void:
 	await _usar(main, 4)
 	_checar(m.energia, "gerador liga a energia")
 	_checar(pk.estado_retransmissor() == 2, "com energia o Retransmissor fica pronto")
+	var t_luz := Time.get_ticks_msec()
+	while m.luzes_noc_acesas() < m._luzes_noc.size() and Time.get_ticks_msec() - t_luz < 8000:
+		await process_frame
+	_checar(m.luzes_noc_acesas() == m._luzes_noc.size(), "luminárias do NOC acendem em sequência")
 	_checar(m.fase == "defesa" and m.contagem > 0.0, "defesa do gerador começa")
 	_checar(m._alvos[5].get("oculto", false), "passo 5 travado durante a defesa")
 	# vantagens com energia; o Café Coado da Copa ainda precisa do fusível

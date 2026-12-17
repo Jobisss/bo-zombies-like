@@ -11,6 +11,7 @@ const ModelosSalao = preload("res://scripts/modelos_salao.gd")
 const ModelosRecepcao = preload("res://scripts/modelos_recepcao.gd")
 const ModelosCopaTerreo = preload("res://scripts/modelos_copa_terreo.gd")
 const ModelosEstudio = preload("res://scripts/modelos_estudio.gd")
+const ModelosNoc = preload("res://scripts/modelos_noc.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -285,6 +286,7 @@ static func _montar() -> void:
 	_pecas.merge(ModelosRecepcao.pecas(_p))
 	_pecas.merge(ModelosCopaTerreo.pecas(_p))
 	_pecas.merge(ModelosEstudio.pecas(_p))
+	_pecas.merge(ModelosNoc.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
 	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
 	sos["nome"] = "Monitor do SOS (tela âmbar)"
@@ -1879,6 +1881,9 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	elif nome == "mapa_mundi":
 		imagem_face = _textura_mapa_mundi()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "leds_rack":
+		imagem_face = _textura_leds_rack()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "registro":
 		imagem_face = _textura_registro()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1919,6 +1924,54 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	m.roughness = 1.0
 	m.texture_repeat = false
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	_materiais[chave] = m
+	return m
+
+
+## Porta do rack do NOC: fundo escuro com fileiras de LEDs azuis (alguns verdes e âmbar).
+static func _textura_leds_rack() -> Image:
+	var img := Image.create_empty(64, 160, false, Image.FORMAT_RGB8)
+	img.fill(Color("#2B2540"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 710
+	for y in range(6, 154, 10):
+		img.fill_rect(Rect2i(4, y - 2, 56, 8), Color("#352E4E"))
+		for x in range(8, 58, 7):
+			var r := rng.randf()
+			var c := Color("#6FB8FF") if r < 0.78 else (Color("#7FE0B0") if r < 0.92 else Color("#FFB347"))
+			if rng.randf() < 0.15:
+				c = Color("#3E4F7A")
+			img.fill_rect(Rect2i(x, y, 3, 3), c)
+	return img
+
+
+## Materiais com shader próprio (por nome).
+static func _material_shader(nome: String) -> Material:
+	var chave := "shader_" + nome
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var sh := Shader.new()
+	match nome:
+		"radar":
+			# anéis azuis concêntricos com um pulso que sai do centro a cada 1 s; ponto laranja no meio
+			sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled;
+void fragment() {
+	vec2 q = (UV - 0.5) * vec2(1.0, 1.38);
+	float r = length(q);
+	vec3 c = vec3(0.07, 0.16, 0.42);
+	float aneis = smoothstep(0.035, 0.0, abs(fract(r * 7.0) - 0.5) - 0.42);
+	c = mix(c, vec3(0.25, 0.62, 1.0), aneis * 0.8);
+	float pulso = fract(TIME);
+	float onda = smoothstep(0.05, 0.0, abs(r - pulso * 0.7));
+	c = mix(c, vec3(0.55, 0.95, 1.0), onda * (1.0 - pulso));
+	c = mix(c, vec3(1.0, 0.62, 0.25), smoothstep(0.06, 0.045, r));
+	c *= 1.0 - smoothstep(0.62, 0.72, r) * 0.45;
+	ALBEDO = c;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
 	_materiais[chave] = m
 	return m
 
@@ -2504,6 +2557,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			mi.material_override = _material_face(parte["face"])
 		elif parte.has("vista"):
 			mi.material_override = material_vista(parte["vista"])
+		elif parte.has("shader"):
+			mi.material_override = _material_shader(parte["shader"])
 		elif parte.has("tex"):
 			mi.material_override = material_peca(parte["tex"], cor, parte.get("tex_escala", 1.0), parte.get("recorte", false))
 		elif parte.has("superficie"):
