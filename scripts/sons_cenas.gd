@@ -11,7 +11,7 @@ const VOLUME := {
 	"ambiente_escritorio": -24.0, "servidores": -8.0, "teclado": -9.0, "matrix": -13.0, "voz": -13.0,
 	"passo": -14.0, "passo_npc": -4.0, "cadeira": -6.0, "passar": -12.0, "escolher": -8.0, "confirmar": -14.0,
 	"porta_abre": -4.0, "porta_trancada": -6.0, "chave": -5.0, "glitch": -12.0, "luz_branca": -8.0,
-	"acordar": -8.0, "miau": -9.0,
+	"acordar": -8.0, "miau": -9.0, "ding": -6.0,
 }
 const METROS_POR_PASSO := 1.9
 const LETRAS_POR_SILABA := 3

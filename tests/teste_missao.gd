@@ -192,12 +192,15 @@ func _initialize() -> void:
 	_checar(m.passo == 8, "vai para o passo 8")
 	await _usar(main, 8)
 	_checar(m.fase == "fuga" and m.contagem > 80.0, "elevador: contagem de 90 s")
+	await process_frame
+	_checar(m.estado_elevador == 1 and is_instance_valid(m._visor) and m._visor.text.is_valid_int(), "painel do elevador fica âmbar e conta os segundos (%s)" % (m._visor.text if is_instance_valid(m._visor) else "sem visor"))
 	# sair do Retorno na hora: o elevador vai embora
 	main.jogador.global_position = Vector3(76, 0.1, 22)
 	m.contagem = 0.01
 	for k in 3:
 		await process_frame
 	_checar(not m.vitoria and m.passo == 8 and not m._alvos[8].get("oculto", false), "fora do Retorno o elevador vai embora (chama de novo)")
+	_checar(m.estado_elevador == 0, "elevador foi embora: painel volta ao vermelho")
 	await _usar(main, 8)
 	main.jogador.global_position = Vector3(78, 0.1, 50)
 	for k in 3:
@@ -206,6 +209,10 @@ func _initialize() -> void:
 	for k in 3:
 		await process_frame
 	_checar(m.vitoria and not h.ligada, "no Retorno quando o elevador chega: vitória")
+	var t_e := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t_e < 2200:
+		await process_frame
+	_checar(m.estado_elevador == 2 and m.portas_elevador_abertas(), "o elevador chega: luz verde e as portas abrem")
 	m.desligar()
 	_checar(is_equal_approx(m.brilho, 1.0), "sair do teste volta a luz")
 	main._sair_do_teste()

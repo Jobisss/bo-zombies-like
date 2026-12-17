@@ -14,6 +14,7 @@ signal energia_mudou(ligada: bool)
 signal venceu
 
 const ModelosArena = preload("res://scripts/modelos_arena.gd")
+const ModelosRetorno = preload("res://scripts/modelos_retorno.gd")
 const PREFIXO := "terreo_"
 const TOTAL := 8
 const BRILHO_SEM_ENERGIA := 0.6
@@ -134,6 +135,7 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 	hud.add_child(_hud)
 	_preparar_luzes_noc()
 	_preparar_reles()
+	_preparar_elevador()
 	_mostrar_encaixe(false)
 	definir_energia(false)
 	_ir_para(1)
@@ -155,6 +157,12 @@ func desligar() -> void:
 		if is_instance_valid(r["rotulo"]):
 			r["rotulo"].queue_free()
 	_reles.clear()
+	for i in _elevador_nos:
+		if int(i) < construtor._nos.size():
+			construtor._refazer_no(int(i))
+	_elevador_nos.clear()
+	if is_instance_valid(_visor):
+		_visor.queue_free()
 	if is_instance_valid(_modulo):
 		_modulo.queue_free()
 		if _alvos.has(5) and _alvos[5].has("i"):
@@ -329,6 +337,7 @@ func _ao_acabar_cena(id: String) -> void:
 			contagem = TEMPO_ELEVADOR
 			_t_reforco = 1.0
 			horda._anunciar("O elevador está vindo!")
+			_estado_elevador(1)
 	if n < TOTAL:
 		_ir_para(n + 1)
 	else:
@@ -356,6 +365,7 @@ func _process(delta: float) -> void:
 					_vencer()
 				else:
 					horda._anunciar("O elevador foi embora sem você")
+					_estado_elevador(0)
 					_ir_para(TOTAL)
 		"encarregado", "no_fantasma":
 			if is_instance_valid(_chefe) and _chefe.morto:
@@ -375,6 +385,8 @@ func _process(delta: float) -> void:
 		_chamar_chefe("no_fantasma")
 	_atualizar_reles()
 	_pulsar_antena()
+	if is_instance_valid(_visor):
+		_visor.text = ("%02d" % ceili(maxf(contagem, 0.0))) if fase == "fuga" else ("T" if vitoria else "--")
 	if fase != "":
 		_atualizar_texto()
 	_mover_marcador()
@@ -517,6 +529,71 @@ func _pulsar_antena() -> void:
 	for mi in _luzes_antena:
 		if is_instance_valid(mi):
 			(mi as MeshInstance3D).scale = Vector3.ONE * s
+
+
+# ------------------------------------------------------------------ elevador do Retorno (41 e 42)
+## Estado do elevador: 0 parado (luz apagada, botão vermelho), 1 vindo (âmbar, contador no painel),
+## 2 chegou (verde, "ding", portas abrem).
+const COR_ELEVADOR := [Color("#423749"), Color("#FFB347"), Color("#7FE0B0")]
+const COR_BOTAO := [Color("#E8505B"), Color("#FFB347"), Color("#7FE0B0")]
+var estado_elevador := 0
+var _elevador_nos: Array = []
+var _visor: Label3D
+
+
+func _preparar_elevador() -> void:
+	for i in construtor.pecas.size():
+		var id := String(construtor.pecas[i]["id"])
+		if id == "painel_chamada_retorno" and not is_instance_valid(_visor):
+			var no: Node3D = construtor._nos[i]
+			_visor = Label3D.new()
+			_visor.name = "VisorElevador"
+			_visor.font = _fonte
+			_visor.font_size = 64
+			_visor.pixel_size = 0.0022
+			_visor.outline_size = 0
+			_visor.modulate = Color("#7FE8C8")
+			_visor.text = "--"
+			add_child(_visor)
+			_visor.global_transform = no.global_transform * Transform3D(Basis(), ModelosRetorno.VISOR_PAINEL)
+
+
+func _estado_elevador(e: int) -> void:
+	if estado_elevador == e:
+		return
+	estado_elevador = e
+	for i in construtor.pecas.size():
+		var id := String(construtor.pecas[i]["id"])
+		if not id in ["elevador_retorno", "painel_chamada_retorno"]:
+			continue
+		var no: Node3D = construtor._nos[i]
+		construtor.soltar_malhas(no)
+		if not _elevador_nos.has(i):
+			_elevador_nos.append(i)
+		for filho in no.find_children("*", "MeshInstance3D", true, false):
+			var mi := filho as MeshInstance3D
+			if mi.has_meta("luz_elevador"):
+				mi.material_override = Catalogo.material(COR_ELEVADOR[e], e > 0)
+			elif mi.has_meta("botao_elevador"):
+				mi.material_override = Catalogo.material(COR_BOTAO[e], true)
+			elif e == 2 and (mi.has_meta("porta_elev_esq") or mi.has_meta("porta_elev_dir")):
+				var lado := -1.0 if mi.has_meta("porta_elev_esq") else 1.0
+				var tw := mi.create_tween()
+				tw.tween_interval(0.5)
+				tw.tween_property(mi, "position:x", mi.position.x + lado * 1.1, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if e == 2 and cenas and cenas.sons:
+		cenas.sons.tocar("ding")
+
+
+## Portas do elevador abertas (para os testes).
+func portas_elevador_abertas() -> bool:
+	for i in _elevador_nos:
+		if construtor.pecas[int(i)]["id"] != "elevador_retorno":
+			continue
+		for filho in construtor._nos[int(i)].find_children("*", "MeshInstance3D", true, false):
+			if filho.has_meta("porta_elev_dir") and filho.position.x > 1.2:
+				return true
+	return false
 
 
 # ------------------------------------------------------------------ relés da Arena (modelo 39)
@@ -665,11 +742,13 @@ func _ao_cair() -> void:
 		# caiu esperando o elevador: ele volta a subir, tem que chamar de novo
 		fase = ""
 		contagem = -1.0
+		_estado_elevador(0)
 		_ir_para(TOTAL)
 
 
 func _vencer() -> void:
 	vitoria = true
+	_estado_elevador(2)
 	if horda.ligada:
 		horda.alternar()
 	horda._anunciar("Você escapou!")

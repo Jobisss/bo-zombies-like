@@ -15,6 +15,7 @@ const ModelosNoc = preload("res://scripts/modelos_noc.gd")
 const ModelosGalpao = preload("res://scripts/modelos_galpao.gd")
 const ModelosPatio = preload("res://scripts/modelos_patio.gd")
 const ModelosArena = preload("res://scripts/modelos_arena.gd")
+const ModelosRetorno = preload("res://scripts/modelos_retorno.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -293,6 +294,7 @@ static func _montar() -> void:
 	_pecas.merge(ModelosGalpao.pecas(_p))
 	_pecas.merge(ModelosPatio.pecas(_p))
 	_pecas.merge(ModelosArena.pecas(_p))
+	_pecas.merge(ModelosRetorno.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
 	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
 	sos["nome"] = "Monitor do SOS (tela âmbar)"
@@ -1908,6 +1910,9 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	elif nome == "leds_rack":
 		imagem_face = _textura_leds_rack()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "andar_elevador":
+		imagem_face = _textura_andar_elevador()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "rele":
 		imagem_face = _textura_rele()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1969,6 +1974,21 @@ static func _textura_leds_rack() -> Image:
 			if rng.randf() < 0.15:
 				c = Color("#3E4F7A")
 			img.fill_rect(Rect2i(x, y, 3, 3), c)
+	return img
+
+
+## Painel de andar do elevador: fundo escuro, seta para cima e "T" (térreo) em âmbar de LED.
+static func _textura_andar_elevador() -> Image:
+	var img := Image.create_empty(96, 32, false, Image.FORMAT_RGB8)
+	img.fill(Color("#1E1A26"))
+	var led := Color("#FFB347")
+	for k in 7:  # seta para cima
+		img.fill_rect(Rect2i(26 - k, 8 + k, 1 + k * 2, 2), led)
+	img.fill_rect(Rect2i(23, 22, 7, 4), led)
+	img.fill_rect(Rect2i(50, 7, 20, 4), led)  # T
+	img.fill_rect(Rect2i(58, 7, 4, 19), led)
+	for x in [78, 84]:
+		img.fill_rect(Rect2i(x, 14, 3, 3), led.darkened(0.5))
 	return img
 
 

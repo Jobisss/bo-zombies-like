@@ -583,13 +583,19 @@ add("caixa_municao", 66.0, 14.0, giro=90)
 add("kit_medico", 86.8, 38.6, giro=270)
 
 # ------------------------------------------------------------------ Vestíbulo de Retorno
-bloco(78.0, 55.5, 4.4, 0.8, 3.2, cor="9ED9BF")          # 41 elevador
-objetivo(8, 78.0, 54.6, y=1.2)                          # 8: chamar o elevador (exfil)
-bloco(70.0, 47.0, 0.6, 2.4, 0.5)                        # bancos
-bloco(86.0, 47.0, 0.6, 2.4, 0.5)
+# Etapa 3: hall menta "arrumado". Elevador 41 na parede sul (portas abrem quando ele chega),
+# painel de chamada 42 ao lado (botão e contador de 90 s; é o objeto do passo 8), bancos de espera,
+# faixa de tapete até o elevador e vasos.
+add("elevador_retorno", 78.0, 55.9, giro=180)            # 41
+add("painel_chamada_retorno", 80.5, 55.9, giro=180)      # 42
+objetivo(8, 80.5, 55.75, y=1.2)                          # 8: chamar o elevador (exfil)
+add("tapete_faixa_recepcao", 78.0, 50.4, sx=2.4, sz=7.0, cor="5FA88E")
+add("banco_espera_retorno", 70.0, 47.0, giro=90)
+add("banco_espera_retorno", 86.0, 47.0, giro=270)
 add("kit_medico", 65.0, 54.6, giro=90)
 add("samambaia_refinada", 65, 41, cor="9ED9BF")
 add("samambaia_refinada", 87, 41, cor="9ED9BF")
+add("samambaia_refinada", 75.2, 55.3, cor="9ED9BF")
 
 mapa = {"versao": 2, "ambientacao": "ps1_pastel", "pecas": pecas}
 saida = os.path.join(os.path.dirname(__file__), "..", "mapas", "terreo_expandido.json")
