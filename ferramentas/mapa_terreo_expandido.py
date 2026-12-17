@@ -74,7 +74,7 @@ ZONAS = {
     "ret": dict(nome="Retorno", r=(64, 40, 24, 16), h=ALT, piso=("ct_piso_porcelanato", "E8FFF3"), parede=("ct_parede_pintada", "CFF2E2"), teto="FFFFFF",
                 rodape="3C7A62", meia=("ct_parede_pintada", "9ED9BF")),
     # áreas a céu aberto: muro baixo, sem teto
-    "pat": dict(nome="Pátio", r=(0, 32, 64, 24), h=ALT_MURO, piso=("ct_piso_concreto", "E8EAF2"), parede=("ct_parede_pintada", "DDD6EE"), teto=None,
+    "pat": dict(nome="Pátio", r=(0, 32, 64, 24), h=ALT_MURO, piso=("ct_piso_concreto", "E8EAF2"), parede=("ct_parede_reboco", "DDD6EE"), teto=None,
                 rodape=None, meia=None),
     "arena": dict(nome="Arena", r=(64, 12, 24, 28), h=ALT_MURO, piso=("ct_piso_concreto", "EADFEF"), parede=("ct_parede_pintada", "D8CDE8"), teto=None,
                   rodape=None, meia=None),
@@ -516,23 +516,40 @@ for j in range(4):
 add("laje", 52, 22, y=ALT_GALPAO + 0.2, sx=12, sz=10, textura="ct_piso_madeira", cor="F6E0CC")
 
 # ------------------------------------------------------------------ Pátio
-# ilha do trem: caminhonete, hatch e paletes no meio, contornável dos dois lados
+# Etapa 3: pátio externo ao entardecer. Ilha do "trem" no meio (caminhonete, hatch e paletes,
+# contornável dos dois lados), muro em L de reboco escondendo o portão da Arena (36, com o encaixe
+# do módulo), postes 33 com luz quente, barreiras zebradas 34, caçamba 35, vagas pintadas e as
+# pegadas lilás do gato até o Baú (segredo E1). Faixa de céu com cidade e coqueiros em volta.
 add("caminhonete_madeira", 27.5, 46, giro=90)
 add("carro_hatch", 37.0, 46, giro=90)
 for i in range(3):
     add("paletes_pilha", 31.0 + i * 1.3, 44.6, sy=1.4)
     add("paletes_pilha", 31.0 + i * 1.3, 47.4, sy=1.0)
 # muro em L: esconde o portão da Arena de quem sai do Galpão
-bloco(61.0, 37.1, 0.3, 9.8, ALT_MURO, cor="DDD6EE")
-bloco(59.5, 42.0, 3.0, 0.3, ALT_MURO, cor="DDD6EE")
-bloco(63.7, 36.0, 0.5, 1.2, 1.4, cor=ROXO)              # 36 encaixe do módulo
-objetivo(6, 62.8, 36.0, y=1.0)                          # 6: instalar o módulo
-for (x, z) in [(12, 36), (20, 52), (46, 36), (50, 52)]:   # 34 barreiras zebradas
-    bloco(x, z, 1.6, 0.6, 0.9, cor="E8DCC8")
-bloco(5.0, 53.0, 4.0, 2.0, 1.6, cor="C8B6E0")           # 35 caçamba
+add("parede", 61.0, 37.1, giro=90, sx=9.8 / 2, sy=ALT_MURO / 3, sz=0.3 / 0.2, textura="ct_parede_reboco", cor="DDD6EE")
+add("parede", 59.5, 42.0, sx=3.0 / 2, sy=ALT_MURO / 3, sz=0.3 / 0.2, textura="ct_parede_reboco", cor="DDD6EE")
+add("portao_arena_patio", 63.7, 36.0, giro=270)          # 36 portão da Arena + encaixe do módulo
+objetivo(6, 62.9, 33.75, y=1.0)                          # 6: instalar o módulo
+for (x, z, g) in [(12, 36, 0), (20, 52.5, 10), (46, 36, -8), (50, 52.5, 0), (57.5, 39.5, 90), (24, 40, 75)]:
+    add("barreira_zebra", x, z, giro=g)                  # 34
+add("cacamba_patio", 4.2, 53.6, giro=0)                  # 35
+for (x, z, g) in [(9.0, 38.0, 90), (22.0, 55.3, 180), (44.0, 55.3, 180), (52.0, 38.0, 270), (1.1, 45.4, 90)]:
+    add("poste_luz_patio", x, z, giro=g)                 # 33
+for k in range(8):                                       # vagas pintadas junto ao muro sul
+    add("faixa_chao_galpao", 40.0 + k * 2.6, 53.8, giro=90, sx=3.6, cor="F7F3EC")
+    add("faixa_chao_galpao", 8.0 + k * 2.6, 53.8, giro=90, sx=3.6, cor="F7F3EC")
+for k, (x, z) in enumerate([(4.2, 35.2), (5.0, 36.2), (5.6, 37.3), (6.6, 38.1), (7.4, 39.2), (8.4, 39.9), (9.2, 41.0), (10.0, 41.6)]):
+    add("pegada_gato", x, z, giro=(35 if k % 2 == 0 else 55), cor="8E6FB0")
 add("bau_gato", 10.5, 42.6, giro=180)
-add("kit_medico", 1.2, 46.0, giro=90)
+add("kit_medico", 1.2, 48.0, giro=90)
 add("caixa_municao", 59.0, 44.0, giro=180)
+# faixa de céu em volta das áreas abertas (Pátio, Arena e Retorno), 18 m para fora do muro
+CEU = [(-2.5, 74, 180, 0.96875), (28.5, 74, 180, 0.96875), (59.5, 74, 180, 0.96875), (90.5, 74, 180, 0.96875),
+       (-18, 35, 90, 0.8125), (-18, 61, 90, 0.8125),
+       (106, 7.333, 270, 0.8333), (106, 34, 270, 0.8333), (106, 60.667, 270, 0.8333),
+       (42.667, -6, 0, 0.7917), (68, -6, 0, 0.7917), (93.333, -6, 0, 0.7917)]
+for (x, z, g, sx) in CEU:
+    add("faixa_ceu", x, z, giro=g, sx=sx)
 
 # ------------------------------------------------------------------ Arena das Antenas
 bloco(76.0, 27.0, 3.0, 3.0, 0.4, cor="BDEFE8")          # pedestal do Nó Fantasma

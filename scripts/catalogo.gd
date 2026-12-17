@@ -13,6 +13,7 @@ const ModelosCopaTerreo = preload("res://scripts/modelos_copa_terreo.gd")
 const ModelosEstudio = preload("res://scripts/modelos_estudio.gd")
 const ModelosNoc = preload("res://scripts/modelos_noc.gd")
 const ModelosGalpao = preload("res://scripts/modelos_galpao.gd")
+const ModelosPatio = preload("res://scripts/modelos_patio.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -289,6 +290,7 @@ static func _montar() -> void:
 	_pecas.merge(ModelosEstudio.pecas(_p))
 	_pecas.merge(ModelosNoc.pecas(_p))
 	_pecas.merge(ModelosGalpao.pecas(_p))
+	_pecas.merge(ModelosPatio.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
 	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
 	sos["nome"] = "Monitor do SOS (tela âmbar)"
@@ -1875,6 +1877,14 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	var imagem_face: Image
 	var m := StandardMaterial3D.new()
 	m.shading_mode = _sombreamento()
+	if nome == "ceu":
+		# faixa de céu do entardecer com cidade e coqueiros (dados/texturas_pecas/ceu_cidade.png)
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_texture = imagem(PASTA_TEXTURAS_PECAS, "ceu_cidade")
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		m.disable_fog = true
+		_materiais[chave] = m
+		return m
 	if nome == "mesa_audio":
 		imagem_face = _textura_mesa_audio()
 	elif nome == "noc":

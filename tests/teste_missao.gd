@@ -156,7 +156,9 @@ func _initialize() -> void:
 				if mi.has_meta("cortina") and mi.scale.y < 0.1 and mi.position.y > 2.8:
 					cortina_ok = true
 	_checar(cortina_ok, "o portão de enrolar sobe quando o portão abre")
+	_checar(not m.modulo_encaixado(), "módulo ainda não encaixado no portão da Arena")
 	await _usar(main, 6)
+	_checar(m.modulo_encaixado(), "passo 6 encaixa o módulo no portão da Arena (luz verde)")
 	_checar(pr.porta_entre("Pátio", "Arena")["aberta"] and pr.porta_entre("Galpão", "Arena")["aberta"], "passo 6 abre a Arena")
 	_checar(m._alvos[7].get("oculto", false), "passo 7 travado antes do Nó Fantasma")
 	main.jogador.global_position = Vector3(76, 0.1, 22)

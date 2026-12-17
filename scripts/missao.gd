@@ -132,12 +132,17 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 	_hud.missao = self
 	hud.add_child(_hud)
 	_preparar_luzes_noc()
+	_mostrar_encaixe(false)
 	definir_energia(false)
 	_ir_para(1)
 
 
 func desligar() -> void:
 	_brilho(1.0)
+	for i in _encaixes:
+		if int(i) < construtor._nos.size():
+			construtor._refazer_no(int(i))
+	_encaixes.clear()
 	if is_instance_valid(_modulo):
 		_modulo.queue_free()
 		if _alvos.has(5) and _alvos[5].has("i"):
@@ -293,6 +298,8 @@ func _ao_acabar_cena(id: String) -> void:
 		if int(g[1]) == n:
 			progressao.abrir_pela_missao(g[0])
 	match n:
+		6:
+			_mostrar_encaixe(true)
 		5:
 			if is_instance_valid(_modulo):
 				_modulo.queue_free()  # o jogador pegou o módulo
@@ -428,6 +435,35 @@ func vida_chefe() -> float:
 
 func nome_chefe() -> String:
 	return _chefe_nome
+
+
+## Portão da Arena (modelo 36): o módulo encaixado só aparece no passo 6 e a luz vai de vermelha a verde.
+func _mostrar_encaixe(encaixado: bool) -> void:
+	for i in construtor.pecas.size():
+		if construtor.pecas[i]["id"] != "portao_arena_patio":
+			continue
+		var no: Node3D = construtor._nos[i]
+		construtor.soltar_malhas(no)
+		if not _encaixes.has(i):
+			_encaixes.append(i)
+		for filho in no.find_children("*", "MeshInstance3D", true, false):
+			var mi := filho as MeshInstance3D
+			if mi.has_meta("modulo_encaixe"):
+				mi.visible = encaixado
+			elif mi.has_meta("luz_encaixe"):
+				mi.material_override = Catalogo.material(Color("#7FE0B0") if encaixado else Color("#E8505B"), true)
+
+
+## Módulo já está no portão da Arena?
+func modulo_encaixado() -> bool:
+	for i in _encaixes:
+		for filho in construtor._nos[int(i)].find_children("*", "MeshInstance3D", true, false):
+			if filho.has_meta("modulo_encaixe"):
+				return filho.visible
+	return false
+
+
+var _encaixes: Array = []
 
 
 ## O Encarregado cai e solta o módulo do portão (modelo 32): o passo 5 passa a ser pegar o módulo ali.

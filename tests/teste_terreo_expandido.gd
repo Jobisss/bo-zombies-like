@@ -42,7 +42,7 @@ func _initialize() -> void:
 			passos[d["rotulo"]] = Vector3(d["x"], d["y"], d["z"])
 	for i in c.pecas.size():
 		var n: Node = c._nos[i] if i < c._nos.size() else null
-		if n is Node3D:
+		if n is Node3D and c.pecas[i]["id"] != "faixa_ceu":  # o céu fica fora do terreno
 			var bb := AABB()
 			var primeiro := true
 			for m in (n as Node3D).find_children("*", "MeshInstance3D", true, false):
