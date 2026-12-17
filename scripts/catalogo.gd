@@ -9,6 +9,7 @@ const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Ilum
 const ModelosCopa = preload("res://scripts/modelos_copa.gd")
 const ModelosSalao = preload("res://scripts/modelos_salao.gd")
 const ModelosRecepcao = preload("res://scripts/modelos_recepcao.gd")
+const ModelosCopaTerreo = preload("res://scripts/modelos_copa_terreo.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -281,6 +282,7 @@ static func _montar() -> void:
 	_pecas.merge(ModelosCopa.pecas(_p))
 	_pecas.merge(ModelosSalao.pecas(_p))
 	_pecas.merge(ModelosRecepcao.pecas(_p))
+	_pecas.merge(ModelosCopaTerreo.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
 	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
 	sos["nome"] = "Monitor do SOS (tela âmbar)"
@@ -2500,6 +2502,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			mi.set_meta("bloqueia_luz", true)
 		if parte.get("emissivo", false) or parte.get("face", "") in ["monitor", "monitor_antigo", "noc"]:
 			mi.set_meta("tela", true)  # monitor: apaga quando leva tiro (interativos.gd)
+		if parte.has("meta"):
+			mi.set_meta(String(parte["meta"]), true)  # parte que um sistema acha depois (ex.: porta_abre)
 		if parte.has("giro"):
 			var esc_mi := mi.scale
 			mi.rotation_degrees = parte["giro"]

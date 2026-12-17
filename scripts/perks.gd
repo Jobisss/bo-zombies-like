@@ -5,7 +5,11 @@ extends Node
 ## tem missão (o gerador do NOC liga). Quem cai perde as vantagens, como no CoD Zombies.
 ## O rótulo da peça diz qual é a vantagem; o preço vem da peça (ou o padrão daqui).
 
-const IDS := ["roteador_perk", "cafe_maquina", "pack_a_punch"]
+const IDS := ["roteador_perk", "cafe_maquina", "maquina_cafe_copa", "pack_a_punch", "armario_fusivel_copa"]
+## Copa (secundária A): com o armário do fusível no mapa, o Café Coado só liga depois do fusível.
+const ID_FUSIVEL := "armario_fusivel_copa"
+const COR_PRONTA := Color("#6FE08A")
+const COR_DESLIGADA := Color("#E8505B")
 const DIST_USAR := 2.0
 const PRECO_PAP := 5000
 const VIDA_FIBRA := 175.0
@@ -29,6 +33,11 @@ var missao: Missao
 var postos: Array = []  # {"tipo": "perk"/"pap", "nome", "preco", "pos"}
 ## Vantagens que o jogador tem (em ordem de compra).
 var tem: Array = []
+## Fusível da Copa colocado no armário.
+var fusivel := false
+var _precisa_fusivel := false
+var _estado_luz := -1
+var _mexidas: Dictionary = {}  # índice da peça -> true (refeitas ao sair do teste)
 var _perto: Dictionary = {}
 var _aviso: Label
 var _hud: Control
@@ -54,15 +63,20 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, 
 		if id == "pack_a_punch":
 			postos.append({"tipo": "pap", "nome": "Retransmissor", "preco": _preco(d, PRECO_PAP), "pos": pos})
 			continue
+		if id == ID_FUSIVEL:
+			_precisa_fusivel = true
+			postos.append({"tipo": "fusivel", "nome": "Armário do fusível", "preco": 0, "i": i,
+				"pos": no.global_position + Vector3.UP * 1.0 + no.global_basis.z * 0.3})
+			continue
 		var nome := String(d.get("rotulo", "")).strip_edges()
 		nome = APELIDOS.get(nome, nome)
 		if not LISTA.has(nome):
-			if id == "cafe_maquina":
+			if id == "cafe_maquina" or id == "maquina_cafe_copa":
 				nome = "Café Coado"
 			else:
 				push_warning("Roteador da Bitonet com rótulo desconhecido: '%s' (use %s)" % [nome, ", ".join(LISTA.keys())])
 				continue
-		postos.append({"tipo": "perk", "nome": nome, "preco": _preco(d, int(LISTA[nome]["preco"])), "pos": pos})
+		postos.append({"tipo": "perk", "nome": nome, "preco": _preco(d, int(LISTA[nome]["preco"])), "pos": pos, "i": i})
 	if postos.is_empty():
 		return
 	horda.caiu.connect(perder_tudo)
@@ -94,6 +108,12 @@ func _preco(d: Dictionary, padrao: int) -> int:
 
 func desligar() -> void:
 	perder_tudo()
+	fusivel = false
+	if construtor:
+		for i in _mexidas:
+			if int(i) < construtor._nos.size():
+				construtor._refazer_no(int(i))
+	_mexidas.clear()
 	for n in [_aviso, _hud]:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -103,9 +123,60 @@ func com_energia() -> bool:
 	return missao == null or not missao.ativa or missao.energia
 
 
+## O posto funciona agora? (energia e, no Café Coado da Copa, o fusível)
+func pronto(p: Dictionary) -> bool:
+	if not com_energia():
+		return false
+	return not (p["tipo"] == "perk" and p["nome"] == "Café Coado" and _precisa_fusivel and not fusivel)
+
+
+## Luz de estado das máquinas de café: vermelha desligada, verde pronta.
+func _atualizar_luzes() -> void:
+	var estado := 1 if com_energia() and (fusivel or not _precisa_fusivel) else 0
+	if estado == _estado_luz:
+		return
+	_estado_luz = estado
+	for p in postos:
+		if p["tipo"] != "perk" or p["nome"] != "Café Coado" or not p.has("i"):
+			continue
+		var no: Node3D = construtor._nos[int(p["i"])]
+		var achou := false
+		for mi in no.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).has_meta("lampada_cafe"):
+				if not achou:
+					construtor.soltar_malhas(no)
+					_mexidas[p["i"]] = true
+					achou = true
+				(mi as MeshInstance3D).material_override = Catalogo.material(COR_PRONTA if estado == 1 else COR_DESLIGADA, true)
+
+
+## Coloca o fusível: a porta do armário abre na dobradiça e a máquina de café pode ligar.
+func colocar_fusivel(p: Dictionary) -> bool:
+	if fusivel:
+		return false
+	fusivel = true
+	var no: Node3D = construtor._nos[int(p["i"])]
+	construtor.soltar_malhas(no)
+	_mexidas[p["i"]] = true
+	var dobradica: Vector3 = Catalogo.pecas()[ID_FUSIVEL].get("dobradica", Vector3.ZERO)
+	for filho in no.find_children("*", "MeshInstance3D", true, false):
+		var mi := filho as MeshInstance3D
+		if not mi.has_meta("porta_abre"):
+			continue
+		var t0 := mi.transform
+		var piv := Transform3D(Basis(), dobradica)
+		var tw := mi.create_tween()
+		tw.tween_method(func(a: float) -> void:
+			mi.transform = piv * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO) * piv.affine_inverse() * t0,
+			0.0, deg_to_rad(-105.0), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	horda._anunciar("Fusível no lugar!" if com_energia() else "Fusível no lugar! Falta a energia do NOC")
+	return true
+
+
 func _process(_delta: float) -> void:
 	if not is_instance_valid(jogador) or postos.is_empty():
 		return
+	_atualizar_luzes()
 	_perto = {}
 	var melhor := DIST_USAR
 	for p in postos:
@@ -119,8 +190,15 @@ func _process(_delta: float) -> void:
 	var cor := Color("#FFF0CF")
 	var txt := ""
 	var preco: int = _perto["preco"]
-	if not com_energia():
+	if _perto["tipo"] == "fusivel":
+		txt = "Fusível no lugar" if fusivel else "E: colocar o fusível da máquina de café"
+		cor = Color("#CFC7D9") if fusivel else cor
+		preco = 0
+	elif not com_energia():
 		txt = "%s: sem energia (religue o gerador do NOC)" % _perto["nome"]
+		cor = Color("#E8A0A8")
+	elif not pronto(_perto):
+		txt = "%s: sem fusível (procure o armário da Copa)" % _perto["nome"]
 		cor = Color("#E8A0A8")
 	elif _perto["tipo"] == "pap":
 		var a := atirador.arma()
@@ -152,7 +230,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Compra o que o posto vende. Devolve true se comprou.
 func usar(p: Dictionary) -> bool:
-	if not com_energia() or progressao.pontos < int(p["preco"]):
+	if p["tipo"] == "fusivel":
+		return colocar_fusivel(p)
+	if not pronto(p) or progressao.pontos < int(p["preco"]):
 		return false
 	if p["tipo"] == "pap":
 		if not turbinar():

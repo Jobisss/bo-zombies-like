@@ -70,7 +70,12 @@ func _initialize() -> void:
 					luz_ok = true
 	_checar(luz_ok, "luz da porta do Galpão fica ciano ao abrir")
 	# perks sem energia
-	_checar(pk.postos.size() == 5, "4 vantagens + Retransmissor no mapa (%d)" % pk.postos.size())
+	_checar(pk.postos.size() == 6, "4 vantagens + Retransmissor + armário do fusível no mapa (%d)" % pk.postos.size())
+	var cafe: Dictionary = {}
+	var armario: Dictionary = {}
+	for p in pk.postos:
+		if p["nome"] == "Café Coado": cafe = p
+		if p["tipo"] == "fusivel": armario = p
 	var fibra: Dictionary = {}
 	var pap: Dictionary = {}
 	for p in pk.postos:
@@ -90,7 +95,11 @@ func _initialize() -> void:
 	_checar(m.energia, "gerador liga a energia")
 	_checar(m.fase == "defesa" and m.contagem > 0.0, "defesa do gerador começa")
 	_checar(m._alvos[5].get("oculto", false), "passo 5 travado durante a defesa")
-	# vantagens com energia
+	# vantagens com energia; o Café Coado da Copa ainda precisa do fusível
+	_checar(not pk.pronto(cafe) and not pk.usar(cafe), "Café Coado sem fusível não liga")
+	_checar(pk.usar(armario) and pk.fusivel, "colocar o fusível no armário da Copa")
+	_checar(not pk.usar(armario), "o fusível só entra uma vez")
+	_checar(pk.pronto(cafe), "com energia e fusível o Café Coado fica pronto")
 	var vida_antes := h.vida_max
 	_checar(pk.usar(fibra) and h.vida_max == Perks.VIDA_FIBRA and vida_antes == Horda.VIDA_JOGADOR, "Fibra Blindada sobe a vida máxima")
 	_checar(not pk.usar(fibra), "não compra a mesma vantagem duas vezes")

@@ -63,8 +63,8 @@ ZONAS = {
                   rodape="8B4E6A", meia=("ct_parede_pintada", "F59BB6")),
     "rec": dict(nome="Recepção", r=(0, 12, 14, 20), h=ALT, piso=("ct_piso_porcelanato", "FFFFFF"), parede=("ct_parede_pintada", "D2E8FF"), teto="FFFFFF",
                 rodape="3F6390", meia=("ct_parede_pintada", "8FC0F2")),
-    "copa": dict(nome="Copa", r=(0, 0, 14, 12), h=ALT, piso=("ct_piso_ladrilho", "FFFFFF"), parede=("ct_parede_metro", "FFF3C8"), teto="FFFFFF",
-                 rodape="9A6A2A", meia=None),
+    "copa": dict(nome="Copa", r=(0, 0, 14, 12), h=ALT, piso=("ct_piso_ladrilho", "FFFFFF"), parede=("ct_parede_pintada", "FFE08A"), teto="FFFFFF",
+                 rodape="9A6A2A", meia=("ct_parede_metro", "FFF3C8", 1.5)),   # azulejo até 1,5 m, amarelo acima
     "est": dict(nome="Estúdio", r=(14, 0, 18, 12), h=ALT, piso=("ct_piso_madeira", "FFFFFF"), parede=("ct_parede_pintada", "E6DDFF"), teto="FFFFFF",
                 rodape="5B3E8C", meia=("ct_parede_pintada", "B7A4F0")),
     "srv": dict(nome="Servidores", r=(32, 0, 32, 12), h=ALT, piso=("ct_piso_elevado", "FFE6DA"), parede=("ct_parede_bloco", "E2CFF2"), teto="FFFFFF",
@@ -169,8 +169,9 @@ def parede_lado(eixo, c, a, b, dentro, h, textura, cor, alturas=None, rodape=Non
             tx, tz = (pos, tm) if eixo == "x" else (tm, pos)
             sx = (t1 - t0) / 2
             if meia:
-                add("parede", tx, tz, giro=giro, sx=sx, sy=MEIA_H / 3, sz=0.12 / 0.2, textura=meia[0], cor=meia[1])
-                add("parede", tx, tz, y=MEIA_H - 0.04, giro=giro, sx=sx, sy=FRISO_H / 3, sz=0.15 / 0.2, cor=rodape)
+                mh = meia[2] if len(meia) > 2 else MEIA_H
+                add("parede", tx, tz, giro=giro, sx=sx, sy=mh / 3, sz=0.12 / 0.2, textura=meia[0], cor=meia[1])
+                add("parede", tx, tz, y=mh - 0.04, giro=giro, sx=sx, sy=FRISO_H / 3, sz=0.15 / 0.2, cor=rodape)
             if rodape:
                 add("parede", tx, tz, giro=giro, sx=sx, sy=RODAPE_H / 3, sz=0.14 / 0.2, cor=rodape)
 
@@ -244,17 +245,21 @@ for (x, z, n, zona) in JANELAS:
 
 
 # ------------------------------------------------------------------ luzes
-def luzes(x0, z0, w, d, passo=4.0, alt=ALT):
+def luzes(x0, z0, w, d, passo=4.0, alt=ALT, longe_de=None):
     nx = max(1, round(w / passo))
     nz = max(1, round(d / passo))
     for i in range(nx):
         for j in range(nz):
+            lx, lz = x0 + (i + 0.5) * w / nx, z0 + (j + 0.5) * d / nz
+            if longe_de and abs(lx - longe_de[0]) < 1.5 and abs(lz - longe_de[1]) < 1.5:
+                continue   # ali tem luminária pendente
             add("luz_quadrada", x0 + (i + 0.5) * w / nx, z0 + (j + 0.5) * d / nz, alt=round(alt - 2.8, 3), cor="F4F0FA")
 
 
+MESA_COPA = (5.5, 6.5)
 for chave in ("salao", "rec", "copa", "est", "srv", "ret"):
     x0, z0, w, d = ZONAS[chave]["r"]
-    luzes(x0, z0, w, d)
+    luzes(x0, z0, w, d, longe_de=MESA_COPA if chave == "copa" else None)
 
 
 def bloco(x, z, w, d, h, cor=CINZA, giro=0.0, y=0.0):
@@ -398,15 +403,24 @@ for (x, z, g) in [(6.0, 12.12, 0), (13.88, 22.0, 270), (6.0, 31.88, 180)]:
     add("lampada_porta_salao", x, z, giro=g)
 
 # ------------------------------------------------------------------ Copa
+# Etapa 3: copa amarela e quente. Bancada com pia e frigobar no norte, máquina do Café Coado no
+# canto nordeste (luz vermelha/verde), geladeira 19 no oeste, mesa redonda 20 com 4 cadeiras sob
+# 2 pendentes, armário do fusível 21 no sul (secundária A: fusível > máquina liga, depois do gerador).
 add("armario_pia_copa", 3.5, 0.45, giro=0)
 add("bancada_pia_copa", 3.5, 0.45, y=0.79, giro=0)
 add("frigobar_copa", 5.6, 0.45, giro=0)
-bloco(1.0, 9.0, 0.9, 0.8, 2.0)                          # 19 geladeira
-add("mesa_copa", 7, 6.5, sx=2.4, sz=2.2)                # 20 mesa redonda (provisório)
-for (x, z, g) in [(5.8, 5.3, 0), (8.2, 5.3, 0), (5.8, 7.7, 180), (8.2, 7.7, 180)]:
-    add("cadeira_cromada", x, z, giro=g)
-add("cafe_maquina", 12.6, 1.0, giro=0, rotulo="Café Coado", preco=2000)   # perk (etapa 2)
+add("geladeira_copa", 0.47, 9.8, giro=90)
+mx, mz = MESA_COPA
+add("mesa_redonda_copa", mx, mz)
+for (dx, dz, g, v) in [(0, -0.78, 0, 0), (0, 0.78, 180, 1), (-0.78, 0, 90, 2), (0.78, 0, 270, 3)]:
+    add("cadeira_plastico_copa", mx + dx, mz + dz, giro=g, variante=v)
+for dx in (-0.4, 0.4):
+    add("pendente_copa", mx + dx, mz, alt=round(ALT - 2.8, 3))
+add("maquina_cafe_copa", 12.6, 0.43, giro=0, rotulo="Café Coado", preco=2000)   # perk (etapa 2)
+add("armario_fusivel_copa", 11.0, 11.88, giro=180)                               # 21: secundária A
 add("arma_parede", 13.88, 10.5, giro=270, rotulo="Ping & Pong", preco=1250)
+add("samambaia_refinada", 0.6, 11.4, cor="FFE7A8")
+add("samambaia_refinada", 13.4, 2.6, cor="FFE7A8")
 
 # ------------------------------------------------------------------ Estúdio
 bx, bz = 19.0, 6.0
