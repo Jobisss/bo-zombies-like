@@ -14,7 +14,8 @@ const ABERTURAS := 6
 const CHANCES := {"comum": 45.0, "incomum": 30.0, "rara": 20.0, "lendaria": 5.0}
 ## Raridade de quem não tem "raridade" no armas.json (ex.: armas.json antigo salvo no usuário).
 const RARIDADE_PADRAO := {"smg": "comum", "lutogun": "comum", "grampeador": "comum",
-	"escopta": "incomum", "pingpong": "incomum", "katana": "rara", "biatrix": "lendaria"}
+	"escopta": "incomum", "pingpong": "incomum", "mouse_bumerangue": "incomum", "katana": "rara",
+	"biatrix": "lendaria"}
 const NOMES_RARIDADE := {"comum": "Comum", "incomum": "Incomum", "rara": "Rara", "lendaria": "Lendária"}
 const CORES_RARIDADE := {"comum": Color("#E8E2D4"), "incomum": Color("#8FE3B9"),
 	"rara": Color("#C9A6F2"), "lendaria": Color("#F7CF5A")}
