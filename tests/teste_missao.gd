@@ -86,13 +86,17 @@ func _initialize() -> void:
 	var portao_estudio := pr.porta_entre("Início", "Estúdio")
 	_checar(portao_estudio.get("missao", false) and not portao_estudio["aberta"], "porta do Estúdio é da história e começa fechada")
 	_checar(not pr.comprar(portao_estudio), "porta do Estúdio não se compra")
+	_checar(pk.estado_retransmissor() == 0, "Retransmissor apagado antes do passo 3")
 	for n in [1, 2, 3]:
 		await _usar(main, n)
 		_checar(m.passo == n + 1, "passo %d feito, vai para %d" % [n, n + 1])
 		if n == 2:
 			_checar(portao_estudio["aberta"], "ler o registro (passo 2) abre a porta do Estúdio")
+		if n == 3:
+			_checar(pk.estado_retransmissor() == 1, "Retransmissor sintonizado sem energia fica âmbar")
 	await _usar(main, 4)
 	_checar(m.energia, "gerador liga a energia")
+	_checar(pk.estado_retransmissor() == 2, "com energia o Retransmissor fica pronto")
 	_checar(m.fase == "defesa" and m.contagem > 0.0, "defesa do gerador começa")
 	_checar(m._alvos[5].get("oculto", false), "passo 5 travado durante a defesa")
 	# vantagens com energia; o Café Coado da Copa ainda precisa do fusível

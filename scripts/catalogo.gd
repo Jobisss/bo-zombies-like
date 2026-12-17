@@ -10,6 +10,7 @@ const ModelosCopa = preload("res://scripts/modelos_copa.gd")
 const ModelosSalao = preload("res://scripts/modelos_salao.gd")
 const ModelosRecepcao = preload("res://scripts/modelos_recepcao.gd")
 const ModelosCopaTerreo = preload("res://scripts/modelos_copa_terreo.gd")
+const ModelosEstudio = preload("res://scripts/modelos_estudio.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -283,6 +284,7 @@ static func _montar() -> void:
 	_pecas.merge(ModelosSalao.pecas(_p))
 	_pecas.merge(ModelosRecepcao.pecas(_p))
 	_pecas.merge(ModelosCopaTerreo.pecas(_p))
+	_pecas.merge(ModelosEstudio.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
 	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
 	sos["nome"] = "Monitor do SOS (tela âmbar)"
@@ -529,19 +531,7 @@ static func _montar() -> void:
 			_p(Vector3(0.3, 0.08, 0.01), Vector3(0, 0.66, 0.247), Color("#F7D154"), {"emissivo": true}),
 		],
 	}
-	_pecas["pack_a_punch"] = {
-		"nome": "Retransmissor (turbina a arma)", "cat": "Jogabilidade", "solido": true,
-		"preco_padrao": 5000, "rotulo_padrao": "Retransmissor",
-		"partes": [
-			_p(Vector3(1.3, 1.1, 0.8), Vector3(0, 0.55, 0), Color("#7C5BA6"), {"forma": "chanfrado"}),
-			_p(Vector3(1.36, 0.06, 0.86), Vector3(0, 1.13, 0), Color("#F7D154")),
-			_p(Vector3(0.7, 0.36, 0.02), Vector3(0, 0.78, 0.41), Color("#7FE0B0"), {"emissivo": true}),
-			_p(Vector3(0.9, 0.08, 0.3), Vector3(0, 0.42, 0.44), Color("#3A2F45")),
-			_p(Vector3(0.12, 0.5, 0.12), Vector3(0, 1.41, -0.1), Color("#B8BEC6"), {"forma": "cilindro", "radiais": 8, "aneis": 0}),
-			_p(Vector3(0.9, 0.16, 0.9), Vector3(0, 1.72, -0.1), Color("#DDE1E6"), {"forma": "cilindro", "raio_topo": 1.0, "radiais": 12, "aneis": 0, "giro": Vector3(-25, 0, 0)}),
-			_p(Vector3(0.08, 0.08, 0.08), Vector3(0, 1.82, 0.12), Color("#E8A0A8"), {"forma": "esfera", "emissivo": true}),
-		],
-	}
+	# pack_a_punch (Retransmissor, modelo 22) fica em modelos_estudio.gd
 	_pecas["interfone"] = {
 		"nome": "Interfone do Fabiano", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": -0.03, "ancora": 1.5},
 		"partes": [

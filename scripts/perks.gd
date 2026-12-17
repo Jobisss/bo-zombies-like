@@ -10,6 +10,8 @@ const IDS := ["roteador_perk", "cafe_maquina", "maquina_cafe_copa", "pack_a_punc
 const ID_FUSIVEL := "armario_fusivel_copa"
 const COR_PRONTA := Color("#6FE08A")
 const COR_DESLIGADA := Color("#E8505B")
+## Retransmissor (modelo 22): apagado até sintonizar (passo 3), âmbar sem energia, menta pronto.
+const COR_RETRANS := [Color("#4A3F5C"), Color("#FFB347"), Color("#7FE0B0")]
 const DIST_USAR := 2.0
 const PRECO_PAP := 5000
 const VIDA_FIBRA := 175.0
@@ -37,6 +39,7 @@ var tem: Array = []
 var fusivel := false
 var _precisa_fusivel := false
 var _estado_luz := -1
+var _estado_retrans := -1
 var _mexidas: Dictionary = {}  # índice da peça -> true (refeitas ao sair do teste)
 var _perto: Dictionary = {}
 var _aviso: Label
@@ -61,7 +64,7 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, 
 		var no: Node3D = c._nos[i]
 		var pos := no.global_position + Vector3.UP * 1.0
 		if id == "pack_a_punch":
-			postos.append({"tipo": "pap", "nome": "Retransmissor", "preco": _preco(d, PRECO_PAP), "pos": pos})
+			postos.append({"tipo": "pap", "nome": "Retransmissor", "preco": _preco(d, PRECO_PAP), "pos": pos, "i": i})
 			continue
 		if id == ID_FUSIVEL:
 			_precisa_fusivel = true
@@ -130,24 +133,40 @@ func pronto(p: Dictionary) -> bool:
 	return not (p["tipo"] == "perk" and p["nome"] == "Café Coado" and _precisa_fusivel and not fusivel)
 
 
-## Luz de estado das máquinas de café: vermelha desligada, verde pronta.
+## Estado do Retransmissor: 0 apagado (passo 3 não feito), 1 sintonizado sem energia, 2 pronto.
+func estado_retransmissor() -> int:
+	var sintonizado := missao == null or not missao.ativa or missao.passo > 3
+	if not sintonizado:
+		return 0
+	return 2 if com_energia() else 1
+
+
+## Luzes de estado: máquinas de café (vermelha desligada, verde pronta) e o Retransmissor.
 func _atualizar_luzes() -> void:
 	var estado := 1 if com_energia() and (fusivel or not _precisa_fusivel) else 0
-	if estado == _estado_luz:
-		return
-	_estado_luz = estado
-	for p in postos:
-		if p["tipo"] != "perk" or p["nome"] != "Café Coado" or not p.has("i"):
-			continue
-		var no: Node3D = construtor._nos[int(p["i"])]
-		var achou := false
-		for mi in no.find_children("*", "MeshInstance3D", true, false):
-			if (mi as MeshInstance3D).has_meta("lampada_cafe"):
-				if not achou:
-					construtor.soltar_malhas(no)
-					_mexidas[p["i"]] = true
-					achou = true
-				(mi as MeshInstance3D).material_override = Catalogo.material(COR_PRONTA if estado == 1 else COR_DESLIGADA, true)
+	if estado != _estado_luz:
+		_estado_luz = estado
+		for p in postos:
+			if p["tipo"] == "perk" and p["nome"] == "Café Coado" and p.has("i"):
+				_pintar(p, "lampada_cafe", COR_PRONTA if estado == 1 else COR_DESLIGADA)
+	var er := estado_retransmissor()
+	if er != _estado_retrans:
+		_estado_retrans = er
+		for p in postos:
+			if p["tipo"] == "pap":
+				_pintar(p, "luz_retransmissor", COR_RETRANS[er])
+
+
+func _pintar(p: Dictionary, meta: String, cor: Color) -> void:
+	var no: Node3D = construtor._nos[int(p["i"])]
+	var achou := false
+	for mi in no.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).has_meta(meta):
+			if not achou:
+				construtor.soltar_malhas(no)
+				_mexidas[p["i"]] = true
+				achou = true
+			(mi as MeshInstance3D).material_override = Catalogo.material(cor, true)
 
 
 ## Coloca o fusível: a porta do armário abre na dobradiça e a máquina de café pode ligar.

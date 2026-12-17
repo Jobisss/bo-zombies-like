@@ -65,7 +65,7 @@ ZONAS = {
                 rodape="3F6390", meia=("ct_parede_pintada", "8FC0F2")),
     "copa": dict(nome="Copa", r=(0, 0, 14, 12), h=ALT, piso=("ct_piso_ladrilho", "FFFFFF"), parede=("ct_parede_pintada", "FFE08A"), teto="FFFFFF",
                  rodape="9A6A2A", meia=("ct_parede_metro", "FFF3C8", 1.5)),   # azulejo até 1,5 m, amarelo acima
-    "est": dict(nome="Estúdio", r=(14, 0, 18, 12), h=ALT, piso=("ct_piso_madeira", "FFFFFF"), parede=("ct_parede_pintada", "E6DDFF"), teto="FFFFFF",
+    "est": dict(nome="Estúdio", r=(14, 0, 18, 12), h=ALT, piso=("ct_piso_madeira", "FFFFFF"), parede=("ct_espuma", "D8CBFF"), teto="FFFFFF",
                 rodape="5B3E8C", meia=("ct_parede_pintada", "B7A4F0")),
     "srv": dict(nome="Servidores", r=(32, 0, 32, 12), h=ALT, piso=("ct_piso_elevado", "FFE6DA"), parede=("ct_parede_bloco", "E2CFF2"), teto="FFFFFF",
                 rodape="5B3E8C", meia=None),
@@ -259,7 +259,8 @@ def luzes(x0, z0, w, d, passo=4.0, alt=ALT, longe_de=None):
 MESA_COPA = (5.5, 6.5)
 for chave in ("salao", "rec", "copa", "est", "srv", "ret"):
     x0, z0, w, d = ZONAS[chave]["r"]
-    luzes(x0, z0, w, d, longe_de=MESA_COPA if chave == "copa" else None)
+    # Estúdio com luz baixa: menos luminárias (a cabine e a placa NO AR chamam a atenção)
+    luzes(x0, z0, w, d, passo=6.0 if chave == "est" else 4.0, longe_de=MESA_COPA if chave == "copa" else None)
 
 
 def bloco(x, z, w, d, h, cor=CINZA, giro=0.0, y=0.0):
@@ -423,18 +424,33 @@ add("samambaia_refinada", 0.6, 11.4, cor="FFE7A8")
 add("samambaia_refinada", 13.4, 2.6, cor="FFE7A8")
 
 # ------------------------------------------------------------------ Estúdio
-bx, bz = 19.0, 6.0
-for (dx, dz, g) in [(-1, -2, 0), (1, -2, 0), (-1, 2, 0), (-2, -1, 90), (-2, 1, 90), (2, -1, 90), (2, 1, 90)]:
-    add("painel_vidro", bx + dx, bz + dz, giro=g, cor="665175")   # cabine (abre ao sul, 2 m)
-add("pack_a_punch", bx, bz - 0.7, giro=0, preco=5000)  # 22 retransmissor (Pack-a-Punch, etapa 2)
-objetivo(3, bx, bz + 0.2)                               # 3: sintonizar
-add("mesa_vidro", 26.5, 4.0, giro=0)
-add("mesa_audio", 26.5, 4.0, y=0.77)
-add("microfone_mesa", 26.1, 4.1, y=0.77)
-for x in (25.5, 27.5):
-    add("cadeira_couro", x, 5.4, giro=180)
+# Etapa 3: espuma acústica lilás, luz baixa. A cabine de vidro (6 m de frente, porta de 1,2 m)
+# fica encostada na parede sul com o Retransmissor 22 (passo 3 + Pack-a-Punch) e a placa NO AR 23
+# atrás dele. A sala técnica olha para a cabine; o gravador de rolo 24 (secundária B) no leste.
+CAB_X0, CAB_X1, CAB_Z = 16.0, 22.0, 7.6
+for (cx, sx) in [(17.2, 1.2), (20.8, 1.2)]:                     # frente, vão de 1,2 m no meio
+    add("painel_vidro", cx, CAB_Z, giro=0, sx=sx, cor="665175")
+for x in (CAB_X0, CAB_X1):                                       # laterais até a parede sul (1 painel)
+    add("painel_vidro", x, 9.8, giro=90, sx=2.2, cor="665175")
+add("pack_a_punch", 19.0, 11.5, giro=180, preco=5000)    # 22 Retransmissor (3 estados de luz)
+objetivo(3, 19.0, 10.6)                                   # 3: sintonizar
+add("placa_no_ar_estudio", 19.0, 11.88, giro=180, rotulo="NO AR")
+add("caixa_som_estudio", 16.6, 11.5, giro=180)
+add("caixa_som_estudio", 21.4, 11.5, giro=180)
+# sala técnica: mesa de som virada para a cabine
+add("mesa_vidro", 19.0, 5.2, giro=180)
+add("mesa_audio", 19.0, 5.05, y=0.77, giro=180)
+add("microfone_mesa", 19.75, 4.95, y=0.77, giro=180)
+for x in (18.25, 19.75):
+    add("monitor_refinado", x, 5.55, y=0.77, giro=180)
+for x in (18.4, 19.6):
+    add("cadeira_couro", x, 3.9, giro=0)
+add("caixa_som_estudio", 16.4, 0.45, giro=0)
+add("caixa_som_estudio", 21.6, 0.45, giro=0)
+add("gravador_rolo_estudio", 31.5, 10.6, giro=270)        # 24 secundária B (fita B)
 add("bau_gato", 30.5, 1.0, giro=0)
 add("arma_parede", 23.0, 0.12, giro=0, rotulo="Metralhaping", preco=2000)
+add("samambaia_refinada", 31.4, 11.4, cor="D8CBFF")
 
 # ------------------------------------------------------------------ vantagens (etapa 2): Roteadores da Bitonet
 add("roteador_perk", 10.2, 31.45, giro=180, rotulo="Fibra Blindada", preco=2500)   # Recepção
