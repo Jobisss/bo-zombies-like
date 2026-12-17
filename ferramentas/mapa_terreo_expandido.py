@@ -601,6 +601,15 @@ add("samambaia_refinada", 65, 41, cor="9ED9BF")
 add("samambaia_refinada", 87, 41, cor="9ED9BF")
 add("samambaia_refinada", 75.2, 55.3, cor="9ED9BF")
 
+# ------------------------------------------------------------------ balanceamento (etapa 5)
+# Munição perto das lutas do fim: da onda 7 em diante um pente+reserva não fecha uma onda, então
+# cada área de luta tem arma na parede (munição pela metade do preço) ou caixa de munição.
+add("arma_parede", 49.0, 0.12, giro=0, rotulo="Katana Fibra", preco=1750)        # NOC
+add("arma_parede", 47.5, 32.12, giro=0, rotulo="Metralhaping", preco=2000)       # Pátio (fachada do Galpão)
+add("arma_parede", 64.12, 47.0, giro=90, rotulo="LutoGun", preco=1000)           # Retorno (defesa do elevador)
+add("caixa_municao", 62.8, 26.0, giro=270)                                        # Galpão (Encarregado)
+add("caixa_municao", 86.8, 53.0, giro=270)                                        # Retorno
+
 # ------------------------------------------------------------------ placas de direção (etapa 5)
 # Placa (rótulo = para onde a porta leva) e luz âmbar/ciano em cada lado de cada porta que ainda
 # não tem. A placa vai na ponta da porta que estiver mais livre. Muro baixo (Pátio x Arena) não leva.

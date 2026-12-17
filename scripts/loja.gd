@@ -12,7 +12,7 @@ extends Node3D
 
 const IDS_ITENS := ["caixa_municao", "kit_medico", "bau_gato"]
 const DIST_USAR := 1.9
-const VOLTA_MUNICAO := 60.0
+const VOLTA_MUNICAO := 45.0  # era 60: da onda 7 em diante uma onda gasta mais que pente + reserva
 const VOLTA_MEDICO := 75.0
 const CURA := 60.0
 const TAMPA_ABERTA := -1.95
