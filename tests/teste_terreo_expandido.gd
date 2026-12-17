@@ -38,7 +38,7 @@ func _initialize() -> void:
 	for d in c.pecas:
 		if not cat.has(d["id"]) and not faltam.has(d["id"]):
 			faltam.append(d["id"])
-		if d["id"] == "objeto_cena":
+		if d["id"] == "objeto_cena" and String(d["rotulo"]).begins_with("terreo_"):
 			passos[d["rotulo"]] = Vector3(d["x"], d["y"], d["z"])
 	for i in c.pecas.size():
 		var n: Node = c._nos[i] if i < c._nos.size() else null
@@ -107,6 +107,15 @@ func _initialize() -> void:
 		_confere(chegou, "%s alcançável a pé (%.0f m desde o passo anterior)" % [k, L])
 		antes = perto
 	print("  rota 1 a 8: %.0f m a pé" % total)
+	# secundárias (etapa 5): dá para chegar perto de cada objeto
+	for d in c.pecas:
+		if d["id"] != "objeto_cena" or not String(d["rotulo"]).begins_with("segredo_"):
+			continue
+		var alvo := Vector3(d["x"], 0.0, d["z"])
+		var perto := NavigationServer3D.map_get_closest_point(mapa_nav, alvo)
+		var cam := NavigationServer3D.map_get_path(mapa_nav, inicio, perto, true)
+		var dh := Vector2(perto.x, perto.z).distance_to(Vector2(alvo.x, alvo.z))
+		_confere(not cam.is_empty() and dh < 1.6, "%s alcançável a pé (%.1f m da navmesh)" % [d["rotulo"], dh])
 	main._sair_do_teste()
 	await _quadros(3)
 	print("TESTE TERREO EXPANDIDO: ", "PASSOU" if _erros == 0 else "%d FALHAS" % _erros)

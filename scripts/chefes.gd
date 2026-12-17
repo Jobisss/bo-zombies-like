@@ -101,6 +101,12 @@ func _process(delta: float) -> void:
 	_vida_antes = z.vida
 
 
+func _som(nome: String) -> void:
+	var s := SonsCenas.de(self)
+	if s:
+		s.tocar(nome)
+
+
 func _jogador() -> Node3D:
 	return z.alvo if is_instance_valid(z.alvo) else null
 
@@ -156,6 +162,7 @@ func _investida(delta: float) -> void:
 			if _espera <= 0.0 and dist > 3.5 and dist < 15.0 and absf(j.global_position.y - z.global_position.y) < 1.3:
 				golpe = "aviso"
 				t_golpe = INVESTIDA_AVISO
+				_som("pisada")
 				z.ritmo = 0.0
 				_dir = plano.normalized()
 		"aviso":
@@ -332,6 +339,7 @@ func _pulso(delta: float) -> void:
 			if _espera <= 0.0 and z._nascendo <= 0.0:
 				golpe = "aviso"
 				t_golpe = PULSO_AVISO
+				_som("pulso_aviso")
 				_anel.visible = true
 				_trocar_rosto("bravo")
 		"aviso":
@@ -346,6 +354,7 @@ func _pulso(delta: float) -> void:
 				t_golpe = 0.0
 				_acertou = false
 				_anel_mat.albedo_color = VERMELHO
+				_som("pulso")
 		"golpe":
 			t_golpe += delta
 			var r := lerpf(1.7, PULSO_RAIO, clampf(t_golpe / PULSO_TEMPO, 0.0, 1.0))

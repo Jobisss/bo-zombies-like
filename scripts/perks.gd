@@ -270,6 +270,9 @@ func ganhar(nome: String) -> void:
 	tem.append(nome)
 	_aplicar(nome, true)
 	horda._anunciar(nome + "!")
+	var s := SonsCenas.de(self)
+	if s:
+		s.tocar("cafe" if String(LISTA[nome]["efeito"]) == "recarga" else "perk")
 
 
 func perder_tudo() -> void:
@@ -303,6 +306,9 @@ func turbinar() -> bool:
 	if a.get("turbinada", false):
 		return false
 	a["turbinada"] = true
+	var som := SonsCenas.de(self)
+	if som:
+		som.tocar("retransmissor")
 	a["dano"] = float(a["dano"]) * 2.0
 	if a.has("dano_carregado"):
 		a["dano_carregado"] = float(a["dano_carregado"]) * 2.0

@@ -281,6 +281,9 @@ func _enrolar_portoes(centro: Vector3) -> void:
 			continue
 		construtor.soltar_malhas(portao)
 		_refazer[i] = true
+		var som := SonsCenas.de(self)
+		if som:
+			som.tocar("portao_enrolar")
 		for filho in portao.find_children("*", "MeshInstance3D", true, false):
 			var mi := filho as MeshInstance3D
 			if not mi.has_meta("cortina"):

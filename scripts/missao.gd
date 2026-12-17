@@ -79,6 +79,7 @@ var _t_reforco := 0.0
 var _marcador: Label3D
 var _hud: Control
 var _fonte := SystemFont.new()
+var ambiente: AmbienteTerreo
 
 
 ## Tem missão neste mapa? (objetos de cena terreo_1 .. terreo_8)
@@ -134,6 +135,10 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 	_hud.name = "Objetivo"
 	_hud.missao = self
 	hud.add_child(_hud)
+	ambiente = AmbienteTerreo.new()
+	ambiente.name = "Ambiente"
+	add_child(ambiente)
+	ambiente.ligar(self)
 	_preparar_luzes_noc()
 	_preparar_reles()
 	_preparar_elevador()

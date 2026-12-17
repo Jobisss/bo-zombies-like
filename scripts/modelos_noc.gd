@@ -24,6 +24,9 @@ static func pecas(p: Callable) -> Dictionary:
 			"parede": {"fundo": 0.0, "ancora": 1.75}, "partes": _radar(p)},
 		"floreira_noc": {"nome": "27 Floreira baixa de concreto (cobertura baixa)", "cat": CAT, "solido": true,
 			"partes": _floreira(p)},
+		"armario_manutencao_noc": {"nome": "Portinhola de manutenção (secundária B; a porta abre)", "cat": CAT, "solido": false,
+			"parede": {"fundo": 0.0, "ancora": 1.1}, "dobradica": Vector3(-0.42, 0, 0.3),
+			"partes": _portinhola(p)},
 	}
 
 
@@ -113,4 +116,33 @@ static func _floreira(p: Callable) -> Array:
 		var x := -0.75 + i * 0.375
 		a.append(p.call(Vector3(0.36, 0.3, 0.36), Vector3(x, 0.74 + (i % 2) * 0.06, (i % 2) * 0.08 - 0.04), S.SALVIA if i % 2 == 0 else S.MENTA,
 			{"forma": "esfera"}))
+	return a
+
+
+## Portinhola de manutenção (secundária B): armário de parede cinza com grade e aviso; por dentro,
+## munição e o estoque de pontos (moedas) que a Segredos entrega quando a porta abre.
+static func _portinhola(p: Callable) -> Array:
+	var porta := {"meta": "porta_abre"}
+	var a: Array = [
+		# caixa oca: fundo, laterais, teto e chão (o que está dentro aparece com a porta aberta)
+		p.call(Vector3(0.9, 1.0, 0.03), Vector3(0, 1.1, 0.015), S.GRAFITE),
+		p.call(Vector3(0.05, 1.0, 0.3), Vector3(-0.425, 1.1, 0.15), S.GRAFITE),
+		p.call(Vector3(0.05, 1.0, 0.3), Vector3(0.425, 1.1, 0.15), S.GRAFITE),
+		p.call(Vector3(0.9, 0.05, 0.3), Vector3(0, 1.575, 0.15), S.GRAFITE),
+		p.call(Vector3(0.9, 0.05, 0.3), Vector3(0, 0.625, 0.15), S.GRAFITE),
+		p.call(Vector3(0.8, 0.9, 0.01), Vector3(0, 1.1, 0.035), S.AMEIXA),  # fundo de dentro
+		p.call(Vector3(0.8, 0.03, 0.24), Vector3(0, 1.12, 0.15), S.GRAFITE),  # prateleira
+		p.call(Vector3(0.36, 0.2, 0.18), Vector3(0.1, 1.235, 0.14), Color("#E07A8B"), {"forma": "chanfrado"}),  # kit
+		p.call(Vector3(0.5, 0.26, 0.2), Vector3(-0.1, 0.78, 0.16), Color("#6E8F5A"), {"forma": "chanfrado"}),
+		p.call(Vector3(0.3, 0.04, 0.16), Vector3(-0.1, 0.93, 0.16), S.AMARELO),
+	]
+	for k in 4:  # pilha de moedinhas
+		a.append(p.call(Vector3(0.12, 0.025, 0.12), Vector3(0.24, 0.665 + k * 0.03, 0.16), S.AMARELO,
+			{"forma": "cilindro", "radiais": 10, "aneis": 0, "emissivo": true}))
+	a.append(p.call(Vector3(0.86, 0.96, 0.03), Vector3(0, 1.1, 0.315), Color("#9A8FA8"), porta))
+	for k in 5:  # grade de ventilação na porta
+		a.append(p.call(Vector3(0.5, 0.03, 0.01), Vector3(0, 1.32 + k * -0.06, 0.335), S.GRAFITE, porta))
+	a.append(p.call(Vector3(0.3, 0.16, 0.01), Vector3(0, 0.88, 0.335), S.AMARELO, porta))
+	a.append(p.call(Vector3(0.22, 0.03, 0.012), Vector3(0, 0.88, 0.342), S.GRAFITE, porta))
+	a.append(p.call(Vector3(0.04, 0.14, 0.05), Vector3(0.36, 1.1, 0.35), S.CREME, porta))
 	return a

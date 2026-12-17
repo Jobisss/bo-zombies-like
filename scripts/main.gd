@@ -36,6 +36,7 @@ var cenas: Cenas
 ## Passos da história do térreo, energia, chefes e fuga (missao.gd) e vantagens/Pack-a-Punch (perks.gd).
 var missao: Missao
 var perks: Perks
+var segredos: Segredos
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -714,6 +715,10 @@ func _entrar_no_teste() -> void:
 	perks.name = "Perks"
 	add_child(perks)
 	perks.ligar(construtor, jogador, atirador, progressao, horda, missao, get_node("Hud") as CanvasLayer)
+	segredos = Segredos.new()
+	segredos.name = "Segredos"
+	add_child(segredos)
+	segredos.ligar(construtor, jogador, atirador, progressao, horda, missao, cenas, get_node("Hud") as CanvasLayer)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -794,6 +799,10 @@ func _sair_do_teste() -> void:
 		interativos.desligar()  # as peças que mexeram voltam para o lugar
 		interativos.queue_free()
 		interativos = null
+	if segredos:
+		segredos.desligar()
+		segredos.queue_free()
+		segredos = null
 	if perks:
 		perks.desligar()
 		perks.queue_free()

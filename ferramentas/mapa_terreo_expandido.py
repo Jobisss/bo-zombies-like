@@ -348,6 +348,7 @@ for x in (28.25, 31.05):
     add("banqueta_salao", x, 26.95)
 add("expositor_salao", 29.75, 27.75, giro=180, sx=1.35)
 posto(29.2, 27.6, 0, y=0.74)                            # K: teclado do easter egg
+add("objeto_cena", 29.2, 27.95, y=0.6, rotulo="segredo_teclado")   # secundária E2
 add("armario_nichos", 33.45, 26.4, giro=270, sx=0.7, sy=0.8)
 # G · Apoio perto do NOC e do Galpão
 for z in (12.95, 13.95, 16.4):
@@ -448,6 +449,7 @@ for x in (18.4, 19.6):
 add("caixa_som_estudio", 16.4, 0.45, giro=0)
 add("caixa_som_estudio", 21.6, 0.45, giro=0)
 add("gravador_rolo_estudio", 31.5, 10.6, giro=270)        # 24 secundária B (fita B)
+add("objeto_cena", 31.0, 10.6, y=0.6, rotulo="segredo_fita")
 add("bau_gato", 30.5, 1.0, giro=0)
 add("arma_parede", 23.0, 0.12, giro=0, rotulo="Metralhaping", preco=2000)
 add("samambaia_refinada", 31.4, 11.4, cor="D8CBFF")
@@ -473,6 +475,8 @@ add("janela_radar_noc", 63.88, 2.6, giro=270)            # 26 radar
 add("mesa_l_salao", 59.0, 1.0, giro=0, sx=1.2)
 posto(58.45, 0.75, 0)
 posto(59.55, 0.75, 0)
+add("objeto_cena", 59.0, 0.95, y=0.6, rotulo="segredo_log")      # secundária B: log do console
+add("armario_manutencao_noc", 36.6, 0.12, giro=0)        # secundária B: portinhola atrás do descanso
 add("cadeira_refinada", 59.0, 1.95, giro=180, cor="9DCFB4")
 add("samambaia_refinada", 61.4, 0.6, cor="E2CFF2")
 add("video_wall_noc", 44.0, 0.15, giro=0)
@@ -596,6 +600,57 @@ add("kit_medico", 65.0, 54.6, giro=90)
 add("samambaia_refinada", 65, 41, cor="9ED9BF")
 add("samambaia_refinada", 87, 41, cor="9ED9BF")
 add("samambaia_refinada", 75.2, 55.3, cor="9ED9BF")
+
+# ------------------------------------------------------------------ placas de direção (etapa 5)
+# Placa (rótulo = para onde a porta leva) e luz âmbar/ciano em cada lado de cada porta que ainda
+# não tem. A placa vai na ponta da porta que estiver mais livre. Muro baixo (Pátio x Arena) não leva.
+NOME_PLACA = {"Início": "Salão", "Servidores": "NOC"}
+EXTERNAS = {"Pátio", "Arena"}
+
+
+def zona_em(x, z):
+    for d in ZONAS.values():
+        zx, zz, w, h = d["r"]
+        if zx < x < zx + w and zz < z < zz + h:
+            return d["nome"]
+    return None
+
+
+def livre(x, z, raio):
+    return min((abs(q["x"] - x) + abs(q["z"] - z) for q in pecas if q["id"] != "objeto_cena"), default=99) > raio
+
+
+_ja = [(q["x"], q["z"]) for q in pecas if q["id"] == "placa_saida_salao"]
+for (p1, p2, _zona) in PORTAS:
+    (x1, z1), (x2, z2) = p1, p2
+    ao_longo = (1, 0) if z1 == z2 else (0, 1)
+    normal = (0, 1) if z1 == z2 else (1, 0)
+    cx, cz = (x1 + x2) / 2, (z1 + z2) / 2
+    for lado in (1, -1):
+        aqui = zona_em(cx + normal[0] * lado * 0.5, cz + normal[1] * lado * 0.5)
+        la = zona_em(cx - normal[0] * lado * 0.5, cz - normal[1] * lado * 0.5)
+        if aqui is None or la is None or (aqui in EXTERNAS and la in EXTERNAS):
+            continue
+        dentro = 0.12 * lado
+        if aqui == "Arena" and any(q["id"] == "casa_maquinas_arena" and abs(q["x"] - cx) + abs(q["z"] - cz) < 2.0 for q in pecas):
+            continue  # a casa de máquinas já é a porta (e cobre a parede dos lados)
+        if any(abs(px - cx) + abs(pz - cz) < 4.0 and ((px - cx) * normal[0] + (pz - cz) * normal[1]) * lado > 0
+               for (px, pz) in _ja):
+            continue  # Salão e Recepção já têm
+        # giro: 0 olha +z, 180 -z, 90 +x, 270 -x
+        giro = (0 if lado > 0 else 180) if z1 == z2 else (90 if lado > 0 else 270)
+        opcoes = []
+        for meio in (3.0, 3.9):
+            for ponta in (-1, 1):
+                px = cx + ao_longo[0] * ponta * meio + normal[0] * dentro
+                pz = cz + ao_longo[1] * ponta * meio + normal[1] * dentro
+                opcoes.append((not livre(px + normal[0] * lado * 0.4, pz + normal[1] * lado * 0.4, 0.9), meio, ponta, px, pz))
+        opcoes.sort()
+        _, _, _, px, pz = opcoes[0]
+        add("placa_saida_salao", round(px, 2), round(pz, 2), giro=giro, rotulo=NOME_PLACA.get(la, la))
+        if aqui not in EXTERNAS:
+            add("lampada_porta_salao", round(cx + normal[0] * dentro, 2), round(cz + normal[1] * dentro, 2), giro=giro)
+        _ja.append((cx + normal[0] * dentro, cz + normal[1] * dentro))
 
 mapa = {"versao": 2, "ambientacao": "ps1_pastel", "pecas": pecas}
 saida = os.path.join(os.path.dirname(__file__), "..", "mapas", "terreo_expandido.json")

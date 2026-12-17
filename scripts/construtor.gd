@@ -1792,7 +1792,7 @@ func _criar_no_de(d: Dictionary) -> Node3D:
 			etiqueta.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 			etiqueta.pixel_size = 0.0035
 			etiqueta.font_size = int(placa.get("tam", 30))
-			etiqueta.outline_size = 12
+			etiqueta.outline_size = 0  # a placa já é escura atrás; contorno = mais um desenho por placa
 			etiqueta.modulate = Color("#FFF5E4")
 			etiqueta.outline_modulate = Color("#2A1B2E")
 			etiqueta.position = Vector3(float(placa.get("x", 0.0)), float(placa["y"]), float(placa["z"]))
