@@ -15,7 +15,7 @@ const VOLUME := {
 	# térreo expandido (ferramentas/gerar_sons_terreo.py)
 	"amb_interno": -26.0, "amb_externo": -20.0, "gerador_liga": -6.0, "gerador": -10.0, "cafe": -8.0,
 	"perk": -9.0, "retransmissor": -8.0, "pulso_aviso": -10.0, "pulso": -5.0, "pisada": -4.0,
-	"portao_enrolar": -7.0,
+	"portao_enrolar": -7.0, "ping_tiro": -14.0,
 }
 const METROS_POR_PASSO := 1.9
 const LETRAS_POR_SILABA := 3

@@ -624,6 +624,7 @@ func soltar_ping() -> void:
 	ping = PingNpc.new()
 	ping.name = "Ping"
 	ping.jogador = jogador
+	ping.horda = horda
 	add_child(ping)
 	var onde := PEDESTAL_PING
 	for i in construtor.pecas.size():

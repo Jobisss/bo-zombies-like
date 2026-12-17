@@ -167,11 +167,12 @@ static func tamanho_onda(n: int) -> int:
 	return 6 if n <= 1 else 6 + 3 * n
 
 
-## Vida da criatura comum: 100 na onda 1, +40 por onda até a 10 (460); depois +6% por onda.
-## (Antes era +100 por onda: a onda 8 já tinha 850 e ficava impossível só com a pistola.)
+## Vida da criatura comum: 100 na onda 1, +20 por onda até a 10 (280); depois +6% por onda.
+## (Era +100 por onda, depois +40: o Jobiss achou forte demais nas duas. Subir de nível vem depois.)
+const VIDA_POR_ONDA := 20.0
 static func vida_onda(n: int) -> float:
 	n = maxi(n, 1)
-	var v := 100.0 + 40.0 * float(mini(n, 10) - 1)
+	var v := 100.0 + VIDA_POR_ONDA * float(mini(n, 10) - 1)
 	if n > 10:
 		v *= pow(1.06, float(n - 10))
 	return v

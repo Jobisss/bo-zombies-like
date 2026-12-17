@@ -12,6 +12,7 @@ Saem em dados/sons/cenas/*.ogg (o SonsCenas toca pelo nome). Precisa de numpy, s
   pulso           "pong" grave com chiado (o anel sai)
   pisada          pancada grave (o Encarregado bate o pé antes da investida)
   portao_enrolar  lâminas de metal chacoalhando enquanto enrola
+  ping_tiro       bip curto do pacote do Ping
 """
 import subprocess
 from pathlib import Path
@@ -151,3 +152,7 @@ for k in range(60):
     s[i:i + len(tt)] += v * rng.uniform(0.5, 1)
 motorzinho = 0.3 * np.sin(2 * np.pi * 95 * t) * (1 + 0.3 * np.sin(2 * np.pi * 7 * t))
 gravar("portao_enrolar", s + motorzinho * np.clip(t * 5, 0, 1) * np.clip((2.6 - t) * 5, 0, 1), pico=0.6)
+
+# ------------------------------------------------------------------ Ping
+t = tempo(0.16)
+gravar("ping_tiro", np.sin(2 * np.pi * np.cumsum(1500 + 900 * t / 0.16) / SR) * env(len(t), 0.002, 0.05), pico=0.5)

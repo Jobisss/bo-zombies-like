@@ -8,7 +8,7 @@ extends Node3D
 ## Custo: 1 desenho, 1 textura de 512.
 
 const ARQUIVO := "ping"
-const ALTURA := 1.05
+const ALTURA := 1.75  # era 1,05: o Jobiss achou pequeno demais (agora da altura dos zumbis)
 const VELOCIDADE := 4.6
 const PERTO := 2.6  # para de andar quando fica a esta distância do jogador
 const LONGE_DEMAIS := 20.0  # mais longe que isso (ou sem caminho) ele reaparece atrás do jogador
@@ -78,11 +78,14 @@ func _process(delta: float) -> void:
 		"seguir":
 			if is_instance_valid(jogador):
 				alvo_andar = _seguir(delta, jogador.global_position, PERTO)
+				_lutar(delta)
 		"entrar":
 			alvo_andar = _seguir(delta, ponto, 0.15)
 			if alvo_andar == 0.0:
 				_virar_para(global_position + olhar, delta * 6.0)
 				_t_acenar += delta
+	_braco = move_toward(_braco, 0.0, delta * 2.5)
+	_bracos_cima = move_toward(_bracos_cima, 0.0, delta * 1.8)
 	_andando = move_toward(_andando, alvo_andar, delta * 5.0)
 	if alvo_andar > 0.0 or _t < 0.2:
 		_assentar()
@@ -170,6 +173,16 @@ func _posar() -> void:
 	g["RightArm"] = Basis(_lado, deg_to_rad(28.0 * s * anda)) * Basis(_frente, baixo)
 	g["LeftForeArm"] = Basis(_cima, deg_to_rad(-12.0))
 	g["RightForeArm"] = Basis(_cima, deg_to_rad(12.0))
+	if _braco > 0.0:
+		# aponta o braço direito para o alvo do pacote
+		var aponta := Basis(_cima, deg_to_rad(82.0)) * Basis(_frente, deg_to_rad(8.0))
+		g["RightArm"] = g["RightArm"].slerp(aponta, minf(_braco * 1.6, 1.0))
+		g["RightForeArm"] = Basis()
+	if _bracos_cima > 0.0:
+		# PING!: os dois braços para cima
+		var k := minf(_bracos_cima * 2.0, 1.0)
+		g["LeftArm"] = g["LeftArm"].slerp(Basis(_frente, deg_to_rad(55.0)), k)
+		g["RightArm"] = g["RightArm"].slerp(Basis(_frente, deg_to_rad(-55.0)), k)
 	var acena := estado == "acenar" or (estado == "entrar" and anda < 0.1)
 	if acena:
 		# braço direito no alto, mão abanando
@@ -203,3 +216,211 @@ func _posar() -> void:
 	if _ossos.has("Hips"):
 		var i: int = _ossos["Hips"]
 		_esq.set_bone_pose_position(i, _esq.get_bone_rest(i).origin + _cima * _unid * (0.06 * absf(s) * anda + 0.01 * resp))
+
+
+# ------------------------------------------------------------------ luta
+## O Ping ajuda (só no estado "seguir"):
+##   - Pacote: de TIRO_ESPERA em TIRO_ESPERA segundos aponta e dispara uma bolinha ciano no zumbi
+##     mais perto que ele enxerga (até TIRO_ALCANCE m); tira TIRO_FRACAO da vida de um zumbi comum
+##     da onda (acompanha a curva de vida da Horda).
+##   - PING!: quando 2 ou mais zumbis chegam perto do jogador (PULSO_PERTO m), levanta os braços e
+##     solta um anel ciano: quem estiver até PULSO_RAIO m dele leva dano e fica tonto PULSO_TONTO s.
+##     Espera PULSO_ESPERA s até o próximo. Chefes levam dano, mas não ficam tontos.
+## Abate do Ping não dá pontos (a economia fica no jogador).
+const TIRO_ESPERA := 0.9
+const TIRO_ALCANCE := 14.0
+const TIRO_FRACAO := 0.3
+const TIRO_VEL := 24.0
+const PULSO_ESPERA := 8.0
+const PULSO_PERTO := 3.5
+const PULSO_RAIO := 6.5
+const PULSO_FRACAO := 0.2
+const PULSO_TONTO := 1.6
+const COR_PING := Color("#7FF0FF")
+
+var horda: Horda
+var tiros_dados := 0
+var pulsos_dados := 0
+var _t_tiro := 0.6
+var _t_pulso := 2.0
+var _braco := 0.0
+var _bracos_cima := 0.0
+var _alvo: Zumbi
+var _tiros: Array = []  # {"no", "alvo", "dano"}
+var _tontos: Dictionary = {}  # Zumbi -> segundos
+static var _malha_tiro: SphereMesh
+static var _mat_tiro: StandardMaterial3D
+
+
+func _lutar(delta: float) -> void:
+	if horda == null:
+		return
+	_mover_tiros(delta)
+	for z in _tontos.keys():
+		_tontos[z] -= delta
+		if not is_instance_valid(z) or z.morto:
+			_tontos.erase(z)
+		elif _tontos[z] <= 0.0:
+			z.ritmo = 1.0
+			_tontos.erase(z)
+	if is_instance_valid(_alvo) and _braco > 0.2:
+		_virar_para(_alvo.global_position, delta * 14.0)
+	_t_tiro -= delta
+	if _t_tiro <= 0.0:
+		_t_tiro = 0.25
+		var z := _mais_perto()
+		if z:
+			_atirar(z)
+			_t_tiro = TIRO_ESPERA
+	_t_pulso -= delta
+	if _t_pulso <= 0.0:
+		_t_pulso = 0.4
+		var perto := 0
+		for z in horda.vivos:
+			if is_instance_valid(z) and not z.morto and z.global_position.distance_to(jogador.global_position) < PULSO_PERTO:
+				perto += 1
+		if perto >= 2:
+			_pulso()
+			_t_pulso = PULSO_ESPERA
+
+
+func _dano_base() -> float:
+	return Horda.vida_onda(maxi(horda.onda, 1))
+
+
+func _peito() -> Vector3:
+	return global_position + Vector3.UP * 0.75 * ALTURA
+
+
+func _mais_perto() -> Zumbi:
+	var melhor: Zumbi = null
+	var melhor_d := TIRO_ALCANCE
+	var olho := _peito()
+	var espaco := get_world_3d().direct_space_state
+	for z in horda.vivos:
+		if not is_instance_valid(z) or z.morto or z.escudo or z._nascendo > 0.6:
+			continue
+		var d := olho.distance_to(z.centro())
+		if d >= melhor_d:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(olho, z.centro(), 1)
+		if not espaco.intersect_ray(q).is_empty():
+			continue  # parede no meio
+		melhor = z
+		melhor_d = d
+	return melhor
+
+
+func _atirar(z: Zumbi) -> void:
+	_alvo = z
+	_braco = 1.0
+	tiros_dados += 1
+	if _malha_tiro == null:
+		_malha_tiro = SphereMesh.new()
+		_malha_tiro.radius = 0.14
+		_malha_tiro.height = 0.28
+		_malha_tiro.radial_segments = 8
+		_malha_tiro.rings = 4
+		_mat_tiro = StandardMaterial3D.new()
+		_mat_tiro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_tiro.albedo_color = COR_PING
+	var no := MeshInstance3D.new()
+	no.mesh = _malha_tiro
+	no.material_override = _mat_tiro
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(no)
+	var dir := (z.centro() - _peito()).normalized()
+	no.global_position = _peito() + Vector3.UP * 0.25 + dir * 0.45
+	_tiros.append({"no": no, "alvo": z, "dano": _dano_base() * TIRO_FRACAO})
+	_som("ping_tiro")
+
+
+func _mover_tiros(delta: float) -> void:
+	for k in range(_tiros.size() - 1, -1, -1):
+		var t: Dictionary = _tiros[k]
+		var no: MeshInstance3D = t["no"]
+		var z: Zumbi = t["alvo"]
+		if not is_instance_valid(z) or z.morto:
+			no.queue_free()
+			_tiros.remove_at(k)
+			continue
+		var para := z.centro() - no.global_position
+		var passo := TIRO_VEL * delta
+		if para.length() <= passo + 0.2:
+			z.levar_dano(float(t["dano"]))
+			no.queue_free()
+			_tiros.remove_at(k)
+		else:
+			no.global_position += para.normalized() * passo
+
+
+func _pulso() -> void:
+	_bracos_cima = 1.0
+	pulsos_dados += 1
+	_som("pulso", 1.5)
+	var centro := global_position
+	var dano := _dano_base() * PULSO_FRACAO
+	var lista: Array[Zumbi] = horda.vivos.duplicate()
+	for z in lista:
+		if not is_instance_valid(z) or z.morto:
+			continue
+		var p: Vector3 = z.global_position
+		if Vector2(p.x - centro.x, p.z - centro.z).length() > PULSO_RAIO:
+			continue
+		if not z.has_node("Chefe"):
+			z.ritmo = 0.0
+			_tontos[z] = PULSO_TONTO
+		z.levar_dano(dano)
+	# anel ciano crescendo no chão
+	var anel := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.8
+	tor.outer_radius = 1.0
+	tor.rings = 24
+	tor.ring_segments = 4
+	anel.mesh = tor
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = COR_PING
+	anel.material_override = m
+	anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(anel)
+	anel.global_position = centro + Vector3.UP * 0.12
+	anel.scale = Vector3(0.6, 1.0, 0.6)
+	var tw := anel.create_tween().set_parallel(true)
+	tw.tween_property(anel, "scale", Vector3(PULSO_RAIO, 1.0, PULSO_RAIO), 0.45).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.35).set_delay(0.3)
+	tw.chain().tween_callback(anel.queue_free)
+	var rotulo := Label3D.new()
+	rotulo.text = "PING!"
+	rotulo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	rotulo.no_depth_test = true
+	rotulo.font_size = 72
+	rotulo.outline_size = 14
+	rotulo.pixel_size = 0.006
+	rotulo.modulate = COR_PING
+	rotulo.outline_modulate = Color("#211C2B")
+	add_child(rotulo)
+	rotulo.position = Vector3.UP * 2.0 * ALTURA
+	var tw2 := rotulo.create_tween()
+	tw2.tween_property(rotulo, "position:y", rotulo.position.y + 0.6, 0.9)
+	tw2.parallel().tween_property(rotulo, "modulate:a", 0.0, 0.9).set_delay(0.3)
+	tw2.tween_callback(rotulo.queue_free)
+
+
+func _som(nome: String, tom: float = 1.0) -> void:
+	var s := SonsCenas.de(self)
+	if s:
+		s.tocar(nome, tom)
+
+
+func _exit_tree() -> void:
+	for t in _tiros:
+		if is_instance_valid(t["no"]):
+			t["no"].queue_free()
+	_tiros.clear()
+	for z in _tontos:
+		if is_instance_valid(z):
+			z.ritmo = 1.0
+	_tontos.clear()
