@@ -535,7 +535,8 @@ func soltar(nome: String, dir: Vector3 = Vector3.ZERO) -> void:
 	var corpo: StaticBody3D = _cabeca if osso == Osso.CABECA else _acertos.get(nome)
 	if corpo:
 		for f in corpo.get_children():
-			(f as CollisionShape3D).set_deferred("disabled", true)
+			if f is CollisionShape3D:
+				f.set_deferred("disabled", true)
 	# encaixe de boneco no corpo, preso no osso pai (o osso do membro ficou com escala ~0)
 	var info: Array = ModeloZumbi.ossos(tipo)[osso]
 	var toco := MeshInstance3D.new()
@@ -586,11 +587,14 @@ func _morrer() -> void:
 	collision_layer = 0
 	collision_mask = 1
 	_forma.set_deferred("disabled", true)
+	# só as formas: armas penduram outras coisas nas caixas de acerto (ex.: o cursor do Mouse)
 	for f in _cabeca.get_children():
-		(f as CollisionShape3D).set_deferred("disabled", true)
+		if f is CollisionShape3D:
+			f.set_deferred("disabled", true)
 	for parte in _acertos:
 		for f in (_acertos[parte] as Node).get_children():
-			(f as CollisionShape3D).set_deferred("disabled", true)
+			if f is CollisionShape3D:
+				f.set_deferred("disabled", true)
 	remove_from_group("bonecos")
 	grampeado = 0.0
 	if _x_grampos:
