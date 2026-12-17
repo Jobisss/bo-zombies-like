@@ -47,7 +47,7 @@ const PORTOES := [
 ## Chefes provisórios (etapa 4 troca pelos de verdade): tipo, vida x, onde nasce, nome.
 const CHEFES := {
 	"encarregado": {"tipo": ModeloZumbi.Tipo.PESADO, "vida": 8.0, "pos": Vector3(52, 0, 24), "nome": "ENCARREGADO", "zona": "Galpão"},
-	"no_fantasma": {"tipo": ModeloZumbi.Tipo.GOTEJADOR, "vida": 14.0, "pos": Vector3(76, 0, 31), "nome": "NÓ FANTASMA", "zona": "Arena"},
+	"no_fantasma": {"tipo": ModeloZumbi.Tipo.GOTEJADOR, "vida": 14.0, "pos": Vector3(76, 0.5, 27), "nome": "NÓ FANTASMA", "zona": "Arena"},
 }
 
 var cenas: Cenas
@@ -73,6 +73,7 @@ var _alvos: Dictionary = {}  # n -> alvo do Cenas
 var _portoes: Array = []  # [porta, passo]
 var _chefe: Zumbi
 var _chefe_nome := ""
+var _chefe_no: Chefes
 var _chefes_mortos: Dictionary = {}
 var _t_reforco := 0.0
 var _marcador: Label3D
@@ -375,7 +376,8 @@ func _process(delta: float) -> void:
 				if fase == "encarregado":
 					_soltar_modulo(_chefe.global_position)
 				elif fase == "no_fantasma":
-					soltar_ping()
+					# a Pong volta a si na tela e some num brilho; aí o Ping aparece no pedestal
+					get_tree().create_timer(ESPERA_PING).timeout.connect(soltar_ping)
 				horda._anunciar("%s derrotado!" % String(CHEFES[fase]["nome"]).capitalize())
 				progressao.dar_pontos(1000)
 				_chefe = null
@@ -446,6 +448,9 @@ func _nascer_chefe(qual: String) -> void:
 	_chefe.vida_max *= float(c["vida"])
 	_chefe.vida = _chefe.vida_max
 	_chefe_nome = String(c["nome"])
+	_chefe_no = Chefes.vestir(_chefe, qual, horda)
+	if qual == "no_fantasma":
+		_chefe.global_position = c["pos"]  # em cima do pedestal, sem o desvio do nascimento
 	if qual == "no_fantasma" and not _reles.is_empty() and reles_ligados() < _reles.size():
 		_por_escudo(_chefe)
 	var nome := Label3D.new()
@@ -457,7 +462,7 @@ func _nascer_chefe(qual: String) -> void:
 	nome.pixel_size = 0.0032
 	nome.modulate = Color("#E8A0A8")
 	nome.outline_modulate = Color("#211C2B")
-	nome.position = Vector3.UP * 2.4
+	nome.position = Vector3.UP * (3.6 if qual == "no_fantasma" else 2.4)
 	_chefe.add_child(nome)
 
 
@@ -604,11 +609,12 @@ func portas_elevador_abertas() -> bool:
 ## Ping aparece no pedestal quando o Nó Fantasma cai, acena e passa a seguir o jogador; quando o
 ## elevador chega, entra na cabine e acena de lá.
 const PEDESTAL_PING := Vector3(76.0, 0.45, 27.0)
+const ESPERA_PING := 2.6
 var ping: PingNpc
 
 
 func soltar_ping() -> void:
-	if is_instance_valid(ping):
+	if is_instance_valid(ping) or not ativa:
 		return
 	ping = PingNpc.new()
 	ping.name = "Ping"
@@ -747,7 +753,9 @@ func _por_escudo(z: Zumbi) -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	bolha.material_override = mat
 	bolha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bolha.position = Vector3.UP * 1.1
+	bolha.position = Vector3.UP * (1.65 if z.fixo else 1.1)
+	if z.fixo:
+		bolha.scale = Vector3.ONE * 1.3
 	z.add_child(bolha)
 
 

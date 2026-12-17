@@ -343,6 +343,10 @@ func velocidade() -> float:
 # ------------------------------------------------------------------ dano (mesma cara do Boneco)
 ## Chefe com escudo (Nó Fantasma até ligar os relés R1 e R2 da Arena): não leva dano.
 var escudo := false
+## Chefes (scripts/chefes.gd): multiplica a velocidade (investida do Encarregado) e "fixo" não sai do
+## lugar (o Nó Fantasma flutua em cima do pedestal).
+var ritmo := 1.0
+var fixo := false
 
 func levar_dano(valor: float) -> bool:
 	if morto or _nascendo > 0.6:
@@ -828,6 +832,9 @@ func _physics_process(delta: float) -> void:
 		_preso = 0.0
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
+	vel *= ritmo
+	if fixo:
+		vel = 0.0
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada
 	if dist < (1.2 * _esc if rastejando else 0.75) and acima < 0.4:
