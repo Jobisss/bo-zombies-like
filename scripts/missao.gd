@@ -36,6 +36,7 @@ const TEXTOS := {
 const ONDA_MINIMA := {1: 0, 2: 3, 3: 5, 4: 7, 5: 9, 6: 11, 7: 13, 8: 15}
 ## Portões da história: [zona, zona, passo que abre, aviso enquanto trancado].
 const PORTOES := [
+	["Início", "Estúdio", 2, "leia o registro do plantão na Recepção"],
 	["Galpão", "Pátio", 5, "o portão só abre com o módulo do Encarregado"],
 	["Pátio", "Arena", 6, "falta instalar o módulo no portão"],
 	["Galpão", "Arena", 6, "trancado pelo outro lado"],

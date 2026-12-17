@@ -8,6 +8,7 @@ extends RefCounted
 const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Marcenaria", "Veículos", "Jogabilidade", "Cena"]
 const ModelosCopa = preload("res://scripts/modelos_copa.gd")
 const ModelosSalao = preload("res://scripts/modelos_salao.gd")
+const ModelosRecepcao = preload("res://scripts/modelos_recepcao.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -279,6 +280,7 @@ static func _montar() -> void:
 	PecasExtras.montar(_pecas)
 	_pecas.merge(ModelosCopa.pecas(_p))
 	_pecas.merge(ModelosSalao.pecas(_p))
+	_pecas.merge(ModelosRecepcao.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
 	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
 	sos["nome"] = "Monitor do SOS (tela âmbar)"
@@ -1885,6 +1887,9 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	elif nome == "mapa_mundi":
 		imagem_face = _textura_mapa_mundi()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "registro":
+		imagem_face = _textura_registro()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "sos":
 		imagem_face = _textura_sos()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1924,6 +1929,30 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	_materiais[chave] = m
 	return m
+
+
+## Livro de registro aberto: duas páginas pautadas, uma frequência circulada duas vezes em vermelho.
+static func _textura_registro() -> Image:
+	var img := Image.create_empty(256, 176, false, Image.FORMAT_RGB8)
+	img.fill(Color("#F6EBDD"))
+	img.fill_rect(Rect2i(126, 0, 4, 176), Color("#C9B49A"))  # dobra do meio
+	var tinta := Color("#5B4A6E")
+	for pagina in 2:
+		var x0 := 10 + pagina * 128
+		for lin in 9:
+			var y := 16 + lin * 17
+			img.fill_rect(Rect2i(x0, y + 9, 108, 1), Color("#B9CDE6"))
+			var w := 40 + ((lin * 37 + pagina * 13) % 60)
+			img.fill_rect(Rect2i(x0 + 2, y + 2, w, 4), tinta)
+	# a frequência: um bloco de "números" com dois círculos vermelhos em volta
+	var c := Vector2(186, 100)
+	img.fill_rect(Rect2i(166, 96, 40, 6), Color("#2A1B2E"))
+	for raio in [24.0, 29.0]:
+		for t in 90:
+			var a := t * TAU / 90.0
+			var q := c + Vector2(cos(a) * raio * 1.3, sin(a) * raio * 0.75)
+			img.fill_rect(Rect2i(int(q.x) - 1, int(q.y) - 1, 3, 3), Color("#E8505B"))
+	return img
 
 
 ## Tela do SOS do Salão: fundo marrom-escuro, grade, pulso âmbar e as letras SOS em blocos.

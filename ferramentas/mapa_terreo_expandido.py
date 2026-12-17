@@ -371,15 +371,31 @@ for (x, z, g) in [(14.12, 22.0, 90), (29.0, 12.12, 0), (36.0, 12.12, 0), (39.88,
     add("lampada_porta_salao", x, z, giro=g)
 
 # ------------------------------------------------------------------ Recepção
-bloco(7.0, 21.5, 5.0, 1.2, 1.1, cor="C9B6E8")           # 17 balcão curvo
-objetivo(2, 7.0, 21.5, y=1.15)                          # 2: registro do plantão
-for x in (5.5, 8.5):
-    add("cadeira_couro", x, 23.2, giro=180)
-bloco(2.0, 28.0, 1.0, 3.0, 0.8)                         # espera: sofá
-add("samambaia_refinada", 13, 13, cor="B8E3F2")
-add("samambaia_refinada", 13, 31, cor="B8E3F2")
+# Etapa 3: balcão curvo virado para o sul, letreiro atrás (parede norte), entrada de vidro
+# emparedada a oeste com a faixa de tapete até o balcão, espera no canto sudoeste.
+add("balcao_curvo_recepcao", 9.5, 18.0, giro=0)          # 17 (convexo para o sul, 5 × 1,2 m)
+add("livro_registro_recepcao", 9.5, 17.95, y=1.085, giro=8)  # 18 registro do plantão
+objetivo(2, 9.5, 18.0, y=1.1)                           # 2: ler o registro
+for x in (8.3, 10.7):
+    add("monitor_refinado", x, 17.4, y=0.77, giro=180, cor="665175")
+    add("teclado_refinado", x, 17.05, y=0.77, giro=180)
+    add("cadeira_refinada", x, 16.2, giro=0, cor="A088AD")
+add("letreiro_recepcao", 10.9, 12.12, giro=0, rotulo="Referência Digital")
+add("porta_vidro", 0.12, 22.0, giro=90, sx=1.4, cor="665175")   # entrada principal emparedada
+add("tapete_faixa_recepcao", 4.9, 22.0, sx=9.0, sz=1.4)        # da entrada até o balcão
+add("tapete_faixa_recepcao", 9.5, 20.25, sx=1.4, sz=2.1)
+add("sofa_salao", 0.6, 29.5, giro=90)                    # espera (reusa 02, 03 e 04 do Salão)
+add("mesa_centro_salao", 1.95, 29.5)
+add("revista_salao", 1.9, 29.4, y=0.445, giro=-20)
+add("cabideiro_salao", 0.6, 31.35)
+for (x, z) in [(13.2, 12.8), (0.6, 12.8), (3.0, 31.3)]:
+    add("samambaia_refinada", x, z, cor="B8E3F2")
 add("arma_parede", 0.12, 14.5, giro=90, rotulo="EscoPTa", preco=1500)
 add("kit_medico", 12.5, 30.8, giro=180)
+for (x, z, g, destino) in [(2.6, 12.12, 0, "Copa"), (13.88, 25.0, 270, "Salão"), (2.6, 31.88, 180, "Pátio")]:
+    add("placa_saida_salao", x, z, giro=g, rotulo=destino)
+for (x, z, g) in [(6.0, 12.12, 0), (13.88, 22.0, 270), (6.0, 31.88, 180)]:
+    add("lampada_porta_salao", x, z, giro=g)
 
 # ------------------------------------------------------------------ Copa
 add("armario_pia_copa", 3.5, 0.45, giro=0)

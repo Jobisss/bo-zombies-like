@@ -1795,7 +1795,7 @@ func _criar_no_de(d: Dictionary) -> Node3D:
 			etiqueta.outline_size = 12
 			etiqueta.modulate = Color("#FFF5E4")
 			etiqueta.outline_modulate = Color("#2A1B2E")
-			etiqueta.position = Vector3(0, float(placa["y"]), float(placa["z"]))
+			etiqueta.position = Vector3(float(placa.get("x", 0.0)), float(placa["y"]), float(placa["z"]))
 			etiqueta.set_meta("placa", true)
 		no.add_child(etiqueta)
 	_aplicar_vis(no, d)

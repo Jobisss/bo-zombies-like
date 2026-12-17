@@ -197,7 +197,10 @@ func comprar(p: Dictionary) -> bool:
 	if p["aberta"] or p.get("missao", false) or pontos < int(p["preco"]):
 		return false
 	dar_pontos(-int(p["preco"]))
-	liberar(p["area"])
+	if liberadas.has(p["area"]):
+		_abrir(p)  # a área já foi liberada por outra porta (ex.: portão da história): abre só esta
+	else:
+		liberar(p["area"])
 	return true
 
 

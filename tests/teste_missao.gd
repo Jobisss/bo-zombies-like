@@ -54,7 +54,7 @@ func _initialize() -> void:
 	_checar(m._alvos[2].get("oculto", false) and m.objetivo.begins_with("Sobreviva até a onda"), "passo 2 trancado antes da onda mínima (%s)" % m.objetivo)
 	h.onda = 99
 	m._ir_para(1)
-	_checar(m._portoes.size() == 4, "4 portões da história (%d)" % m._portoes.size())
+	_checar(m._portoes.size() == 5, "5 portões da história (%d)" % m._portoes.size())
 	var portao_patio := pr.porta_entre("Galpão", "Pátio")
 	_checar(portao_patio.get("missao", false), "portão Galpão > Pátio é da história")
 	pr.dar_pontos(100000)
@@ -78,9 +78,14 @@ func _initialize() -> void:
 		if p["tipo"] == "pap": pap = p
 	_checar(not pk.usar(fibra), "sem energia não compra vantagem")
 	# passos 1..4
+	var portao_estudio := pr.porta_entre("Início", "Estúdio")
+	_checar(portao_estudio.get("missao", false) and not portao_estudio["aberta"], "porta do Estúdio é da história e começa fechada")
+	_checar(not pr.comprar(portao_estudio), "porta do Estúdio não se compra")
 	for n in [1, 2, 3]:
 		await _usar(main, n)
 		_checar(m.passo == n + 1, "passo %d feito, vai para %d" % [n, n + 1])
+		if n == 2:
+			_checar(portao_estudio["aberta"], "ler o registro (passo 2) abre a porta do Estúdio")
 	await _usar(main, 4)
 	_checar(m.energia, "gerador liga a energia")
 	_checar(m.fase == "defesa" and m.contagem > 0.0, "defesa do gerador começa")
