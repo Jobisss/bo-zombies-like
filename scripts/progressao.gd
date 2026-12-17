@@ -246,6 +246,7 @@ func _abrir(p: Dictionary) -> void:
 	tw.tween_property(no, "position:y", no.position.y - 3.3, TEMPO_ABRIR).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void: no.visible = false)
 	_acender_luzes_porta(no.global_position)
+	_enrolar_portoes(no.global_position)
 
 
 ## Luz da porta (lampada_porta_salao): âmbar enquanto trancada, ciano quando abre.
@@ -263,6 +264,32 @@ func _acender_luzes_porta(centro: Vector3) -> void:
 		for mi in luz.find_children("*", "MeshInstance3D", true, false):
 			if (mi as MeshInstance3D).has_meta("tela"):
 				(mi as MeshInstance3D).material_override = Catalogo.material(COR_LUZ_ABERTA, true)
+
+
+## Portão de enrolar (peça com "enrolar"): a cortina sobe para dentro do rolo quando a porta abre.
+func _enrolar_portoes(centro: Vector3) -> void:
+	for i in construtor.pecas.size():
+		var id := String(construtor.pecas[i]["id"])
+		if not Catalogo.pecas()[id].get("enrolar", false):
+			continue
+		var portao: Node3D = construtor._nos[i]
+		if Vector2(portao.global_position.x - centro.x, portao.global_position.z - centro.z).length() > 3.2:
+			continue
+		construtor.soltar_malhas(portao)
+		_refazer[i] = true
+		for filho in portao.find_children("*", "MeshInstance3D", true, false):
+			var mi := filho as MeshInstance3D
+			if not mi.has_meta("cortina"):
+				continue
+			var topo := 3.0  # a cortina enrola até a caixa do rolo (3 m)
+			var y0 := mi.position.y
+			var tw := mi.create_tween()
+			tw.tween_method(func(t: float) -> void:
+				# t = 0 fechado, 1 aberto: encolhe para cima mantendo o topo em 3 m
+				var s := maxf(1.0 - t, 0.03)
+				mi.scale.y = s
+				mi.position.y = topo - (topo - y0) * s,
+				0.0, 1.0, TEMPO_ABRIR * 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _atualizar_bonecos() -> void:

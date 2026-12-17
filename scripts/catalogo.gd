@@ -12,6 +12,7 @@ const ModelosRecepcao = preload("res://scripts/modelos_recepcao.gd")
 const ModelosCopaTerreo = preload("res://scripts/modelos_copa_terreo.gd")
 const ModelosEstudio = preload("res://scripts/modelos_estudio.gd")
 const ModelosNoc = preload("res://scripts/modelos_noc.gd")
+const ModelosGalpao = preload("res://scripts/modelos_galpao.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -287,6 +288,7 @@ static func _montar() -> void:
 	_pecas.merge(ModelosCopaTerreo.pecas(_p))
 	_pecas.merge(ModelosEstudio.pecas(_p))
 	_pecas.merge(ModelosNoc.pecas(_p))
+	_pecas.merge(ModelosGalpao.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
 	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
 	sos["nome"] = "Monitor do SOS (tela âmbar)"
@@ -1881,6 +1883,14 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	elif nome == "mapa_mundi":
 		imagem_face = _textura_mapa_mundi()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "enrolar":
+		# ripas do portão de enrolar: laranja com sombra embaixo de cada ripa
+		imagem_face = Image.create_empty(64, 128, false, Image.FORMAT_RGB8)
+		imagem_face.fill(Color("#F2A65A"))
+		for y in range(0, 128, 8):
+			imagem_face.fill_rect(Rect2i(0, y + 5, 64, 2), Color("#C9773A"))
+			imagem_face.fill_rect(Rect2i(0, y + 7, 64, 1), Color("#7A4A2E"))
+			imagem_face.fill_rect(Rect2i(0, y, 64, 1), Color("#F8C48A"))
 	elif nome == "leds_rack":
 		imagem_face = _textura_leds_rack()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

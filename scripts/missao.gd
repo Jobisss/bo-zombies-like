@@ -138,6 +138,10 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 
 func desligar() -> void:
 	_brilho(1.0)
+	if is_instance_valid(_modulo):
+		_modulo.queue_free()
+		if _alvos.has(5) and _alvos[5].has("i"):
+			construtor._refazer_no(int(_alvos[5]["i"]))
 	for l in _luzes_noc:
 		if int(l["i"]) < construtor._nos.size():
 			construtor._refazer_no(int(l["i"]))
@@ -289,6 +293,9 @@ func _ao_acabar_cena(id: String) -> void:
 		if int(g[1]) == n:
 			progressao.abrir_pela_missao(g[0])
 	match n:
+		5:
+			if is_instance_valid(_modulo):
+				_modulo.queue_free()  # o jogador pegou o módulo
 		4:
 			definir_energia(true)
 			fase = "defesa"
@@ -331,6 +338,8 @@ func _process(delta: float) -> void:
 		"encarregado", "no_fantasma":
 			if is_instance_valid(_chefe) and _chefe.morto:
 				_chefes_mortos[fase] = true
+				if fase == "encarregado":
+					_soltar_modulo(_chefe.global_position)
 				horda._anunciar("%s derrotado!" % String(CHEFES[fase]["nome"]).capitalize())
 				progressao.dar_pontos(1000)
 				_chefe = null
@@ -419,6 +428,28 @@ func vida_chefe() -> float:
 
 func nome_chefe() -> String:
 	return _chefe_nome
+
+
+## O Encarregado cai e solta o módulo do portão (modelo 32): o passo 5 passa a ser pegar o módulo ali.
+var _modulo: Node3D
+func _soltar_modulo(onde: Vector3) -> void:
+	if not _alvos.has(5):
+		return
+	var a: Dictionary = _alvos[5]
+	var chao := Vector3(onde.x, jogador.global_position.y if absf(onde.y - jogador.global_position.y) > 1.5 else onde.y, onde.z)
+	if Catalogo.pecas().has("modulo_portao_galpao"):
+		if is_instance_valid(_modulo):
+			_modulo.queue_free()
+		_modulo = Catalogo.criar_no("modulo_portao_galpao", 0, false)
+		_modulo.name = "ModuloPortao"
+		add_child(_modulo)
+		_modulo.global_position = chao
+		_modulo.rotation.y = randf() * TAU
+	var no: Node3D = a.get("no")
+	var subir: float = (a["pos"] as Vector3).y - (no.global_position.y if is_instance_valid(no) else 0.0)
+	if is_instance_valid(no):
+		no.global_position = chao
+	a["pos"] = chao + Vector3.UP * maxf(subir, 0.3)
 
 
 func _ao_cair() -> void:

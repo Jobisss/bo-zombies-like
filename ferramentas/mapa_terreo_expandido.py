@@ -70,7 +70,7 @@ ZONAS = {
     "srv": dict(nome="Servidores", r=(32, 0, 32, 12), h=ALT, piso=("ct_piso_elevado", "FFE6DA"), parede=("ct_parede_bloco", "E2CFF2"), teto="FFFFFF",
                 rodape="5B3E8C", meia=None),
     "gal": dict(nome="Galpão", r=(40, 12, 24, 20), h=ALT_GALPAO, piso=("ct_piso_concreto", "FFF0E2"), parede=("ct_parede_bloco", "E8CFEF"), teto=None,
-                rodape="8A5A3C", meia=None),
+                rodape="8A5A3C", meia=("ct_parede_bloco", "F2C46A", 1.2)),   # tijolo lilás com faixa amarela
     "ret": dict(nome="Retorno", r=(64, 40, 24, 16), h=ALT, piso=("ct_piso_porcelanato", "E8FFF3"), parede=("ct_parede_pintada", "CFF2E2"), teto="FFFFFF",
                 rodape="3C7A62", meia=("ct_parede_pintada", "9ED9BF")),
     # áreas a céu aberto: muro baixo, sem teto
@@ -482,21 +482,35 @@ add("samambaia_refinada", 32.6, 0.6, cor="E2CFF2")
 add("caixa_municao", 57.0, 11.4, giro=180)
 
 # ------------------------------------------------------------------ Galpão
-for i in range(3):                                      # 29 caixas sobre palete: coberturas do chefe
-    for j in range(2):
-        add("paletes_pilha", 45.5 + i * 1.3, 18.0 + j * 1.15, sy=1.0 + ((i + j) % 3) * 0.5)
-        add("paletes_pilha", 58.0 + i * 1.3, 18.0 + j * 1.15, sy=1.0 + ((i * 2 + j) % 3) * 0.5)
-        add("paletes_pilha", 45.5 + i * 1.3, 26.0 + j * 1.15, sy=1.0 + ((i + 2 * j) % 3) * 0.5)
-        add("paletes_pilha", 58.0 + i * 1.3, 26.0 + j * 1.15, sy=1.0 + ((i + j + 1) % 3) * 0.5)
-bloco(61.5, 14.5, 1.2, 2.4, 2.2, cor="F2A0B8")          # 30 empilhadeira
-bloco(54.0, 31.75, 4.4, 0.3, 1.2, cor="F2B36B", y=3.0)  # 28 caixa do portão de enrolar (acima do vão)
-objetivo(5, 52.0, 22.0)                                 # 5: Encarregado / módulo
-add("estante_latas", 63.6, 28.0, giro=270)
+# Etapa 3 (concept 02-concept-galpao.png): corredor central marcado em amarelo do NOC (norte) até o
+# portão de enrolar 28 (sul, para o Pátio). Paletes com caixas 29 dos dois lados são as coberturas
+# da luta com o Encarregado; empilhadeira rosa 30, exaustor 31, canto de manutenção no noroeste.
+# O passo 5 começa no meio do corredor e vai para onde o Encarregado cair (módulo 32, missao.gd).
+for x in (51.6, 56.4):                                   # faixas do corredor central
+    add("faixa_chao_galpao", x, 22.0, giro=90, sx=19.0)
+for (x, z) in [(51.3, 12.3), (56.7, 12.3), (51.3, 31.7), (56.7, 31.7)]:
+    add("pilar_zebra_galpao", x, z)
+PILHAS = [
+    ("caixas_palete_lona", 44.6, 15.6, 10), ("caixas_palete_media", 47.4, 16.3, -8), ("caixas_palete_baixa", 49.0, 18.2, 25),
+    ("caixas_palete_alta", 44.8, 27.8, -5), ("caixas_palete_baixa", 47.6, 27.0, 12), ("caixas_palete_media", 46.2, 29.9, 90),
+    ("caixas_palete_lona", 59.2, 15.8, -12), ("caixas_palete_media", 61.6, 16.4, 5), ("caixas_palete_baixa", 59.0, 18.6, 80),
+    ("caixas_palete_alta", 59.2, 27.6, 8), ("caixas_palete_baixa", 58.8, 29.9, -20),
+]
+for (pid, x, z, g) in PILHAS:                           # 29: coberturas do chefe
+    add(pid, x, z, giro=g)
+add("empilhadeira_galpao", 62.2, 27.6, giro=180)         # 30
+add("portao_enrolar_galpao", 54.0, 31.62, giro=180)      # 28: portão do Pátio (sobe com a porta)
+add("exaustor_galpao", 63.88, 30.0, giro=270)            # 31
+add("exaustor_galpao", 40.12, 15.0, giro=90)
+objetivo(5, 54.0, 22.0)                                 # 5: Encarregado / módulo
+add("estante_latas", 63.6, 17.6, giro=270)
 add("bancada_marceneiro", 42.5, 13.4, giro=0)
+add("painel_ferramentas", 42.5, 12.12, giro=0)
+add("caixote_madeira", 40.7, 13.0, giro=15)
 add("arma_parede", 40.12, 28.0, giro=90, rotulo="BIATRIX", preco=4000)
 for i in range(3):
     for j in range(3):
-        add("luz_galpao", 40 + (i + 0.5) * 8, 12 + (j + 0.5) * 20 / 3, alt=round(ALT_GALPAO - 2.8, 3))
+        add("luz_galpao", 40 + (i + 0.5) * 8, 12 + (j + 0.5) * 20 / 3, alt=round(ALT_GALPAO - 2.8, 3), variante=2)
 for j in range(4):
     add("trelica_galpao", 52, 14.5 + j * 5, alt=round(ALT_GALPAO - 2.8, 3), sx=24 / 22)
 add("laje", 52, 22, y=ALT_GALPAO + 0.2, sx=12, sz=10, textura="ct_piso_madeira", cor="F6E0CC")

@@ -139,8 +139,23 @@ func _initialize() -> void:
 	for k in 3:
 		await process_frame
 	_checar(m.fase == "" and not m._alvos[5].get("oculto", false), "Encarregado derrotado libera o passo 5")
+	var morte: Vector3 = m._modulo.global_position if is_instance_valid(m._modulo) else Vector3.INF
+	_checar(morte != Vector3.INF, "o Encarregado solta o módulo do portão")
+	var a5: Dictionary = m._alvos[5]
+	_checar(morte != Vector3.INF and Vector2(a5["pos"].x - morte.x, a5["pos"].z - morte.z).length() < 0.1, "o passo 5 vai para onde o módulo caiu")
 	await _usar(main, 5)
 	_checar(portao_patio["aberta"], "passo 5 abre o portão do Pátio")
+	_checar(not is_instance_valid(m._modulo) or m._modulo.is_queued_for_deletion(), "pegar o módulo tira ele do chão")
+	var cortina_ok := false
+	for i in main.construtor.pecas.size():
+		if main.construtor.pecas[i]["id"] == "portao_enrolar_galpao":
+			var t_p := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t_p < 2500:
+				await process_frame
+			for mi in main.construtor._nos[i].find_children("*", "MeshInstance3D", true, false):
+				if mi.has_meta("cortina") and mi.scale.y < 0.1 and mi.position.y > 2.8:
+					cortina_ok = true
+	_checar(cortina_ok, "o portão de enrolar sobe quando o portão abre")
 	await _usar(main, 6)
 	_checar(pr.porta_entre("Pátio", "Arena")["aberta"] and pr.porta_entre("Galpão", "Arena")["aberta"], "passo 6 abre a Arena")
 	_checar(m._alvos[7].get("oculto", false), "passo 7 travado antes do Nó Fantasma")
