@@ -11512,6 +11512,38 @@
    "preco": 0,
    "rotulo": "",
    "degraus": 12
+  },
+  {
+   "id": "arma_parede",
+   "x": 2.5,
+   "y": 0.0,
+   "z": 11.88,
+   "giro": 180.0,
+   "sx": 1.0,
+   "sy": 1.0,
+   "sz": 1.0,
+   "cor": "",
+   "textura": "",
+   "variante": 0,
+   "preco": 1250,
+   "rotulo": "Ping & Pong",
+   "degraus": 12
+  },
+  {
+   "id": "arma_parede",
+   "x": 48.0,
+   "y": 0.0,
+   "z": 0.12,
+   "giro": 0.0,
+   "sx": 1.0,
+   "sy": 1.0,
+   "sz": 1.0,
+   "cor": "",
+   "textura": "",
+   "variante": 0,
+   "preco": 1750,
+   "rotulo": "Katana Fibra",
+   "degraus": 12
   }
  ]
 }

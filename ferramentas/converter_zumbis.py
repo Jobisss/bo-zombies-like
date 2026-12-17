@@ -1,0 +1,258 @@
+"""Converte os modelos dos infectados (GLB com esqueleto Mixamo, feitos no Tripo) para o formato
+leve do jogo: dados/zumbis/<tipo>.bin + <tipo>.png + esqueletos.json.
+
+O que faz com cada modelo:
+- põe os braços para a frente (pose de zumbi) a partir da pose de T, girando a cadeia do braço
+  no ombro (pele do ombro segue pelos pesos do Mixamo);
+- vira para -Z (frente do jogo), põe o pé no chão e dá a altura do tipo;
+- reduz para ~3.000 triângulos mantendo a textura (quadric com UV) e a textura para 512;
+- cada vértice fica preso a UM dos 7 ossos do jogo (raiz, tronco, cabeça, braços, pernas),
+  que é o que a animação, as caixas de acerto e o desmembramento usam (ModeloZumbi).
+
+Uso: python3 ferramentas/converter_zumbis.py <pasta com os .glb>
+Formato do .bin (little endian): u32 n_vert, u32 n_idx, float32 pos[n*3], float32 normal[n*3],
+float32 uv[n*2], u8 osso[n], u32 idx[n_idx].
+"""
+import io
+import json
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+import pymeshlab
+from PIL import Image
+from scipy.spatial import cKDTree
+
+DESTINO = Path(__file__).resolve().parent.parent / "dados" / "zumbis"
+# tipo do jogo -> (arquivo, altura em metros)
+TIPOS = {
+    "errante": ("zombie normal.glb", 1.6),
+    "corredor": ("zombie fast.glb", 1.42),
+    "pesado": ("zumbi-bruto.glb", 1.85),
+    "gotejador": ("zombie girl 3d model.glb", 1.58),
+}
+TRIANGULOS = 3000
+TEXTURA = 512
+OSSOS = ["raiz", "tronco", "cabeca", "braco_e", "braco_d", "perna_e", "perna_d"]
+# braços para a frente e um pouco para baixo (graus)
+BRACO_FRENTE = 90.0
+BRACO_BAIXO = 14.0
+
+
+def grupo_do_osso(nome: str) -> int:
+    n = nome.split(":")[-1]
+    if n == "Hips":
+        return 0
+    if n.startswith("Spine") or n.endswith("Shoulder"):
+        return 1
+    if n in ("Neck", "Head", "HeadTop_End"):
+        return 2
+    # Mixamo "Left" = esquerda do personagem; depois de virar para -Z ela fica em -X (braco_e)
+    if n.startswith("Left") and any(k in n for k in ("Arm", "Hand")):
+        return 3
+    if n.startswith("Right") and any(k in n for k in ("Arm", "Hand")):
+        return 4
+    if n.startswith("Left"):
+        return 5
+    if n.startswith("Right"):
+        return 6
+    return 1
+
+
+def ler_glb(caminho: Path):
+    b = caminho.read_bytes()
+    n = struct.unpack("<I", b[12:16])[0]
+    j = json.loads(b[20:20 + n])
+    bin_ini = 20 + n + 8
+    dados = b[bin_ini:]
+    tipos = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+    comps = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+
+    def acessor(i):
+        a = j["accessors"][i]
+        bv = j["bufferViews"][a["bufferView"]]
+        dt = np.dtype(tipos[a["componentType"]])
+        k = comps[a["type"]]
+        ini = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+        passo = bv.get("byteStride", 0)
+        if passo and passo != dt.itemsize * k:
+            linhas = [np.frombuffer(dados, dt, k, ini + passo * r) for r in range(a["count"])]
+            return np.array(linhas)
+        return np.frombuffer(dados, dt, a["count"] * k, ini).reshape(a["count"], k).copy()
+
+    p = j["meshes"][0]["primitives"][0]
+    at = p["attributes"]
+    pos = acessor(at["POSITION"]).astype(np.float64)
+    uv = acessor(at["TEXCOORD_0"]).astype(np.float64)
+    juntas = acessor(at["JOINTS_0"]).astype(np.int64)
+    pesos = acessor(at["WEIGHTS_0"]).astype(np.float64)
+    idx = acessor(p["indices"]).reshape(-1, 3).astype(np.int64)
+    pele = j["skins"][0]
+    ibm = acessor(pele["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
+    nomes = [j["nodes"][k].get("name", "") for k in pele["joints"]]
+    img = j["images"][0]
+    bv = j["bufferViews"][img["bufferView"]]
+    tex = Image.open(io.BytesIO(dados[bv.get("byteOffset", 0):bv.get("byteOffset", 0) + bv["byteLength"]])).convert("RGB")
+    return pos, uv, juntas, pesos, idx, ibm, nomes, tex
+
+
+def girar(eixo, graus):
+    eixo = np.asarray(eixo, float) / np.linalg.norm(eixo)
+    a = np.radians(graus)
+    x, y, z = eixo
+    c, s, C = np.cos(a), np.sin(a), 1 - np.cos(a)
+    return np.array([[c + x * x * C, x * y * C - z * s, x * z * C + y * s],
+                     [y * x * C + z * s, c + y * y * C, y * z * C - x * s],
+                     [z * x * C - y * s, z * y * C + x * s, c + z * z * C]])
+
+
+def converter(nome: str, arquivo: Path, altura: float):
+    pos, uv, juntas, pesos, idx, ibm, nomes, tex = ler_glb(arquivo)
+    pesos = pesos / np.maximum(pesos.sum(1, keepdims=True), 1e-9)
+    bind = np.linalg.inv(ibm)  # osso no espaço da malha
+    junta_pos = bind[:, :3, 3]
+    grupos = np.array([grupo_do_osso(n) for n in nomes])
+
+    # pose de zumbi: cada cadeia do braço gira no ombro (frente = +Z no glTF)
+    mats = np.tile(np.eye(4), (len(nomes), 1, 1))
+    for lado, sinal in (("Left", -1.0), ("Right", 1.0)):
+        ombro = nomes.index(next(n for n in nomes if n.endswith(lado + "Arm")))
+        p = junta_pos[ombro]
+        # T-pose: braço esquerdo aponta +X (direito -X); girar em Y leva para +Z, depois desce
+        r = girar([0, 1, 0], sinal * BRACO_FRENTE)
+        r = girar([1, 0, 0], BRACO_BAIXO) @ r
+        m = np.eye(4)
+        m[:3, :3] = r
+        m[:3, 3] = p - r @ p
+        for k, n in enumerate(nomes):
+            if n.split(":")[-1].startswith(lado) and any(s in n for s in ("Arm", "ForeArm", "Hand")):
+                mats[k] = m
+    ph = np.c_[pos, np.ones(len(pos))]
+    posado = np.zeros_like(pos)
+    for c in range(juntas.shape[1]):
+        m = mats[juntas[:, c]]
+        posado += pesos[:, c:c + 1] * np.einsum("nij,nj->ni", m, ph)[:, :3]
+    juntas_posadas = {}
+    for k, n in enumerate(nomes):
+        juntas_posadas[n.split(":")[-1]] = (mats[k] @ np.r_[junta_pos[k], 1])[:3]
+
+    # osso do jogo de cada vértice: o grupo que mais pesa
+    soma = np.zeros((len(pos), 7))
+    for c in range(juntas.shape[1]):
+        np.add.at(soma, (np.arange(len(pos)), grupos[juntas[:, c]]), pesos[:, c])
+    osso = soma.argmax(1)
+
+    # vira para -Z, pé no chão, altura do tipo
+    def ajustar(v):
+        v = v * np.array([-1.0, 1.0, -1.0])
+        return v
+
+    posado = ajustar(posado)
+    base = posado[:, 1].min()
+    esc = altura / (posado[:, 1].max() - base)
+    posado = (posado - [0, base, 0]) * esc
+    for k in juntas_posadas:
+        juntas_posadas[k] = (ajustar(juntas_posadas[k]) - [0, base, 0]) * esc
+
+    # reduz mantendo a UV por canto de triângulo (o filtro com textura precisa de malha
+    # carregada de arquivo com material: vai por um OBJ temporário, com as costuras soldadas)
+    import tempfile
+    unicos, solda = np.unique(np.round(posado, 6), axis=0, return_inverse=True)
+    solda = solda.reshape(-1)
+    tmp = Path(tempfile.mkdtemp())
+    tex.save(tmp / "t.png")
+    (tmp / "m.mtl").write_text("newmtl m\nmap_Kd t.png\n")
+    with open(tmp / "m.obj", "w") as arq:
+        arq.write("mtllib m.mtl\n")
+        arq.writelines("v %f %f %f\n" % tuple(q) for q in unicos)
+        arq.writelines("vt %f %f\n" % (q[0], 1.0 - q[1]) for q in uv)
+        arq.write("usemtl m\n")
+        for f0 in idx:
+            arq.write("f %d/%d %d/%d %d/%d\n" % (solda[f0[0]] + 1, f0[0] + 1, solda[f0[1]] + 1, f0[1] + 1,
+                                                 solda[f0[2]] + 1, f0[2] + 1))
+    ms = pymeshlab.MeshSet()
+    ms.load_new_mesh(str(tmp / "m.obj"))
+    ms.meshing_decimation_quadric_edge_collapse_with_texture(targetfacenum=TRIANGULOS, qualitythr=0.4,
+                                                             extratcoordw=1.5, preserveboundary=True,
+                                                             optimalplacement=True, preservenormal=True)
+    m = ms.current_mesh()
+    v = m.vertex_matrix()
+    f = m.face_matrix()
+    w = m.wedge_tex_coord_matrix().reshape(-1, 2).copy()
+    w[:, 1] = 1.0 - w[:, 1]
+    chave = {}
+    vs, uvs, novo_idx = [], [], []
+    for fi in range(len(f)):
+        for c in range(3):
+            vi = int(f[fi, c])
+            t = w[fi * 3 + c]
+            k = (vi, round(float(t[0]), 5), round(float(t[1]), 5))
+            if k not in chave:
+                chave[k] = len(vs)
+                vs.append(v[vi])
+                uvs.append(t)
+            novo_idx.append(chave[k])
+    vs = np.array(vs)
+    uvs = np.array(uvs)
+    tri = np.array(novo_idx).reshape(-1, 3)
+    # osso: o do vértice original mais perto
+    arvore = cKDTree(posado)
+    _, perto = arvore.query(vs)
+    osso_v = osso[perto]
+    # normais lisas por posição (sem costura de UV)
+    nrm = np.zeros_like(vs)
+    fn = np.cross(vs[tri[:, 1]] - vs[tri[:, 0]], vs[tri[:, 2]] - vs[tri[:, 0]])
+    for c in range(3):
+        np.add.at(nrm, tri[:, c], fn)
+    _, grupo_pos = np.unique(np.round(vs, 5), axis=0, return_inverse=True)
+    acum = np.zeros((grupo_pos.max() + 1, 3))
+    np.add.at(acum, grupo_pos, nrm)
+    nrm = acum[grupo_pos]
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
+    # glTF tem frente anti-horária; virar X e Z é uma rotação (não espelha), então a ordem
+    # continua; o Godot usa horária: troca dois cantos
+    tri = tri[:, [0, 2, 1]]
+
+    DESTINO.mkdir(parents=True, exist_ok=True)
+    with open(DESTINO / f"{nome}.bin", "wb") as arq:
+        arq.write(struct.pack("<II", len(vs), tri.size))
+        arq.write(vs.astype("<f4").tobytes())
+        arq.write(nrm.astype("<f4").tobytes())
+        arq.write(uvs.astype("<f4").tobytes())
+        arq.write(osso_v.astype(np.uint8).tobytes())
+        arq.write(tri.astype("<u4").tobytes())
+    tex.resize((TEXTURA, TEXTURA), Image.LANCZOS).save(DESTINO / f"{nome}.png", optimize=True)
+
+    jp = juntas_posadas
+    cab = vs[osso_v == 2]
+    info = {
+        "altura": altura,
+        "triangulos": int(len(tri)),
+        "ossos": {
+            "raiz": jp["Hips"].tolist(),
+            "tronco": jp["Spine"].tolist(),
+            "cabeca": jp["Neck"].tolist(),
+            "braco_e": jp["LeftArm"].tolist(),
+            "braco_d": jp["RightArm"].tolist(),
+            "perna_e": jp["LeftUpLeg"].tolist(),
+            "perna_d": jp["RightUpLeg"].tolist(),
+        },
+        "raio_cabeca": float((cab.max(0) - cab.min(0))[[0, 1]].max() * 0.5) if len(cab) else 0.3,
+        "centro_cabeca": cab.mean(0).tolist() if len(cab) else jp["Head"].tolist(),
+        "largura": float(vs[:, 0].max() - vs[:, 0].min()),
+    }
+    print(nome, info["triangulos"], "tri,", len(vs), "vért, ossos", np.bincount(osso_v, minlength=7).tolist())
+    return info
+
+
+def main():
+    pasta = Path(sys.argv[1])
+    tudo = {}
+    for nome, (arquivo, altura) in TIPOS.items():
+        tudo[nome] = converter(nome, pasta / arquivo, altura)
+    (DESTINO / "esqueletos.json").write_text(json.dumps(tudo, indent=1))
+
+
+if __name__ == "__main__":
+    main()

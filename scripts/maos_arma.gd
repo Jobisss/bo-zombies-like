@@ -38,6 +38,28 @@ const PERFIS := {
 		"recarga": Vector3(-0.066, -0.009, -0.156), "buscar": Vector3(-0.24, -0.20, -0.17),
 		"giro_apoio": 1.28, "pose": Vector3(-0.15, 0.28, 0.40), "queda": 0.04,
 	},
+	# duas pistolas: a mão esquerda segura a Pong, ao lado (Atirador.SEPARACAO_PP)
+	"pingpong": {
+		"direita": Vector3(0, -0.08, 0.045), "apoio": Vector3(-0.58, -0.08, 0.045),
+		"recarga": Vector3(-0.58, -0.08, 0.045), "buscar": Vector3(-0.58, -0.08, 0.045),
+		"giro_apoio": 0.15, "giro_apoio_v": Vector3(-0.25, 0.0, 0.15),
+		"pose": Vector3(-0.45, 0.0, 0.0), "queda": 0.05,
+	},
+	# katana numa mão só, no alto do cabo (cabo girado Atirador.GIRO_KATANA). Com as duas mãos
+	# o antebraço esquerdo atravessava a tela inteira nos golpes.
+	"katana": {
+		"direita": Vector3(0, -0.0593, 0.0266), "apoio": FORA,
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
+	# Grampeador Pneumático: direita no cabo, esquerda segurando a lateral da tampa (desce junto no
+	# "tchac"; Atirador.desloc_apoio). Na recarga busca a barra de grampos embaixo e põe no trilho.
+	"grampeador": {
+		"direita": Vector3(0, -0.072, 0.05), "apoio": Vector3(-0.05, 0.08, -0.12),
+		"recarga": Vector3(0.0, 0.05, -0.14), "buscar": Vector3(-0.12, -0.30, -0.02),
+		"giro_apoio": 1.57, "giro_apoio_v": Vector3(-0.22, -0.06, 1.57),
+		"pose": Vector3(0.2, 0.15, 0.45), "queda": 0.03,
+	},
 	"biatrix": {
 		"direita": Vector3(0, -0.134, -0.017), "apoio": Vector3(-0.012, -0.139, -0.272),
 		"recarga": Vector3(-0.077, -0.057, 0.095), "buscar": Vector3(-0.19, -0.36, -0.04),
@@ -77,6 +99,10 @@ var _apoio_movel: Node3D
 var _apoio_reposo := Vector3.ZERO
 var _duracao_ciclo := 0.0
 var _tempo_ciclo := 0.0
+## Deslocamento extra das mãos (Ping & Pong: cada mão acompanha o chute da sua pistola).
+var desloc_ombro := Vector3.ZERO
+var desloc_direita := Vector3.ZERO
+var desloc_apoio := Vector3.ZERO
 
 
 func montar(id: String, apoio_movel: Node3D) -> void:
@@ -97,6 +123,11 @@ func montar(id: String, apoio_movel: Node3D) -> void:
 	atualizar(0.0, false, 0.0)
 
 
+## Onde está a mão esquerda agora (espaço da arma).
+func posicao_esquerda() -> Vector3:
+	return _esquerda.position if _esquerda else Vector3.ZERO
+
+
 func bater(intervalo: float) -> void:
 	if _apoio_movel:
 		_duracao_ciclo = minf(0.31, intervalo * 0.9)
@@ -112,8 +143,9 @@ func queda_recarga() -> float:
 
 
 func atualizar(delta: float, recarregando: bool, progresso: float) -> void:
-	var apoio: Vector3 = _perfil["apoio"]
-	var giro := Vector3(-0.22, -0.06, float(_perfil["giro_apoio"]))
+	var apoio: Vector3 = _perfil["apoio"] + desloc_apoio
+	var giro: Vector3 = _perfil.get("giro_apoio_v", Vector3(-0.22, -0.06, float(_perfil["giro_apoio"])))
+	_direita.position = _perfil["direita"] + desloc_direita
 	if _apoio_movel:
 		_tempo_ciclo = maxf(0.0, _tempo_ciclo - delta)
 		var fase := 1.0 - _tempo_ciclo / maxf(_duracao_ciclo, 0.001)
@@ -140,7 +172,7 @@ func atualizar(delta: float, recarregando: bool, progresso: float) -> void:
 	_punho_esquerda.visible = mostrar_esquerda
 	# A arma gira na recarga, mas as mangas continuam vindo da câmera.
 	var camera_para_arma := (get_parent() as Node3D).transform.affine_inverse()
-	_ligar_antebraco(_direita, _antebraco_direito, _punho_direita, camera_para_arma * OMBRO_DIREITO, 1.0)
+	_ligar_antebraco(_direita, _antebraco_direito, _punho_direita, camera_para_arma * (OMBRO_DIREITO + desloc_ombro), 1.0)
 	if mostrar_esquerda:
 		_ligar_antebraco(_esquerda, _antebraco_esquerdo, _punho_esquerda, camera_para_arma * OMBRO_ESQUERDO, -1.0)
 

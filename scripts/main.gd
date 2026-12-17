@@ -52,6 +52,9 @@ const MAPA_JOGO := "referencia_terreo"
 ## Peças que no cenário de conversa não aparecem (além dos marcadores, munição, kit e janelas).
 ## As portas pagas ficam abertas (não tem pontos para comprar).
 const SO_COMBATE := ["arma_parede", "porta_paga"]
+const ESTANDE := "estande"
+## Pontos ao entrar no estande (dá para abrir a Caixa da Bitonet várias vezes).
+const PONTOS_ESTANDE := 20000
 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
@@ -681,7 +684,13 @@ func _entrar_no_teste() -> void:
 	barricadas.ligar(construtor, jogador, progressao, horda, get_node("Hud") as CanvasLayer)
 	# sobrevivência (mapa com pontos de nascimento): começa só com a pistola, munição infinita;
 	# o resto se compra na parede. No estande e em mapas sem criaturas, todas as armas.
-	if not progressao.nascimentos.is_empty():
+	if painel.nome_mapa() == ESTANDE:
+		# estande de teste: todas as armas, muitos pontos (para a Caixa da Bitonet) e as
+		# criaturas nascem no fundo do corredor; as faixas "5 m".."30 m" não filtram os pontos
+		progressao.zonas.clear()
+		progressao.ligacoes.clear()
+		progressao.dar_pontos(PONTOS_ESTANDE - progressao.pontos)
+	elif not progressao.nascimentos.is_empty():
 		atirador.comecar_sobrevivencia()
 	loja = Loja.new()
 	loja.name = "Loja"
