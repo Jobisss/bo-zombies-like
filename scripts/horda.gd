@@ -44,6 +44,10 @@ var faltam := 0
 var vivos: Array[Zumbi] = []
 var nav_pronta := false
 var ligada := true
+## Pausa da história: durante uma conversa nada nasce, a contagem para e as criaturas congelam
+## (ver pausar). esperando_inicio: a 1ª onda só vem depois da 1ª conversa da missão.
+var pausada := false
+var esperando_inicio := false
 var vida_jogador := VIDA_JOGADOR
 ## Vida máxima (o perk Fibra aumenta).
 var vida_max := VIDA_JOGADOR
@@ -224,6 +228,21 @@ func _escolher_ponto(longe_min: float = 7.0) -> Dictionary:
 	return lista[randi() % mini(3, lista.size())][1]
 
 
+## Congela (ou solta) todas as criaturas: conversa de história no meio da onda.
+func pausar(sim: bool) -> void:
+	pausada = sim
+	for z in vivos:
+		if is_instance_valid(z):
+			z.process_mode = Node.PROCESS_MODE_DISABLED if sim else Node.PROCESS_MODE_INHERIT
+
+
+## Depois de uma conversa entre ondas, a próxima espera o tempo inteiro de novo (dá para ler e
+## se preparar).
+func respiro() -> void:
+	if faltam <= 0 and vivos.is_empty():
+		_t_pausa = maxf(_t_pausa, TEMPO_ENTRE_ONDAS)
+
+
 func nascer(tipo: int, corre: bool, pos: Vector3, giro: float = 0.0) -> Zumbi:
 	var z := Zumbi.new(tipo)
 	z.horda = self
@@ -318,7 +337,7 @@ func _process(delta: float) -> void:
 	_vida_e_tela(delta)
 	_atualizar_sombras()
 	_atualizar_pocas(delta)
-	if not ligada or _caido > 0.0:
+	if not ligada or _caido > 0.0 or pausada or esperando_inicio:
 		return
 	_t_vigia -= delta
 	if _t_vigia <= 0.0:

@@ -253,7 +253,7 @@ static var _mat_tiro: StandardMaterial3D
 
 
 func _lutar(delta: float) -> void:
-	if horda == null:
+	if horda == null or horda.pausada:
 		return
 	_mover_tiros(delta)
 	for z in _tontos.keys():

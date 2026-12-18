@@ -37,6 +37,7 @@ var cenas: Cenas
 var missao: Missao
 var perks: Perks
 var segredos: Segredos
+var radial: RadialArmas
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -719,6 +720,11 @@ func _entrar_no_teste() -> void:
 	segredos.name = "Segredos"
 	add_child(segredos)
 	segredos.ligar(construtor, jogador, atirador, progressao, horda, missao, cenas, get_node("Hud") as CanvasLayer)
+	radial = RadialArmas.new()
+	radial.name = "RadialArmas"
+	radial.atirador = atirador
+	radial.jogador = jogador
+	get_node("Hud").add_child(radial)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -799,6 +805,10 @@ func _sair_do_teste() -> void:
 		interativos.desligar()  # as peças que mexeram voltam para o lugar
 		interativos.queue_free()
 		interativos = null
+	if radial:
+		radial.fechar(false)
+		radial.queue_free()
+		radial = null
 	if segredos:
 		segredos.desligar()
 		segredos.queue_free()

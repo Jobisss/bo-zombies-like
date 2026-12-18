@@ -116,6 +116,8 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 		p["dica"] = g[3]
 		_portoes.append([p, int(g[2])])
 	cenas.cena_acabou.connect(_ao_acabar_cena)
+	cenas.cena_comecou.connect(_ao_comecar_cena)
+	horda.esperando_inicio = true  # a 1ª onda espera o SOS (passo 1)
 	horda.caiu.connect(_ao_cair)
 	horda.onda_mudou.connect(func(_n: int) -> void: _atualizar_alvo())
 	_marcador = Label3D.new()
@@ -149,6 +151,10 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 
 func desligar() -> void:
 	_brilho(1.0)
+	if horda:
+		horda.esperando_inicio = false
+		if horda.pausada:
+			horda.pausar(false)
 	for i in _encaixes:
 		if int(i) < construtor._nos.size():
 			construtor._refazer_no(int(i))
@@ -319,7 +325,20 @@ func _atualizar_texto() -> void:
 				objetivo = "Entre na Arena das Antenas"
 
 
+## Conversa começou: a horda congela até ela acabar.
+func _ao_comecar_cena(_id: String) -> void:
+	horda.pausar(true)
+
+
 func _ao_acabar_cena(id: String) -> void:
+	# cenas emendadas: só solta quando não tem mais diálogo aberto
+	(func() -> void:
+		if cenas.atual == "" and horda.pausada:
+			horda.pausar(false)
+			horda.respiro()).call_deferred()
+	if id == PREFIXO + "1":
+		horda.esperando_inicio = false
+		horda.respiro()
 	if not id.begins_with(PREFIXO):
 		return
 	var n := int(id.substr(PREFIXO.length()))
