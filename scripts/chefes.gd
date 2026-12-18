@@ -18,14 +18,43 @@ const LILAS := Color("#B9A0D6")
 const CIANO := Color("#7FE8E0")
 const VERMELHO := Color("#FF5A6A")
 
-## Encarregado
+## Encarregado: luta de toureiro em 3 fases (fase 1 > 66% da vida > fase 2 > 33% > fase 3).
+## Investida em linha reta: se bater em parede/pilha fica PRESO (dano x2). Bolsa nas costas: x2.
+## Fase 2: apito (ajudantes de colete, soltam munição), paletes caindo do alto, agarrão (QTE).
+## Fase 3: 3 investidas seguidas + pisão (pule) e fica CANSADO (x2); com a vida no fim ajoelha
+## e vem o golpe final (QTE em sequência). Errou o QTE: levanta com 20% e continua.
 const ESCALA_ENCARREGADO := 1.18
-const INVESTIDA_ESPERA := 6.5
+const INVESTIDA_ESPERA := [4.5, 4.0, 3.2]
 const INVESTIDA_AVISO := 0.75
-const INVESTIDA_TEMPO := 1.1
-const INVESTIDA_RITMO := 3.4
+const INVESTIDA_AVISO_SEGUIDA := 0.45
+const INVESTIDA_VEL := 11.0
+const INVESTIDA_MAX := 1.5
 const INVESTIDA_DANO := 30.0
 const TONTO := 1.4
+const PRESO := 3.0
+const CANSADO := 2.5
+const RUGIDO := 2.0
+const LIMIARES := [0.66, 0.33]
+const AGARRAO_VEZES := 9
+const AGARRAO_TEMPO := 2.4
+const AGARRAO_DANO := 40.0
+const FINAL_TECLAS := 4
+const FINAL_TEMPO := 1.4
+const FINAL_VOLTA := 0.2
+const PALETE_ESPERA := [6.0, 4.2]
+const PALETE_AVISO := 1.0
+const PALETE_DANO := 40.0
+const PALETE_ALTURA := 7.0
+const PALETES_MAX := 6
+const AJUDANTES := 3
+const AJUDANTE_ESPERA := 15.0
+const PISAO_AVISO := 0.6
+const PISAO_RAIO := 8.0
+const PISAO_TEMPO := 0.9
+const PISAO_DANO := 25.0
+## Onde os ajudantes entram (cantos do Galpão; vão para a navmesh mais perto).
+const PONTOS_AJUDANTE := [Vector3(41.5, 0, 20), Vector3(62.5, 0, 22), Vector3(52, 0, 14), Vector3(50, 0, 30)]
+const ZONA_ENCARREGADO := "Galpão"
 
 ## Nó Fantasma
 const PULSO_ESPERA := 7.0
@@ -61,6 +90,25 @@ var _vida_antes := 0.0
 var _dir := Vector3.ZERO
 var _fim := false
 
+## Luta: o chefe espera parado (acordado = false) até o jogador entrar na zona dele.
+var acordado := true
+var missao: Node
+var qte: Qte
+var fase_luta := 1
+var agarroes := 0  # para os testes
+var finais := 0
+var paletes_soltos := 0
+var _seguidas := 0
+var _acertos_jogador := 0
+var _ritmo_base := 1.0
+var _ajudantes: Array[Zumbi] = []
+var _caindo: Array[Dictionary] = []
+var _t_palete := 2.0
+var _t_ajudante := 0.0
+var _rotulo_x2: Label3D
+var _nav_pendente := false
+var _giro_travado := INF
+
 static var _faces := {}
 
 
@@ -79,6 +127,8 @@ func _ready() -> void:
 	match qual:
 		"encarregado":
 			_vestir_encarregado()
+		"ajudante":
+			_vestir_encarregado(false)
 		"no_fantasma":
 			_montar_no_fantasma()
 
@@ -94,10 +144,11 @@ func _process(delta: float) -> void:
 		return
 	match qual:
 		"encarregado":
-			_investida(delta)
+			_encarregado(delta)
 		"no_fantasma":
 			_flutuar(delta)
-			_pulso(delta)
+			if acordado:
+				_pulso(delta)
 	_vida_antes = z.vida
 
 
@@ -112,9 +163,22 @@ func _jogador() -> Node3D:
 
 
 # ------------------------------------------------------------------ Encarregado
-func _vestir_encarregado() -> void:
+func _vestir_encarregado(chefe := true) -> void:
 	var v: Node3D = z.get_node("Visual")
-	v.scale = Vector3.ONE * ESCALA_ENCARREGADO
+	if chefe:
+		v.scale = Vector3.ONE * ESCALA_ENCARREGADO
+		_rotulo_x2 = Label3D.new()
+		_rotulo_x2.text = "x2"
+		_rotulo_x2.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_rotulo_x2.no_depth_test = true
+		_rotulo_x2.font_size = 64
+		_rotulo_x2.outline_size = 14
+		_rotulo_x2.pixel_size = 0.004
+		_rotulo_x2.modulate = Color("#F27BAE")
+		_rotulo_x2.outline_modulate = Color("#211C2B")
+		_rotulo_x2.position = Vector3.UP * 3.0
+		_rotulo_x2.visible = false
+		z.add_child(_rotulo_x2)
 	var tronco := ModeloZumbi.caixa_osso(z.tipo, ModeloZumbi.Osso.TRONCO)
 	if tronco.size == Vector3.ZERO:
 		tronco = AABB(Vector3(-0.3, 0.0, -0.2), Vector3(0.6, 0.6, 0.4))
@@ -136,6 +200,14 @@ func _vestir_encarregado() -> void:
 	_caixa(st, cv + Vector3(s.x * 0.22, s.y * 0.3, -s.z * 0.5 - 0.035), Vector3(0.1, 0.13, 0.015), Color("#F6EBDD"))
 	_caixa(st, cv + Vector3(s.x * 0.22, s.y * 0.36, -s.z * 0.5 - 0.045), Vector3(0.07, 0.03, 0.006), Color("#3F6390"))
 	_caixa(st, cv + Vector3(s.x * 0.22, s.y * 0.48, -s.z * 0.5 - 0.03), Vector3(0.012, 0.12, 0.01), LILAS)
+	if chefe:
+		# bolsa de ferramentas nas costas (+Z): o ponto fraco (tiro pelas costas vale x2)
+		var b := cv + Vector3(0, -s.y * 0.05, s.z * 0.5 + 0.13)
+		_caixa(st, b, Vector3(s.x * 0.62, s.y * 0.55, 0.2), Color("#5B6B7A"))
+		_caixa(st, b + Vector3(0, s.y * 0.3, 0), Vector3(s.x * 0.5, 0.05, 0.16), Color("#3B4752"))
+		_caixa(st, b + Vector3(0, -s.y * 0.05, 0.105), Vector3(s.x * 0.5, s.y * 0.14, 0.012), Color("#F7D154"))
+		_caixa(st, b + Vector3(-s.x * 0.18, s.y * 0.36, 0), Vector3(0.03, 0.14, 0.03), Color("#C9CFD6"))
+		_caixa(st, b + Vector3(s.x * 0.15, s.y * 0.38, 0.02), Vector3(0.05, 0.1, 0.05), Color("#D9534F"))
 	z._anexo(ModeloZumbi.Osso.TRONCO).add_child(_malha(st, "Colete"))
 	# ombreiras (no começo de cada braço) com rebite
 	for osso in [ModeloZumbi.Osso.BRACO_E, ModeloZumbi.Osso.BRACO_D]:
@@ -149,52 +221,513 @@ func _vestir_encarregado() -> void:
 		z._anexo(osso).add_child(_malha(so, "Ombreira"))
 
 
-func _investida(delta: float) -> void:
+## O jogador entrou na zona: começa a luta.
+func acordar() -> void:
+	acordado = true
+	if qual == "encarregado":
+		z.fixo = false
+		z.ritmo = 1.0
+	_espera = 2.0
+	_t_palete = 3.0
+	if qual == "encarregado":
+		_som("pisada")
+
+
+## Vida (0..1) em que a fase atual começa: ao cair na luta, o chefe volta com ela.
+func inicio_da_fase() -> float:
+	match qual:
+		"encarregado":
+			return 1.0 if fase_luta <= 1 else float(LIMIARES[fase_luta - 2])
+		"no_fantasma":
+			return 0.5 if fase2 else 1.0
+	return 1.0
+
+
+## Volta numa fase já começada (sem rugido nem ajudantes de novo).
+func comecar_na_fase(f: int) -> void:
+	fase_luta = f
+	if qual == "encarregado" and f >= 3:
+		_entrar_fase3()
+	if qual == "no_fantasma" and f >= 2:
+		fase2 = true
+
+
+func _fase_pela_vida() -> int:
+	var r := z.vida / maxf(z.vida_max, 1.0)
+	if r > LIMIARES[0]:
+		return 1
+	return 2 if r > LIMIARES[1] else 3
+
+
+func _encarregado(delta: float) -> void:
+	_atualizar_caindo(delta)
+	_vigiar_ajudantes()
+	if not acordado:
+		return
 	var j := _jogador()
 	if j == null:
 		return
 	var v: Node3D = z.get_node("Visual")
 	var plano := Vector3(j.global_position.x - z.global_position.x, 0, j.global_position.z - z.global_position.z)
 	var dist := plano.length()
+	_atualizar_x2(j)
+	# preso/tonto/cansado/ajoelhado não gira para o jogador: dá para dar a volta e acertar a bolsa
+	if golpe in ["preso", "tonto", "cansado", "final"]:
+		if _giro_travado == INF:
+			_giro_travado = z.rotation.y
+		z.rotation.y = _giro_travado
+	else:
+		_giro_travado = INF
+	if not golpe in ["rugido", "final", "agarrao"]:
+		var f := _fase_pela_vida()
+		if f > fase_luta:
+			_mudar_fase(f)
+			return
+		if fase_luta >= 3 and z.vida <= z.vida_minima + 0.5:
+			_comecar_final()
+			return
+	if fase_luta >= 2 and not golpe in ["final", "agarrao", "rugido"]:
+		_paletes(delta, j)
+		_t_ajudante -= delta
+		if _t_ajudante <= 0.0:
+			_t_ajudante = AJUDANTE_ESPERA
+			_chamar_ajudantes()
 	match golpe:
 		"":
+			z.ritmo = _ritmo_base
 			_espera -= delta
-			if _espera <= 0.0 and dist > 3.5 and dist < 15.0 and absf(j.global_position.y - z.global_position.y) < 1.3:
-				golpe = "aviso"
-				t_golpe = INVESTIDA_AVISO
-				_som("pisada")
-				z.ritmo = 0.0
-				_dir = plano.normalized()
+			if _espera <= 0.0 and dist > 3.0 and dist < 18.0 and absf(j.global_position.y - z.global_position.y) < 1.3:
+				_preparar_investida(INVESTIDA_AVISO)
 		"aviso":
 			# bate o pé: o corpo treme e abaixa o ombro
 			t_golpe -= delta
 			v.position.x = sin(_t * 60.0) * 0.04
 			v.rotation.x = lerpf(v.rotation.x, -0.25, delta * 8.0)
+			if dist > 0.5:
+				_dir = plano / dist
+				z.rotation.y = lerp_angle(z.rotation.y, atan2(-_dir.x, -_dir.z), 1.0 - exp(-10.0 * delta))
 			if t_golpe <= 0.0:
 				golpe = "golpe"
-				t_golpe = INVESTIDA_TEMPO
-				z.ritmo = INVESTIDA_RITMO
+				t_golpe = 0.0
 				_acertou = false
 				v.position.x = 0.0
+				z.vel_forcada = _dir * INVESTIDA_VEL
 		"golpe":
-			t_golpe -= delta
-			if not _acertou and dist < 1.5:
+			t_golpe += delta
+			z.vel_forcada = _dir * INVESTIDA_VEL
+			if not _acertou and dist < 1.6 and absf(j.global_position.y - z.global_position.y) < 1.3:
 				_acertou = true
+				_acertos_jogador += 1
+				# na fase 2 em diante, uma investida sim, outra não, ele agarra (QTE)
+				if fase_luta >= 2 and _acertos_jogador % 2 == 0 and qte != null and j is Jogador:
+					_comecar_agarrao(j as Jogador)
+					return
 				horda.ferir_jogador(INVESTIDA_DANO, z)
-				t_golpe = minf(t_golpe, 0.15)
-			if t_golpe <= 0.0:
-				golpe = "tonto"
-				t_golpe = TONTO
-				z.ritmo = 0.0
-		"tonto":
+				_fim_investida(false)
+				return
+			if t_golpe > 0.2 and z._vel_atual < INVESTIDA_VEL * 0.3:
+				_fim_investida(true)  # bateu em parede, pilar ou pilha
+			elif t_golpe > INVESTIDA_MAX:
+				_fim_investida(false)
+		"preso", "tonto", "cansado", "rugido":
+			z.ritmo = 0.0
 			t_golpe -= delta
 			v.rotation.x = lerpf(v.rotation.x, 0.0, delta * 4.0)
-			v.rotation.z = sin(_t * 7.0) * 0.12
+			v.rotation.z = sin(_t * (7.0 if golpe != "rugido" else 30.0)) * (0.12 if golpe != "rugido" else 0.05)
 			if t_golpe <= 0.0:
 				golpe = ""
-				_espera = INVESTIDA_ESPERA
-				z.ritmo = 1.0
+				_espera = INVESTIDA_ESPERA[fase_luta - 1]
+				z.ritmo = _ritmo_base
 				v.rotation.z = 0.0
+		"pisao_aviso":
+			t_golpe -= delta
+			v.position.y = absf(sin(_t * 18.0)) * 0.12
+			_mostrar_anel(z.global_position, 1.2, VERMELHO if fmod(_t, 0.2) < 0.1 else Color("#FFD0D4"))
+			if t_golpe <= 0.0:
+				v.position.y = 0.0
+				golpe = "pisao"
+				t_golpe = 0.0
+				_acertou = false
+				_som("pisada")
+		"pisao":
+			t_golpe += delta
+			var r := lerpf(1.2, PISAO_RAIO, clampf(t_golpe / PISAO_TEMPO, 0.0, 1.0))
+			_mostrar_anel(z.global_position, r, VERMELHO)
+			var dj := Vector2(j.global_position.x - z.global_position.x, j.global_position.z - z.global_position.z).length()
+			if not _acertou and absf(dj - r) < 0.65 and j.global_position.y - z.global_position.y < 0.45:
+				_acertou = true
+				horda.ferir_jogador(PISAO_DANO, z)
+			if t_golpe >= PISAO_TEMPO:
+				if is_instance_valid(_anel):
+					_anel.visible = false
+				golpe = "cansado"
+				t_golpe = CANSADO
+
+
+func _preparar_investida(aviso: float) -> void:
+	golpe = "aviso"
+	t_golpe = aviso
+	_som("pisada")
+	z.ritmo = 0.0
+	z.vel_forcada = Vector3.INF
+
+
+func _fim_investida(bateu: bool) -> void:
+	z.vel_forcada = Vector3.INF
+	z.velocity = Vector3.ZERO
+	if bateu:
+		golpe = "preso"
+		t_golpe = PRESO
+		_som("pisada")
+		_seguidas = 0
+		return
+	if fase_luta >= 3:
+		_seguidas += 1
+		if _seguidas < 3:
+			_preparar_investida(INVESTIDA_AVISO_SEGUIDA)
+			return
+		_seguidas = 0
+		golpe = "pisao_aviso"
+		t_golpe = PISAO_AVISO
+		z.ritmo = 0.0
+		return
+	golpe = "tonto"
+	t_golpe = TONTO
+
+
+func _mudar_fase(f: int) -> void:
+	fase_luta = f
+	z.vel_forcada = Vector3.INF
+	golpe = "rugido"
+	t_golpe = RUGIDO
+	_seguidas = 0
+	z.ritmo = 0.0
+	_som("pisada")
+	if f == 2:
+		horda._anunciar("HORA EXTRA!")
+		_chamar_ajudantes()  # o apito
+		_t_ajudante = AJUDANTE_ESPERA
+		_t_palete = RUGIDO + 1.0
+	else:
+		horda._anunciar("DEMISSÃO!")
+		_entrar_fase3()
+
+
+func _entrar_fase3() -> void:
+	fase_luta = 3
+	_ritmo_base = 1.3
+	z.vida_minima = z.vida_max * 0.01
+	var v: Node3D = z.get_node("Visual")
+	v.scale = Vector3.ONE * ESCALA_ENCARREGADO * 1.08
+
+
+## Tiro pelas costas (bolsa de ferramentas) ou com ele preso/tonto/cansado: dano x2.
+func _atualizar_x2(j: Node3D) -> void:
+	var x2 := golpe in ["preso", "tonto", "cansado"]
+	if not x2 and golpe != "final":
+		var frente := -z.global_basis.z
+		var para_j := Vector3(j.global_position.x - z.global_position.x, 0, j.global_position.z - z.global_position.z).normalized()
+		x2 = frente.dot(para_j) < -0.35
+	z.mult_dano = 2.0 if x2 else 1.0
+	if _rotulo_x2:
+		_rotulo_x2.visible = golpe in ["preso", "tonto", "cansado"]
+
+
+# --- agarrão (QTE: aperte E várias vezes)
+func _comecar_agarrao(j: Jogador) -> void:
+	golpe = "agarrao"
+	agarroes += 1
+	z.vel_forcada = Vector3.INF
+	z.velocity = Vector3.ZERO
+	z.fixo = true
+	z.ritmo = 0.0
+	j.travado = true
+	j.velocity = Vector3.ZERO
+	_som("pisada")
+	qte.mash(KEY_E, AGARRAO_VEZES, AGARRAO_TEMPO, "AGARRÃO!")
+	qte.acabou.connect(_fim_agarrao, CONNECT_ONE_SHOT)
+
+
+func _fim_agarrao(ok: bool) -> void:
+	var j := _jogador() as Jogador
+	if j:
+		j.travado = false
+	if not is_instance_valid(z) or z.morto:
+		return
+	z.fixo = false
+	var para_j := Vector3.FORWARD
+	if j:
+		para_j = Vector3(j.global_position.x - z.global_position.x, 0, j.global_position.z - z.global_position.z)
+		para_j = para_j.normalized() if para_j.length() > 0.01 else Vector3.FORWARD
+	if ok:
+		# soltou-se e empurrou: ele cambaleia para trás e fica tonto (x2)
+		z.empurrao -= para_j * 7.0
+		golpe = "cansado"
+		t_golpe = CANSADO
+	else:
+		horda._t_dano = 99.0  # o agarrão sempre machuca, mesmo logo depois de outro hit
+		horda.ferir_jogador(AGARRAO_DANO, z)
+		if j:
+			j.dar_dash(para_j * 9.0, 0.22)  # arremessado
+		golpe = "tonto"
+		t_golpe = TONTO * 0.6
+
+
+# --- golpe final (QTE: sequência de teclas)
+func _comecar_final() -> void:
+	golpe = "final"
+	finais += 1
+	z.vel_forcada = Vector3.INF
+	z.velocity = Vector3.ZERO
+	z.fixo = true
+	z.ritmo = 0.0
+	if is_instance_valid(_anel):
+		_anel.visible = false
+	for a in _ajudantes:
+		_tirar_ajudante(a)
+	_ajudantes.clear()
+	var v: Node3D = z.get_node("Visual")
+	var tw := v.create_tween()
+	tw.tween_property(v, "rotation:x", 0.45, 0.35)
+	tw.parallel().tween_property(v, "position:y", -0.25, 0.35)
+	var j := _jogador() as Jogador
+	if qte == null or j == null:
+		_fim_final(true)
+		return
+	j.travado = true
+	j.velocity = Vector3.ZERO
+	qte.sequencia(Qte.sortear(FINAL_TECLAS), FINAL_TEMPO, "GOLPE FINAL!")
+	qte.acabou.connect(_fim_final, CONNECT_ONE_SHOT)
+
+
+func _fim_final(ok: bool) -> void:
+	var j := _jogador() as Jogador
+	if j:
+		j.travado = false
+	if not is_instance_valid(z) or z.morto:
+		return
+	var v: Node3D = z.get_node("Visual")
+	if ok:
+		z.vida_minima = 0.0
+		z.mult_dano = 1.0
+		z.levar_dano(z.vida + 1.0)
+		return
+	# errou: ele levanta com um pouco de vida e a fase 3 continua
+	v.rotation.x = 0.0
+	v.position.y = 0.0
+	z.vida = z.vida_max * FINAL_VOLTA
+	z.fixo = false
+	golpe = "rugido"
+	t_golpe = 1.2
+	horda._anunciar("Ele levantou!")
+
+
+# --- ajudantes (apito): Errantes de colete; cada um que cai devolve munição
+func _chamar_ajudantes() -> void:
+	var vivos := 0
+	for a in _ajudantes:
+		if is_instance_valid(a) and not a.morto:
+			vivos += 1
+	var mapa := z.get_world_3d().navigation_map
+	var pontos := PONTOS_AJUDANTE.duplicate()
+	pontos.shuffle()
+	for p in pontos:
+		if vivos >= AJUDANTES:
+			break
+		var pos: Vector3 = p
+		if NavigationServer3D.map_get_iteration_id(mapa) > 0:
+			pos = NavigationServer3D.map_get_closest_point(mapa, p)
+		var a := horda.nascer(ModeloZumbi.Tipo.ERRANTE, false, pos, 0.0)
+		Chefes.vestir(a, "ajudante", horda)
+		_ajudantes.append(a)
+		vivos += 1
+
+
+func _vigiar_ajudantes() -> void:
+	var ficam: Array[Zumbi] = []
+	for a in _ajudantes:
+		if not is_instance_valid(a):
+			continue
+		if a.morto:
+			_dar_municao()
+			continue
+		ficam.append(a)
+	_ajudantes = ficam
+
+
+func _dar_municao() -> void:
+	var main := horda.get_parent()
+	var at: Variant = main.get("atirador") if main else null
+	if at is Atirador:
+		(at as Atirador).encher_municao()
+
+
+func _tirar_ajudante(a: Variant) -> void:
+	if not is_instance_valid(a) or a.morto:
+		return
+	horda.vivos.erase(a)
+	if horda.interativos:
+		horda.interativos.empurradores.erase(a)
+	a.queue_free()
+
+
+# --- paletes caindo do teto: sombra vermelha 1 s antes; ficam no chão como cobertura
+func _paletes(delta: float, j: Node3D) -> void:
+	_t_palete -= delta
+	if _t_palete > 0.0:
+		return
+	_t_palete = PALETE_ESPERA[mini(fase_luta - 2, 1)]
+	var p := j.global_position + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8))
+	p.y = z.global_position.y
+	if missao and missao.progressao and missao.progressao.zona_em(p) != ZONA_ENCARREGADO:
+		return
+	soltar_palete(p)
+
+
+func soltar_palete(p: Vector3) -> void:
+	var aviso := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = 1.1
+	cil.bottom_radius = 1.1
+	cil.height = 0.02
+	cil.radial_segments = 24
+	cil.rings = 1
+	aviso.mesh = cil
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(VERMELHO, 0.5)
+	aviso.material_override = m
+	aviso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	horda.add_child(aviso)
+	aviso.global_position = p + Vector3.UP * 0.04
+	_caindo.append({"aviso": aviso, "mat": m, "t": PALETE_AVISO, "pos": p, "caixa": null, "y": 0.0, "v": 0.0})
+	paletes_soltos += 1
+
+
+func _atualizar_caindo(delta: float) -> void:
+	for c in _caindo.duplicate():
+		c["t"] -= delta
+		var aviso: MeshInstance3D = c["aviso"]
+		if c["caixa"] == null:
+			(c["mat"] as StandardMaterial3D).albedo_color.a = 0.35 + 0.3 * absf(sin(_t * 14.0))
+			if c["t"] <= 0.0:
+				var cx := _caixa_palete()
+				horda.add_child(cx)
+				c["caixa"] = cx
+				c["y"] = PALETE_ALTURA
+				cx.global_position = (c["pos"] as Vector3) + Vector3.UP * PALETE_ALTURA
+			continue
+		c["v"] += 30.0 * delta
+		c["y"] = maxf(float(c["y"]) - float(c["v"]) * delta, 0.0)
+		var cx2: Node3D = c["caixa"]
+		cx2.global_position = (c["pos"] as Vector3) + Vector3.UP * float(c["y"])
+		if c["y"] <= 0.0:
+			_caindo.erase(c)
+			aviso.queue_free()
+			_palete_caiu(cx2, c["pos"])
+
+
+func _palete_caiu(cx: Node3D, p: Vector3) -> void:
+	_som("pisada")
+	for b in cx.find_children("*", "CollisionShape3D", true, false):
+		(b as CollisionShape3D).set_deferred("disabled", false)
+	var j := _jogador()
+	if j:
+		var d := Vector2(j.global_position.x - p.x, j.global_position.z - p.z)
+		if d.length() < 1.3 and j.global_position.y - p.y < 1.2:
+			horda.ferir_jogador(PALETE_DANO, z)
+			# tira o jogador de baixo da caixa
+			var fora := d.normalized() if d.length() > 0.05 else Vector2(1, 0)
+			j.global_position = Vector3(p.x + fora.x * 1.35, j.global_position.y, p.z + fora.y * 1.35)
+	# caiu no Encarregado: fica preso (x2)
+	var dz := Vector2(z.global_position.x - p.x, z.global_position.z - p.z).length()
+	if dz < 1.6 and not golpe in ["final", "agarrao"]:
+		z.vel_forcada = Vector3.INF
+		golpe = "preso"
+		t_golpe = PRESO
+	# no máximo PALETES_MAX no chão: a mais velha some
+	var todas := get_tree().get_nodes_in_group("palete_chefe")
+	if todas.size() > PALETES_MAX:
+		(todas[0] as Node).queue_free()
+	if not _nav_pendente and horda.has_method("_montar_nav"):
+		_nav_pendente = true
+		get_tree().create_timer(0.6).timeout.connect(func() -> void:
+			_nav_pendente = false
+			if is_instance_valid(horda):
+				horda._montar_nav())
+
+
+## Palete com caixa de papelão em cima (uma malha) + colisão (camada 1, desligada até cair).
+func _caixa_palete() -> Node3D:
+	var corpo := StaticBody3D.new()
+	corpo.name = "PaleteChefe"
+	corpo.collision_layer = 1
+	corpo.collision_mask = 0
+	corpo.add_to_group("palete_chefe")
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(1.2, 1.0, 1.2)
+	cs.shape = bx
+	cs.position = Vector3(0, 0.5, 0)
+	cs.disabled = true
+	corpo.add_child(cs)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var madeira := Color("#9A6A44")
+	for x in [-0.5, 0.0, 0.5]:
+		_caixa(st, Vector3(x, 0.05, 0), Vector3(0.16, 0.1, 1.2), madeira.darkened(0.15))
+	for zz in [-0.5, -0.17, 0.17, 0.5]:
+		_caixa(st, Vector3(0, 0.13, zz), Vector3(1.2, 0.04, 0.18), madeira)
+	_caixa(st, Vector3(0, 0.55, 0), Vector3(1.1, 0.8, 1.1), Color("#D9A86C"))
+	_caixa(st, Vector3(0, 0.955, 0), Vector3(1.11, 0.012, 0.22), Color("#F2E3B3"))
+	_caixa(st, Vector3(0, 0.6, -0.556), Vector3(0.42, 0.26, 0.01), Color("#F6EBDD"))
+	_caixa(st, Vector3(0, 0.64, -0.562), Vector3(0.3, 0.05, 0.006), Color("#D9534F"))
+	corpo.add_child(_malha(st, "Caixa"))
+	return corpo
+
+
+func _mostrar_anel(centro: Vector3, r: float, cor: Color) -> void:
+	if _anel == null:
+		_criar_anel()
+	var t := _anel.mesh as TorusMesh
+	t.inner_radius = maxf(r - 0.18, 0.1)
+	t.outer_radius = r + 0.18
+	_anel_mat.albedo_color = cor
+	_anel.visible = true
+	_anel.global_position = centro + Vector3.UP * 0.08
+
+
+func _criar_anel() -> void:
+	_anel = MeshInstance3D.new()
+	_anel.name = "Pulso"
+	var t := TorusMesh.new()
+	t.rings = 48
+	t.ring_segments = 4
+	_anel.mesh = t
+	_anel_mat = StandardMaterial3D.new()
+	_anel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_anel_mat.albedo_color = VERMELHO
+	_anel.material_override = _anel_mat
+	_anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_anel.visible = false
+	z.add_child(_anel)
+	_anel.top_level = true
+
+
+## Sai de cena (morreu ou a criatura foi tirada): limpa sombras, ajudantes e o QTE.
+func _exit_tree() -> void:
+	for c in _caindo:
+		if is_instance_valid(c["aviso"]):
+			(c["aviso"] as Node).queue_free()
+		if c["caixa"] != null and is_instance_valid(c["caixa"]):
+			(c["caixa"] as Node).queue_free()
+	_caindo.clear()
+	if qte and qte.em_andamento():
+		qte.cancelar()
+		var j := _jogador() as Jogador
+		if j:
+			j.travado = false
 
 
 # ------------------------------------------------------------------ Nó Fantasma
@@ -377,6 +910,14 @@ func _pulso(delta: float) -> void:
 
 ## Vencido: a tela mostra o rosto da Pong, o corpo sobe, encolhe e some num brilho ciano.
 func _acabar() -> void:
+	if qual == "encarregado":
+		for a in _ajudantes:
+			_tirar_ajudante(a)
+		_ajudantes.clear()
+		if is_instance_valid(_anel):
+			_anel.visible = false
+		if _rotulo_x2:
+			_rotulo_x2.visible = false
 	if qual != "no_fantasma" or _visual == null:
 		return
 	if is_instance_valid(_anel):

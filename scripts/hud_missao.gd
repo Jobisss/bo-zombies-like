@@ -56,6 +56,10 @@ func _draw() -> void:
 		draw_string(_fonte, Vector2(r.position.x, r.position.y - 6), nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, BRANCO_HUD)
 		_trilho(r)
 		draw_rect(Rect2(r.position, Vector2(r.size.x * v, r.size.y)), ROSA)
+		# onde a fase muda
+		for m in missao.marcas_chefe():
+			var x: float = r.position.x + r.size.x * float(m)
+			draw_rect(Rect2(x - 2, r.position.y - 3, 4, r.size.y + 6), Color("#211C2B"))
 	if missao.vitoria:
 		var t := "VOCÊ ESCAPOU!"
 		var sub := "O Ping e a Pong estão a salvo. Onda %d." % int(missao.horda.onda)

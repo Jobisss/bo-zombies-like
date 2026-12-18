@@ -21,6 +21,8 @@ const BRILHO_SEM_ENERGIA := 0.6
 const DEFESA_GERADOR := 30.0
 const TEMPO_ELEVADOR := 90.0
 const ZONA_FUGA := "Retorno"
+## Segundos sem onda depois de vencer um chefe.
+const TREGUA_CHEFE := 15.0
 ## Texto do adesivo de objetivo de cada passo.
 const TEXTOS := {
 	1: "Atender o SOS no Salão",
@@ -75,6 +77,12 @@ var _chefe: Zumbi
 var _chefe_nome := ""
 var _chefe_no: Chefes
 var _chefes_mortos: Dictionary = {}
+## Luta de chefe: começa quando o jogador entra na zona do chefe (a horda para e a arena fecha).
+var em_luta := false
+## Vida (0..1) do começo da fase em que o jogador caiu: o chefe volta dali.
+var _fase_salva: Dictionary = {}
+var _barreiras: Array[Node3D] = []
+var _qte: Qte
 var _t_reforco := 0.0
 var _marcador: Label3D
 var _hud: Control
@@ -137,6 +145,8 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 	_hud.name = "Objetivo"
 	_hud.missao = self
 	hud.add_child(_hud)
+	_qte = Qte.new()
+	hud.add_child(_qte)
 	ambiente = AmbienteTerreo.new()
 	ambiente.name = "Ambiente"
 	add_child(ambiente)
@@ -151,6 +161,13 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 
 func desligar() -> void:
 	_brilho(1.0)
+	_abrir_arena()
+	em_luta = false
+	if is_instance_valid(_qte):
+		_qte.cancelar()
+		_qte.queue_free()
+	for n in get_tree().get_nodes_in_group("palete_chefe"):
+		n.queue_free()
 	if horda:
 		horda.esperando_inicio = false
 		if horda.pausada:
@@ -309,9 +326,11 @@ func _atualizar_texto() -> void:
 		"defesa":
 			objetivo = "Segure o gerador"
 		"encarregado":
-			objetivo = "Derrote o Encarregado no Galpão"
+			objetivo = "Derrote o Encarregado" if em_luta else "Entre no Galpão: o Encarregado está esperando"
 		"no_fantasma":
-			if is_instance_valid(_chefe) and _chefe.escudo:
+			if not em_luta:
+				objetivo = "Entre na Arena das Antenas"
+			elif is_instance_valid(_chefe) and _chefe.escudo:
 				objetivo = "Ligue os relés R1 e R2 para derrubar o escudo (%d/%d)" % [reles_ligados(), _reles.size()]
 			else:
 				objetivo = "Derrote o Nó Fantasma"
@@ -397,11 +416,12 @@ func _process(delta: float) -> void:
 		"encarregado", "no_fantasma":
 			if is_instance_valid(_chefe) and _chefe.morto:
 				_chefes_mortos[fase] = true
+				_acabar_luta(true)
 				if fase == "encarregado":
 					_soltar_modulo(_chefe.global_position)
 				elif fase == "no_fantasma":
 					# a Pong volta a si na tela e some num brilho; aí o Ping aparece no pedestal
-					get_tree().create_timer(ESPERA_PING).timeout.connect(soltar_ping)
+					get_tree().create_timer(ESPERA_PING, true, false, true).timeout.connect(soltar_ping)
 				horda._anunciar("%s derrotado!" % String(CHEFES[fase]["nome"]).capitalize())
 				progressao.dar_pontos(1000)
 				_chefe = null
@@ -409,6 +429,9 @@ func _process(delta: float) -> void:
 				_atualizar_alvo()
 			elif not is_instance_valid(_chefe) and horda._caido <= 0.0:
 				_nascer_chefe(fase)  # o jogador caiu e as criaturas sumiram: o chefe volta
+			elif is_instance_valid(_chefe) and not em_luta and is_instance_valid(_chefe_no) \
+					and horda._caido <= 0.0 and progressao.zona_jogador == CHEFES[fase]["zona"]:
+				_comecar_luta()
 	# o Nó Fantasma acorda quando o jogador entra na Arena
 	if passo == 7 and fase == "" and onda_ok() and not _chefes_mortos.has("no_fantasma") \
 			and progressao.zona_jogador == CHEFES["no_fantasma"]["zona"]:
@@ -462,8 +485,115 @@ func _reforcos(delta: float, intervalo: float) -> void:
 func _chamar_chefe(qual: String) -> void:
 	fase = qual
 	_nascer_chefe(qual)
-	horda._anunciar("%s apareceu!" % String(CHEFES[qual]["nome"]).capitalize())
+	if qual == "encarregado":
+		horda._anunciar("O Encarregado espera no Galpão")
 	_atualizar_alvo()
+
+
+## O jogador entrou na zona do chefe: a onda vai embora, as portas da zona fecham, o tempo fica
+## lento um instante com o nome dele na tela e o chefe acorda.
+func _comecar_luta() -> void:
+	em_luta = true
+	horda.comecar_luta(_chefe)
+	_fechar_arena(String(CHEFES[fase]["zona"]))
+	_chefe_no.acordar()
+	horda._anunciar(_chefe_nome)
+	if not Qte.ativo:
+		Engine.time_scale = 0.35
+		get_tree().create_timer(1.2, true, false, true).timeout.connect(func() -> void:
+			if not Qte.ativo:
+				Engine.time_scale = 1.0)
+	_atualizar_alvo()
+
+
+## Fim da luta (venceu) ou queda (venceu = false): portas abrem e a onda volta depois de uma trégua.
+func _acabar_luta(venceu: bool) -> void:
+	if venceu:
+		_fase_salva.erase(fase)
+		Engine.time_scale = 0.3  # câmera lenta no golpe que vence
+		get_tree().create_timer(1.0, true, false, true).timeout.connect(func() -> void:
+			if not Qte.ativo:
+				Engine.time_scale = 1.0)
+	em_luta = false
+	horda.acabar_luta(TREGUA_CHEFE if venceu else 0.0)
+	_abrir_arena()
+
+
+## Barreiras nas portas da zona (todas as porta_paga com um lado dentro dela).
+func _fechar_arena(zona: String) -> void:
+	_abrir_arena()
+	for pt in progressao.portas:
+		var d: Dictionary = construtor.pecas[int(pt["i"])]
+		var no: Node3D = pt["no"]
+		var giro := deg_to_rad(float(d.get("giro", 0.0)))
+		var normal := Basis(Vector3.UP, giro) * Vector3(0, 0, 1)
+		var pos := Vector3(float(d["x"]), float(d["y"]), float(d["z"]))
+		if progressao.zona_em(pos + normal * 1.2) != zona and progressao.zona_em(pos - normal * 1.2) != zona:
+			continue
+		var largura := float(d.get("sx", 2.0)) * 1.05 + 0.3
+		var b := StaticBody3D.new()
+		b.name = "BarreiraChefe"
+		b.collision_layer = 1
+		b.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(largura, 3.2, 0.3)
+		cs.shape = bx
+		cs.position = Vector3(0, 1.6, 0)
+		b.add_child(cs)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(largura, 3.0, 0.06)
+		mi.mesh = bm
+		mi.position = Vector3(0, 1.5, 0)
+		mi.material_override = _material_barreira()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.add_child(mi)
+		add_child(b)
+		b.global_position = pos
+		b.rotation.y = giro
+		_barreiras.append(b)
+	for b in _barreiras:
+		b.scale = Vector3(1, 0.01, 1)
+		b.create_tween().tween_property(b, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _abrir_arena() -> void:
+	for b in _barreiras:
+		if is_instance_valid(b):
+			b.queue_free()
+	_barreiras.clear()
+
+
+static var _mat_barreira: ShaderMaterial
+
+## Faixas zebra (vermelho/creme) andando, meio transparentes.
+static func _material_barreira() -> ShaderMaterial:
+	if _mat_barreira:
+		return _mat_barreira
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+void fragment() {
+	vec2 p = UV * vec2(6.0, 9.0);
+	float f = step(0.5, fract(p.x + p.y + TIME * 0.6));
+	ALBEDO = mix(vec3(1.0, 0.35, 0.42), vec3(0.96, 0.9, 0.8), f);
+	ALPHA = 0.55;
+}
+"""
+	_mat_barreira = ShaderMaterial.new()
+	_mat_barreira.shader = sh
+	return _mat_barreira
+
+
+## Barra de vida do chefe: onde as fases mudam (0..1).
+func marcas_chefe() -> Array:
+	match fase:
+		"encarregado":
+			return Chefes.LIMIARES
+		"no_fantasma":
+			return [0.5]
+	return []
 
 
 func _nascer_chefe(qual: String) -> void:
@@ -473,6 +603,21 @@ func _nascer_chefe(qual: String) -> void:
 	_chefe.vida = _chefe.vida_max
 	_chefe_nome = String(c["nome"])
 	_chefe_no = Chefes.vestir(_chefe, qual, horda)
+	_chefe_no.missao = self
+	_chefe_no.qte = _qte
+	_chefe_no.acordado = false
+	if qual == "encarregado":
+		_chefe.fixo = true
+	if _fase_salva.has(qual):
+		var r: float = _fase_salva[qual]
+		_chefe.vida = _chefe.vida_max * r
+		var f := 1
+		if qual == "encarregado":
+			f = 1 if r > Chefes.LIMIARES[0] else (2 if r > Chefes.LIMIARES[1] else 3)
+		elif r <= 0.5:
+			f = 2
+		_chefe_no.comecar_na_fase(f)
+	em_luta = false
 	if qual == "no_fantasma":
 		_chefe.global_position = c["pos"]  # em cima do pedestal, sem o desvio do nascimento
 	if qual == "no_fantasma" and not _reles.is_empty() and reles_ligados() < _reles.size():
@@ -814,6 +959,14 @@ func _soltar_modulo(onde: Vector3) -> void:
 
 
 func _ao_cair() -> void:
+	if fase in ["encarregado", "no_fantasma"]:
+		# caiu na luta: o chefe volta (esperando) no começo da fase em que estava
+		if is_instance_valid(_chefe_no):
+			_fase_salva[fase] = _chefe_no.inicio_da_fase()
+		if is_instance_valid(_qte):
+			_qte.cancelar()
+		if em_luta:
+			_acabar_luta(false)
 	if fase == "fuga":
 		# caiu esperando o elevador: ele volta a subir, tem que chamar de novo
 		fase = ""

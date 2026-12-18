@@ -347,6 +347,11 @@ var escudo := false
 ## lugar (o Nó Fantasma flutua em cima do pedestal).
 var ritmo := 1.0
 var fixo := false
+## Chefes: multiplica o dano recebido (costas, tonto), não deixa a vida cair abaixo de vida_minima
+## (golpe final por quick time event) e vel_forcada empurra em linha reta (investida).
+var mult_dano := 1.0
+var vida_minima := 0.0
+var vel_forcada := Vector3.INF
 
 func levar_dano(valor: float) -> bool:
 	if morto or _nascendo > 0.6:
@@ -354,7 +359,9 @@ func levar_dano(valor: float) -> bool:
 	if escudo:
 		_flash = 0.04  # pisca, mas o escudo segura
 		return false
-	vida -= valor
+	vida -= valor * mult_dano
+	if vida_minima > 0.0 and vida < vida_minima:
+		vida = vida_minima
 	_flash = 0.07
 	_flinch = minf(_flinch + 0.15 + valor * 0.002, 0.5)
 	if vida <= 0.0:
@@ -843,6 +850,10 @@ func _physics_process(delta: float) -> void:
 		_t_desvio -= delta
 		dir = (dir + _desvio * 1.5).normalized()
 	var alvo_v := dir * vel + empurrao
+	if vel_forcada != Vector3.INF:
+		alvo_v = vel_forcada
+		velocity.x = alvo_v.x
+		velocity.z = alvo_v.z
 	empurrao = empurrao.move_toward(Vector3.ZERO, delta * 10.0)
 	velocity.x = move_toward(velocity.x, alvo_v.x, delta * 14.0)
 	velocity.z = move_toward(velocity.z, alvo_v.z, delta * 14.0)
@@ -868,6 +879,8 @@ func _physics_process(delta: float) -> void:
 	var olhar := dir
 	if dist < 2.0 and is_instance_valid(alvo):
 		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
+	if vel_forcada != Vector3.INF and vel_forcada.length() > 0.1:
+		olhar = vel_forcada
 	if olhar.length() > 0.05:
 		var ang := atan2(-olhar.x, -olhar.z)
 		rotation.y = lerp_angle(rotation.y, ang, 1.0 - exp(-8.0 * delta))

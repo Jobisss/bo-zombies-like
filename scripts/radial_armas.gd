@@ -52,7 +52,7 @@ func _input(event: InputEvent) -> void:
 	if atirador == null or jogador == null:
 		return
 	if event is InputEventKey and event.keycode in TECLAS and not event.echo:
-		if event.pressed and not aberto:
+		if event.pressed and not aberto and not Qte.ativo:
 			_tecla = event.keycode
 			abrir()
 		elif not event.pressed and aberto and event.keycode == _tecla:

@@ -29,6 +29,12 @@ func _usar(main: Node, n: int) -> void:
 		await process_frame
 
 
+func _esperar_real(seg: float) -> void:
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < int(seg * 1000.0):
+		await process_frame
+
+
 func _initialize() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -138,8 +144,14 @@ func _initialize() -> void:
 	var ce: Chefes = m._chefe.get_node_or_null("Chefe")
 	_checar(ce != null and m._chefe.find_children("Colete", "MeshInstance3D", true, false).size() == 1, "Encarregado com colete laranja (modelo 43)")
 	# investida: com o jogador a 8 m, bate o pé e corre
+	_checar(not ce.acordado and not m.em_luta, "Encarregado espera no Galpão até o jogador entrar")
 	var pos_ant: Vector3 = main.jogador.global_position
 	main.jogador.global_position = m._chefe.global_position + Vector3(8, 0, 0)
+	for k in 4:
+		await process_frame
+	_checar(ce.acordado and m.em_luta and h.em_luta, "entrar no Galpão começa a luta (a onda para)")
+	_checar(m._barreiras.size() >= 2, "as portas do Galpão fecham na luta (%d)" % m._barreiras.size())
+	await _esperar_real(1.3)  # a entrada deixa o tempo lento um instante
 	ce._espera = 0.0
 	for k in 3:
 		await process_frame
@@ -153,6 +165,8 @@ func _initialize() -> void:
 	for k in 3:
 		await process_frame
 	_checar(m.fase == "" and not m._alvos[5].get("oculto", false), "Encarregado derrotado libera o passo 5")
+	_checar(not m.em_luta and not h.em_luta and m._barreiras.is_empty(), "vencido: as portas abrem e a onda volta")
+	Engine.time_scale = 1.0
 	var morte: Vector3 = m._modulo.global_position if is_instance_valid(m._modulo) else Vector3.INF
 	_checar(morte != Vector3.INF, "o Encarregado solta o módulo do portão")
 	var a5: Dictionary = m._alvos[5]
@@ -189,6 +203,7 @@ func _initialize() -> void:
 	_checar(not m.ligar_rele(m._reles[0]), "não liga o mesmo relé duas vezes")
 	_checar(m.ligar_rele(m._reles[1]) and not m._chefe.escudo, "R1 e R2 ligados: o escudo cai")
 	var cn: Chefes = m._chefe.get_node_or_null("Chefe")
+	await _esperar_real(1.3)
 	_checar(cn != null and m._chefe.fixo and m._chefe.global_position.distance_to(Vector3(76, 0.45, 27)) < 0.5, "Nó Fantasma (modelo 44) flutua no pedestal")
 	cn._espera = 0.0
 	var t_pu := Time.get_ticks_msec()

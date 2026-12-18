@@ -50,6 +50,9 @@ var ligada := true
 ## (ver pausar). esperando_inicio: a 1ª onda só vem depois da 1ª conversa da missão.
 var pausada := false
 var esperando_inicio := false
+## Luta de chefe: a onda para de nascer (só o chefe chama ajudantes) e, no fim, uma trégua.
+var em_luta := false
+var _tregua := 0.0
 var vida_jogador := VIDA_JOGADOR
 ## Vida máxima (o perk Fibra aumenta).
 var vida_max := VIDA_JOGADOR
@@ -238,6 +241,26 @@ func pausar(sim: bool) -> void:
 			z.process_mode = Node.PROCESS_MODE_DISABLED if sim else Node.PROCESS_MODE_INHERIT
 
 
+## Começa a luta de chefe: as criaturas da onda vão embora (voltam para a conta da onda) e não
+## nasce mais nenhuma até acabar_luta.
+func comecar_luta(chefe: Node) -> void:
+	em_luta = true
+	for z in vivos.duplicate():
+		if z == chefe or not is_instance_valid(z) or z.morto:
+			continue
+		vivos.erase(z)
+		if interativos:
+			interativos.empurradores.erase(z)
+		faltam += 1
+		z.queue_free()
+	_atualizar_hud()
+
+
+func acabar_luta(tregua: float) -> void:
+	em_luta = false
+	_tregua = tregua
+
+
 ## Depois de uma conversa entre ondas, a próxima espera o tempo inteiro de novo (dá para ler e
 ## se preparar).
 func respiro() -> void:
@@ -341,7 +364,10 @@ func _process(delta: float) -> void:
 	_vida_e_tela(delta)
 	_atualizar_sombras()
 	_atualizar_pocas(delta)
-	if not ligada or _caido > 0.0 or pausada or esperando_inicio:
+	if not ligada or _caido > 0.0 or pausada or esperando_inicio or em_luta:
+		return
+	if _tregua > 0.0:
+		_tregua -= delta
 		return
 	_t_vigia -= delta
 	if _t_vigia <= 0.0:
