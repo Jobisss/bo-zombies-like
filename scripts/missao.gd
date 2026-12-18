@@ -48,8 +48,8 @@ const PORTOES := [
 ]
 ## Chefes provisórios (etapa 4 troca pelos de verdade): tipo, vida x, onde nasce, nome.
 const CHEFES := {
-	"encarregado": {"tipo": ModeloZumbi.Tipo.PESADO, "vida": 8.0, "pos": Vector3(52, 0, 24), "nome": "ENCARREGADO", "zona": "Galpão"},
-	"no_fantasma": {"tipo": ModeloZumbi.Tipo.GOTEJADOR, "vida": 14.0, "pos": Vector3(76, 0.5, 27), "nome": "NÓ FANTASMA", "zona": "Arena"},
+	"encarregado": {"tipo": ModeloZumbi.Tipo.PESADO, "vida": 24.0, "pos": Vector3(52, 0, 24), "nome": "ENCARREGADO", "zona": "Galpão"},
+	"no_fantasma": {"tipo": ModeloZumbi.Tipo.GOTEJADOR, "vida": 42.0, "pos": Vector3(76, 0.5, 27), "nome": "NÓ FANTASMA", "zona": "Arena"},
 }
 
 var cenas: Cenas

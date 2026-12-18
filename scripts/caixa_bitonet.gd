@@ -10,6 +10,12 @@ const PRECO := 950
 const TEMPO_GIRO := 3.0
 const TEMPO_PEGAR := 8.0
 const ABERTURAS := 6
+## Preço sobe a cada abertura (até PRECO_MAX): compensa as armas novas virem primeiro.
+const AUMENTO := 150
+const PRECO_MAX := 4000
+## Peso de uma arma que já saiu da caixa: multiplica a cada vez que sai (as que nunca vieram
+## ganham prioridade).
+const PESO_REPETIDA := 0.3
 ## Chance de cada raridade (a soma não precisa dar 100).
 const CHANCES := {"comum": 45.0, "incomum": 30.0, "rara": 20.0, "lendaria": 5.0}
 ## Raridade de quem não tem "raridade" no armas.json (ex.: armas.json antigo salvo no usuário).
@@ -36,6 +42,9 @@ var atirador: Atirador
 var baus: Array = []
 var ativo := 0
 var aberturas := 0
+## Total de aberturas na partida (o preço sobe com ele) e quantas vezes cada arma saiu.
+var aberturas_total := 0
+var saidas: Dictionary = {}
 ## "pronta", "girando", "esperando" (arma flutuando para pegar), "fechando"
 var estado := "pronta"
 var sorteada := -1
@@ -79,8 +88,12 @@ func montar(p_loja: Node, at: Atirador, c: Construtor, indices: Array) -> void:
 		dob.position = DOBRADICA
 		modelo.add_child(dob)
 		_mi(dob, malha_tampa(), mat)
-		baus.append({"i": i, "no": no, "modelo": modelo, "tampa": dob, "mat": mat,
-			"centro": no.global_position + Vector3(0, 0.45, 0)})
+		var formas: Array = c._nos[i].find_children("*", "CollisionShape3D", true, false)
+		var marca := _marcador()
+		add_child(marca)
+		marca.global_position = no.global_position + Vector3(0, 0.06, 0)
+		baus.append({"i": i, "no": no, "modelo": modelo, "tampa": dob, "mat": mat, "formas": formas,
+			"marca": marca, "centro": no.global_position + Vector3(0, 0.45, 0)})
 		Zumbi.aplicar_luz(mat, no.global_position + Vector3(0, 0.8, 0))
 	if baus.is_empty():
 		return
@@ -122,6 +135,62 @@ func montar(p_loja: Node, at: Atirador, c: Construtor, indices: Array) -> void:
 	_etiqueta.visible = false
 	add_child(_etiqueta)
 	_colocar_feixe()
+	_atualizar_ativos()
+
+
+## Só a caixa ativa aparece (e colide); nos outros lugares fica um marcador no chão.
+func _atualizar_ativos() -> void:
+	for k in baus.size():
+		var b: Dictionary = baus[k]
+		var ligado := k == ativo
+		(b["no"] as Node3D).visible = ligado
+		(b["marca"] as Node3D).visible = not ligado
+		for f in b["formas"]:
+			if is_instance_valid(f):
+				(f as CollisionShape3D).set_deferred("disabled", not ligado)
+
+
+static var _mat_marca: ShaderMaterial
+
+## Marcador de lugar da caixa: patinha lilás num anel tracejado, no chão (1 desenho).
+func _marcador() -> MeshInstance3D:
+	if _mat_marca == null:
+		var sh := Shader.new()
+		sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+uniform vec4 cor : source_color = vec4(0.72, 0.6, 0.9, 1.0);
+float bola(vec2 p, vec2 c, float r) { return 1.0 - smoothstep(r - 0.015, r + 0.015, length(p - c)); }
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float ang = atan(p.y, p.x);
+	float anel = smoothstep(0.80, 0.83, r) * (1.0 - smoothstep(0.93, 0.96, r));
+	anel *= step(0.0, sin(ang * 12.0 + TIME * 1.5));
+	float pata = bola(p, vec2(0.0, 0.16), 0.28);
+	pata = max(pata, bola(p, vec2(-0.34, -0.2), 0.12));
+	pata = max(pata, bola(p, vec2(-0.12, -0.38), 0.12));
+	pata = max(pata, bola(p, vec2(0.12, -0.38), 0.12));
+	pata = max(pata, bola(p, vec2(0.34, -0.2), 0.12));
+	float a = max(anel, pata) * (0.55 + 0.2 * sin(TIME * 2.0));
+	ALBEDO = cor.rgb;
+	ALPHA = a;
+}
+"""
+		_mat_marca = ShaderMaterial.new()
+		_mat_marca.shader = sh
+	var mi := MeshInstance3D.new()
+	mi.name = "MarcaCaixa"
+	var q := PlaneMesh.new()
+	q.size = Vector2(1.3, 1.3)
+	mi.mesh = q
+	mi.material_override = _mat_marca
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## Preço agora (sobe AUMENTO a cada abertura, até PRECO_MAX).
+func preco_atual() -> int:
+	return mini(preco + AUMENTO * aberturas_total, maxi(PRECO_MAX, preco))
 
 
 func _mi(pai: Node3D, malha: Mesh, mat: Material) -> MeshInstance3D:
@@ -158,12 +227,12 @@ func alvos() -> Array:
 func texto(alvo: Dictionary, pontos: int) -> Array:
 	var k: int = alvo["bau"]
 	if k != ativo:
-		return ["Caixa da Bitonet: está em outro lugar (siga a luz)", false]
+		return ["A Caixa da Bitonet aparece aqui às vezes (agora está em outro lugar: siga a luz)", false]
 	match estado:
 		"pronta":
-			if pontos >= preco:
-				return ["E: abrir a Caixa da Bitonet  (%d pts)" % preco, true]
-			return ["Caixa da Bitonet: precisa de %d pts" % preco, false]
+			if pontos >= preco_atual():
+				return ["E: abrir a Caixa da Bitonet  (%d pts)" % preco_atual(), true]
+			return ["Caixa da Bitonet: precisa de %d pts" % preco_atual(), false]
 		"girando":
 			return ["Sorteando...", false]
 		"esperando":
@@ -180,7 +249,7 @@ func usar(alvo: Dictionary, pagar: Callable) -> bool:
 	if alvo["bau"] != ativo:
 		return false
 	if estado == "pronta":
-		if sorteio.is_empty() or not pagar.call(preco):
+		if sorteio.is_empty() or not pagar.call(preco_atual()):
 			return false
 		_abrir()
 		return true
@@ -195,28 +264,34 @@ func usar(alvo: Dictionary, pagar: Callable) -> bool:
 	return false
 
 
-## Sorteia a raridade pelas chances e depois uma arma dela (evita a que está na mão).
-func sortear() -> int:
+## Peso de cada arma: a chance da raridade dividida entre as armas dela, vezes PESO_REPETIDA para
+## cada vez que a arma já saiu (as que ainda não vieram têm prioridade).
+func pesos() -> Dictionary:
 	var por: Dictionary = {}
 	for i in sorteio:
 		var r := raridade(atirador.armas[i])
-		if not por.has(r):
-			por[r] = []
-		por[r].append(i)
+		por[r] = int(por.get(r, 0)) + 1
+	var p: Dictionary = {}
+	for i in sorteio:
+		var r := raridade(atirador.armas[i])
+		p[i] = float(CHANCES[r]) / float(por[r]) * pow(PESO_REPETIDA, int(saidas.get(i, 0)))
+	return p
+
+
+## Sorteia uma arma pelos pesos (evita a que está na mão).
+func sortear() -> int:
+	var p := pesos()
+	if p.size() > 1:
+		p.erase(atirador.indice)
 	var total := 0.0
-	for r in por:
-		total += float(CHANCES[r])
+	for i in p:
+		total += float(p[i])
 	var x := randf() * total
-	var escolha: Array = por.values()[0]
-	for r in por:
-		x -= float(CHANCES[r])
+	for i in p:
+		x -= float(p[i])
 		if x <= 0.0:
-			escolha = por[r]
-			break
-	var opcoes := escolha.filter(func(i: int) -> bool: return i != atirador.indice)
-	if opcoes.is_empty():
-		opcoes = escolha
-	return opcoes.pick_random()
+			return i
+	return p.keys()[-1]
 
 
 func _abrir() -> void:
@@ -225,6 +300,8 @@ func _abrir() -> void:
 	_t_troca = 0.0
 	sorteada = sortear()
 	aberturas += 1
+	aberturas_total += 1
+	saidas[sorteada] = int(saidas.get(sorteada, 0)) + 1
 	var tampa: Node3D = baus[ativo]["tampa"]
 	create_tween().tween_property(tampa, "rotation:x", -1.9, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_suporte.visible = true
@@ -318,6 +395,7 @@ func _mudar_de_lugar() -> void:
 	while ativo == antes:
 		ativo = randi() % baus.size()
 	_colocar_feixe()
+	_atualizar_ativos()
 	if loja and loja.has_method("avisar"):
 		loja.avisar("A Caixa da Bitonet mudou de lugar!")
 

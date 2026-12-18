@@ -29,7 +29,7 @@ const TEMPO_AFUNDAR := 2.5
 ## vida (× vida da onda), velocidade (m/s), dano da patada, ritmo do passo
 const DADOS := {
 	Tipo.ERRANTE: {"vida": 1.0, "vel": 1.35, "dano": 34.0, "passo": 5.2},
-	Tipo.CORREDOR: {"vida": 0.6, "vel": 4.3, "dano": 25.0, "passo": 13.0},
+	Tipo.CORREDOR: {"vida": 0.42, "vel": 3.2, "dano": 25.0, "passo": 10.5},  # 18/12: -30% vida, mais lento
 	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
 	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 1.45, "dano": 30.0, "passo": 5.0},
 }
@@ -334,7 +334,7 @@ func escala() -> float:
 func velocidade() -> float:
 	var v := float(DADOS[tipo]["vel"])
 	if tipo == Tipo.ERRANTE and correndo:
-		v = 3.6
+		v = 2.9  # abaixo do Corredor (3,2)
 	if rastejando:
 		return clampf(v * 0.35, 0.55, 1.0)  # se arrastando no chão, até o Corredor fica lento
 	return v
@@ -722,8 +722,8 @@ func _animar(delta: float) -> void:
 		var rx: float
 		var ry := 0.0
 		if corre:
-			rx = -1.0 + sin(_fase + (0.0 if lado < 0 else PI)) * 0.8  # para baixo, balançando
-			ry = -0.2 * lado
+			rx = 0.5 + sin(_fase + (0.0 if lado < 0 else PI)) * 0.35  # braços para cima, se debatendo
+			ry = -0.15 * lado
 		else:
 			rx = -0.12 + sin(_t * 2.1 + lado) * 0.1 + c2 * 0.05
 		if _escalando >= 0.0:

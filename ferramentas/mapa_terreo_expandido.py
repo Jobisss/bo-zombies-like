@@ -661,6 +661,44 @@ for (p1, p2, _zona) in PORTAS:
             add("lampada_porta_salao", round(cx + normal[0] * dentro, 2), round(cz + normal[1] * dentro, 2), giro=giro)
         _ja.append((cx + normal[0] * dentro, cz + normal[1] * dentro))
 
+# ------------------------------------------------------------------ Caixa da Bitonet em mais lugares (18/12)
+# Pedido do Jobiss: mais lugares para a caixa. Um baú encostado na parede de cada área (o lugar
+# mais livre, longe de portas e cantos); a Caixa da Bitonet sorteia em qual está ativa.
+def _lugar_bau(zona_nome):
+    zx, zz, w, h = next(d["r"] for d in ZONAS.values() if d["nome"] == zona_nome)
+    portas = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for (a, b, _z) in PORTAS]
+    melhor = None
+    for lado, giro in (("n", 0), ("s", 180), ("o", 90), ("l", 270)):
+        comp = w if lado in "ns" else h
+        k = 2.0
+        while k <= comp - 2.0:
+            if lado == "n":
+                x, z = zx + k, zz + 0.55
+            elif lado == "s":
+                x, z = zx + k, zz + h - 0.55
+            elif lado == "o":
+                x, z = zx + 0.55, zz + k
+            else:
+                x, z = zx + w - 0.55, zz + k
+            k += 0.5
+            if min((abs(px - x) + abs(pz - z) for px, pz in portas), default=99) < 3.0:
+                continue
+            if min((abs(jx - x) + abs(jz - z) for (jx, jz, _n, _zj) in JANELAS), default=99) < 4.2:
+                continue  # janela com barricada: os zumbis entram por ali
+            folga = min((abs(q["x"] - x) + abs(q["z"] - z) for q in pecas
+                         if q["id"] not in ("objeto_cena", "marcador_zona", "ponto_nascimento") and not q["id"].startswith("luz")
+                         and q["id"] not in ("chao", "laje", "teto", "piso")), default=99)
+            if melhor is None or folga > melhor[0]:
+                melhor = (folga, x, z, giro)
+    return melhor
+
+
+for _nome in ("Recepção", "Copa", "Início", "Servidores", "Galpão", "Arena", "Retorno"):
+    _l = _lugar_bau(_nome)
+    if _l:
+        add("bau_gato", round(_l[1], 2), round(_l[2], 2), giro=_l[3])
+        print("bau_gato", _nome, _l)
+
 mapa = {"versao": 2, "ambientacao": "ps1_pastel", "pecas": pecas}
 saida = os.path.join(os.path.dirname(__file__), "..", "mapas", "terreo_expandido.json")
 with open(saida, "w", encoding="utf-8") as f:
