@@ -12,6 +12,8 @@ extends Node3D
 ## Teclas no teste: H liga/desliga as ondas, Z faz nascer uma criatura de cada tipo (em ciclo).
 
 signal onda_mudou(n: int)
+## O jogador caiu (perde os perks).
+signal caiu
 
 const MAX_VIVOS := 24
 ## Rede de segurança: criatura que fica PARADA_MAX s sem sair de 1,5 m do lugar, ou SEM_AVANCO s
@@ -23,6 +25,8 @@ const SEM_AVANCO := 30.0
 const VIDA_JOGADOR := 100.0
 ## A vida volta sozinha só até REGEN_ATE (devagar); acima disso, só com kit médico.
 const REGEN_ESPERA := 4.0
+## Depois de levar um hit, o jogador fica este tempo sem levar outro (num cerco não morre de uma vez).
+const GRACA_HIT := 0.8
 const REGEN_VEL := 12.0
 const REGEN_ATE := 60.0
 const TEMPO_ENTRE_ONDAS := 8.0
@@ -42,7 +46,16 @@ var faltam := 0
 var vivos: Array[Zumbi] = []
 var nav_pronta := false
 var ligada := true
+## Pausa da história: durante uma conversa nada nasce, a contagem para e as criaturas congelam
+## (ver pausar). esperando_inicio: a 1ª onda só vem depois da 1ª conversa da missão.
+var pausada := false
+var esperando_inicio := false
+## Luta de chefe: a onda para de nascer (só o chefe chama ajudantes) e, no fim, uma trégua.
+var em_luta := false
+var _tregua := 0.0
 var vida_jogador := VIDA_JOGADOR
+## Vida máxima (o perk Fibra aumenta).
+var vida_max := VIDA_JOGADOR
 ## [{pos, t, esc}]
 var pocas: Array = []
 
@@ -163,11 +176,12 @@ static func tamanho_onda(n: int) -> int:
 	return 6 if n <= 1 else 6 + 3 * n
 
 
-## Vida da criatura comum: 100 na onda 1, +40 por onda até a 10 (460); depois +6% por onda.
-## (Antes era +100 por onda: a onda 8 já tinha 850 e ficava impossível só com a pistola.)
+## Vida da criatura comum: 100 na onda 1, +20 por onda até a 10 (280); depois +6% por onda.
+## (Era +100 por onda, depois +40: o Jobiss achou forte demais nas duas. Subir de nível vem depois.)
+const VIDA_POR_ONDA := 20.0
 static func vida_onda(n: int) -> float:
 	n = maxi(n, 1)
-	var v := 100.0 + 40.0 * float(mini(n, 10) - 1)
+	var v := 100.0 + VIDA_POR_ONDA * float(mini(n, 10) - 1)
 	if n > 10:
 		v *= pow(1.06, float(n - 10))
 	return v
@@ -219,6 +233,41 @@ func _escolher_ponto(longe_min: float = 7.0) -> Dictionary:
 	return lista[randi() % mini(3, lista.size())][1]
 
 
+## Congela (ou solta) todas as criaturas: conversa de história no meio da onda.
+func pausar(sim: bool) -> void:
+	pausada = sim
+	for z in vivos:
+		if is_instance_valid(z):
+			z.process_mode = Node.PROCESS_MODE_DISABLED if sim else Node.PROCESS_MODE_INHERIT
+
+
+## Começa a luta de chefe: as criaturas da onda vão embora (voltam para a conta da onda) e não
+## nasce mais nenhuma até acabar_luta.
+func comecar_luta(chefe: Node) -> void:
+	em_luta = true
+	for z in vivos.duplicate():
+		if z == chefe or not is_instance_valid(z) or z.morto:
+			continue
+		vivos.erase(z)
+		if interativos:
+			interativos.empurradores.erase(z)
+		faltam += 1
+		z.queue_free()
+	_atualizar_hud()
+
+
+func acabar_luta(tregua: float) -> void:
+	em_luta = false
+	_tregua = tregua
+
+
+## Depois de uma conversa entre ondas, a próxima espera o tempo inteiro de novo (dá para ler e
+## se preparar).
+func respiro() -> void:
+	if faltam <= 0 and vivos.is_empty():
+		_t_pausa = maxf(_t_pausa, TEMPO_ENTRE_ONDAS)
+
+
 func nascer(tipo: int, corre: bool, pos: Vector3, giro: float = 0.0) -> Zumbi:
 	var z := Zumbi.new(tipo)
 	z.horda = self
@@ -241,7 +290,9 @@ func criatura_morreu(z: Zumbi) -> void:
 
 
 func ferir_jogador(dano: float, _quem: Node3D) -> void:
-	if _caido > 0.0 or jogador.voando or jogador.invulneravel():
+	if _caido > 0.0 or jogador.voando or jogador.invulneravel() or jogador.travado:
+		return
+	if _t_dano < GRACA_HIT:
 		return
 	vida_jogador -= dano
 	_t_dano = 0.0
@@ -256,7 +307,7 @@ func curar(qtd: float) -> float:
 	if _caido > 0.0:
 		return 0.0
 	var antes := vida_jogador
-	vida_jogador = minf(vida_jogador + qtd, VIDA_JOGADOR)
+	vida_jogador = minf(vida_jogador + qtd, vida_max)
 	return vida_jogador - antes
 
 
@@ -267,6 +318,7 @@ func tempo_para_regenerar() -> float:
 func _cair() -> void:
 	vida_jogador = 0.0
 	_caido = TEMPO_CAIDO
+	caiu.emit()
 	jogador.travado = true
 	_anunciar("Você caiu!")
 
@@ -278,7 +330,7 @@ func _levantar() -> void:
 	if interativos:
 		interativos.empurradores.clear()
 	pocas.clear()
-	vida_jogador = VIDA_JOGADOR
+	vida_jogador = vida_max
 	jogador.travado = false
 	jogador.lento = 0.0
 	jogador.velocity = Vector3.ZERO
@@ -312,7 +364,10 @@ func _process(delta: float) -> void:
 	_vida_e_tela(delta)
 	_atualizar_sombras()
 	_atualizar_pocas(delta)
-	if not ligada or _caido > 0.0:
+	if not ligada or _caido > 0.0 or pausada or esperando_inicio or em_luta:
+		return
+	if _tregua > 0.0:
+		_tregua -= delta
 		return
 	_t_vigia -= delta
 	if _t_vigia <= 0.0:
@@ -421,7 +476,7 @@ func _vida_e_tela(delta: float) -> void:
 		vida_jogador = minf(vida_jogador + REGEN_VEL * delta, REGEN_ATE)
 	_flash_dano = maxf(_flash_dano - delta * 2.5, 0.0)
 	if is_instance_valid(_vinheta):
-		var falta := 1.0 - vida_jogador / VIDA_JOGADOR
+		var falta := 1.0 - vida_jogador / vida_max
 		_vinheta.modulate.a = clampf(falta * 0.55 + _flash_dano * 0.4, 0.0, 1.0)
 		_vinheta.visible = _vinheta.modulate.a > 0.01
 

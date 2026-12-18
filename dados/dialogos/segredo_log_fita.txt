@@ -1,0 +1,5 @@
+# Secundária B (NOC), depois de ouvir a fita: o código bate e a portinhola destrava.
+@aviso ler o log
+@marca log_noc
+: A linha de baixo do log: PORTINHOLA MANUT ... TRAVADA.
+: É o código da fita. Você digita. Um clique metálico no canto do descanso.

@@ -1,0 +1,5 @@
+# Secundária E2 (Salão): o teclado da estação em X27/Z27. Depois do resgate, vira um coração.
+@aviso olhar a tela
+@se ping_salvo -> segredo_teclado_coracao
+: Três páginas de "jjjjjjjjjjjjjjjjjj".
+: ...parece familiar.

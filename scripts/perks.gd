@@ -1,0 +1,322 @@
+class_name Perks
+extends Node
+## Vantagens (perks) compradas nos Roteadores da Bitonet e na Máquina de Café, e o
+## Retransmissor (Pack-a-Punch) que turbina a arma da mão. Precisam de energia quando o mapa
+## tem missão (o gerador do NOC liga). Quem cai perde as vantagens, como no CoD Zombies.
+## O rótulo da peça diz qual é a vantagem; o preço vem da peça (ou o padrão daqui).
+
+const IDS := ["roteador_perk", "cafe_maquina", "maquina_cafe_copa", "pack_a_punch", "armario_fusivel_copa"]
+## Copa (secundária A): com o armário do fusível no mapa, o Café Coado só liga depois do fusível.
+const ID_FUSIVEL := "armario_fusivel_copa"
+const COR_PRONTA := Color("#6FE08A")
+const COR_DESLIGADA := Color("#E8505B")
+## Retransmissor (modelo 22): apagado até sintonizar (passo 3), âmbar sem energia, menta pronto.
+const COR_RETRANS := [Color("#4A3F5C"), Color("#FFB347"), Color("#7FE0B0")]
+const DIST_USAR := 2.0
+const PRECO_PAP := 5000
+const VIDA_FIBRA := 175.0
+## nome -> efeito, preço padrão, cor do adesivo, letra do ícone, descrição curta
+const LISTA := {
+	"Café Coado": {"efeito": "recarga", "preco": 2000, "cor": "#C98B5A", "letra": "C", "desc": "recarrega 2x mais rápido"},
+	"Fibra Blindada": {"efeito": "vida", "preco": 2500, "cor": "#E8A0A8", "letra": "F", "desc": "vida máxima 175"},
+	"Banda Larga": {"efeito": "velocidade", "preco": 2000, "cor": "#8FD0E8", "letra": "B", "desc": "corre 15% mais"},
+	"Ping Baixo": {"efeito": "cadencia", "preco": 3000, "cor": "#B4E88F", "letra": "P", "desc": "atira 33% mais rápido"},
+}
+## A Máquina de Café do Montador vem com o rótulo "Expresso": vale como Café Coado.
+const APELIDOS := {"Expresso": "Café Coado", "Café": "Café Coado", "Fibra": "Fibra Blindada"}
+
+var construtor: Construtor
+var jogador: Jogador
+var atirador: Atirador
+var progressao: Progressao
+var horda: Horda
+var missao: Missao
+
+var postos: Array = []  # {"tipo": "perk"/"pap", "nome", "preco", "pos"}
+## Vantagens que o jogador tem (em ordem de compra).
+var tem: Array = []
+## Fusível da Copa colocado no armário.
+var fusivel := false
+var _precisa_fusivel := false
+var _estado_luz := -1
+var _estado_retrans := -1
+var _mexidas: Dictionary = {}  # índice da peça -> true (refeitas ao sair do teste)
+var _perto: Dictionary = {}
+var _aviso: Label
+var _hud: Control
+var _fonte := SystemFont.new()
+
+
+func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, m: Missao, hud: CanvasLayer) -> void:
+	construtor = c
+	jogador = j
+	atirador = at
+	progressao = prog
+	horda = h
+	missao = m
+	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
+	_fonte.font_weight = 700
+	for i in c.pecas.size():
+		var d: Dictionary = c.pecas[i]
+		var id := String(d["id"])
+		if not id in IDS:
+			continue
+		var no: Node3D = c._nos[i]
+		var pos := no.global_position + Vector3.UP * 1.0
+		if id == "pack_a_punch":
+			postos.append({"tipo": "pap", "nome": "Retransmissor", "preco": _preco(d, PRECO_PAP), "pos": pos, "i": i})
+			continue
+		if id == ID_FUSIVEL:
+			_precisa_fusivel = true
+			postos.append({"tipo": "fusivel", "nome": "Armário do fusível", "preco": 0, "i": i,
+				"pos": no.global_position + Vector3.UP * 1.0 + no.global_basis.z * 0.3})
+			continue
+		var nome := String(d.get("rotulo", "")).strip_edges()
+		nome = APELIDOS.get(nome, nome)
+		if not LISTA.has(nome):
+			if id == "cafe_maquina" or id == "maquina_cafe_copa":
+				nome = "Café Coado"
+			else:
+				push_warning("Roteador da Bitonet com rótulo desconhecido: '%s' (use %s)" % [nome, ", ".join(LISTA.keys())])
+				continue
+		postos.append({"tipo": "perk", "nome": nome, "preco": _preco(d, int(LISTA[nome]["preco"])), "pos": pos, "i": i})
+	if postos.is_empty():
+		return
+	horda.caiu.connect(perder_tudo)
+	_aviso = Label.new()
+	_aviso.name = "AvisoPerk"
+	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_aviso.offset_left = -420
+	_aviso.offset_right = 420
+	_aviso.offset_top = 104
+	_aviso.offset_bottom = 144
+	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_aviso.add_theme_font_override("font", _fonte)
+	_aviso.add_theme_font_size_override("font_size", 20)
+	_aviso.add_theme_color_override("font_outline_color", Color("#211C2B"))
+	_aviso.add_theme_constant_override("outline_size", 8)
+	_aviso.visible = false
+	hud.add_child(_aviso)
+	_hud = HudPerks.new()
+	_hud.name = "Perks"
+	_hud.perks = self
+	hud.add_child(_hud)
+
+
+func _preco(d: Dictionary, padrao: int) -> int:
+	var p := int(d.get("preco", 0))
+	return p if p > 0 else padrao
+
+
+func desligar() -> void:
+	perder_tudo()
+	fusivel = false
+	if construtor:
+		for i in _mexidas:
+			if int(i) < construtor._nos.size():
+				construtor._refazer_no(int(i))
+	_mexidas.clear()
+	for n in [_aviso, _hud]:
+		if is_instance_valid(n):
+			n.queue_free()
+
+
+func com_energia() -> bool:
+	return missao == null or not missao.ativa or missao.energia
+
+
+## O posto funciona agora? (energia e, no Café Coado da Copa, o fusível)
+func pronto(p: Dictionary) -> bool:
+	if not com_energia():
+		return false
+	return not (p["tipo"] == "perk" and p["nome"] == "Café Coado" and _precisa_fusivel and not fusivel)
+
+
+## Estado do Retransmissor: 0 apagado (passo 3 não feito), 1 sintonizado sem energia, 2 pronto.
+func estado_retransmissor() -> int:
+	var sintonizado := missao == null or not missao.ativa or missao.passo > 3
+	if not sintonizado:
+		return 0
+	return 2 if com_energia() else 1
+
+
+## Luzes de estado: máquinas de café (vermelha desligada, verde pronta) e o Retransmissor.
+func _atualizar_luzes() -> void:
+	var estado := 1 if com_energia() and (fusivel or not _precisa_fusivel) else 0
+	if estado != _estado_luz:
+		_estado_luz = estado
+		for p in postos:
+			if p["tipo"] == "perk" and p["nome"] == "Café Coado" and p.has("i"):
+				_pintar(p, "lampada_cafe", COR_PRONTA if estado == 1 else COR_DESLIGADA)
+	var er := estado_retransmissor()
+	if er != _estado_retrans:
+		_estado_retrans = er
+		for p in postos:
+			if p["tipo"] == "pap":
+				_pintar(p, "luz_retransmissor", COR_RETRANS[er])
+
+
+func _pintar(p: Dictionary, meta: String, cor: Color) -> void:
+	var no: Node3D = construtor._nos[int(p["i"])]
+	var achou := false
+	for mi in no.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).has_meta(meta):
+			if not achou:
+				construtor.soltar_malhas(no)
+				_mexidas[p["i"]] = true
+				achou = true
+			(mi as MeshInstance3D).material_override = Catalogo.material(cor, true)
+
+
+## Coloca o fusível: a porta do armário abre na dobradiça e a máquina de café pode ligar.
+func colocar_fusivel(p: Dictionary) -> bool:
+	if fusivel:
+		return false
+	fusivel = true
+	var no: Node3D = construtor._nos[int(p["i"])]
+	construtor.soltar_malhas(no)
+	_mexidas[p["i"]] = true
+	var dobradica: Vector3 = Catalogo.pecas()[ID_FUSIVEL].get("dobradica", Vector3.ZERO)
+	for filho in no.find_children("*", "MeshInstance3D", true, false):
+		var mi := filho as MeshInstance3D
+		if not mi.has_meta("porta_abre"):
+			continue
+		var t0 := mi.transform
+		var piv := Transform3D(Basis(), dobradica)
+		var tw := mi.create_tween()
+		tw.tween_method(func(a: float) -> void:
+			mi.transform = piv * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO) * piv.affine_inverse() * t0,
+			0.0, deg_to_rad(-105.0), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	horda._anunciar("Fusível no lugar!" if com_energia() else "Fusível no lugar! Falta a energia do NOC")
+	return true
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(jogador) or postos.is_empty():
+		return
+	_atualizar_luzes()
+	_perto = {}
+	var melhor := DIST_USAR
+	for p in postos:
+		var dist := (p["pos"] as Vector3).distance_to(jogador.global_position + Vector3.UP * 0.9)
+		if dist < melhor:
+			melhor = dist
+			_perto = p
+	_aviso.visible = not _perto.is_empty()
+	if not _aviso.visible:
+		return
+	var cor := Color("#FFF0CF")
+	var txt := ""
+	var preco: int = _perto["preco"]
+	if _perto["tipo"] == "fusivel":
+		txt = "Fusível no lugar" if fusivel else "E: colocar o fusível da máquina de café"
+		cor = Color("#CFC7D9") if fusivel else cor
+		preco = 0
+	elif not com_energia():
+		txt = "%s: sem energia (religue o gerador do NOC)" % _perto["nome"]
+		cor = Color("#E8A0A8")
+	elif not pronto(_perto):
+		txt = "%s: sem fusível (procure o armário da Copa)" % _perto["nome"]
+		cor = Color("#E8A0A8")
+	elif _perto["tipo"] == "pap":
+		var a := atirador.arma()
+		if a.get("turbinada", false):
+			txt = "%s já está turbinada" % a["nome"]
+			cor = Color("#CFC7D9")
+		else:
+			txt = ("E: turbinar %s  (%d pts)" if progressao.pontos >= preco else "Turbinar %s: precisa de %d pts") % [a["nome"], preco]
+	elif tem.has(_perto["nome"]):
+		txt = "%s: você já tem" % _perto["nome"]
+		cor = Color("#CFC7D9")
+	else:
+		var desc: String = LISTA[_perto["nome"]]["desc"]
+		txt = ("E: %s, %s  (%d pts)" if progressao.pontos >= preco else "%s, %s: precisa de %d pts") % [_perto["nome"], desc, preco]
+	if cor == Color("#FFF0CF") and progressao.pontos < preco:
+		cor = Color("#E8A0A8")
+	_aviso.text = txt
+	_aviso.add_theme_color_override("font_color", cor)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo or event.keycode != KEY_E:
+		return
+	if _perto.is_empty() or jogador.travado:
+		return
+	if usar(_perto):
+		get_viewport().set_input_as_handled()
+
+
+## Compra o que o posto vende. Devolve true se comprou.
+func usar(p: Dictionary) -> bool:
+	if p["tipo"] == "fusivel":
+		return colocar_fusivel(p)
+	if not pronto(p) or progressao.pontos < int(p["preco"]):
+		return false
+	if p["tipo"] == "pap":
+		if not turbinar():
+			return false
+	else:
+		if tem.has(p["nome"]):
+			return false
+		ganhar(p["nome"])
+	progressao.dar_pontos(-int(p["preco"]))
+	return true
+
+
+func ganhar(nome: String) -> void:
+	if tem.has(nome) or not LISTA.has(nome):
+		return
+	tem.append(nome)
+	_aplicar(nome, true)
+	horda._anunciar(nome + "!")
+	var s := SonsCenas.de(self)
+	if s:
+		s.tocar("cafe" if String(LISTA[nome]["efeito"]) == "recarga" else "perk")
+
+
+func perder_tudo() -> void:
+	for nome in tem:
+		_aplicar(nome, false)
+	tem.clear()
+
+
+func _aplicar(nome: String, liga: bool) -> void:
+	match String(LISTA[nome]["efeito"]):
+		"recarga":
+			atirador.mult_recarga = 0.5 if liga else 1.0
+		"vida":
+			horda.vida_max = VIDA_FIBRA if liga else Horda.VIDA_JOGADOR
+			if liga:
+				horda.vida_jogador = horda.vida_max
+			else:
+				horda.vida_jogador = minf(horda.vida_jogador, horda.vida_max)
+		"velocidade":
+			jogador.bonus_vel = 1.15 if liga else 1.0
+		"cadencia":
+			atirador.mult_cadencia = 1.33 if liga else 1.0
+
+
+## Pack-a-Punch: a arma da mão fica com o dobro de dano, 50% mais pente e reserva, uma vez só.
+func turbinar() -> bool:
+	var i := atirador.indice
+	if i < 0 or i >= atirador.armas.size():
+		return false
+	var a: Dictionary = atirador.armas[i]
+	if a.get("turbinada", false):
+		return false
+	a["turbinada"] = true
+	var som := SonsCenas.de(self)
+	if som:
+		som.tocar("retransmissor")
+	a["dano"] = float(a["dano"]) * 2.0
+	if a.has("dano_carregado"):
+		a["dano_carregado"] = float(a["dano_carregado"]) * 2.0
+	if int(a["pente"]) > 1:
+		a["pente"] = ceili(int(a["pente"]) * 1.5)
+	a["reserva"] = ceili(int(a["reserva"]) * 1.5)
+	a["nome"] = String(a["nome"]) + " Turbo"
+	atirador.municao[i] = {"pente": int(a["pente"]), "reserva": int(a["reserva"])}
+	atirador.arma_trocada.emit()
+	horda._anunciar("%s turbinada!" % a["nome"])
+	return true

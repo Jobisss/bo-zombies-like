@@ -30,6 +30,8 @@ var recuo := Vector2.ZERO
 var rolagem := 0.0
 ## Multiplicador de velocidade (mirando anda mais devagar).
 var mult_vel := 1.0
+## Perk Banda Larga: anda e corre mais rápido.
+var bonus_vel := 1.0
 ## Segundos que o jogador ainda fica lento (poça de gosma do Gotejador).
 var lento := 0.0
 var voando := false
@@ -161,7 +163,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _dash_t < 0.0:
 		_dash_t = minf(_dash_t + delta, 0.0)
-	var vel := (VEL_AGACHADO if agachado else (VEL_CORRER if correndo else VEL_ANDAR)) * mult_vel
+	var vel := (VEL_AGACHADO if agachado else (VEL_CORRER if correndo else VEL_ANDAR)) * mult_vel * bonus_vel
 	if lento > 0.0:
 		lento -= delta
 		vel *= 0.5

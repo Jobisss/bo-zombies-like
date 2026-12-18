@@ -1785,6 +1785,18 @@ func _criar_no_de(d: Dictionary) -> Node3D:
 		etiqueta.font_size = 56
 		etiqueta.outline_size = 10
 		etiqueta.position = Vector3(0, Catalogo.aabb(d["id"], _esc(d)).end.y + 0.4, 0)
+		var placa: Dictionary = Catalogo.pecas()[d["id"]].get("placa", {})
+		if not placa.is_empty():
+			# placa (ex.: saída do Salão): o rótulo fica escrito na frente da placa, sem girar
+			etiqueta.text = String(d["rotulo"]).to_upper()
+			etiqueta.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			etiqueta.pixel_size = 0.0035
+			etiqueta.font_size = int(placa.get("tam", 30))
+			etiqueta.outline_size = 0  # a placa já é escura atrás; contorno = mais um desenho por placa
+			etiqueta.modulate = Color("#FFF5E4")
+			etiqueta.outline_modulate = Color("#2A1B2E")
+			etiqueta.position = Vector3(float(placa.get("x", 0.0)), float(placa["y"]), float(placa["z"]))
+			etiqueta.set_meta("placa", true)
 		no.add_child(etiqueta)
 	_aplicar_vis(no, d)
 	return no
@@ -1804,6 +1816,14 @@ var _lotes: Node3D
 ## (um item por superfície). Serve para tirar do lote só a peça que começou a se mexer.
 var _faixas_lote: Dictionary = {}
 var _lotes_sujos: Dictionary = {}
+## Visibilidade por zona (térreo expandido): com zonas aqui ANTES de agrupar, os lotes são separados
+## por zona em vez do quadrado de 64 m, e mostrar_zonas() esconde as zonas longe do jogador.
+## Cada item: {"nome": String, "r": Rect2 (x, z)}. Vazio = como antes.
+var zonas_vis: Array = []
+## Lotes de cor lisa num material só (cor no UV2). false = um material por cor, como antes.
+var usar_paleta := true
+var _lotes_zona: Dictionary = {}  # MeshInstance3D -> nome da zona ("" = fora de todas, sempre aparece)
+var _zonas_visiveis: Dictionary = {}
 
 
 ## No teste, junta as peças paradas que usam o mesmo material numa malha só por quadrado de 16 m.
@@ -1813,6 +1833,8 @@ func agrupar_malhas(ligar: bool) -> void:
 	_faixas_lote.clear()
 	_lotes_sujos.clear()
 	_lotes_andar.clear()
+	_lotes_zona.clear()
+	_zonas_visiveis = {}
 	if _lotes:
 		_lotes.queue_free()
 		_lotes = null
@@ -1838,6 +1860,10 @@ func agrupar_malhas(ligar: bool) -> void:
 			if mi.mesh == null or not mi.visible or mi.material_override == null or mi.has_meta("pessoa"):
 				continue
 			var mat := mi.material_override
+			# cor lisa: todas no mesmo material, com a cor no UV2 (paleta)
+			var cor_paleta: Variant = mat.get_meta("paleta_cor") if usar_paleta and mat.has_meta("paleta_cor") else null
+			if cor_paleta != null:
+				mat = Catalogo.material_paleta(mat)
 			var p := mi.global_position
 			for s in mi.mesh.get_surface_count():
 				# só junta malhas do mesmo formato (normal/UV/tangente/índice): misturar faz partes sumirem
@@ -1850,12 +1876,31 @@ func agrupar_malhas(ligar: bool) -> void:
 					# laje = teto de quem está embaixo e piso de quem está em cima: fica na faixa de baixo,
 					# assim aparece para os dois andares (galpão alto: teto a 9,7 m sobre piso de 3,8 m)
 					faixa -= 1
-				var chave := "%d_%d_%d_%s_%d" % [mat.get_instance_id(), floori(p.x / TAM_LOTE), floori(p.z / TAM_LOTE), formato, faixa]
+				var lx := floori(p.x / TAM_LOTE)
+				var lz := floori(p.z / TAM_LOTE)
+				if not zonas_vis.is_empty():
+					var c := Vector3(float(pecas[i]["x"]), 0.0, float(pecas[i]["z"]))
+					lx = _zona_lote(c)
+					lz = 0
+				var fonte: Mesh = mi.mesh
+				var sup := s
+				if cor_paleta != null:
+					var n: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+					var uv2 := PackedVector2Array()
+					uv2.resize(n)
+					uv2.fill(Catalogo.uv2_da_cor(cor_paleta))
+					arr[Mesh.ARRAY_TEX_UV2] = uv2
+					var tmp := ArrayMesh.new()
+					tmp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+					fonte = tmp
+					sup = 0
+					formato += "p"
+				var chave := "%d_%d_%d_%s_%d" % [mat.get_instance_id(), lx, lz, formato, faixa]
 				if not grupos.has(chave):
 					var st := SurfaceTool.new()
 					st.begin(Mesh.PRIMITIVE_TRIANGLES)
 					grupos[chave] = [st, mat]
-				(grupos[chave][0] as SurfaceTool).append_from(mi.mesh, s, mi.global_transform)
+				(grupos[chave][0] as SurfaceTool).append_from(fonte, sup, mi.global_transform)
 				var qtd: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 				var ini: int = contagem.get(chave, 0)
 				contagem[chave] = ini + qtd
@@ -1873,6 +1918,9 @@ func agrupar_malhas(ligar: bool) -> void:
 		_lotes.add_child(lote)
 		lote_de[chave] = lote
 		_lotes_andar[lote] = int(String(chave).get_slice("_", 4))
+		if not zonas_vis.is_empty():
+			var zi := int(String(chave).get_slice("_", 1))
+			_lotes_zona[lote] = String(zonas_vis[zi]["nome"]) if zi >= 0 else ""
 	_faixa_visivel = 999
 	for id_mi in faixas:
 		var lista: Array = []
@@ -1958,7 +2006,29 @@ func mostrar_andares_perto(y_jogador: float) -> void:
 	_faixa_visivel = f
 	for lote in _lotes_andar:
 		if is_instance_valid(lote):
-			(lote as Node3D).visible = absi(int(_lotes_andar[lote]) - f) <= 1
+			var z: String = _lotes_zona.get(lote, "")
+			(lote as Node3D).visible = absi(int(_lotes_andar[lote]) - f) <= 1 and (z == "" or _zonas_visiveis.is_empty() or _zonas_visiveis.has(z))
+
+
+## Índice da zona onde fica o centro da peça (-1 = fora de todas).
+func _zona_lote(c: Vector3) -> int:
+	for k in zonas_vis.size():
+		if (zonas_vis[k]["r"] as Rect2).has_point(Vector2(c.x, c.z)):
+			return k
+	return -1
+
+
+## Mostra só os lotes das zonas em "vis" (nome -> true) e os de fora das zonas.
+func mostrar_zonas(vis: Dictionary) -> void:
+	if _lotes_zona.is_empty() or vis == _zonas_visiveis:
+		return
+	_zonas_visiveis = vis.duplicate()
+	for lote in _lotes_zona:
+		if not is_instance_valid(lote):
+			continue
+		var z: String = _lotes_zona[lote]
+		var andar_ok := _faixa_visivel == 999 or absi(int(_lotes_andar.get(lote, 0)) - _faixa_visivel) <= 1
+		(lote as Node3D).visible = andar_ok and (z == "" or vis.has(z))
 
 
 func mostrar_todos_andares() -> void:

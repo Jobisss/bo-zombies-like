@@ -91,8 +91,8 @@ func _initialize() -> void:
 	ok(kit["pronto"] and not loja.usar(kit), "kit voltou e com vida cheia não é gasto")
 
 	# ondas e preços
-	ok(is_equal_approx(Horda.vida_onda(1), 100.0) and is_equal_approx(Horda.vida_onda(8), 380.0), "vida da onda 1 = 100, onda 8 = 380")
-	ok(Horda.vida_onda(15) < 700.0, "onda 15 ainda abaixo de 700 (%.0f)" % Horda.vida_onda(15))
+	ok(is_equal_approx(Horda.vida_onda(1), 100.0) and is_equal_approx(Horda.vida_onda(8), 240.0), "vida da onda 1 = 100, onda 8 = 240")
+	ok(Horda.vida_onda(15) < 400.0, "onda 15 ainda abaixo de 400 (%.0f)" % Horda.vida_onda(15))
 	var precos := {}
 	for p in prog.portas:
 		precos[p["area"]] = p["preco"]

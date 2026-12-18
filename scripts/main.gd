@@ -33,6 +33,11 @@ var loja: Loja
 var barricadas: Barricadas
 ## Conversas com pessoas, gato, objetos e áreas de cena (cenas.gd, dialogo.gd).
 var cenas: Cenas
+## Passos da história do térreo, energia, chefes e fuga (missao.gd) e vantagens/Pack-a-Punch (perks.gd).
+var missao: Missao
+var perks: Perks
+var segredos: Segredos
+var radial: RadialArmas
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -43,7 +48,7 @@ var _terreno_forma: StaticBody3D
 var _versao_terreno := -1
 var _buracos_feitos: Array = []
 var _faixas_terreno: Array[Rect2] = []
-const TAM_TERRENO := 160.0
+const TAM_TERRENO := 240.0  # 160 deixava o lado de fora do térreo expandido (x > 80) sem chão
 
 
 ## O jogo abre no cenário de conversa; a última conversa leva ao mapa térreo (@depois mapa).
@@ -703,6 +708,23 @@ func _entrar_no_teste() -> void:
 			add_child(_tela_ps1)
 		_tela_ps1.ligar(jogador.camera)
 	_ligar_cenas()
+	missao = Missao.new()
+	missao.name = "Missao"
+	add_child(missao)
+	missao.ligar(construtor, jogador, cenas, horda, progressao, get_node("Hud") as CanvasLayer)
+	perks = Perks.new()
+	perks.name = "Perks"
+	add_child(perks)
+	perks.ligar(construtor, jogador, atirador, progressao, horda, missao, get_node("Hud") as CanvasLayer)
+	segredos = Segredos.new()
+	segredos.name = "Segredos"
+	add_child(segredos)
+	segredos.ligar(construtor, jogador, atirador, progressao, horda, missao, cenas, get_node("Hud") as CanvasLayer)
+	radial = RadialArmas.new()
+	radial.name = "RadialArmas"
+	radial.atirador = atirador
+	radial.jogador = jogador
+	get_node("Hud").add_child(radial)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -783,6 +805,22 @@ func _sair_do_teste() -> void:
 		interativos.desligar()  # as peças que mexeram voltam para o lugar
 		interativos.queue_free()
 		interativos = null
+	if radial:
+		radial.fechar(false)
+		radial.queue_free()
+		radial = null
+	if segredos:
+		segredos.desligar()
+		segredos.queue_free()
+		segredos = null
+	if perks:
+		perks.desligar()
+		perks.queue_free()
+		perks = null
+	if missao:
+		missao.desligar()
+		missao.queue_free()
+		missao = null
 	if loja:
 		loja.desligar()
 		loja.queue_free()

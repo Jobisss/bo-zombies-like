@@ -11,7 +11,11 @@ const VOLUME := {
 	"ambiente_escritorio": -24.0, "servidores": -8.0, "teclado": -9.0, "matrix": -13.0, "voz": -13.0,
 	"passo": -14.0, "passo_npc": -4.0, "cadeira": -6.0, "passar": -12.0, "escolher": -8.0, "confirmar": -14.0,
 	"porta_abre": -4.0, "porta_trancada": -6.0, "chave": -5.0, "glitch": -12.0, "luz_branca": -8.0,
-	"acordar": -8.0, "miau": -9.0,
+	"acordar": -8.0, "miau": -9.0, "ding": -6.0,
+	# térreo expandido (ferramentas/gerar_sons_terreo.py)
+	"amb_interno": -26.0, "amb_externo": -20.0, "gerador_liga": -6.0, "gerador": -10.0, "cafe": -8.0,
+	"perk": -9.0, "retransmissor": -8.0, "pulso_aviso": -10.0, "pulso": -5.0, "pisada": -4.0,
+	"portao_enrolar": -7.0, "ping_tiro": -14.0,
 }
 const METROS_POR_PASSO := 1.9
 const LETRAS_POR_SILABA := 3
@@ -29,7 +33,15 @@ var _letras := 0
 var _passo := 0
 
 
+## O tocador de sons do mapa aberto (ou null), para quem não tem o Cenas na mão.
+static func de(no: Node) -> SonsCenas:
+	if no == null or not no.is_inside_tree():
+		return null
+	return no.get_tree().get_first_node_in_group("sons_cenas") as SonsCenas
+
+
 func ligar(c: Construtor, j: Jogador, ce: Cenas) -> void:
+	add_to_group("sons_cenas")
 	jogador = j
 	cenas = ce
 	for k in 6:

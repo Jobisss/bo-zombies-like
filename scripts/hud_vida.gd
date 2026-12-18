@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
 
 
 func _fracao() -> float:
-	return clampf(float(horda.vida_jogador) / float(horda.VIDA_JOGADOR), 0.0, 1.0)
+	return clampf(float(horda.vida_jogador) / float(horda.vida_max), 0.0, 1.0)
 
 
 func _status_regeneracao(f: float) -> String:
@@ -66,7 +66,7 @@ func _draw() -> void:
 	# levou dano: tudo dá um tranco; vida crítica: o coração bate
 	var tranco := Vector2(sin(ms * 0.09), cos(ms * 0.11)) * 4.0 * (_impacto / IMPACTO)
 	base += tranco
-	var atual := ceili(clampf(horda.vida_jogador, 0.0, horda.VIDA_JOGADOR))
+	var atual := ceili(clampf(horda.vida_jogador, 0.0, horda.vida_max))
 	var batida := 1.0
 	if f <= LIMITE_CRITICO and f > 0.0:
 		batida = 1.0 + 0.14 * maxf(sin(ms * 0.012), 0.0)
@@ -92,7 +92,7 @@ func _draw() -> void:
 		draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), cor.darkened(0.25).lerp(BRANCO_HUD, _cura))
 		draw_line(r.position + Vector2(2, 2), r.position + Vector2(maxf(r.size.x * f - 2, 2), 2), Color(1, 1, 1, 0.45), 1.5)
 	if not _status.is_empty():
-		var limite := float(horda.REGEN_ATE) / float(horda.VIDA_JOGADOR)
+		var limite := float(horda.REGEN_ATE) / float(horda.vida_max)
 		var x := roundf(r.position.x + r.size.x * limite)
 		draw_rect(Rect2(x - 1.5, r.position.y - 3, 3, r.size.y + 6), CONTORNO)
 	draw_set_transform(Vector2.ZERO, 0.0)

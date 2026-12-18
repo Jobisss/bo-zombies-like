@@ -1,0 +1,7 @@
+# Secundária B (Estúdio): a fita do expediente no gravador de rolo. Com o log do NOC, abre a portinhola.
+@aviso ouvir a fita
+@marca fita_b
+: O rolo gira com um chiado. Uma voz cansada, gravada no fim de um expediente.
+: "...manutenção do NOC: deixei o estoque na portinhola atrás do descanso. Senha é a de sempre..."
+: "...se alguém achar isso: o código está no log do console. Linha de baixo."
+: A fita acaba num ping agudo.
