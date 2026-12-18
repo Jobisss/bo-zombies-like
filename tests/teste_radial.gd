@@ -16,7 +16,7 @@ func _checar(cond: bool, nome: String) -> void:
 
 func _tecla(r: RadialArmas, apertada: bool) -> void:
 	var e := InputEventKey.new()
-	e.keycode = RadialArmas.TECLA
+	e.keycode = KEY_Q
 	e.pressed = apertada
 	r._input(e)
 
@@ -71,6 +71,26 @@ func _initialize() -> void:
 	_tecla(r, true)
 	_tecla(r, false)
 	_checar(at.indice == katana, "abrir e soltar sem mexer fica na mesma arma")
+	# muitas armas: páginas de 8 no scroll
+	for i in at.armas.size():
+		at.possui[i] = true
+	while at.armas.size() < 10:
+		var extra: Dictionary = at.armas[1].duplicate(true)
+		extra["id"] = "teste_%d" % at.armas.size()
+		at.armas.append(extra)
+		at.municao.append({"pente": 1, "reserva": 1})
+		at.possui.append(true)
+	_tecla(r, true)
+	_checar(r.paginas() == 2 and r.da_pagina().size() == RadialArmas.POR_PAGINA, "10 armas = 2 páginas de 8")
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	e.pressed = true
+	r._input(e)
+	_checar(r.pagina == 1 and r.da_pagina().size() == 2 and r.escolha in r.da_pagina(), "scroll leva à página 2")
+	r._mouse = Vector2.ZERO
+	_mouse(r, Vector2(0, 900))  # bem fora da roda, para baixo = 2ª fatia de 2
+	_checar(r.escolha == r.da_pagina()[1], "fora da roda vale o ângulo")
+	_tecla(r, false)
 	print("\n%d ok, %d falhas" % [_ok, _falhas])
 	print("PASSOU" if _falhas == 0 else "FALHOU")
 	quit(1 if _falhas else 0)
