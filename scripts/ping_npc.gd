@@ -15,6 +15,10 @@ const LONGE_DEMAIS := 20.0  # mais longe que isso (ou sem caminho) ele reaparece
 
 ## "parado", "acenar", "seguir", "entrar" (vai até o ponto e acena virado para "olhar")
 var estado := "parado"
+## Qual modelo de dados/npcs (a Pong usa o mesmo esqueleto: scripts/pong_npc.gd).
+var arquivo := ARQUIVO
+## Distância em que para atrás do jogador (a Pong fica um pouco mais longe para não encostar no Ping).
+var perto := PERTO
 var jogador: Node3D
 var ponto := Vector3.ZERO
 var olhar := Vector3.FORWARD
@@ -37,16 +41,16 @@ const NOMES := ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftArm", 
 
 
 func _ready() -> void:
-	var cena: PackedScene = load("%s/%s.glb" % [PessoaNpc.PASTA, ARQUIVO])
+	var cena: PackedScene = load("%s/%s.glb" % [PessoaNpc.PASTA, arquivo])
 	if cena == null:
-		push_warning("Falta o modelo do Ping")
+		push_warning("Falta o modelo %s" % arquivo)
 		return
 	var corpo: Node3D = cena.instantiate()
 	corpo.name = "Corpo"
 	corpo.scale = Vector3.ONE * ALTURA
 	add_child(corpo)
 	var mi: MeshInstance3D = corpo.find_children("*", "MeshInstance3D", true, false)[0]
-	mi.material_override = PessoaNpc._material(ARQUIVO)
+	mi.material_override = PessoaNpc._material(arquivo)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("pessoa", true)
 	_esq = corpo.find_children("*", "Skeleton3D", true, false)[0]
@@ -77,7 +81,7 @@ func _process(delta: float) -> void:
 			_t_acenar += delta
 		"seguir":
 			if is_instance_valid(jogador):
-				alvo_andar = _seguir(delta, jogador.global_position, PERTO)
+				alvo_andar = _seguir(delta, jogador.global_position, perto)
 				_lutar(delta)
 		"entrar":
 			alvo_andar = _seguir(delta, ponto, 0.15)

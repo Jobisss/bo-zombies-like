@@ -88,6 +88,7 @@ var _marcador: Label3D
 var _hud: Control
 var _fonte := SystemFont.new()
 var ambiente: AmbienteTerreo
+var musica: MusicaTerreo
 
 
 ## Tem missão neste mapa? (objetos de cena terreo_1 .. terreo_8)
@@ -151,6 +152,10 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 	ambiente.name = "Ambiente"
 	add_child(ambiente)
 	ambiente.ligar(self)
+	musica = MusicaTerreo.new()
+	musica.name = "Musica"
+	add_child(musica)
+	musica.ligar(self)
 	_preparar_luzes_noc()
 	_preparar_reles()
 	_preparar_elevador()
@@ -780,6 +785,8 @@ func portas_elevador_abertas() -> bool:
 const PEDESTAL_PING := Vector3(76.0, 0.45, 27.0)
 const ESPERA_PING := 2.6
 var ping: PingNpc
+## A Pong (irmã do Ping) sai junto quando o Nó Fantasma cai.
+var pong: PongNpc
 
 
 func soltar_ping() -> void:
@@ -796,11 +803,22 @@ func soltar_ping() -> void:
 			onde = (construtor._nos[i] as Node3D).global_position + Vector3.UP * 0.45
 	ping.global_position = onde
 	ping.estado = "acenar"
-	horda._anunciar("O Ping está livre!")
+	if not is_instance_valid(pong):
+		pong = PongNpc.new()
+		pong.name = "Pong"
+		pong.jogador = jogador
+		pong.horda = horda
+		add_child(pong)
+		pong.global_position = onde + Vector3(-1.3, 0, 0.4)
+		pong.rotation.y = PI * 0.15
+		pong.estado = "acenar"
+	horda._anunciar("O Ping e a Pong estão livres!")
 	var t := get_tree().create_timer(2.8)
 	t.timeout.connect(func() -> void:
 		if is_instance_valid(ping) and ping.estado == "acenar":
-			ping.estado = "seguir")
+			ping.estado = "seguir"
+		if is_instance_valid(pong) and pong.estado == "acenar":
+			pong.estado = "seguir")
 
 
 func _ping_entra_no_elevador() -> void:
@@ -809,9 +827,13 @@ func _ping_entra_no_elevador() -> void:
 	for i in construtor.pecas.size():
 		if construtor.pecas[i]["id"] == "elevador_retorno":
 			var no: Node3D = construtor._nos[i]
-			ping.ponto = no.global_transform * Vector3(0, 0.06, 0.8)  # meio da cabine
+			ping.ponto = no.global_transform * Vector3(0.45, 0.06, 0.8)  # meio da cabine
 			ping.olhar = no.global_transform.basis.z  # virado para fora
 			ping.estado = "entrar"
+			if is_instance_valid(pong):
+				pong.ponto = no.global_transform * Vector3(-0.45, 0.06, 0.8)
+				pong.olhar = ping.olhar
+				pong.estado = "entrar"
 			return
 
 

@@ -4,7 +4,8 @@ Mantém a malha e o esqueleto do arquivo original. A textura de 2048 sai do .glb
 ping.jpg de 512 ao lado dele, como as pessoas da equipe (o jogo põe o material). As poses e o andar são feitos
 em código (scripts/ping_npc.gd), então não precisa de animação no arquivo.
 
-Uso: python3 ferramentas/converter_ping.py "<pasta dos modelos>/coelho 1.glb"
+Uso: python3 ferramentas/converter_ping.py "<pasta dos modelos>/coelho 1.glb" [nome]
+     (nome = ping por padrão; a Pong: python3 ferramentas/converter_ping.py ".../pong.glb" pong)
 """
 import io
 import json
@@ -28,6 +29,7 @@ def ler(caminho):
 
 
 def main():
+    nome = sys.argv[2] if len(sys.argv) > 2 else "ping"
     j, binario = ler(sys.argv[1])
     img_def = j["images"][0]
     vista = j["bufferViews"][img_def["bufferView"]]
@@ -38,7 +40,7 @@ def main():
     foto.save(saida, "JPEG", quality=88)
     novo = saida.getvalue()
     DESTINO.mkdir(parents=True, exist_ok=True)
-    (DESTINO / "ping.jpg").write_bytes(novo)
+    (DESTINO / (nome + ".jpg")).write_bytes(novo)
     # junta o binário de novo sem a imagem: as outras vistas andam para o lugar certo
     img_vista = img_def["bufferView"]
     vistas = []
@@ -79,8 +81,8 @@ def main():
     glb = struct.pack("<III", 0x46546C67, 2, total)
     glb += struct.pack("<I", len(texto)) + b"JSON" + texto
     glb += struct.pack("<I", len(corpo)) + b"BIN\0" + corpo
-    (DESTINO / "ping.glb").write_bytes(glb)
-    print("ping.glb", len(glb) // 1024, "KB; textura", LADO)
+    (DESTINO / (nome + ".glb")).write_bytes(glb)
+    print(nome + ".glb", len(glb) // 1024, "KB; textura", LADO)
 
 
 if __name__ == "__main__":
