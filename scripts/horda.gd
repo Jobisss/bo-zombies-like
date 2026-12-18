@@ -25,6 +25,8 @@ const SEM_AVANCO := 30.0
 const VIDA_JOGADOR := 100.0
 ## A vida volta sozinha só até REGEN_ATE (devagar); acima disso, só com kit médico.
 const REGEN_ESPERA := 4.0
+## Depois de levar um hit, o jogador fica este tempo sem levar outro (num cerco não morre de uma vez).
+const GRACA_HIT := 0.8
 const REGEN_VEL := 12.0
 const REGEN_ATE := 60.0
 const TEMPO_ENTRE_ONDAS := 8.0
@@ -266,6 +268,8 @@ func criatura_morreu(z: Zumbi) -> void:
 
 func ferir_jogador(dano: float, _quem: Node3D) -> void:
 	if _caido > 0.0 or jogador.voando or jogador.invulneravel() or jogador.travado:
+		return
+	if _t_dano < GRACA_HIT:
 		return
 	vida_jogador -= dano
 	_t_dano = 0.0
