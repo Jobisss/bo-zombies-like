@@ -87,14 +87,14 @@ func _initialize() -> void:
 	# pulso: parado leva, pulando não
 	var perto_anel := func() -> bool:
 		for a in l._aneis:
-			if not is_inf(a["t"]) and a["t"] > 0.0 and absf(lerpf(1.7, 13.0, a["t"] / 1.7) - l._dist(j)) < 1.6:
+			if not is_inf(a["t"]) and a["t"] > 0.0 and absf(lerpf(1.7, 13.0, a["t"] / 1.7) - l._dist(j)) < 1.0:
 				return true
 		return false
 	l.soltar_golpe("pulso")
-	var p1: float = await _passar(h, ce, false, 2.0, perto_anel)
+	var p1: float = await _passar(h, ce, false, 2.4, perto_anel)
 	_checar(is_equal_approx(p1, LutaNoFantasma.PULSO_DANO), "parado, o pulso acerta (%.0f)" % p1)
 	l.soltar_golpe("pulso")
-	var p2: float = await _passar(h, ce, true, 2.0, perto_anel)
+	var p2: float = await _passar(h, ce, true, 2.4, perto_anel)
 	_checar(p2 == 0.0, "pulando na hora, o pulso passa por baixo (%.0f)" % p2)
 
 	# raio

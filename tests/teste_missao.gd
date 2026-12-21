@@ -206,7 +206,7 @@ func _initialize() -> void:
 	_checar(cn != null and m._chefe.fixo and m._chefe.global_position.distance_to(Vector3(76, 0.45, 27)) < 0.5, "Nó Fantasma (modelo 44) flutua no pedestal")
 	cn._espera = 0.0
 	var t_pu := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t_pu < int((LutaNoFantasma.PREVIA[0] + LutaNoFantasma.PULSO_TEMPO) * 1000.0) + 400:
+	while Time.get_ticks_msec() - t_pu < int((LutaNoFantasma.PREVIA[0] + LutaNoFantasma.PULSO_AVISO + LutaNoFantasma.PULSO_TEMPO) * 1000.0) + 400:
 		await process_frame
 	_checar(cn.pulsos == 1, "Nó Fantasma solta o pulso em anel no chão")
 	var vivos_antes: int = h.vivos.size()

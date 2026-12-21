@@ -29,6 +29,7 @@ const GOLPES := [
 const PULSO_TEMPO := 1.7
 const PULSO_RAIO := 13.0
 const PULSO_DANO := 22.0
+const PULSO_AVISO := 0.5  # anel piscando no pedestal antes de correr
 const PULSO_SEGUNDO := 0.65  # intervalo do pulso duplo da fase 3
 const CABOS := 4
 const CABO_DE := 1.7
@@ -57,7 +58,9 @@ const FINAL_VOLTA := 0.12
 const CHOQUE_DIST := 1.9
 const CHOQUE_ESPERA := 1.6
 const CHOQUE_DANO := 15.0
-## Quem está mais alto que isso acima do chão pulou o anel ou o cabo.
+## Quem está mais alto que isso acima do chão pulou o anel ou o cabo. O golpe só conta no instante em
+## que a linha CRUZA o jogador (não enquanto está perto): assim o pulo salva em qualquer distância e
+## direção, até correndo junto com o anel. Medido em tests/teste_pulo_chefes.gd.
 const ALTURA_PULO := 0.28
 const PONTOS_AJUDANTE := [Vector3(67, 0, 15), Vector3(85.5, 0, 36), Vector3(85, 0, 14.5), Vector3(67, 0, 36)]
 const VERMELHO := Color("#FF5A6A")
@@ -85,6 +88,7 @@ var _cabos_mat: StandardMaterial3D
 var _cabos_t := -1.0  # -1 = guardados
 var _cabos_ang := 0.0
 var _cabos_lado := 1.0
+var _lado_antes: Array[float] = []  # de que lado de cada cabo o jogador estava
 var _rotulo: Label3D
 var _t_choque := 0.0
 
@@ -180,9 +184,9 @@ func soltar_golpe(nome: String) -> void:
 	feitos[nome] = int(feitos.get(nome, 0)) + 1
 	match nome:
 		"pulso":
-			_soltar_anel(0.0)
+			_soltar_anel(PULSO_AVISO)
 			if ch.fase_luta >= 3:
-				_soltar_anel(PULSO_SEGUNDO)
+				_soltar_anel(PULSO_AVISO + PULSO_SEGUNDO)
 		"cabos":
 			_soltar_cabos()
 		"raio":
@@ -295,6 +299,7 @@ func _soltar_anel(atraso: float) -> void:
 		_aneis.append(livre)
 	livre["t"] = -atraso
 	livre["acertou"] = false
+	livre["folga"] = -INF  # raio do anel menos a distância do jogador no quadro anterior
 	if atraso <= 0.0:
 		ch._som("pulso")
 
@@ -306,6 +311,8 @@ func _mover_aneis(delta: float) -> void:
 		var antes: float = a["t"]
 		a["t"] += delta
 		if a["t"] < 0.0:
+			if a["t"] > -PULSO_AVISO:
+				_por_anel(a["no"], 1.7, VERMELHO if fmod(_t, 0.2) < 0.1 else ROSADO)
 			continue
 		if antes < 0.0:
 			ch._som("pulso")
@@ -316,15 +323,25 @@ func _mover_aneis(delta: float) -> void:
 			ch.pulsos += 1
 			continue
 		var r := lerpf(1.7, PULSO_RAIO, float(a["t"]) / PULSO_TEMPO)
-		var t := no.mesh as TorusMesh
-		t.inner_radius = r - 0.18
-		t.outer_radius = r + 0.18
-		no.visible = true
-		no.global_position = Vector3(z.global_position.x, _chao + 0.1, z.global_position.z)
+		_por_anel(no, r, VERMELHO)
 		var j := ch._jogador()
-		if j and not a["acertou"] and no_chao(j) and absf(_dist(j) - r) < 0.5:
+		if j == null:
+			continue
+		var folga := r - _dist(j)
+		var cruzou: bool = is_finite(a["folga"]) and a["folga"] < 0.0 and folga >= 0.0
+		a["folga"] = folga
+		if cruzou and not a["acertou"] and no_chao(j):
 			a["acertou"] = true
 			horda.ferir_jogador(PULSO_DANO, z)
+
+
+func _por_anel(no: MeshInstance3D, r: float, cor: Color) -> void:
+	var t := no.mesh as TorusMesh
+	t.inner_radius = r - 0.18
+	t.outer_radius = r + 0.18
+	(no.material_override as StandardMaterial3D).albedo_color = cor
+	no.visible = true
+	no.global_position = Vector3(z.global_position.x, _chao + 0.1, z.global_position.z)
 
 
 func no_chao(j: Node3D) -> bool:
@@ -360,6 +377,7 @@ func _soltar_cabos() -> void:
 		_cabos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		horda.add_child(_cabos)
 	_cabos_t = 0.0
+	_lado_antes.clear()
 	_cabos_lado = 1.0 if randf() < 0.5 else -1.0
 	# começam com o jogador no meio de dois cabos
 	var j := ch._jogador()
@@ -386,25 +404,31 @@ func _mover_cabos(delta: float) -> void:
 	if not ligado:
 		_cabos_mat.albedo_color = VERMELHO if fmod(_t, 0.24) < 0.12 else Color("#5B3340")
 	elif para:
-		_cabos_mat.albedo_color = Color("#F7D154")
+		_cabos_mat.albedo_color = Color("#F7D154")  # amarelo: parado e sem choque
 	else:
 		_cabos_mat.albedo_color = Color("#FFB347") if fmod(_t, 0.16) < 0.1 else Color("#FFF3C4")
 	if ligado:
 		var j := ch._jogador()
-		if j and no_chao(j) and encosta_cabo(j.global_position):
+		if j and cruzou_cabo(j.global_position) and not para and no_chao(j):
 			horda.ferir_jogador(CABO_DANO, z)
 	if girou > CABO_TEMPO:
 		_cabos_t = -1.0
 		_cabos.visible = false
 
 
-func encosta_cabo(p: Vector3) -> bool:
+## Algum cabo passou pelo jogador (ou ele pelo cabo) desde o quadro anterior?
+func cruzou_cabo(p: Vector3) -> bool:
 	var l := Basis(Vector3.UP, -_cabos_ang) * Vector3(p.x - z.global_position.x, 0, p.z - z.global_position.z)
+	var agora: Array[float] = []
+	var cruzou := false
 	for k in CABOS:
 		var q := Basis(Vector3.UP, -TAU * k / CABOS) * l
-		if q.x > CABO_DE - 0.2 and q.x < CABO_ATE + 0.2 and absf(q.z) < 0.38:
-			return true
-	return false
+		var dentro := q.x > CABO_DE - 0.2 and q.x < CABO_ATE + 0.2
+		agora.append(q.z if dentro else 0.0)
+		if dentro and _lado_antes.size() == CABOS and _lado_antes[k] * q.z < 0.0:
+			cruzou = true
+	_lado_antes = agora
+	return cruzou
 
 
 # ------------------------------------------------------------------ raio da antena (saia do círculo)
