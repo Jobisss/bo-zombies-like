@@ -76,6 +76,7 @@ var _t_rosto := 0.0
 var _anel: MeshInstance3D
 var _anel_mat: StandardMaterial3D
 var _acertou := false
+var _folga_pisao := -INF
 var _t := 0.0
 var _vida_antes := 0.0
 var _dir := Vector3.ZERO
@@ -339,6 +340,7 @@ func _encarregado(delta: float) -> void:
 			if t_golpe <= 0.0:
 				v.position.y = 0.0
 				golpe = "pisao"
+				_folga_pisao = -INF
 				t_golpe = 0.0
 				_acertou = false
 				_som("pisada")
@@ -347,7 +349,12 @@ func _encarregado(delta: float) -> void:
 			var r := lerpf(1.2, PISAO_RAIO, clampf(t_golpe / PISAO_TEMPO, 0.0, 1.0))
 			_mostrar_anel(z.global_position, r, VERMELHO)
 			var dj := Vector2(j.global_position.x - z.global_position.x, j.global_position.z - z.global_position.z).length()
-			if not _acertou and absf(dj - r) < 0.65 and j.global_position.y - z.global_position.y < 0.45:
+			# só conta no instante em que o anel cruza o jogador: o pulo salva em qualquer distância
+			var folga := r - dj
+			# (quem já está colado nele, dentro do anel, não leva: ali a cabeça dele segura o pulo)
+			var cruzou := is_finite(_folga_pisao) and _folga_pisao < 0.0 and folga >= 0.0
+			_folga_pisao = folga
+			if not _acertou and cruzou and j.global_position.y - z.global_position.y < LutaNoFantasma.ALTURA_PULO:
 				_acertou = true
 				horda.ferir_jogador(PISAO_DANO, z)
 			if t_golpe >= PISAO_TEMPO:
