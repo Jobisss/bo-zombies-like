@@ -199,23 +199,23 @@ func _initialize() -> void:
 	var vida_no: float = m._chefe.vida
 	m._chefe.levar_dano(100.0)
 	_checar(m._chefe.vida == vida_no, "com escudo o Nó Fantasma não leva dano")
-	_checar(m.ligar_rele(m._reles[0]) and m._chefe.escudo, "1 relé ligado: escudo continua")
+	_checar(m.ligar_rele(m._reles[0]) and not m._chefe.escudo, "1 relé ligado: o escudo cai por um tempo")
 	_checar(not m.ligar_rele(m._reles[0]), "não liga o mesmo relé duas vezes")
-	_checar(m.ligar_rele(m._reles[1]) and not m._chefe.escudo, "R1 e R2 ligados: o escudo cai")
 	var cn: Chefes = m._chefe.get_node_or_null("Chefe")
 	await _esperar_real(1.3)
 	_checar(cn != null and m._chefe.fixo and m._chefe.global_position.distance_to(Vector3(76, 0.45, 27)) < 0.5, "Nó Fantasma (modelo 44) flutua no pedestal")
 	cn._espera = 0.0
 	var t_pu := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t_pu < int((Chefes.PULSO_AVISO + Chefes.PULSO_TEMPO) * 1000.0) + 300:
+	while Time.get_ticks_msec() - t_pu < int((LutaNoFantasma.PREVIA[0] + LutaNoFantasma.PULSO_TEMPO) * 1000.0) + 400:
 		await process_frame
 	_checar(cn.pulsos == 1, "Nó Fantasma solta o pulso em anel no chão")
 	var vivos_antes: int = h.vivos.size()
 	m._chefe.levar_dano(m._chefe.vida_max * 0.55)
 	for k in 3:
 		await process_frame
-	_checar(cn.fase2 and h.vivos.size() > vivos_antes, "com metade da vida chama Corredores")
-	m._chefe.levar_dano(1e9)
+	_checar(cn.fase_luta == 2 and h.vivos.size() > vivos_antes, "fim da fase 1: começa a fase 2 e chama reforços")
+	# as outras fases têm teste próprio (teste_luta_no_fantasma): aqui vai direto para o fim
+	cn.luta._fim_final(true)
 	var t_pg := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t_pg < int(Missao.ESPERA_PING * 1000.0) + 300:
 		await process_frame

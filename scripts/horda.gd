@@ -102,7 +102,8 @@ func ligar(c: Construtor, j: Jogador, prog: Progressao, inter: Interativos, hud:
 		# (vale para TODA porta que abre, não só a 1ª de cada área: a 2ª entrada do Pátio, o portão
 		# de enrolar e o da Arena abriam sem a malha saber, e as criaturas davam a volta)
 		progressao.porta_aberta.connect(func(_p: Dictionary) -> void:
-			get_tree().create_timer(Progressao.TEMPO_ABRIR + 0.4).timeout.connect(_assar))
+			# a colisão da folha já saiu no _abrir: refaz logo, sem esperar a folha terminar de afundar
+			get_tree().create_timer(ESPERA_PORTA).timeout.connect(_assar))
 	if progressao == null or progressao.nascimentos.is_empty():
 		ligada = false  # mapa sem pontos de nascimento: nada de ondas
 	_atualizar_hud()
@@ -120,7 +121,17 @@ func desligar() -> void:
 
 
 # ------------------------------------------------------------------ malha de navegação
+## Segundos entre a porta abrir e a malha começar a ser refeita.
+const ESPERA_PORTA := 0.15
+
+
+## Monta a região UMA vez. Chamar de novo só refaz a malha da mesma região: antes cada chamada criava
+## outra região por cima das velhas (os paletes da luta do Encarregado faziam isso), as malhas
+## empilhadas se embaralhavam e as criaturas paravam nas portas pelo resto da partida.
 func _montar_nav() -> void:
+	if is_instance_valid(_regiao):
+		_assar()
+		return
 	var mapa := get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(mapa, 0.15)
 	NavigationServer3D.map_set_cell_height(mapa, 0.1)
@@ -158,6 +169,15 @@ func _assar() -> void:
 	_assando = true
 	var fonte := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(_navmesh, fonte, construtor.raiz_mapa)
+	# paletes caídos na luta do Encarregado não são peças do mapa: entram como buraco na malha
+	for n in get_tree().get_nodes_in_group("palete_chefe"):
+		var pl := n as Node3D
+		if pl == null or pl.is_queued_for_deletion() or pl.global_position.y > 1.5:
+			continue
+		var o := pl.global_position
+		var m := 0.6 + _navmesh.agent_radius
+		fonte.add_projected_obstruction(PackedVector3Array([o + Vector3(-m, 0, -m), o + Vector3(m, 0, -m),
+			o + Vector3(m, 0, m), o + Vector3(-m, 0, m)]), o.y - 0.2, 1.4, true)
 	NavigationServer3D.bake_from_source_geometry_data_async(_navmesh, fonte, func() -> void: _assou.call_deferred())
 
 
