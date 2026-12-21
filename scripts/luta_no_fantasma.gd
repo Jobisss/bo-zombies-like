@@ -1,0 +1,657 @@
+class_name LutaNoFantasma
+extends Node
+## Luta do Nó Fantasma em 3 fases (proposta aprovada pelo Jobiss em 18/12; feita em 21/12, porque a
+## luta antiga era só um pulso e muita vida). Filho do nó Chefes, que cuida do modelo e do rosto.
+##   Fase 1 "Escudo" (100 a 66%): cada relé derruba o escudo só por JANELA segundos. O escudo volta,
+##     chama ajudantes e o próximo tem de ser o OUTRO relé. Golpes: pulso (pule) e raio da antena.
+##   Fase 2 "Cabos" (66 a 33%): sem escudo. 4 cabos giram no chão como ponteiros e trocam de lado no
+##     meio (pule), e pacotes perseguem o jogador (atire: devolvem vida).
+##   Fase 3 "Pong" (33 a 0%): tudo mais rápido, pulso duplo, 3 raios seguidos e cabos. De tempos em
+##     tempos a Pong trava o Nó por TRAVA segundos (dano x2).
+##   Final: com 1% da vida a Pong segura o Nó. Chegar no pedestal e apertar E (QTE) puxa ela para fora;
+##     demorou ou errou, ele se solta com FINAL_VOLTA da vida.
+## O monitor mostra o desenho do próximo golpe antes de cada um (previa).
+## A vida não passa do fim da fase num tiro só: toda fase é jogada, mesmo com arma muito forte.
+## Custo: 1 desenho para os 4 cabos, 1 por anel (até 2), 2 por raio (até 3), 1 por pacote (até 3).
+
+const Pacote = preload("res://scripts/pacote_no.gd")
+
+const JANELA := 12.0
+const RUGIDO := 2.0
+const PREVIA := [1.0, 0.9, 0.7]
+## Descanso depois de cada golpe, por fase.
+const DESCANSO := [2.4, 1.7, 1.1]
+const GOLPES := [
+	["pulso", "raio", "pulso", "pacotes"],
+	["cabos", "pacotes", "pulso", "raio", "pacotes"],
+	["pulso", "raio", "cabos", "pacotes", "pulso", "trava"],
+]
+const PULSO_TEMPO := 1.7
+const PULSO_RAIO := 13.0
+const PULSO_DANO := 22.0
+const PULSO_SEGUNDO := 0.65  # intervalo do pulso duplo da fase 3
+const CABOS := 4
+const CABO_DE := 1.7
+const CABO_ATE := 11.5
+const CABO_AVISO := 1.3
+const CABO_TEMPO := 9.0
+const CABO_GIRO := [0.0, 0.42, 0.58]  # rad/s
+const CABO_DANO := 18.0
+const RAIO_AVISO := 1.0
+const RAIO_LARGO := 1.5
+const RAIO_DANO := 26.0
+const RAIO_ENTRE := 0.55
+const RAIOS := [1, 2, 3]
+const PACOTES := [1, 2, 3]
+const PACOTE_DANO := 16.0
+const PACOTE_CURA := 10.0
+const TRAVA := 3.0
+const AJUDANTES := 2
+const AJUDANTES_MAX := 4
+const FINAL_TEMPO := 14.0
+const FINAL_DIST := 3.6
+const FINAL_VEZES := 12
+const FINAL_QTE := 3.0
+const FINAL_VOLTA := 0.12
+## Em cima do pedestal o anel e os cabos não pegam: quem fica ali leva choque e é empurrado.
+const CHOQUE_DIST := 1.9
+const CHOQUE_ESPERA := 1.6
+const CHOQUE_DANO := 15.0
+## Quem está mais alto que isso acima do chão pulou o anel ou o cabo.
+const ALTURA_PULO := 0.28
+const PONTOS_AJUDANTE := [Vector3(67, 0, 15), Vector3(85.5, 0, 36), Vector3(85, 0, 14.5), Vector3(67, 0, 36)]
+const VERMELHO := Color("#FF5A6A")
+const ROSADO := Color("#FFD0D4")
+const CIANO := Color("#7FE8E0")
+
+var ch: Chefes
+var z: Zumbi
+var horda: Horda
+## Golpes já soltos, por nome (para os testes).
+var feitos: Dictionary = {}
+var janela := 0.0  # segundos que faltam para o escudo voltar (fase 1)
+var ajudantes: Array[Zumbi] = []
+var pacotes: Array = []
+var final_pronto := false  # a Pong está segurando: dá para apertar E
+
+var _i := 0
+var _proximo := ""
+var _t := 0.0
+var _chao := 0.0
+var _aneis: Array[Dictionary] = []  # {"no", "mat", "t", "acertou"}  t < 0 = ainda não saiu
+var _raios: Array[Dictionary] = []  # {"disco", "mat", "feixe", "t", "pos", "caiu"}
+var _cabos: MeshInstance3D
+var _cabos_mat: StandardMaterial3D
+var _cabos_t := -1.0  # -1 = guardados
+var _cabos_ang := 0.0
+var _cabos_lado := 1.0
+var _rotulo: Label3D
+var _t_choque := 0.0
+
+
+func _init(chefe: Chefes) -> void:
+	name = "LutaNoFantasma"
+	ch = chefe
+	z = chefe.z
+	horda = chefe.horda
+
+
+func _ready() -> void:
+	z.vida_minima = z.vida_max * float(Chefes.LIMIARES[0])
+	_rotulo = Label3D.new()
+	_rotulo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_rotulo.no_depth_test = true
+	_rotulo.font_size = 64
+	_rotulo.outline_size = 14
+	_rotulo.pixel_size = 0.007
+	_rotulo.modulate = Color("#F27BAE")
+	_rotulo.outline_modulate = Color("#211C2B")
+	_rotulo.position = Vector3.UP * 4.4
+	_rotulo.visible = false
+	z.add_child(_rotulo)
+
+
+## Começa a fase f sem rugido (voltou depois de cair, ou início da luta).
+func preparar_fase(f: int) -> void:
+	_i = 0
+	z.vida_minima = z.vida_max * (float(Chefes.LIMIARES[f - 1]) if f < 3 else 0.01)
+
+
+func atualizar(delta: float) -> void:
+	_t += delta
+	_chao = float(Missao.CHEFES["no_fantasma"]["pos"].y) - 0.44
+	if horda._caido > 0.0:
+		return
+	_vigiar_ajudantes()
+	_mover_aneis(delta)
+	_mover_raios(delta)
+	_mover_cabos(delta)
+	_escudo(delta)
+	if ch.golpe in ["rugido", "final", "puxando"]:
+		_parado(delta)
+		return
+	if z.vida <= z.vida_minima + 0.5:
+		if ch.fase_luta < 3:
+			_mudar_fase(ch.fase_luta + 1)
+		else:
+			_comecar_final()
+		return
+	_choque(delta)
+	match ch.golpe:
+		"":
+			ch._espera -= delta
+			if ch._espera <= 0.0 and z._nascendo <= 0.0:
+				_proximo = _sortear()
+				ch.golpe = "aviso"
+				ch.t_golpe = PREVIA[ch.fase_luta - 1]
+				ch.mostrar_rosto("golpe_" + _proximo)
+				if _proximo != "trava":
+					ch._som("pulso_aviso")
+		"aviso":
+			ch.t_golpe -= delta
+			if ch.t_golpe <= 0.0:
+				ch.golpe = ""
+				ch.mostrar_rosto("bravo")
+				ch._espera = DESCANSO[ch.fase_luta - 1]
+				soltar_golpe(_proximo)
+		"trava":
+			ch.t_golpe -= delta
+			_rotulo.text = "x2"
+			_rotulo.position = Vector3.UP * 4.4
+			_rotulo.pixel_size = 0.007
+			_rotulo.modulate = Color("#F27BAE")
+			_rotulo.visible = true
+			if ch.t_golpe <= 0.0:
+				_soltar_trava()
+
+
+func _sortear() -> String:
+	var lista: Array = GOLPES[ch.fase_luta - 1]
+	for k in lista.size():
+		var g: String = lista[_i % lista.size()]
+		_i += 1
+		if g == "cabos" and _cabos_t >= 0.0:
+			continue
+		return g
+	return "pulso"
+
+
+func soltar_golpe(nome: String) -> void:
+	feitos[nome] = int(feitos.get(nome, 0)) + 1
+	match nome:
+		"pulso":
+			_soltar_anel(0.0)
+			if ch.fase_luta >= 3:
+				_soltar_anel(PULSO_SEGUNDO)
+		"cabos":
+			_soltar_cabos()
+		"raio":
+			for k in RAIOS[ch.fase_luta - 1]:
+				_marcar_raio(k * RAIO_ENTRE)
+		"pacotes":
+			for k in PACOTES[ch.fase_luta - 1]:
+				_soltar_pacote(k)
+		"trava":
+			_travar()
+
+
+func _choque(delta: float) -> void:
+	var j := ch._jogador()
+	if j == null or ch.golpe == "trava" or _dist(j) > CHOQUE_DIST:
+		_t_choque = 0.0
+		return
+	_t_choque += delta
+	if _t_choque < CHOQUE_ESPERA:
+		return
+	_t_choque = 0.0
+	ch._som("glitch")
+	horda.ferir_jogador(CHOQUE_DANO, z)
+	_empurrar(j)
+
+
+func _empurrar(j: Node3D) -> void:
+	if j is Jogador:
+		var fora := ((j.global_position - z.global_position) * Vector3(1, 0, 1)).normalized()
+		(j as Jogador).dar_dash(fora * 9.0, 0.22)
+
+
+# ------------------------------------------------------------------ fases
+func _mudar_fase(f: int) -> void:
+	ch.fase_luta = f
+	limpar_golpes()
+	preparar_fase(f)
+	ch.golpe = "rugido"
+	ch.t_golpe = RUGIDO
+	z.mult_dano = 0.0
+	ch.mostrar_rosto("dano")
+	ch._som("glitch")
+	ch._dar_municao()
+	janela = 0.0
+	if ch.missao:
+		ch.missao.escudo_acabou()
+	if f == 2:
+		horda._anunciar("CABOS SOLTOS! Pule!")
+	else:
+		horda._anunciar("SOBRECARGA!")
+	_chamar_ajudantes()
+
+
+func _parado(delta: float) -> void:
+	ch.t_golpe -= delta
+	match ch.golpe:
+		"rugido":
+			ch._visual.position.x = sin(_t * 55.0) * 0.06
+			if ch.t_golpe <= 0.0:
+				ch._visual.position.x = 0.0
+				ch.golpe = ""
+				ch._espera = 0.6
+				z.mult_dano = 1.0
+				ch.mostrar_rosto("bravo")
+		"final":
+			ch._visual.position.x = sin(_t * 40.0) * 0.03
+			var perto := _perto_do_pedestal()
+			_rotulo.visible = true
+			_rotulo.position = Vector3.UP * (1.2 if perto else 4.4)  # de perto, na altura dos olhos
+			_rotulo.pixel_size = 0.0035 if perto else 0.007
+			_rotulo.modulate = Color("#F7D154")
+			_rotulo.text = ("E: puxar a Pong" if perto else "Corra até a Pong!") + "\n%d" % ceili(maxf(ch.t_golpe, 0.0))
+			if ch.t_golpe <= 0.0:
+				_fim_final(false)
+
+
+## Escudo da fase 1: aberto por JANELA segundos a cada relé.
+func abrir_janela() -> void:
+	janela = JANELA
+
+
+func _escudo(delta: float) -> void:
+	if ch.fase_luta != 1 or janela <= 0.0:
+		return
+	janela -= delta
+	if janela <= 0.0 and ch.missao and ch.missao.escudo_voltou():
+		ch._som("glitch")
+		_chamar_ajudantes()
+
+
+# ------------------------------------------------------------------ pulso (pule)
+func _soltar_anel(atraso: float) -> void:
+	var livre: Dictionary = {}
+	for a in _aneis:
+		if not (a["no"] as MeshInstance3D).visible and is_inf(a["t"]):
+			livre = a
+			break
+	if livre.is_empty():
+		var no := MeshInstance3D.new()
+		no.name = "PulsoNo"
+		var t := TorusMesh.new()
+		t.rings = 48
+		t.ring_segments = 4
+		no.mesh = t
+		no.material_override = _material(VERMELHO)
+		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		no.visible = false
+		horda.add_child(no)
+		livre = {"no": no}
+		_aneis.append(livre)
+	livre["t"] = -atraso
+	livre["acertou"] = false
+	if atraso <= 0.0:
+		ch._som("pulso")
+
+
+func _mover_aneis(delta: float) -> void:
+	for a in _aneis:
+		if is_inf(a["t"]):
+			continue
+		var antes: float = a["t"]
+		a["t"] += delta
+		if a["t"] < 0.0:
+			continue
+		if antes < 0.0:
+			ch._som("pulso")
+		var no: MeshInstance3D = a["no"]
+		if a["t"] >= PULSO_TEMPO:
+			a["t"] = INF
+			no.visible = false
+			ch.pulsos += 1
+			continue
+		var r := lerpf(1.7, PULSO_RAIO, float(a["t"]) / PULSO_TEMPO)
+		var t := no.mesh as TorusMesh
+		t.inner_radius = r - 0.18
+		t.outer_radius = r + 0.18
+		no.visible = true
+		no.global_position = Vector3(z.global_position.x, _chao + 0.1, z.global_position.z)
+		var j := ch._jogador()
+		if j and not a["acertou"] and no_chao(j) and absf(_dist(j) - r) < 0.5:
+			a["acertou"] = true
+			horda.ferir_jogador(PULSO_DANO, z)
+
+
+func no_chao(j: Node3D) -> bool:
+	return j.global_position.y - _chao < ALTURA_PULO
+
+
+func _dist(j: Node3D) -> float:
+	return Vector2(j.global_position.x - z.global_position.x, j.global_position.z - z.global_position.z).length()
+
+
+# ------------------------------------------------------------------ cabos girando (pule)
+func _soltar_cabos() -> void:
+	if _cabos == null:
+		_cabos = MeshInstance3D.new()
+		_cabos.name = "CabosNo"
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in CABOS:
+			var b := Basis(Vector3.UP, TAU * k / CABOS)
+			# em zigue-zague de leve, para parecer cabo e não régua
+			var n := 10
+			for i in n:
+				var r0 := lerpf(CABO_DE, CABO_ATE, i / float(n))
+				var r1 := lerpf(CABO_DE, CABO_ATE, (i + 1) / float(n))
+				var l0 := 0.0 if i == 0 else (0.1 if i % 2 == 0 else -0.1)
+				var l1 := 0.1 if (i + 1) % 2 == 0 else -0.1
+				Chefes._tubo(st, b * Vector3(r0, 0, l0), b * Vector3(r1, 0, l1), 0.17, Color.WHITE)
+		_cabos.mesh = st.commit()
+		_cabos_mat = _material(VERMELHO)
+		_cabos_mat.vertex_color_use_as_albedo = true
+		_cabos_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_cabos.material_override = _cabos_mat
+		_cabos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		horda.add_child(_cabos)
+	_cabos_t = 0.0
+	_cabos_lado = 1.0 if randf() < 0.5 else -1.0
+	# começam com o jogador no meio de dois cabos
+	var j := ch._jogador()
+	var base := 0.0
+	if j:
+		base = atan2(-(j.global_position.z - z.global_position.z), j.global_position.x - z.global_position.x)
+	_cabos_ang = base + PI / CABOS
+	_cabos.visible = true
+	ch._som("gerador_liga")
+
+
+func _mover_cabos(delta: float) -> void:
+	if _cabos_t < 0.0:
+		return
+	_cabos_t += delta
+	var ligado := _cabos_t > CABO_AVISO
+	var girou := _cabos_t - CABO_AVISO
+	var meio := CABO_TEMPO * 0.5
+	var para := ligado and absf(girou - meio) < 0.45  # para um instante e troca de lado
+	if ligado and not para:
+		_cabos_ang += float(CABO_GIRO[ch.fase_luta - 1]) * _cabos_lado * (1.0 if girou < meio else -1.0) * delta
+	_cabos.global_position = Vector3(z.global_position.x, _chao + 0.12, z.global_position.z)
+	_cabos.rotation.y = _cabos_ang
+	if not ligado:
+		_cabos_mat.albedo_color = VERMELHO if fmod(_t, 0.24) < 0.12 else Color("#5B3340")
+	elif para:
+		_cabos_mat.albedo_color = Color("#F7D154")
+	else:
+		_cabos_mat.albedo_color = Color("#FFB347") if fmod(_t, 0.16) < 0.1 else Color("#FFF3C4")
+	if ligado:
+		var j := ch._jogador()
+		if j and no_chao(j) and encosta_cabo(j.global_position):
+			horda.ferir_jogador(CABO_DANO, z)
+	if girou > CABO_TEMPO:
+		_cabos_t = -1.0
+		_cabos.visible = false
+
+
+func encosta_cabo(p: Vector3) -> bool:
+	var l := Basis(Vector3.UP, -_cabos_ang) * Vector3(p.x - z.global_position.x, 0, p.z - z.global_position.z)
+	for k in CABOS:
+		var q := Basis(Vector3.UP, -TAU * k / CABOS) * l
+		if q.x > CABO_DE - 0.2 and q.x < CABO_ATE + 0.2 and absf(q.z) < 0.38:
+			return true
+	return false
+
+
+# ------------------------------------------------------------------ raio da antena (saia do círculo)
+func _marcar_raio(atraso: float) -> void:
+	var disco := MeshInstance3D.new()
+	disco.name = "RaioNo"
+	var cil := CylinderMesh.new()
+	cil.top_radius = RAIO_LARGO
+	cil.bottom_radius = RAIO_LARGO
+	cil.height = 0.02
+	cil.radial_segments = 24
+	cil.rings = 1
+	disco.mesh = cil
+	var m := _material(Color(VERMELHO, 0.5))
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	disco.material_override = m
+	disco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disco.visible = false
+	horda.add_child(disco)
+	_raios.append({"disco": disco, "mat": m, "feixe": null, "t": RAIO_AVISO + atraso, "pos": Vector3.INF, "caiu": false})
+
+
+func _mover_raios(delta: float) -> void:
+	for r in _raios.duplicate():
+		r["t"] -= delta
+		var disco: MeshInstance3D = r["disco"]
+		var j := ch._jogador()
+		if r["pos"] == Vector3.INF:
+			if r["t"] > RAIO_AVISO or j == null:
+				continue
+			# mira onde o jogador VAI estar: andar sempre reto não basta, tem de mudar de direção
+			var vel := Vector3.ZERO
+			if j is CharacterBody3D:
+				vel = (j as CharacterBody3D).velocity * Vector3(1, 0, 1)
+			r["pos"] = Vector3(clampf(j.global_position.x + vel.x * 0.45, 65.0, 87.0), _chao + 0.09,
+				clampf(j.global_position.z + vel.z * 0.45, 13.0, 39.0))
+			disco.global_position = r["pos"]
+			disco.visible = true
+		if not r["caiu"]:
+			(r["mat"] as StandardMaterial3D).albedo_color.a = 0.3 + 0.35 * absf(sin(_t * 14.0))
+			if r["t"] <= 0.0:
+				r["caiu"] = true
+				var feixe := MeshInstance3D.new()
+				feixe.name = "FeixeNo"
+				var c := CylinderMesh.new()
+				c.top_radius = 0.35
+				c.bottom_radius = RAIO_LARGO * 0.75
+				c.height = 18.0
+				c.radial_segments = 8
+				c.rings = 1
+				feixe.mesh = c
+				feixe.material_override = _material(CIANO)
+				feixe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				horda.add_child(feixe)
+				feixe.global_position = (r["pos"] as Vector3) + Vector3.UP * 9.0
+				r["feixe"] = feixe
+				ch._som("pulso")
+				if j:
+					var d := Vector2(j.global_position.x - r["pos"].x, j.global_position.z - r["pos"].z).length()
+					if d < RAIO_LARGO + 0.15:  # vem de cima: pular ou subir na barreira não salva
+						horda.ferir_jogador(RAIO_DANO, z)
+			continue
+		var f := clampf(-float(r["t"]) / 0.22, 0.0, 1.0)
+		(r["feixe"] as Node3D).scale = Vector3(1.0 - f, 1.0, 1.0 - f).max(Vector3(0.01, 1.0, 0.01))
+		if f >= 1.0:
+			_apagar_raio(r)
+			_raios.erase(r)
+
+
+func _apagar_raio(r: Dictionary) -> void:
+	for k in ["disco", "feixe"]:
+		if r[k] != null and is_instance_valid(r[k]):
+			(r[k] as Node).queue_free()
+
+
+# ------------------------------------------------------------------ pacotes (atire neles)
+func _soltar_pacote(k: int) -> void:
+	var j := ch._jogador()
+	if j == null:
+		return
+	var p := Pacote.new(Horda.vida_onda(maxi(horda.onda, 1)) * 0.2)
+	p.alvo = j
+	horda.add_child(p)
+	var lado := z.global_basis.x * (float(k) - 0.5 * float(int(PACOTES[ch.fase_luta - 1]) - 1)) * 1.3
+	p.global_position = z.global_position + Vector3.UP * 2.2 + lado
+	p.dir = ((j.global_position - z.global_position) * Vector3(1, 0, 1) + lado * 2.0).normalized()
+	pacotes.append(p)
+	p.derrubado.connect(func() -> void:
+		pacotes.erase(p)
+		horda.curar(PACOTE_CURA))
+	p.explodiu.connect(func(acertou: bool) -> void:
+		pacotes.erase(p)
+		if acertou and is_instance_valid(z) and not z.morto:
+			horda.ferir_jogador(PACOTE_DANO, z))
+	ch._som("ping_tiro")
+
+
+# ------------------------------------------------------------------ a Pong trava o Nó (dano x2)
+func _travar() -> void:
+	limpar_golpes()
+	ch.golpe = "trava"
+	ch.t_golpe = TRAVA
+	z.mult_dano = 2.0
+	ch.mostrar_rosto("pong")
+	ch._som("ding")
+	horda._anunciar("A Pong travou o Nó! ATIRE!")
+
+
+func _soltar_trava() -> void:
+	ch.golpe = ""
+	z.mult_dano = 1.0
+	_rotulo.visible = false
+	ch.mostrar_rosto("bravo")
+	ch._espera = 0.8
+
+
+# ------------------------------------------------------------------ final: puxar a Pong para fora
+func _comecar_final() -> void:
+	limpar_golpes()
+	for a in ajudantes:
+		ch._tirar_ajudante(a)
+	ajudantes.clear()
+	ch.golpe = "final"
+	ch.t_golpe = FINAL_TEMPO
+	ch.finais += 1
+	final_pronto = true
+	z.mult_dano = 1.0
+	ch.mostrar_rosto("pong")
+	ch._som("ding")
+	horda._anunciar("Puxe a Pong para fora!")
+
+
+func _perto_do_pedestal() -> bool:
+	var j := ch._jogador()
+	return j != null and _dist(j) < FINAL_DIST
+
+
+## Tecla E perto do pedestal (a Missao chama). true = usou a tecla.
+func usar() -> bool:
+	if not final_pronto or ch.golpe != "final" or not _perto_do_pedestal():
+		return false
+	final_pronto = false
+	ch.golpe = "puxando"
+	_rotulo.visible = false
+	var j := ch._jogador() as Jogador
+	if ch.qte == null or j == null:
+		_fim_final(true)
+		return true
+	j.travado = true
+	j.velocity = Vector3.ZERO
+	ch.qte.mash(KEY_E, FINAL_VEZES, FINAL_QTE, "PUXE A PONG!")
+	ch.qte.acabou.connect(_fim_final, CONNECT_ONE_SHOT)
+	return true
+
+
+func _fim_final(ok: bool) -> void:
+	final_pronto = false
+	_rotulo.visible = false
+	var j := ch._jogador() as Jogador
+	if j and ch.golpe == "puxando":
+		j.travado = false
+	if not is_instance_valid(z) or z.morto:
+		return
+	if ok:
+		z.vida_minima = 0.0
+		z.mult_dano = 1.0
+		z.levar_dano(z.vida + 1.0)
+		return
+	z.vida = z.vida_max * FINAL_VOLTA
+	_i = 0
+	ch.golpe = "rugido"
+	ch.t_golpe = 1.2
+	z.mult_dano = 0.0
+	ch.mostrar_rosto("bravo")
+	horda._anunciar("O Nó se soltou!")
+	if j and _dist(j) < FINAL_DIST + 0.5:
+		_empurrar(j)
+
+
+# ------------------------------------------------------------------ ajudantes (cada um devolve munição)
+func _chamar_ajudantes() -> void:
+	var mapa := z.get_world_3d().navigation_map
+	var pontos := PONTOS_AJUDANTE.duplicate()
+	pontos.shuffle()
+	for k in AJUDANTES:
+		if ajudantes.size() >= AJUDANTES_MAX:
+			return
+		var pos: Vector3 = pontos[k]
+		if NavigationServer3D.map_get_iteration_id(mapa) > 0:
+			pos = NavigationServer3D.map_get_closest_point(mapa, pos)
+		var tipo := ModeloZumbi.Tipo.CORREDOR if ch.fase_luta >= 2 and k == 0 else ModeloZumbi.Tipo.ERRANTE
+		ajudantes.append(horda.nascer(tipo, tipo == ModeloZumbi.Tipo.CORREDOR, pos, 0.0))
+
+
+func _vigiar_ajudantes() -> void:
+	var ficam: Array[Zumbi] = []
+	for a in ajudantes:
+		if not is_instance_valid(a):
+			continue
+		if a.morto:
+			ch._dar_municao()
+			continue
+		ficam.append(a)
+	ajudantes = ficam
+
+
+# ------------------------------------------------------------------ limpeza
+func limpar_golpes() -> void:
+	for a in _aneis:
+		a["t"] = INF
+		if is_instance_valid(a["no"]):
+			(a["no"] as Node3D).visible = false
+	for r in _raios:
+		_apagar_raio(r)
+	_raios.clear()
+	_cabos_t = -1.0
+	if is_instance_valid(_cabos):
+		_cabos.visible = false
+	for p in pacotes:
+		if is_instance_valid(p):
+			p.morto = true
+			p.queue_free()
+	pacotes.clear()
+
+
+## Venceu: apaga tudo que é do golpe e tira os ajudantes.
+func acabar() -> void:
+	limpar_golpes()
+	if is_instance_valid(_rotulo):
+		_rotulo.visible = false
+	for a in ajudantes:
+		ch._tirar_ajudante(a)
+	ajudantes.clear()
+
+
+func _exit_tree() -> void:
+	limpar_golpes()
+	for a in _aneis:
+		if is_instance_valid(a["no"]):
+			(a["no"] as Node).queue_free()
+	_aneis.clear()
+	if is_instance_valid(_cabos):
+		_cabos.queue_free()
+
+
+static func _material(cor: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = cor
+	return m

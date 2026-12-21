@@ -5,9 +5,8 @@ extends Node
 ##   - Encarregado (43, Galpão): Pesado maior, colete laranja refletivo, ombreiras e crachá. Faz a
 ##     investida: bate o pé (aviso), corre muito rápido na direção do jogador e fica tonto.
 ##   - Nó Fantasma (44, Arena): a Pong corrompida. Monitor CRT com rosto + 3 servidores + cabos,
-##     flutuando em cima do pedestal (não anda). Solta um pulso em anel no chão (aviso vermelho
-##     antes; pule para passar). Com metade da vida chama Corredores. Vencido, mostra o rosto da
-##     Pong e some num brilho.
+##     flutuando em cima do pedestal (não anda). Aqui ficam o modelo e o rosto; a luta em 3 fases
+##     está em luta_no_fantasma.gd. Vencido, mostra o rosto da Pong e some num brilho.
 ## Custo: Encarregado +3 desenhos; Nó Fantasma ~4 (malha única com cores no vértice + tela + anel).
 
 const LARANJA := Color("#F28C28")
@@ -57,14 +56,6 @@ const PONTOS_AJUDANTE := [Vector3(41.5, 0, 20), Vector3(62.5, 0, 22), Vector3(52
 const ZONA_ENCARREGADO := "Galpão"
 
 ## Nó Fantasma
-const PULSO_ESPERA := 7.0
-const PULSO_ESPERA_FASE2 := 4.6
-const PULSO_AVISO := 1.2
-const PULSO_TEMPO := 1.7
-const PULSO_RAIO := 13.0
-const PULSO_FAIXA := 0.7
-const PULSO_DANO := 22.0
-const CORREDORES_FASE2 := 4
 const ALTURA_FLUTUA := 0.18
 const ESCALA_NO := 1.35
 
@@ -74,13 +65,13 @@ var horda: Horda
 ## estado do golpe: "", "aviso", "golpe", "tonto"
 var golpe := ""
 var t_golpe := 0.0
-var fase2 := false
 var pulsos := 0  # quantos pulsos já saíram (para os testes)
 
 var _espera := 3.0
 var _visual: Node3D
 var _tela: MeshInstance3D
 var _rosto := ""
+var _rosto_base := "bravo"
 var _t_rosto := 0.0
 var _anel: MeshInstance3D
 var _anel_mat: StandardMaterial3D
@@ -106,6 +97,8 @@ var _caindo: Array[Dictionary] = []
 var _t_palete := 2.0
 var _t_ajudante := 0.0
 var _rotulo_x2: Label3D
+## Golpes do Nó Fantasma (só no chefe "no_fantasma").
+var luta: LutaNoFantasma
 var _nav_pendente := false
 var _giro_travado := INF
 
@@ -148,7 +141,7 @@ func _process(delta: float) -> void:
 		"no_fantasma":
 			_flutuar(delta)
 			if acordado:
-				_pulso(delta)
+				luta.atualizar(delta)
 	_vida_antes = z.vida
 
 
@@ -239,7 +232,7 @@ func inicio_da_fase() -> float:
 		"encarregado":
 			return 1.0 if fase_luta <= 1 else float(LIMIARES[fase_luta - 2])
 		"no_fantasma":
-			return 0.5 if fase2 else 1.0
+			return 1.0 if fase_luta <= 1 else float(LIMIARES[fase_luta - 2])
 	return 1.0
 
 
@@ -248,8 +241,8 @@ func comecar_na_fase(f: int) -> void:
 	fase_luta = f
 	if qual == "encarregado" and f >= 3:
 		_entrar_fase3()
-	if qual == "no_fantasma" and f >= 2:
-		fase2 = true
+	if qual == "no_fantasma":
+		luta.preparar_fase(f)
 
 
 func _fase_pela_vida() -> int:
@@ -816,21 +809,8 @@ func _montar_no_fantasma() -> void:
 	srv.add_child(cs2)
 	_visual.add_child(srv)
 	z.add_collision_exception_with(srv)
-	# anel do pulso (escondido até o golpe)
-	_anel = MeshInstance3D.new()
-	_anel.name = "Pulso"
-	var t := TorusMesh.new()
-	t.rings = 48
-	t.ring_segments = 4
-	_anel.mesh = t
-	_anel_mat = StandardMaterial3D.new()
-	_anel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_anel_mat.albedo_color = VERMELHO
-	_anel.material_override = _anel_mat
-	_anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_anel.visible = false
-	z.add_child(_anel)
-	_anel.top_level = true
+	luta = LutaNoFantasma.new(self)
+	add_child(luta)
 
 
 func _flutuar(delta: float) -> void:
@@ -840,72 +820,26 @@ func _flutuar(delta: float) -> void:
 	if j:
 		var d := j.global_position - z.global_position
 		z.rotation.y = lerp_angle(z.rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-6.0 * delta))
-	# rosto: "dano" um instante quando leva tiro
-	if z.vida < _vida_antes - 0.01:
+	# rosto: "dano" um instante quando leva tiro (sem tapar o aviso do próximo golpe)
+	if z.vida < _vida_antes - 0.01 and _rosto_base == "bravo":
 		_trocar_rosto("dano")
 		_t_rosto = 0.25
 	if _t_rosto > 0.0:
 		_t_rosto -= delta
 		if _t_rosto <= 0.0:
-			_trocar_rosto("bravo")
-	# fase 2 com metade da vida: chama Corredores e pulsa mais rápido
-	if not fase2 and z.vida <= z.vida_max * 0.5:
-		fase2 = true
-		_chamar_corredores()
+			_trocar_rosto(_rosto_base)
 
 
-func _chamar_corredores() -> void:
-	horda._anunciar("O Nó Fantasma chamou reforços!")
-	for k in CORREDORES_FASE2:
-		var p := horda._escolher_ponto(5.0)
-		if p.is_empty() or horda.vivos.size() >= Horda.MAX_VIVOS:
-			return
-		horda.nascer(ModeloZumbi.Tipo.CORREDOR, true, p["pos"], p.get("giro", 0.0))
+## Rosto que fica na tela (a luta usa para avisar o próximo golpe).
+func mostrar_rosto(nome: String) -> void:
+	_rosto_base = nome
+	_t_rosto = 0.0
+	_trocar_rosto(nome)
 
 
-func _pulso(delta: float) -> void:
-	var centro := Vector3(z.global_position.x, z.global_position.y + 0.08, z.global_position.z)
-	var t := _anel.mesh as TorusMesh
-	match golpe:
-		"":
-			_espera -= delta
-			if _espera <= 0.0 and z._nascendo <= 0.0:
-				golpe = "aviso"
-				t_golpe = PULSO_AVISO
-				_som("pulso_aviso")
-				_anel.visible = true
-				_trocar_rosto("bravo")
-		"aviso":
-			# anel vermelho piscando em volta do pedestal: vai sair o pulso
-			t_golpe -= delta
-			t.inner_radius = 1.55
-			t.outer_radius = 1.75
-			_anel_mat.albedo_color = VERMELHO if fmod(_t, 0.2) < 0.1 else Color("#FFD0D4")
-			_anel.global_position = centro
-			if t_golpe <= 0.0:
-				golpe = "golpe"
-				t_golpe = 0.0
-				_acertou = false
-				_anel_mat.albedo_color = VERMELHO
-				_som("pulso")
-		"golpe":
-			t_golpe += delta
-			var r := lerpf(1.7, PULSO_RAIO, clampf(t_golpe / PULSO_TEMPO, 0.0, 1.0))
-			t.inner_radius = maxf(r - 0.18, 0.1)
-			t.outer_radius = r + 0.18
-			_anel.global_position = centro
-			var j := _jogador()
-			if j and not _acertou:
-				var dj := Vector2(j.global_position.x - centro.x, j.global_position.z - centro.z).length()
-				var no_chao := j.global_position.y - centro.y < 0.45
-				if absf(dj - r) < PULSO_FAIXA * 0.5 + 0.3 and no_chao:
-					_acertou = true
-					horda.ferir_jogador(PULSO_DANO, z)
-			if t_golpe >= PULSO_TEMPO:
-				golpe = ""
-				pulsos += 1
-				_anel.visible = false
-				_espera = PULSO_ESPERA_FASE2 if fase2 else PULSO_ESPERA
+## Tecla E perto do chefe (golpe final do Nó Fantasma). true = usou a tecla.
+func usar() -> bool:
+	return luta != null and luta.usar()
 
 
 ## Vencido: a tela mostra o rosto da Pong, o corpo sobe, encolhe e some num brilho ciano.
@@ -920,8 +854,7 @@ func _acabar() -> void:
 			_rotulo_x2.visible = false
 	if qual != "no_fantasma" or _visual == null:
 		return
-	if is_instance_valid(_anel):
-		_anel.visible = false
+	luta.acabar()
 	_trocar_rosto("pong")
 	var mundo := z.get_parent()
 	var g := _visual.global_transform
@@ -953,6 +886,7 @@ func _trocar_rosto(nome: String) -> void:
 
 ## Rosto pixelado da tela: "bravo" (olhos laranja de sobrancelha baixa, sorriso torto), "dano"
 ## (olhos de X) e "pong" (a Pong de volta: olhos lilás grandes, bochecha rosa, orelhinhas).
+## "golpe_*" são os desenhos que avisam o próximo golpe: anel, cabos, raio, caixas e coração (trava).
 static func rosto(nome: String) -> Image:
 	var img := Image.create_empty(48, 36, false, Image.FORMAT_RGB8)
 	var fundo := Color("#3B2A4A") if nome != "pong" else Color("#2E4A52")
@@ -992,6 +926,34 @@ static func rosto(nome: String) -> Image:
 			for k in 8:  # sorriso
 				img.fill_rect(Rect2i(20 + k, 26 + (1 if k in [0, 7] else 2) - (1 if k in [0, 7] else 0), 1, 1), l)
 			img.fill_rect(Rect2i(23, 23, 2, 1), Color("#F28FA8"))
+		"golpe_pulso":  # anéis
+			for y in 36:
+				for x in 48:
+					var d := Vector2(x - 23.5, (y - 17.5) * 1.5).length()
+					if absf(d - 9.0) < 1.7 or absf(d - 19.0) < 1.7:
+						img.set_pixel(x, y, Color("#FF5A6A"))
+		"golpe_cabos":  # X de cabos com o miolo
+			for k in 28:
+				img.fill_rect(Rect2i(10 + k, 4 + k, 3, 2), olho)
+				img.fill_rect(Rect2i(37 - k, 4 + k, 3, 2), olho)
+			img.fill_rect(Rect2i(20, 14, 9, 8), Color("#FF5A6A"))
+		"golpe_raio":  # raio
+			var amarelo := Color("#F7D154")
+			for k in 14:
+				img.fill_rect(Rect2i(28 - k / 2, 3 + k, 6, 1), amarelo)
+				img.fill_rect(Rect2i(26 - k / 2, 18 + k, 5, 1), amarelo)
+			img.fill_rect(Rect2i(18, 16, 14, 3), amarelo)
+		"golpe_pacotes":  # 3 caixas
+			for x in [5, 19, 33]:
+				img.fill_rect(Rect2i(x, 12, 10, 12), olho)
+				img.fill_rect(Rect2i(x, 17, 10, 2), Color("#FF5A6A"))
+		"golpe_trava":  # coração piscando: a Pong vem aí
+			for y in 36:
+				for x in 48:
+					var h := Vector2((x - 23.5) / 11.0, (17.0 - y) / 11.0)
+					var c0 := h.x * h.x + h.y * h.y - 1.0
+					if c0 * c0 * c0 - h.x * h.x * h.y * h.y * h.y < 0.0:
+						img.set_pixel(x, y, Color("#F28FA8"))
 	return img
 
 

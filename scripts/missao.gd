@@ -336,7 +336,15 @@ func _atualizar_texto() -> void:
 			if not em_luta:
 				objetivo = "Entre na Arena das Antenas"
 			elif is_instance_valid(_chefe) and _chefe.escudo:
-				objetivo = "Ligue os relés R1 e R2 para derrubar o escudo (%d/%d)" % [reles_ligados(), _reles.size()]
+				var livres := PackedStringArray()
+				for r in _reles:
+					if not r["ligado"]:
+						livres.append(String(r["nome"]))
+				objetivo = "Derrube o escudo: ligue o relé %s" % " ou ".join(livres)
+			elif is_instance_valid(_chefe_no) and _chefe_no.golpe == "final":
+				objetivo = "Puxe a Pong para fora (E no pedestal)"
+			elif is_instance_valid(_chefe_no) and _chefe_no.luta != null and _chefe_no.luta.janela > 0.0:
+				objetivo = "Atire! O escudo volta em %d s" % ceili(_chefe_no.luta.janela)
 			else:
 				objetivo = "Derrote o Nó Fantasma"
 		"fuga":
@@ -454,7 +462,16 @@ func _mover_marcador() -> void:
 	var alvo := Vector3.ZERO
 	var tem := false
 	if fase in ["encarregado", "no_fantasma"] and is_instance_valid(_chefe):
-		alvo = _chefe.global_position + Vector3.UP * 2.6
+		# no Nó Fantasma o monitor avisa o próximo golpe: a seta fica acima dele, sem tapar
+		alvo = _chefe.global_position + Vector3.UP * (4.6 if fase == "no_fantasma" else 2.6)
+		if fase == "no_fantasma" and em_luta and _chefe.escudo:
+			# com escudo a seta mostra o relé pronto mais perto
+			var melhor := INF
+			for r in _reles:
+				var d: float = (r["pos"] as Vector3).distance_to(jogador.global_position)
+				if not r["ligado"] and d < melhor:
+					melhor = d
+					alvo = (r["pos"] as Vector3) + Vector3.UP * 2.7
 		tem = true
 	elif not vitoria and fase == "" and _alvos.has(passo):
 		var a: Dictionary = _alvos[passo]
@@ -597,7 +614,7 @@ func marcas_chefe() -> Array:
 		"encarregado":
 			return Chefes.LIMIARES
 		"no_fantasma":
-			return [0.5]
+			return Chefes.LIMIARES
 	return []
 
 
@@ -616,17 +633,17 @@ func _nascer_chefe(qual: String) -> void:
 	if _fase_salva.has(qual):
 		var r: float = _fase_salva[qual]
 		_chefe.vida = _chefe.vida_max * r
-		var f := 1
-		if qual == "encarregado":
-			f = 1 if r > Chefes.LIMIARES[0] else (2 if r > Chefes.LIMIARES[1] else 3)
-		elif r <= 0.5:
-			f = 2
+		var f := 1 if r > Chefes.LIMIARES[0] else (2 if r > Chefes.LIMIARES[1] else 3)
 		_chefe_no.comecar_na_fase(f)
 	em_luta = false
 	if qual == "no_fantasma":
 		_chefe.global_position = c["pos"]  # em cima do pedestal, sem o desvio do nascimento
-	if qual == "no_fantasma" and not _reles.is_empty() and reles_ligados() < _reles.size():
-		_por_escudo(_chefe)
+	if qual == "no_fantasma" and not _reles.is_empty():
+		var com := _chefe_no.fase_luta == 1  # da fase 2 em diante não tem mais escudo
+		for r in _reles:
+			_definir_rele(r, not com)
+		if com:
+			_por_escudo(_chefe)
 	var nome := Label3D.new()
 	nome.text = _chefe_nome
 	nome.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -838,7 +855,8 @@ func _ping_entra_no_elevador() -> void:
 
 
 # ------------------------------------------------------------------ relés da Arena (modelo 39)
-## Os relés R1 e R2 derrubam o escudo do Nó Fantasma: chegar perto e apertar E com o chefe vivo.
+## Cada relé (R1, R2) derruba o escudo do Nó Fantasma por alguns segundos: chegar perto e apertar E
+## na luta. Quando o escudo volta, o relé usado fica descansando e só o OUTRO funciona.
 const DIST_RELE := 2.0
 const COR_RELE_DESLIGADO := Color("#E8505B")
 const COR_RELE_LIGADO := Color("#7FE0B0")
@@ -857,7 +875,7 @@ func _preparar_reles() -> void:
 		rot.font = _fonte
 		rot.font_size = 40
 		rot.outline_size = 10
-		rot.pixel_size = 0.004
+		rot.pixel_size = 0.006
 		rot.modulate = Color("#F7D154")
 		rot.outline_modulate = Color("#211C2B")
 		rot.visible = false
@@ -880,52 +898,91 @@ func _atualizar_reles() -> void:
 	var com_escudo := fase == "no_fantasma" and is_instance_valid(_chefe) and _chefe.escudo
 	for r in _reles:
 		var rot: Label3D = r["rotulo"]
-		rot.visible = com_escudo or (fase == "no_fantasma" and r["ligado"])
+		rot.visible = (com_escudo and em_luta) or (fase == "no_fantasma" and r["ligado"])
 		if not rot.visible:
 			continue
-		var perto: bool = not r["ligado"] and com_escudo and (r["pos"] as Vector3).distance_to(jogador.global_position + Vector3.UP * 0.9) < DIST_RELE
+		var perto: bool = not r["ligado"] and com_escudo and em_luta and (r["pos"] as Vector3).distance_to(jogador.global_position + Vector3.UP * 0.9) < DIST_RELE
 		if perto:
 			_rele_perto = r
-		rot.text = ("%s ligado" % r["nome"]) if r["ligado"] else (("E: ligar %s" if perto else "%s") % r["nome"])
+		rot.text = ("%s descansando" % r["nome"] if com_escudo else "%s ligado" % r["nome"]) if r["ligado"] else (("E: ligar %s" if perto else "%s") % r["nome"])
 		rot.modulate = COR_RELE_LIGADO if r["ligado"] else Color("#F7D154")
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not ativa or not (event is InputEventKey) or not event.pressed or event.echo or event.keycode != KEY_E:
 		return
-	if _rele_perto.is_empty() or jogador.travado:
+	if jogador.travado:
+		return
+	if is_instance_valid(_chefe_no) and _chefe_no.usar():
+		get_viewport().set_input_as_handled()
+		return
+	if _rele_perto.is_empty():
 		return
 	if ligar_rele(_rele_perto):
 		get_viewport().set_input_as_handled()
 
 
-## Liga um relé: a alavanca desce, a luz fica verde; com os dois ligados o escudo cai.
+## Liga um relé: a alavanca desce, a luz fica verde e o escudo cai por uma janela de tempo. O outro
+## relé volta a ficar pronto (tem de alternar).
 func ligar_rele(r: Dictionary) -> bool:
-	if r["ligado"]:
+	if r["ligado"] or not is_instance_valid(_chefe) or not _chefe.escudo:
 		return false
-	r["ligado"] = true
+	for outro in _reles:
+		if outro != r:
+			_definir_rele(outro, false)
+	_definir_rele(r, true)
+	_tirar_escudo(_chefe)
+	if is_instance_valid(_chefe_no) and _chefe_no.luta != null:
+		_chefe_no.luta.abrir_janela()
+	horda._anunciar("%s ligado: escudo caiu! ATIRE!" % r["nome"])
+	_atualizar_texto()
+	return true
+
+
+## A janela do relé acabou (LutaNoFantasma chama). false = não é mais hora de escudo.
+func escudo_voltou() -> bool:
+	if not is_instance_valid(_chefe) or _chefe.morto or _chefe.escudo:
+		return false
+	_por_escudo(_chefe)
+	for r in _reles:
+		if not r["ligado"]:
+			horda._anunciar("O escudo voltou! Corra para o %s" % r["nome"])
+	_atualizar_texto()
+	return true
+
+
+## Fase 2 em diante: sem escudo, os dois relés ficam ligados.
+func escudo_acabou() -> void:
+	if is_instance_valid(_chefe):
+		_tirar_escudo(_chefe)
+	for r in _reles:
+		_definir_rele(r, true)
+
+
+## Alavanca e luz do relé (ligado = desce e fica verde).
+func _definir_rele(r: Dictionary, ligado: bool) -> void:
+	if r["ligado"] == ligado:
+		return
+	r["ligado"] = ligado
 	var no: Node3D = construtor._nos[int(r["i"])]
 	construtor.soltar_malhas(no)
 	var piv: Vector3 = Catalogo.pecas()["rele_arena"].get("alavanca", Vector3.ZERO)
 	for filho in no.find_children("*", "MeshInstance3D", true, false):
 		var mi := filho as MeshInstance3D
 		if mi.has_meta("luz_rele"):
-			mi.material_override = Catalogo.material(COR_RELE_LIGADO, true)
+			mi.material_override = Catalogo.material(COR_RELE_LIGADO if ligado else COR_RELE_DESLIGADO, true)
 		elif mi.has_meta("alavanca"):
-			var t0 := mi.transform
+			if not mi.has_meta("pose_solta"):
+				mi.set_meta("pose_solta", mi.transform)
+			var t0: Transform3D = mi.get_meta("pose_solta")
 			var t_piv := Transform3D(Basis(), piv)
+			var de := float(mi.get_meta("angulo", 0.0))
+			var ate := deg_to_rad(110.0) if ligado else 0.0
+			mi.set_meta("angulo", ate)
 			var tw := mi.create_tween()
 			tw.tween_method(func(a: float) -> void:
 				mi.transform = t_piv * Transform3D(Basis(Vector3.RIGHT, a), Vector3.ZERO) * t_piv.affine_inverse() * t0,
-				0.0, deg_to_rad(110.0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if reles_ligados() >= _reles.size():
-		if is_instance_valid(_chefe):
-			_tirar_escudo(_chefe)
-		horda._anunciar("O escudo do Nó Fantasma caiu!")
-	else:
-		horda._anunciar("%s ligado (%d/%d)" % [r["nome"], reles_ligados(), _reles.size()])
-	_atualizar_texto()
-	return true
+				de, ate, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _por_escudo(z: Zumbi) -> void:
