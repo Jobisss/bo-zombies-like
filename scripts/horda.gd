@@ -99,7 +99,9 @@ func ligar(c: Construtor, j: Jogador, prog: Progressao, inter: Interativos, hud:
 	_montar_nav()
 	if progressao:
 		# refaz a malha só depois que a porta paga afundou (antes disso ela ainda tranca a passagem)
-		progressao.area_liberada.connect(func(_a: String) -> void:
+		# (vale para TODA porta que abre, não só a 1ª de cada área: a 2ª entrada do Pátio, o portão
+		# de enrolar e o da Arena abriam sem a malha saber, e as criaturas davam a volta)
+		progressao.porta_aberta.connect(func(_p: Dictionary) -> void:
 			get_tree().create_timer(Progressao.TEMPO_ABRIR + 0.4).timeout.connect(_assar))
 	if progressao == null or progressao.nascimentos.is_empty():
 		ligada = false  # mapa sem pontos de nascimento: nada de ondas

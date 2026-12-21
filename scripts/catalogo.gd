@@ -453,9 +453,11 @@ static func _montar() -> void:
 	var tabuas_barricada: Array = [
 		_p(Vector3(0.1, 2.2, 0.12), Vector3(-0.85, 1.1, 0), madeira),
 		_p(Vector3(0.1, 2.2, 0.12), Vector3(0.85, 1.1, 0), madeira),
+		# peitoril (0,9 m): é janela, não porta. No jogo vira a parede baixa da própria parede.
+		_p(Vector3(1.6, 0.9, 0.14), Vector3(0, 0.45, 0), Color("#E9E1D6")),
 	]
 	for k in 6:
-		tabuas_barricada.append(_p(Vector3(1.8, 0.17, 0.05), Vector3(0, 0.35 + k * 0.32, 0.02), madeira,
+		tabuas_barricada.append(_p(Vector3(1.8, 0.17, 0.05), Vector3(0, 1.04 + k * 0.188, 0.02), madeira,
 			{"giro": Vector3(0, 0, 5.7 if k % 2 == 0 else -5.7)}))
 	_pecas["barricada"] = {
 		"nome": "Barricada (janela 1,6 × 2,2)", "cat": "Jogabilidade", "solido": false,

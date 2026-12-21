@@ -1882,6 +1882,10 @@ func agrupar_malhas(ligar: bool) -> void:
 					var c := Vector3(float(pecas[i]["x"]), 0.0, float(pecas[i]["z"]))
 					lx = _zona_lote(c)
 					lz = 0
+					# peça muito alta (torre de antena) aparece de longe, por cima dos muros: fica
+					# fora das zonas, sempre visível
+					if Catalogo.aabb(pecas[i]["id"], _esc(pecas[i])).size.y > 7.0:
+						lx = -1
 				var fonte: Mesh = mi.mesh
 				var sup := s
 				if cor_paleta != null:
@@ -2038,6 +2042,11 @@ func mostrar_todos_andares() -> void:
 	for lote in _lotes_andar:
 		if is_instance_valid(lote):
 			(lote as Node3D).visible = true
+
+
+## Zona de um lote ("" = fora de todas, ou mapa sem zonas).
+func zona_do_lote(lote: Node) -> String:
+	return String(_lotes_zona.get(lote, ""))
 
 
 func qtd_lotes() -> int:

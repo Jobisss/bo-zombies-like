@@ -57,6 +57,10 @@ var horda: Node
 var empurrao := Vector3.ZERO
 ## Parada numa janela com tábuas, arrancando (Barricadas): ponto da janela; INF = não está.
 var na_janela := Vector3.INF
+## Altura do peitoril embaixo dela agora (Barricadas): passando pela janela sem tábuas, o corpo
+## sobe por cima do peitoril e desce do outro lado (só o desenho; a física continua no chão).
+var altura_peitoril := 0.0
+var _peitoril_aplicado := 0.0
 ## Membros que já soltaram ("braco_e", "perna_d", "cabeca"...).
 var soltos: Dictionary = {}
 ## Dano acumulado em cada membro.
@@ -645,6 +649,13 @@ func _process(delta: float) -> void:
 		_nascendo = maxf(_nascendo - delta, 0.0)
 		_visual.position.y = -1.5 * _esc * ease(_nascendo, 2.0)
 	_atualizar_luz(delta)
+	if morto or rastejando:
+		_peitoril_aplicado = 0.0  # a queda e o rastejo põem a altura do desenho direto
+	elif not is_equal_approx(altura_peitoril, _peitoril_aplicado):
+		var alvo_pt := altura_peitoril
+		var nova := move_toward(_peitoril_aplicado, alvo_pt, delta * 4.5)
+		_visual.position.y += nova - _peitoril_aplicado
+		_peitoril_aplicado = nova
 	if not morto:
 		_animar(delta)
 

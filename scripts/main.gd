@@ -90,6 +90,7 @@ func _ready() -> void:
 	luz_assada = LuzAssada.new()
 	luz_assada.name = "LuzAssada"
 	luz_assada.construtor = construtor
+	luz_assada.process_mode = Node.PROCESS_MODE_ALWAYS  # calcula durante a tela de carregamento (pausa)
 	add_child(luz_assada)
 	brilhos = Brilhos.new()
 	brilhos.construtor = construtor
@@ -532,6 +533,11 @@ func _ajustar_contorno(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if em_teste and jogador and luz_assada.por_zona:
+		_t_zonas -= delta
+		if _t_zonas <= 0.0:
+			_t_zonas = 0.25
+			_atualizar_zonas(false)
 	if em_teste and jogador:
 		# voando dá para sair do prédio: aí mostra tudo
 		if jogador.voando:
@@ -646,6 +652,12 @@ func _entrar_no_teste() -> void:
 	Loja.esconder(construtor)  # caixa de munição e kit médico viram modelos próprios
 	Barricadas.esconder(construtor)  # as tábuas das janelas viram um MultiMesh próprio
 	Cenas.esconder(construtor)  # áreas e objetos de cena só existem no Montador
+	# mapa com zonas: lotes separados por zona (some o que está longe) e luz assada por zona
+	construtor.zonas_vis = [] if construtor.modo_cena or not zonas_ligadas else _zonas_do_mapa()
+	luz_assada.por_zona = not construtor.zonas_vis.is_empty()
+	luz_assada._zonas_pedidas = {}
+	luz_assada.pressa = true
+	_t_zonas = 0.0
 	if construtor.modo_cena:
 		for i in construtor.pecas.size():
 			if construtor.pecas[i]["id"] in SO_COMBATE:
@@ -726,6 +738,8 @@ func _entrar_no_teste() -> void:
 	radial.jogador = jogador
 	get_node("Hud").add_child(radial)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_atualizar_zonas(true)
+	_tela_de_carregamento()
 
 
 ## Cenário de conversa: só anda e conversa. Sem armas, pontos, criaturas, loja nem janelas.
@@ -740,6 +754,7 @@ func _entrar_no_cenario() -> void:
 		_tela_ps1.ligar(jogador.camera)
 	_ligar_cenas()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_tela_de_carregamento()
 
 
 func _ligar_cenas() -> void:
@@ -801,6 +816,10 @@ func _sair_do_teste() -> void:
 		jogador = null
 		atirador = null
 	construtor.agrupar_malhas(false)
+	construtor.zonas_vis = []
+	luz_assada.por_zona = false
+	luz_assada.pressa = false
+	Barricadas.tirar_peitoris(construtor)
 	if interativos:
 		interativos.desligar()  # as peças que mexeram voltam para o lugar
 		interativos.queue_free()
@@ -917,3 +936,93 @@ func carregar(nome: String) -> void:
 	construtor.enquadrar_mapa()
 	painel.definir_nome(nome)
 	painel.mostrar_aviso("Aberto: %s (%d peças)" % [nome, qtd])
+
+
+# ------------------------------------------------------------ zonas (o que aparece e o que tem luz)
+var _t_zonas := 0.0
+var _tela_carregando: TelaCarregando
+## Desligado: como antes (lotes de 64 m, luz do mapa inteiro de uma vez). Para comparar nos testes.
+static var zonas_ligadas := true
+
+
+## Zonas do mapa (Marcador de zona), com o mesmo nome das áreas da Progressão.
+func _zonas_do_mapa() -> Array:
+	var zs: Array = []
+	for i in construtor.pecas.size():
+		var d: Dictionary = construtor.pecas[i]
+		if String(d["id"]) == "marcador_zona":
+			zs.append({"nome": Progressao.nome_area(String(d["rotulo"])),
+				"r": construtor._pegada(d, Catalogo.aabb("marcador_zona", construtor._esc(d)))})
+	return zs
+
+
+static func _encostam(a: Rect2, b: Rect2) -> bool:
+	return a.grow(0.3).intersects(b.grow(0.3))
+
+
+## Zonas onde o jogador pode estar agora: a dele e as áreas já liberadas (portas abertas).
+func _zonas_liberadas() -> Array:
+	var lista: Array = []
+	for z in construtor.zonas_vis:
+		var n: String = z["nome"]
+		if (progressao and (progressao.liberadas.has(n) or progressao.zona_jogador == n)) and not lista.has(n):
+			lista.append(n)
+	if lista.is_empty() and not construtor.zonas_vis.is_empty():
+		var z0 := _zona_em(jogador.global_position)
+		if z0 != "":
+			lista.append(z0)
+	return lista
+
+
+func _zona_em(p: Vector3) -> String:
+	for z in construtor.zonas_vis:
+		if (z["r"] as Rect2).has_point(Vector2(p.x, p.z)):
+			return z["nome"]
+	return ""
+
+
+## Vizinhas (encostadas) das zonas da lista.
+func _vizinhas(nomes: Array) -> Array:
+	var lista: Array = []
+	for a in construtor.zonas_vis:
+		if not nomes.has(a["nome"]):
+			continue
+		for b in construtor.zonas_vis:
+			if not nomes.has(b["nome"]) and not lista.has(b["nome"]) and _encostam(a["r"], b["r"]):
+				lista.append(b["nome"])
+	return lista
+
+
+## Pede a luz das zonas liberadas e das vizinhas (as vizinhas são assadas aos poucos, jogando: quando
+## o jogador abrir a porta, já estão prontas) e mostra só a zona do jogador e as encostadas nela.
+func _atualizar_zonas(_inicio: bool) -> void:
+	if not luz_assada.por_zona or jogador == null:
+		return
+	var lib := _zonas_liberadas()
+	luz_assada.pedir_zonas(lib)
+	# as vizinhas só depois que as liberadas estiverem prontas (a tela de carregamento espera só estas)
+	if luz_assada.zonas_prontas(lib):
+		luz_assada.pedir_zonas(_vizinhas(lib))
+	var aqui := _zona_em(jogador.global_position)
+	if aqui == "" or jogador.voando:
+		var todas := {}
+		for z in construtor.zonas_vis:
+			todas[z["nome"]] = true
+		construtor.mostrar_zonas(todas)
+		return
+	var vis := {aqui: true}
+	for n in _vizinhas([aqui]):
+		vis[n] = true
+	construtor.mostrar_zonas(vis)
+
+
+## Pausa o jogo com uma tela "Acendendo as luzes..." até a luz das áreas liberadas ficar pronta.
+func _tela_de_carregamento() -> void:
+	if not Catalogo.luz_assada or DisplayServer.get_name() == "headless":
+		return
+	if is_instance_valid(_tela_carregando):
+		_tela_carregando.queue_free()
+	var zonas: Array = _zonas_liberadas() if luz_assada.por_zona else []
+	_tela_carregando = TelaCarregando.new(luz_assada, zonas)
+	_tela_carregando.name = "TelaCarregando"
+	add_child(_tela_carregando)
