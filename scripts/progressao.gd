@@ -14,6 +14,9 @@ extends Node
 
 signal pontos_mudaram(total: int)
 signal area_liberada(nome: String)
+## Qualquer porta paga que abriu (comprada, da história ou a 2ª porta de uma área já liberada):
+## a Horda refaz a malha de navegação, senão as criaturas não sabem que dá para passar por ela.
+signal porta_aberta(p: Dictionary)
 
 const INICIO := "Início"
 const PONTOS_INICIAIS := 500
@@ -183,19 +186,24 @@ func dar_pontos(qtd: int) -> void:
 
 
 func _ao_acertar(tipo: String, _dano: int) -> void:
+	# cada arma pode render mais pontos ("pontos" no armas.json; a Pistola RD dá o dobro)
+	var mult := float(atirador.arma().get("pontos", 1.0)) if is_instance_valid(atirador) else 1.0
 	if tipo == "morte":
 		var cabeca: bool = is_instance_valid(atirador) and atirador.ultimo_cabeca
-		dar_pontos(PONTOS_ABATE_CABECA if cabeca else PONTOS_ABATE)
+		dar_pontos(roundi((PONTOS_ABATE_CABECA if cabeca else PONTOS_ABATE) * mult))
 	else:
-		dar_pontos(PONTOS_ACERTO)
+		dar_pontos(roundi(PONTOS_ACERTO * mult))
 
 
 ## Tenta abrir a porta (paga com os pontos). Devolve true se abriu.
 func comprar(p: Dictionary) -> bool:
-	if p["aberta"] or pontos < int(p["preco"]):
+	if p["aberta"] or p.get("missao", false) or pontos < int(p["preco"]):
 		return false
 	dar_pontos(-int(p["preco"]))
-	liberar(p["area"])
+	if liberadas.has(p["area"]):
+		_abrir(p)  # a área já foi liberada por outra porta (ex.: portão da história): abre só esta
+	else:
+		liberar(p["area"])
 	return true
 
 
@@ -205,10 +213,29 @@ func liberar(area: String) -> void:
 		return
 	liberadas[area] = true
 	for p in portas:
-		if p["area"] == area and not p["aberta"]:
+		if p["area"] == area and not p["aberta"] and not p.get("missao", false):
 			_abrir(p)
 	_atualizar_bonecos()
 	area_liberada.emit(area)
+
+
+## Portão da história: abre só esta porta e libera a área dela (sem abrir as outras portas da área).
+func abrir_pela_missao(p: Dictionary) -> void:
+	if p["aberta"]:
+		return
+	_abrir(p)
+	if not liberadas.has(p["area"]):
+		liberadas[p["area"]] = true
+		_atualizar_bonecos()
+		area_liberada.emit(p["area"])
+
+
+## Porta que liga as zonas a e b (em qualquer ordem), ou {}.
+func porta_entre(a: String, b: String) -> Dictionary:
+	for l in ligacoes:
+		if (l["a"] == a and l["b"] == b) or (l["a"] == b and l["b"] == a):
+			return l["porta"]
+	return {}
 
 
 func _abrir(p: Dictionary) -> void:
@@ -221,6 +248,76 @@ func _abrir(p: Dictionary) -> void:
 	var tw := no.create_tween()
 	tw.tween_property(no, "position:y", no.position.y - 3.3, TEMPO_ABRIR).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void: no.visible = false)
+	_acender_luzes_porta(no.global_position)
+	_enrolar_portoes(no.global_position)
+	porta_aberta.emit(p)
+
+
+## Luz da porta (lampada_porta_salao): âmbar enquanto trancada, ciano quando abre.
+const COR_LUZ_ABERTA := Color("#5FE3F0")
+func _acender_luzes_porta(centro: Vector3) -> void:
+	for i in construtor.pecas.size():
+		var id := String(construtor.pecas[i]["id"])
+		if not Catalogo.pecas()[id].get("luz_porta", false):
+			continue
+		var luz: Node3D = construtor._nos[i]
+		if Vector2(luz.global_position.x - centro.x, luz.global_position.z - centro.z).length() > 3.2:
+			continue
+		construtor.soltar_malhas(luz)
+		_refazer[i] = true
+		for mi in luz.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).has_meta("tela"):
+				(mi as MeshInstance3D).material_override = Catalogo.material(COR_LUZ_ABERTA, true)
+
+
+## Portão de enrolar (peça com "enrolar"): a cortina sobe para dentro do rolo quando a porta abre.
+func _enrolar_portoes(centro: Vector3) -> void:
+	for i in construtor.pecas.size():
+		var id := String(construtor.pecas[i]["id"])
+		var def: Dictionary = Catalogo.pecas()[id]
+		if def.get("porta_dupla", false):
+			_correr_folhas(i, centro)
+			continue
+		if not def.get("enrolar", false):
+			continue
+		var portao: Node3D = construtor._nos[i]
+		if Vector2(portao.global_position.x - centro.x, portao.global_position.z - centro.z).length() > 3.2:
+			continue
+		construtor.soltar_malhas(portao)
+		_refazer[i] = true
+		var som := SonsCenas.de(self)
+		if som:
+			som.tocar("portao_enrolar")
+		for filho in portao.find_children("*", "MeshInstance3D", true, false):
+			var mi := filho as MeshInstance3D
+			if not mi.has_meta("cortina"):
+				continue
+			var topo := 3.0  # a cortina enrola até a caixa do rolo (3 m)
+			var y0 := mi.position.y
+			var tw := mi.create_tween()
+			tw.tween_method(func(t: float) -> void:
+				# t = 0 fechado, 1 aberto: encolhe para cima mantendo o topo em 3 m
+				var s := maxf(1.0 - t, 0.03)
+				mi.scale.y = s
+				mi.position.y = topo - (topo - y0) * s,
+				0.0, 1.0, TEMPO_ABRIR * 2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Porta dupla (casa de máquinas da Arena): as folhas verdes correm para dentro dos blocos dos lados.
+func _correr_folhas(i: int, centro: Vector3) -> void:
+	var casa: Node3D = construtor._nos[i]
+	if Vector2(casa.global_position.x - centro.x, casa.global_position.z - centro.z).length() > 3.2:
+		return
+	construtor.soltar_malhas(casa)
+	_refazer[i] = true
+	for filho in casa.find_children("*", "MeshInstance3D", true, false):
+		var mi := filho as MeshInstance3D
+		var lado := -1.0 if mi.has_meta("folha_esq") else (1.0 if mi.has_meta("folha_dir") else 0.0)
+		if lado == 0.0:
+			continue
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "position:x", mi.position.x + lado * 1.95, TEMPO_ABRIR * 1.6) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _atualizar_bonecos() -> void:
@@ -295,6 +392,10 @@ func _process(_delta: float) -> void:
 		_aviso.visible = not _porta_perto.is_empty()
 		if _aviso.visible:
 			var preco: int = _porta_perto["preco"]
+			if _porta_perto.get("missao", false):
+				_aviso.text = "%s: %s" % [_porta_perto["area"], _porta_perto.get("dica", "trancado")]
+				_aviso.add_theme_color_override("font_color", Color("#E8A0A8"))
+				return
 			_aviso.text = ("E: abrir %s  (%d pts)" if pontos >= preco else "%s: precisa de %d pts") % [_porta_perto["area"], preco]
 			_aviso.add_theme_color_override("font_color", Color("#FFF0CF") if pontos >= preco else Color("#E8A0A8"))
 

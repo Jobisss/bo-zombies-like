@@ -6,6 +6,7 @@ const SAUDAVEL := Color("#B4E88F")
 const FERIDO := Color("#F7D154")
 const CRITICO := Color("#FF8E97")
 const COR_RASTRO := Color("#AF666E")
+const VERMELHO_VIDA := Color("#C8283C")
 const IMPACTO := 0.24
 const LIMITE_CRITICO := 0.25
 
@@ -26,7 +27,7 @@ func _process(delta: float) -> void:
 	elif f > _antes + 0.04:
 		_cura = 0.45
 	var status := _status_regeneracao(f)
-	if f != _antes or _rastro > f or _impacto > 0.0 or _cura > 0.0 or status != _status:
+	if f != _antes or _rastro > f or _impacto > 0.0 or _cura > 0.0 or status != _status or f <= LIMITE_CRITICO:
 		queue_redraw()
 	_antes = f
 	_status = status
@@ -39,7 +40,7 @@ func _process(delta: float) -> void:
 
 
 func _fracao() -> float:
-	return clampf(float(horda.vida_jogador) / float(horda.VIDA_JOGADOR), 0.0, 1.0)
+	return clampf(float(horda.vida_jogador) / float(horda.vida_max), 0.0, 1.0)
 
 
 func _status_regeneracao(f: float) -> String:
@@ -60,24 +61,40 @@ func _draw() -> void:
 		cor = CRITICO
 	elif horda.vida_jogador < horda.REGEN_ATE:
 		cor = FERIDO
-
+	var ms := Time.get_ticks_msec()
 	var base := Vector2(MARGEM, size.y - MARGEM).round()
-	var atual := ceili(clampf(horda.vida_jogador, 0.0, horda.VIDA_JOGADOR))
-	_texto("+", base + Vector2(0, -15), 21, cor)
-	_texto(str(atual), base + Vector2(21, -12), 32, cor if f <= LIMITE_CRITICO else BRANCO_HUD)
-	if not _status.is_empty():
-		_texto(_status, base + Vector2(0, -42), 14, SECUNDARIO)
+	# levou dano: tudo dá um tranco; vida crítica: o coração bate
+	var tranco := Vector2(sin(ms * 0.09), cos(ms * 0.11)) * 4.0 * (_impacto / IMPACTO)
+	base += tranco
+	var atual := ceili(clampf(horda.vida_jogador, 0.0, horda.vida_max))
+	var batida := 1.0
+	if f <= LIMITE_CRITICO and f > 0.0:
+		batida = 1.0 + 0.14 * maxf(sin(ms * 0.012), 0.0)
+	var cor_coracao := Color("#F0607A").lerp(BRANCO_HUD, _cura)
+	_adesivo(base + Vector2(104, -22), Vector2(108, 36) * (1.0 + 0.08 * (_impacto / IMPACTO)), -0.05, cor.lerp(BRANCO_HUD, _cura), "VIDA", str(atual), TINTA if f > LIMITE_CRITICO else VERMELHO_VIDA)
+	_coracao(base + Vector2(24, -22), 17.0 * batida, cor_coracao)
 
-	var r := Rect2(base - Vector2(0, 5), Vector2(144, 5))
-	_trilho(r)
+	# fita com a barra: rastro do dano e o teto da regeneração
+	var c := base + Vector2(86, -54)
+	var larg := 168.0
+	draw_set_transform(c, 0.03)
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = cor.lightened(0.5)
+	caixa.border_color = CONTORNO
+	caixa.set_border_width_all(2)
+	caixa.set_corner_radius_all(5)
+	draw_style_box(caixa, Rect2(Vector2(-larg, -18) * 0.5, Vector2(larg, 18)))
+	var r := Rect2(Vector2(-larg * 0.5 + 7, -4), Vector2(larg - 14, 8))
+	draw_rect(r, Color(TINTA, 0.25))
 	if _rastro > f:
 		draw_rect(Rect2(r.position, Vector2(r.size.x * _rastro, r.size.y)), COR_RASTRO)
 	if f > 0.0:
-		draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), cor.lerp(BRANCO_HUD, _cura))
-
-	# Mostra o teto da regeneração apenas quando ela pode entrar em ação.
+		draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), cor.darkened(0.25).lerp(BRANCO_HUD, _cura))
+		draw_line(r.position + Vector2(2, 2), r.position + Vector2(maxf(r.size.x * f - 2, 2), 2), Color(1, 1, 1, 0.45), 1.5)
 	if not _status.is_empty():
-		var limite := float(horda.REGEN_ATE) / float(horda.VIDA_JOGADOR)
+		var limite := float(horda.REGEN_ATE) / float(horda.vida_max)
 		var x := roundf(r.position.x + r.size.x * limite)
-		draw_rect(Rect2(x - 1, r.position.y - 1, 3, r.size.y + 2), CONTORNO)
-		draw_rect(Rect2(x, r.position.y, 1, r.size.y), BRANCO_HUD)
+		draw_rect(Rect2(x - 1.5, r.position.y - 3, 3, r.size.y + 6), CONTORNO)
+	draw_set_transform(Vector2.ZERO, 0.0)
+	if not _status.is_empty():
+		_texto(_status, base + Vector2(0, -72), 14, SECUNDARIO)

@@ -119,6 +119,19 @@ var ultimo_vertices := 0
 
 var _versao := -1
 var _espera := -1.0
+## Luz por zona (mapa com zonas: Construtor.zonas_vis). Ligado, cada cálculo só assa os lotes das
+## zonas pedidas que ainda faltam (pedir_zonas): a área do jogador primeiro, antes do jogo começar,
+## e as vizinhas depois, aos poucos, antes de ele conseguir chegar lá.
+var por_zona := false
+var _zonas_pedidas: Dictionary = {}
+var _zonas_feitas: Dictionary = {}
+var _zonas_no_calculo: Dictionary = {}
+var _fora_feito := false  # lotes fora de todas as zonas e peças soltas (vão no 1º cálculo)
+## Com pressa (tela de carregamento): começa o cálculo sem esperar o mapa "parar de mudar".
+var pressa := false
+## Progresso do cálculo que está rodando (tarefas prontas / total), para a tela de carregamento.
+var _tarefas_total := 0
+var _tarefas_feitas := 0
 var _thread: Thread
 var _cancelar := false
 var _inicio := 0
@@ -211,6 +224,12 @@ func _process(delta: float) -> void:
 		_cancelar = false
 		if r is Dictionary and not (r as Dictionary).is_empty() and not _pendente:
 			_aplicar(r)
+			if por_zona:
+				_zonas_feitas.merge(_zonas_no_calculo)
+				_fora_feito = true
+		_zonas_no_calculo = {}
+		if por_zona and not _pendente and not _faltam().is_empty():
+			_espera = maxf(_espera, 0.02)  # ainda tem zona pedida esperando: a próxima
 		if _pendente:
 			_pendente = false
 			_espera = maxf(_espera, 0.05)
@@ -222,7 +241,9 @@ func _process(delta: float) -> void:
 	if construtor.versao != _versao or construtor.qtd_lotes() != _lotes:
 		_versao = construtor.versao
 		_lotes = construtor.qtd_lotes()
-		_espera = ESPERA_MONTADOR if _editando() else ESPERA
+		_espera = ESPERA_MONTADOR if _editando() else (0.02 if pressa else ESPERA)
+		_zonas_feitas.clear()
+		_fora_feito = false
 		# o cálculo que está rodando já ficou velho: avisa para ele parar (sem esperar por ele)
 		if _thread:
 			_cancelar = true
@@ -239,6 +260,45 @@ func _process(delta: float) -> void:
 ## Está calculando agora (para o painel mostrar "assando a luz...").
 func assando() -> bool:
 	return _thread != null or _espera > 0.0 or _pendente
+
+
+## Pede a luz destas zonas (nomes de Construtor.zonas_vis). Elas entram na fila do próximo cálculo.
+func pedir_zonas(nomes: Array) -> void:
+	var novas := false
+	for n in nomes:
+		if not _zonas_pedidas.has(n):
+			_zonas_pedidas[n] = true
+			novas = true
+	if novas and _thread == null and _espera <= 0.0:
+		_espera = 0.02
+
+
+## Zonas pedidas que ainda não foram assadas (nem estão no cálculo de agora).
+func _faltam() -> Array:
+	var lista: Array = []
+	for n in _zonas_pedidas:
+		if not _zonas_feitas.has(n) and not _zonas_no_calculo.has(n):
+			lista.append(n)
+	return lista
+
+
+## As zonas já têm luz (e os lotes de fora das zonas também).
+func zonas_prontas(nomes: Array) -> bool:
+	if not por_zona:
+		return not assando()
+	if not _fora_feito or _versao != construtor.versao or _lotes != construtor.qtd_lotes():
+		return false
+	for n in nomes:
+		if not _zonas_feitas.has(n):
+			return false
+	return true
+
+
+## 0 a 1: quanto do cálculo de agora já foi feito.
+func progresso() -> float:
+	if _thread == null:
+		return 0.0
+	return clampf(float(_tarefas_feitas) / maxf(float(_tarefas_total), 1.0), 0.0, 1.0)
 
 
 ## Recalcula já (sem esperar), por exemplo ao abrir um mapa ou mudar a luz do ambiente.
@@ -260,8 +320,18 @@ func _comecar() -> void:
 		_cancelar = true
 		_pendente = true
 		return
-	var d := _coletar()
+	var zonas := {}
+	if por_zona:
+		for n in _faltam():
+			zonas[n] = true
+		if zonas.is_empty() and _fora_feito:
+			return  # nada novo para assar
+	var d := _coletar(zonas)
+	_zonas_no_calculo = zonas
 	if d.is_empty():
+		_zonas_feitas.merge(zonas)
+		_zonas_no_calculo = {}
+		_fora_feito = true
 		return
 	_inicio = Time.get_ticks_msec()
 	_thread = Thread.new()
@@ -269,16 +339,25 @@ func _comecar() -> void:
 
 
 ## Quem recebe luz: as malhas das peças (ou os lotes, quando juntas) e o que estiver no grupo "luz_vertice".
-func _alvos() -> Array[MeshInstance3D]:
+## Por zona: só os lotes das "zonas" (e, no 1º cálculo, os de fora das zonas e as peças soltas).
+func _alvos(zonas: Dictionary = {}) -> Array[MeshInstance3D]:
 	var lista: Array[MeshInstance3D] = []
 	var candidatos: Array = []
-	for no in construtor._nos:
-		if is_instance_valid(no):
-			candidatos.append_array(no.find_children("*", "MeshInstance3D", true, false))
+	var com_soltas := not por_zona or not _fora_feito
+	if com_soltas:
+		for no in construtor._nos:
+			if is_instance_valid(no):
+				candidatos.append_array(no.find_children("*", "MeshInstance3D", true, false))
 	var lotes := construtor.get_node_or_null("Lotes")
 	if lotes:
-		candidatos.append_array(lotes.get_children())
-	candidatos.append_array(get_tree().get_nodes_in_group("luz_vertice"))
+		for lote in lotes.get_children():
+			if por_zona:
+				var z: String = construtor.zona_do_lote(lote)
+				if not (zonas.has(z) or (z == "" and com_soltas)):
+					continue
+			candidatos.append(lote)
+	if com_soltas:
+		candidatos.append_array(get_tree().get_nodes_in_group("luz_vertice"))
 	for c in candidatos:
 		var mi := c as MeshInstance3D
 		if mi == null or mi.mesh == null or mi.has_meta("agrupada") or not mi.is_inside_tree():
@@ -289,7 +368,7 @@ func _alvos() -> Array[MeshInstance3D]:
 
 
 ## Junta (na thread principal) as caixas sólidas, as luminárias e os vértices de todas as peças.
-func _coletar() -> Dictionary:
+func _coletar(zonas: Dictionary = {}) -> Dictionary:
 	var caixas := PackedFloat32Array()
 	var luzes: Array = []
 	var tecidos := {}
@@ -341,7 +420,7 @@ func _coletar() -> Dictionary:
 		menor = menor.min(l["pos"])
 		maior = maior.max(l["pos"])
 	# vértices de quem recebe luz (cópias: a thread não mexe nas malhas)
-	var alvos := _alvos()
+	var alvos := _alvos(zonas)
 	var malhas: Array = []
 	var vertices := 0
 	for mi in alvos:
@@ -619,9 +698,12 @@ func _assar(d: Dictionary) -> Dictionary:
 				tarefas.append([im, s, ini, mini(ini + LOTE_VERTICES, total)])
 	var saida: Array = []
 	saida.resize(tarefas.size())
+	_tarefas_total = tarefas.size()
+	_tarefas_feitas = 0
 	var fazer := func(k: int) -> void:
 		if not _cancelar:
 			saida[k] = _assar_parte(malhas, tarefas[k], todas, tecidos, amb_cima, amb_baixo, topo)
+			_tarefas_feitas += 1  # só para a barra de carregamento (corrida entre núcleos não importa)
 	if not tarefas.is_empty():
 		var grupo := WorkerThreadPool.add_group_task(fazer, tarefas.size(), maxi(OS.get_processor_count() - 2, 1), false, "luz assada")
 		WorkerThreadPool.wait_for_group_task_completion(grupo)

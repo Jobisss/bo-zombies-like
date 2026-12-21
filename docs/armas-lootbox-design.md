@@ -1,0 +1,182 @@
+# Armas da lootbox: design de cada uma
+
+Data: 2026-12-16. Lista tirada do doc "Onda Final: qualidade de cada arma e 10 armas de lootbox"
+(https://claude.ai/artifact/7Ku1yyrkLh5xFKuxTfoL99). Hoje são 9 armas; a 10ª vaga está aberta.
+
+## Regras que valem para todas
+
+- **Estilo:** caricatura fofa, cores pastéis, contorno grosso de HQ (nanquim #2A1B2E), sangue exagerado.
+  Peças com chanfro e partes redondas, nada de "caixinha" (regra da EscoPTa).
+- **Custo (GT 710):** cada modelo na mão com no máximo ~1.500 triângulos, malha única, até 4 cores
+  (= 4 draw calls). Efeitos com partículas simples (quads, MultiMesh) e pool fixo.
+- **Na mão:** a arma ocupa o canto de baixo à direita, como as de hoje. As de corpo a corpo andam
+  com o braço inteiro (igual à Katana Fibra), não só com a ponta.
+- **HUD:** cada uma ganha um tema de adesivo no hud_tiro.gd (cor, apelido e tipo de fita).
+- **Caixa:** quando sai da Caixa da Bitonet, a arma gira dentro da caixa com uma etiqueta da raridade
+  (comum cinza-creme, incomum menta, rara lilás, lendária dourada).
+
+---
+
+## 1. Grampeador Pneumático (comum)
+
+**Ideia:** metralhadora de grampos. Os grampos prendem o pé da criatura no chão por 1,5 s.
+
+- **Forma:** um grampeador de mesa gigante, deitado, com uma mangueira de ar enrolada saindo de trás
+  até um tanquinho de ar preso no pulso. A mão direita segura o cabo; a esquerda bate em cima do
+  grampeador a cada tiro.
+- **Cores:** corpo azul-bebê, tampa de cima creme, mangueira amarela em espiral, tanquinho rosa
+  com um manômetro de ponteiro.
+- **Tiro:** a tampa desce e sobe rápido (tchac-tchac). Cada tiro sai com uma lufada de ar branca
+  e um grampo prateado que voa girando.
+- **Recarga:** abre a tampa pra trás, encaixa um pente de grampos novo (barra comprida) e fecha
+  com um tapa.
+- **No zumbi:** o grampo fica cravado no pé, e um X de grampos aparece no chão embaixo dele
+  enquanto está preso. Ele balança o corpo pra frente e pra trás tentando soltar.
+- **HUD:** adesivo azul-bebê, apelido "TCHAC". A fita mostra uma barra de grampos que vai
+  sumindo de um em um.
+- **Som:** "tchac" seco e o chiado do ar.
+
+## 2. Mouse Bumerangue (comum)
+
+**Ideia:** mouse com fio que você arremessa; acerta na ida e na volta e sempre volta (munição infinita).
+
+- **Forma:** um mouse antigo gordinho, de dois botões e rodinha, com o fio enrolado no pulso. Na
+  mão parece um yo-yo.
+- **Cores:** mouse lilás, botões creme, rodinha menta, fio cinza-claro.
+- **Tiro:** o braço faz um arremesso lateral e o mouse vai girando, com o fio esticando atrás
+  (uma linha fina do pulso até ele). O mouse faz uma curva e volta.
+- **Volta:** a mão abre e pega o mouse com um "clique" (o botão do mouse aperta ao pegar). Se
+  ricochetear numa parede, ele volta torto e mais devagar.
+- **No zumbi:** cada acerto deixa a marca de um cursorzinho de seta na pele por um instante.
+- **HUD:** adesivo lilás, apelido "CLIQUE". Sem número de balas: a fita mostra um mouse na mão
+  ou um mouse "fora" com uma setinha indo e voltando.
+- **Som:** "clique-clique" na pegada e um zunido de giro.
+
+## 3. Cafeteira de Pressão (incomum)
+
+**Ideia do Jobiss:** chaleira na mão esquerda soltando fumaça, copo de café na direita. 1 bala só:
+a chaleira enche o copo e você joga o copo no zumbi ou na área; ele fica queimando e levando dano.
+
+- **Forma:** mão esquerda segura uma chaleira redonda, bochechuda, com bico curvo e tampa com
+  bolinha. Mão direita segura um copo de café de papel com tampa e uma luvinha de papelão.
+- **Cores:** chaleira rosa-claro com tampa creme, bico com borda dourada. Copo creme com faixa
+  marrom e o logo da Bitonet. Café marrom-avermelhado. Vapor branco.
+- **Parada:** a chaleira solta fumacinha o tempo todo (3 ou 4 bolinhas de vapor subindo).
+- **Recarga (encher):** a chaleira inclina, cai um fio de café no copo e o copo "enche" (a tampa
+  pula um pouco). Leva por volta de 1 s.
+- **Tiro:** a mão direita arremessa o copo por cima, ele vai girando e espirrando gotas.
+- **No chão / no zumbi:** o copo estoura numa poça de café quente com bolhas e vapor. Quem pisa
+  ou é atingido fica com a pele vermelha e saindo fumacinha (queimadura), levando dano por alguns
+  segundos.
+- **HUD:** adesivo marrom-claro, apelido "CAFÉ". A fita é um copinho que vai enchendo durante a
+  recarga e aparece cheio quando pode jogar.
+- **Som:** apito de chaleira baixinho, "glub glub" ao encher, "splash" chiando.
+- **A decidir:** a qualidade e o ponto fraco do doc ainda são os antigos (lentidão e cura).
+
+## 4. Cabo de Rede Chicote (incomum)
+
+**Ideia:** golpe com cabo de rede; puxa a criatura até você (ou você até uma beirada) a 6 m.
+
+- **Forma:** um cabo de rede grosso, enrolado na mão, com o plugue RJ45 transparente na ponta.
+  Um alicate de crimpar fica preso no cabo como cabo de chicote.
+- **Cores:** cabo azul-celeste, plugue transparente com os fiozinhos coloridos à mostra (laranja,
+  verde, azul, marrom), punho do alicate amarelo.
+- **Ataque:** o braço inteiro estala pra frente, o cabo se estica numa curva e o plugue "clica"
+  no zumbi (encaixa como numa porta de rede, com um brilho verde de "conectado").
+- **Puxão:** o cabo fica reto e tenso, a criatura escorrega até você. Se o alvo for uma beirada
+  ou um ponto alto, é você que vai até lá.
+- **HUD:** adesivo azul-celeste, apelido "CONECTA". A fita mostra um ícone de rede com as
+  barrinhas enchendo enquanto recarrega o puxão.
+- **Som:** estalo de chicote e um "tlec" de plugue entrando.
+
+## 5. Latência Zero (rara)
+
+**Ideia:** rifle de precisão; atravessa 5 criaturas em linha, tiro na cabeça vale 4 vezes.
+
+- **Forma:** rifle longo e fino, com o cano feito de uma antena de roteador comprida e a luneta
+  sendo um medidor de ping redondo (mostra "0 ms"). Coronha de borracha arredondada.
+- **Cores:** corpo menta, cano branco, luneta lilás com o visor creme, detalhes dourados.
+- **Mira:** botão direito aproxima, a tela ganha uma moldura redonda com o "0 ms" piscando.
+- **Tiro:** um traço reto e brilhante, branco-azulado, que fica no ar por 0,2 s atravessando
+  todo mundo. Coice forte, a arma sobe e volta.
+- **Recarga:** o ferrolho é uma tampinha de cartão SIM que você abre e troca.
+- **No zumbi:** cada criatura atravessada mostra um "+1" de "pacote entregue"; tiro na cabeça
+  explode o cérebro rosa em pedaços.
+- **HUD:** adesivo menta, apelido "0 MS". A fita mostra os tiros como antenas de sinal.
+- **Som:** "piu" agudo e limpo, seguido de um eco.
+
+## 6. Fibra Laser (rara)
+
+**Ideia:** feixe contínuo de fibra óptica; corta membros com muita facilidade. Esquenta e para
+2 s se segurar demais.
+
+- **Forma:** um carretel de fibra óptica preso no antebraço, com uma ponteira tipo caneta laser
+  na mão. O cabo vai do carretel até a ponteira.
+- **Cores:** carretel amarelo-manteiga, ponteira lilás, fibra rosa-neon que brilha.
+- **Tiro:** um feixe rosa fino e reto, com pontinhos de luz correndo por dentro. Onde bate, sai
+  faísca e sangue em linha (corta como se fosse uma linha de costura).
+- **Esquentar:** o carretel vai ficando vermelho e soltando fumaça. Ao superaquecer, a ponteira
+  apaga e o carretel gira sozinho por 2 s esfriando.
+- **No zumbi:** braço e perna caem com corte reto e brilho rosa na borda.
+- **HUD:** adesivo rosa, apelido "LUZ". A fita é um termômetro que vai do menta ao vermelho.
+- **Som:** zumbido contínuo que sobe de tom quando esquenta.
+
+## 7. Teclado Mecânico (comum)
+
+**Ideia:** taco corpo a corpo; a pancada acerta todo mundo na frente, e cada abate deixa você
+10% mais rápido por 5 s (até +30%).
+
+- **Forma:** um teclado comprido, segurado pela ponta com as duas mãos como um taco de beisebol.
+  As teclas são grandes e redondinhas.
+- **Cores:** corpo cinza-lilás, teclas creme, a barra de espaço menta e uma luz RGB de arco-íris
+  correndo pela borda.
+- **Ataque:** varrida larga de um lado para o outro, usando o braço inteiro. A cada pancada,
+  2 ou 3 teclas voam (partículas) e se encaixam de volta sozinhas depois.
+- **Bônus de velocidade:** a luz RGB corre mais rápido em cada nível de bônus (1, 2, 3).
+- **No zumbi:** fica com a marca de teclas na cara ("QWERTY" ao contrário) por um instante.
+- **HUD:** adesivo lilás com arco-íris, apelido "TECLA". A fita mostra 3 setinhas de velocidade
+  que acendem com o bônus.
+- **Som:** "tlec-tlec-tlec" de tecla mecânica no impacto.
+
+## 8. Drone de Entrega BR Connect (rara)
+
+**Ideia:** você solta o drone e ele anda sozinho pelo mapa caçando e matando criaturas por 40 s.
+Enquanto recarrega (20 s) você fica só com a Pistola RD.
+
+- **Forma:** um drone redondinho de 4 hélices com uma caixinha de entrega da BR Connect pendurada
+  embaixo. A caixinha abre um alçapão de onde sai um canhãozinho.
+- **Cores:** drone branco com detalhes laranja (cores da BR Connect), hélices transparentes,
+  caixinha de papelão com o logo, luz verde em cima quando está caçando.
+- **Na mão:** antes de soltar, você segura o drone na palma com as hélices girando devagar.
+  Clique solta ele pra cima.
+- **Em ação:** voa à altura da cabeça, vai atrás da criatura mais perto, para, mira e atira
+  rajadas curtas (bolinhas laranja). Quando acaba a bateria, volta voando até você e pousa na mão.
+- **Bateria:** um anelzinho de luz em volta do drone vai esvaziando.
+- **HUD:** adesivo laranja, apelido "ENTREGA". A fita é uma bateria que esvazia em 40 s e
+  enche de novo em 20 s.
+- **Som:** zumbido de hélice e um "plim" de entrega a cada abate.
+- **Custo:** o drone fora da mão é um objeto só, com até 800 triângulos; a IA usa a mesma navmesh
+  das criaturas, mas voando reto entre os pontos.
+
+## 9. Carimbo DEMITIDO (incomum)
+
+**Ideia:** carimbo gigante de escritório numa mão só; a criatura carimbada explode em confete e
+sangue 2 s depois e machuca quem estiver em volta.
+
+- **Forma:** um carimbo de madeira grande, de cabo redondo, com a base de borracha escrita
+  "DEMITIDO" ao contrário. Uma almofada de tinta presa no pulso.
+- **Cores:** cabo marrom-claro, base vermelha, letras creme. Almofada roxa.
+- **Ataque:** o braço sobe e desce com força (de cima pra baixo). Antes do golpe, o carimbo
+  encosta rápido na almofada.
+- **No zumbi:** aparece um carimbo vermelho "DEMITIDO" na testa ou no peito. A criatura treme,
+  infla um pouco e estoura em confete colorido, sangue e papel picado.
+- **HUD:** adesivo vermelho, apelido "TCHAU". A fita mostra uma almofada de tinta que enche de
+  novo depois de cada carimbo (1 por segundo).
+- **Som:** "TUM" de carimbo na mesa, depois um "pof" de confete.
+
+---
+
+## 10ª vaga
+
+Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda não resolvem
+(por exemplo, defender uma janela ou ajudar quando você está sem pontos).

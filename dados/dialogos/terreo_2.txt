@@ -1,0 +1,5 @@
+# Térreo, passo 2 (Recepção): o registro do plantão. Provisório.
+@aviso ler o registro
+@marca terreo_2
+: O livro do plantão está aberto. Uma frequência está circulada duas vezes.
+: Embaixo, alguém escreveu: "o sinal fica limpo no Estúdio".

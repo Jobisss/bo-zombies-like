@@ -1,12 +1,14 @@
 extends SceneTree
 ## Renderiza os modelos reais em ícones. Rodar com Godot em modo gráfico.
-## godot --path . -s res://ferramentas/gerar_icones_armas_hud.gd
+## godot --path . -s res://ferramentas/gerar_icones_armas_hud.gd [-- id id ...]  (sem ids = todos)
 
 const PASTA := "res://dados/hud"
 const SAIDA := Vector2i(94, 36)
 const PALETAS := {
 	"pistola": Color("#9DDDBC"), "smg": Color("#92D0F5"), "lutogun": Color("#C1A2CD"),
 	"biatrix": Color("#B4E88F"), "escopta": Color("#FFAAAA"),
+	# cor transparente = mantém as cores do modelo (as duas pistolas, menta e lilás)
+	"pingpong": Color(0, 0, 0, 0), "katana": Color("#B9B4F2"),
 }
 const CONTORNO := Color("#292433")
 
@@ -40,8 +42,11 @@ func _gerar() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	vista.add_child(camera)
 	camera.make_current()
+	var pedidos := OS.get_cmdline_user_args()
 	for id: String in PALETAS:
-		var modelo := ModeloEscopta.criar() if id == "escopta" else (Atirador.MODELOS[id] as PackedScene).instantiate() as Node3D
+		if not pedidos.is_empty() and not pedidos.has(id):
+			continue
+		var modelo := _modelo(id)
 		var energia := modelo.get_node_or_null("Energia")
 		if energia:
 			energia.free()
@@ -67,6 +72,22 @@ func _gerar() -> void:
 		vista.remove_child(modelo)
 		modelo.queue_free()
 	quit()
+
+
+func _modelo(id: String) -> Node3D:
+	match id:
+		"escopta":
+			return ModeloEscopta.criar()
+		"katana":
+			return ModeloKatana.criar()
+		"pingpong":
+			var par := Node3D.new()
+			par.add_child(ModeloPingPong.criar(ModeloPingPong.PING))
+			var pong := ModeloPingPong.criar(ModeloPingPong.PONG)
+			pong.position = Vector3(0.12, 0.06, 0.11)
+			par.add_child(pong)
+			return par
+	return (Atirador.MODELOS[id] as PackedScene).instantiate() as Node3D
 
 
 func _limites(modelo: Node3D) -> AABB:
@@ -100,6 +121,10 @@ func _pintar(foto: Image, destaque: Color) -> Image:
 		for x in tamanho.x:
 			var cor := rosto.get_pixel(x, y)
 			if cor.a >= 0.36:
+				if destaque.a <= 0.0:
+					cor.a = 1.0
+					icone.set_pixelv(inicio + Vector2i(x, y), Color(snappedf(cor.r, 0.1), snappedf(cor.g, 0.1), snappedf(cor.b, 0.1)))
+					continue
 				var luz := clampf(snappedf((cor.v - 0.13) * 1.55, 0.2), 0.0, 1.0)
 				icone.set_pixelv(inicio + Vector2i(x, y), tom_escuro.lerp(destaque, luz))
 	return icone

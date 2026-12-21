@@ -1,0 +1,5 @@
+# Térreo, passo 6 (Pátio): instalar o módulo no portão da Arena. Provisório.
+@aviso instalar o módulo
+@marca terreo_6
+: O módulo encaixa. Do outro lado do muro, a antena acende.
+: Um pong. Outro pong. Sempre no mesmo ritmo.

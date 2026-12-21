@@ -177,7 +177,8 @@ func _morrer() -> void:
 	for c in _corpos:
 		c.process_mode = Node.PROCESS_MODE_DISABLED
 		for f in c.get_children():
-			(f as CollisionShape3D).disabled = true
+			if f is CollisionShape3D:  # o cursor do Mouse Bumerangue fica pendurado aqui
+				f.disabled = true
 	var tw := create_tween()
 	tw.tween_property(_pivo, "rotation:x", -PI / 2.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_interval(TEMPO_REVIVER)
@@ -192,7 +193,8 @@ func _reviver() -> void:
 	for c in _corpos:
 		c.process_mode = Node.PROCESS_MODE_INHERIT
 		for f in c.get_children():
-			(f as CollisionShape3D).disabled = false
+			if f is CollisionShape3D:  # o cursor do Mouse Bumerangue fica pendurado aqui
+				f.disabled = false
 	_atualizar_etiqueta()
 
 

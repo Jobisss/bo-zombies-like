@@ -30,6 +30,8 @@ var recuo := Vector2.ZERO
 var rolagem := 0.0
 ## Multiplicador de velocidade (mirando anda mais devagar).
 var mult_vel := 1.0
+## Perk Banda Larga: anda e corre mais rápido.
+var bonus_vel := 1.0
 ## Segundos que o jogador ainda fica lento (poça de gosma do Gotejador).
 var lento := 0.0
 var voando := false
@@ -41,6 +43,10 @@ var agachado := false
 var sentado := false
 
 var _inclinacao := 0.0
+## Dash (katana): velocidade fixa por um tempo, atravessando as criaturas, sem levar dano.
+var _dash_vel := Vector3.ZERO
+var _dash_t := 0.0
+var _dash_mascara := 0
 var _forma: CollisionShape3D
 ## Anti-trava: último lugar firme onde o jogador esteve (de pé no chão, sem nada dentro dele).
 ## Se ele cair muito abaixo disso ou ficar preso dentro de parede/piso, volta para lá.
@@ -147,7 +153,17 @@ func _physics_process(delta: float) -> void:
 	if agachado:
 		correndo = false
 
-	var vel := (VEL_AGACHADO if agachado else (VEL_CORRER if correndo else VEL_ANDAR)) * mult_vel
+	if _dash_t > 0.0:
+		_dash_t -= delta
+		velocity = Vector3(_dash_vel.x, minf(velocity.y, 0.0) - GRAVIDADE * delta, _dash_vel.z)
+		move_and_slide()
+		if _dash_t <= 0.0:
+			collision_mask = _dash_mascara
+			_dash_t = -0.15  # um respiro sem levar dano depois do dash
+		return
+	if _dash_t < 0.0:
+		_dash_t = minf(_dash_t + delta, 0.0)
+	var vel := (VEL_AGACHADO if agachado else (VEL_CORRER if correndo else VEL_ANDAR)) * mult_vel * bonus_vel
 	if lento > 0.0:
 		lento -= delta
 		vel *= 0.5
@@ -262,6 +278,37 @@ func _subir_degrau(passo: Vector3) -> void:
 	var subida := DEGRAU - pouso.get_travel().length()
 	if subida > 0.01:
 		global_position.y += subida + 0.005
+
+
+func dar_dash(vel: Vector3, tempo: float) -> void:
+	if _dash_t <= 0.0:
+		_dash_mascara = collision_mask
+	collision_mask = collision_mask & ~Zumbi.CAMADA
+	_dash_vel = vel
+	_dash_t = tempo
+
+
+func em_dash() -> bool:
+	return _dash_t > 0.0
+
+
+## Sem levar dano: no dash e um instante depois.
+func invulneravel() -> bool:
+	return _dash_t != 0.0
+
+
+## Para onde o jogador está andando (WASD), no mundo; zero se parado.
+func direcao_andando() -> Vector3:
+	var v := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_W):
+		v.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_S):
+		v.y += 1.0
+	if Input.is_physical_key_pressed(KEY_A):
+		v.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D):
+		v.x += 1.0
+	return (transform.basis * Vector3(v.x, 0, v.y)).normalized() if v.length() > 0.0 else Vector3.ZERO
 
 
 func movendo() -> float:
