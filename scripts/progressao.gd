@@ -14,6 +14,9 @@ extends Node
 
 signal pontos_mudaram(total: int)
 signal area_liberada(nome: String)
+## Qualquer porta paga que abriu (comprada, da história ou a 2ª porta de uma área já liberada):
+## a Horda refaz a malha de navegação, senão as criaturas não sabem que dá para passar por ela.
+signal porta_aberta(p: Dictionary)
 
 const INICIO := "Início"
 const PONTOS_INICIAIS := 500
@@ -247,6 +250,7 @@ func _abrir(p: Dictionary) -> void:
 	tw.tween_callback(func() -> void: no.visible = false)
 	_acender_luzes_porta(no.global_position)
 	_enrolar_portoes(no.global_position)
+	porta_aberta.emit(p)
 
 
 ## Luz da porta (lampada_porta_salao): âmbar enquanto trancada, ciano quando abre.

@@ -25,7 +25,10 @@ const CAT := "Salão"
 
 static func pecas(p: Callable) -> Dictionary:
 	var d := {
-		"mesa_l_salao": _peca("01 Mesa em L (Plantão / Operações)", _mesa_l(p), true),
+		# colisão em L (2 caixas): uma caixa só cobria o canto vazio e não deixava chegar no posto do SOS
+		"mesa_l_salao": _peca("01 Mesa em L (Plantão / Operações)", _mesa_l(p), true).merged({"colisoes": [
+			AABB(Vector3(-1.5, 0, -0.4), Vector3(3.0, ALT_MESA + 0.28, 0.8)),
+			AABB(Vector3(0.7, 0, 0.4), Vector3(0.8, ALT_MESA, 1.2))]}),
 		"sofa_salao": _peca("02 Sofá de três lugares", _sofa(p), true),
 		"mesa_centro_salao": _peca("03 Mesa de centro redonda", _mesa_centro(p), true),
 		"cabideiro_salao": _peca("04 Cabideiro", _cabideiro(p), true),

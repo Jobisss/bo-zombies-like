@@ -193,7 +193,10 @@ func _separar_folha(no: Node3D, so: MeshInstance3D) -> Node3D:
 		if f is MeshInstance3D and (so == null or f == so):
 			malhas.append(f)
 		elif f is StaticBody3D and so == null:
-			f.queue_free()  # a porta inteira gira: a caixa parada sai
+			# a porta inteira gira: a caixa parada sai JÁ (sai da árvore agora; a malha de navegação
+			# é montada no mesmo quadro e, com a caixa ainda lá, as criaturas achavam que era parede)
+			no.remove_child(f)
+			f.queue_free()
 	if malhas.is_empty():
 		return null
 	var caixa := _caixa_de(malhas, Transform3D.IDENTITY)
