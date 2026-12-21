@@ -29,7 +29,7 @@ const TEMPO_AFUNDAR := 2.5
 ## vida (× vida da onda), velocidade (m/s), dano da patada, ritmo do passo
 const DADOS := {
 	Tipo.ERRANTE: {"vida": 1.0, "vel": 1.35, "dano": 34.0, "passo": 5.2},
-	Tipo.CORREDOR: {"vida": 0.6, "vel": 4.3, "dano": 25.0, "passo": 13.0},
+	Tipo.CORREDOR: {"vida": 0.42, "vel": 3.2, "dano": 25.0, "passo": 10.5},  # 18/12: -30% vida, mais lento
 	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
 	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 1.45, "dano": 30.0, "passo": 5.0},
 }
@@ -57,6 +57,10 @@ var horda: Node
 var empurrao := Vector3.ZERO
 ## Parada numa janela com tábuas, arrancando (Barricadas): ponto da janela; INF = não está.
 var na_janela := Vector3.INF
+## Altura do peitoril embaixo dela agora (Barricadas): passando pela janela sem tábuas, o corpo
+## sobe por cima do peitoril e desce do outro lado (só o desenho; a física continua no chão).
+var altura_peitoril := 0.0
+var _peitoril_aplicado := 0.0
 ## Membros que já soltaram ("braco_e", "perna_d", "cabeca"...).
 var soltos: Dictionary = {}
 ## Dano acumulado em cada membro.
@@ -334,17 +338,34 @@ func escala() -> float:
 func velocidade() -> float:
 	var v := float(DADOS[tipo]["vel"])
 	if tipo == Tipo.ERRANTE and correndo:
-		v = 3.6
+		v = 2.9  # abaixo do Corredor (3,2)
 	if rastejando:
 		return clampf(v * 0.35, 0.55, 1.0)  # se arrastando no chão, até o Corredor fica lento
 	return v
 
 
 # ------------------------------------------------------------------ dano (mesma cara do Boneco)
+## Chefe com escudo (Nó Fantasma até ligar os relés R1 e R2 da Arena): não leva dano.
+var escudo := false
+## Chefes (scripts/chefes.gd): multiplica a velocidade (investida do Encarregado) e "fixo" não sai do
+## lugar (o Nó Fantasma flutua em cima do pedestal).
+var ritmo := 1.0
+var fixo := false
+## Chefes: multiplica o dano recebido (costas, tonto), não deixa a vida cair abaixo de vida_minima
+## (golpe final por quick time event) e vel_forcada empurra em linha reta (investida).
+var mult_dano := 1.0
+var vida_minima := 0.0
+var vel_forcada := Vector3.INF
+
 func levar_dano(valor: float) -> bool:
 	if morto or _nascendo > 0.6:
 		return false
-	vida -= valor
+	if escudo:
+		_flash = 0.04  # pisca, mas o escudo segura
+		return false
+	vida -= valor * mult_dano
+	if vida_minima > 0.0 and vida < vida_minima:
+		vida = vida_minima
 	_flash = 0.07
 	_flinch = minf(_flinch + 0.15 + valor * 0.002, 0.5)
 	if vida <= 0.0:
@@ -495,6 +516,9 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 	ultimos_soltos.clear()
 	if morto or _nascendo > 0.6:
 		return false
+	if escudo:
+		_flash = 0.04
+		return false
 	var dano_vida := 0.0
 	var arrancar: Array[String] = []
 	for r in regioes:
@@ -625,6 +649,13 @@ func _process(delta: float) -> void:
 		_nascendo = maxf(_nascendo - delta, 0.0)
 		_visual.position.y = -1.5 * _esc * ease(_nascendo, 2.0)
 	_atualizar_luz(delta)
+	if morto or rastejando:
+		_peitoril_aplicado = 0.0  # a queda e o rastejo põem a altura do desenho direto
+	elif not is_equal_approx(altura_peitoril, _peitoril_aplicado):
+		var alvo_pt := altura_peitoril
+		var nova := move_toward(_peitoril_aplicado, alvo_pt, delta * 4.5)
+		_visual.position.y += nova - _peitoril_aplicado
+		_peitoril_aplicado = nova
 	if not morto:
 		_animar(delta)
 
@@ -702,8 +733,8 @@ func _animar(delta: float) -> void:
 		var rx: float
 		var ry := 0.0
 		if corre:
-			rx = -1.0 + sin(_fase + (0.0 if lado < 0 else PI)) * 0.8  # para baixo, balançando
-			ry = -0.2 * lado
+			rx = 0.5 + sin(_fase + (0.0 if lado < 0 else PI)) * 0.35  # braços para cima, se debatendo
+			ry = -0.15 * lado
 		else:
 			rx = -0.12 + sin(_t * 2.1 + lado) * 0.1 + c2 * 0.05
 		if _escalando >= 0.0:
@@ -819,6 +850,9 @@ func _physics_process(delta: float) -> void:
 		_preso = 0.0
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
+	vel *= ritmo
+	if fixo:
+		vel = 0.0
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada
 	if dist < (1.2 * _esc if rastejando else 0.75) and acima < 0.4:
@@ -827,6 +861,10 @@ func _physics_process(delta: float) -> void:
 		_t_desvio -= delta
 		dir = (dir + _desvio * 1.5).normalized()
 	var alvo_v := dir * vel + empurrao
+	if vel_forcada != Vector3.INF:
+		alvo_v = vel_forcada
+		velocity.x = alvo_v.x
+		velocity.z = alvo_v.z
 	empurrao = empurrao.move_toward(Vector3.ZERO, delta * 10.0)
 	velocity.x = move_toward(velocity.x, alvo_v.x, delta * 14.0)
 	velocity.z = move_toward(velocity.z, alvo_v.z, delta * 14.0)
@@ -852,6 +890,8 @@ func _physics_process(delta: float) -> void:
 	var olhar := dir
 	if dist < 2.0 and is_instance_valid(alvo):
 		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
+	if vel_forcada != Vector3.INF and vel_forcada.length() > 0.1:
+		olhar = vel_forcada
 	if olhar.length() > 0.05:
 		var ang := atan2(-olhar.x, -olhar.z)
 		rotation.y = lerp_angle(rotation.y, ang, 1.0 - exp(-8.0 * delta))

@@ -1,0 +1,5 @@
+# Térreo, passo 3 (Estúdio): sintonizar o retransmissor. Provisório.
+@aviso sintonizar
+@marca terreo_3
+: O chiado vira um ping ritmado.
+Ping: Pegaram a minha irmã. Vem pela antena. Mas primeiro... a energia.

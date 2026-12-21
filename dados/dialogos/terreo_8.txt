@@ -1,0 +1,5 @@
+# Térreo, passo 8 (Retorno): chamar o elevador. Provisório (a defesa de 90 s entra na etapa 2).
+@aviso chamar o elevador
+@marca terreo_8
+: O painel acende: 90 segundos até o elevador chegar.
+: Segura a porta.

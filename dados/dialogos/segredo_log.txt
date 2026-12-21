@@ -1,0 +1,6 @@
+# Secundária B (NOC): o log do console. Com a fita do Estúdio, abre a portinhola.
+@aviso ler o log
+@se fita_b -> segredo_log_fita
+@marca log_noc
+: Linhas e linhas de log. Uma delas pisca: PORTINHOLA MANUT ... TRAVADA.
+: Falta alguma coisa para entender esse código. Uma voz, talvez.

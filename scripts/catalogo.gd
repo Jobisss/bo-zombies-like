@@ -7,6 +7,15 @@ extends RefCounted
 
 const CATEGORIAS: Array[String] = ["Estrutura", "Escritório", "Banheiro", "Iluminação", "Marcenaria", "Veículos", "Jogabilidade", "Cena"]
 const ModelosCopa = preload("res://scripts/modelos_copa.gd")
+const ModelosSalao = preload("res://scripts/modelos_salao.gd")
+const ModelosRecepcao = preload("res://scripts/modelos_recepcao.gd")
+const ModelosCopaTerreo = preload("res://scripts/modelos_copa_terreo.gd")
+const ModelosEstudio = preload("res://scripts/modelos_estudio.gd")
+const ModelosNoc = preload("res://scripts/modelos_noc.gd")
+const ModelosGalpao = preload("res://scripts/modelos_galpao.gd")
+const ModelosPatio = preload("res://scripts/modelos_patio.gd")
+const ModelosArena = preload("res://scripts/modelos_arena.gd")
+const ModelosRetorno = preload("res://scripts/modelos_retorno.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -277,6 +286,23 @@ static func _montar() -> void:
 	_montar_equipamentos_audio()
 	PecasExtras.montar(_pecas)
 	_pecas.merge(ModelosCopa.pecas(_p))
+	_pecas.merge(ModelosSalao.pecas(_p))
+	_pecas.merge(ModelosRecepcao.pecas(_p))
+	_pecas.merge(ModelosCopaTerreo.pecas(_p))
+	_pecas.merge(ModelosEstudio.pecas(_p))
+	_pecas.merge(ModelosNoc.pecas(_p))
+	_pecas.merge(ModelosGalpao.pecas(_p))
+	_pecas.merge(ModelosPatio.pecas(_p))
+	_pecas.merge(ModelosArena.pecas(_p))
+	_pecas.merge(ModelosRetorno.pecas(_p))
+	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
+	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
+	sos["nome"] = "Monitor do SOS (tela âmbar)"
+	sos["cat"] = "Salão"
+	for parte in sos["partes"]:
+		if parte.get("face", "") == "monitor":
+			parte["face"] = "sos"
+	_pecas["monitor_sos"] = sos
 	_pecas["cadeira_cromada"] = {
 		"nome": "Cadeira alta cromada", "cat": "Escritório", "solido": false,
 		"partes": _partes_cadeira_cromada(),
@@ -427,9 +453,11 @@ static func _montar() -> void:
 	var tabuas_barricada: Array = [
 		_p(Vector3(0.1, 2.2, 0.12), Vector3(-0.85, 1.1, 0), madeira),
 		_p(Vector3(0.1, 2.2, 0.12), Vector3(0.85, 1.1, 0), madeira),
+		# peitoril (0,9 m): é janela, não porta. No jogo vira a parede baixa da própria parede.
+		_p(Vector3(1.6, 0.9, 0.14), Vector3(0, 0.45, 0), Color("#E9E1D6")),
 	]
 	for k in 6:
-		tabuas_barricada.append(_p(Vector3(1.8, 0.17, 0.05), Vector3(0, 0.35 + k * 0.32, 0.02), madeira,
+		tabuas_barricada.append(_p(Vector3(1.8, 0.17, 0.05), Vector3(0, 1.04 + k * 0.188, 0.02), madeira,
 			{"giro": Vector3(0, 0, 5.7 if k % 2 == 0 else -5.7)}))
 	_pecas["barricada"] = {
 		"nome": "Barricada (janela 1,6 × 2,2)", "cat": "Jogabilidade", "solido": false,
@@ -499,6 +527,23 @@ static func _montar() -> void:
 			_p(Vector3(0.06, 0.4, 0.06), Vector3(0.3, 1.0, 0.2), vermelho),
 		],
 	}
+	# etapa 2 do térreo: vantagens (perks) e Pack-a-Punch (ver perks.gd)
+	_pecas["roteador_perk"] = {
+		"nome": "Roteador da Bitonet (vantagem)", "cat": "Jogabilidade", "solido": true,
+		"preco_padrao": 2000, "rotulo_padrao": "Fibra Blindada",
+		"partes": [
+			_p(Vector3(0.62, 0.95, 0.46), Vector3(0, 0.475, 0), Color("#F1E6C8"), {"forma": "chanfrado"}),
+			_p(Vector3(0.66, 0.05, 0.5), Vector3(0, 0.975, 0), Color("#5BA8C9")),
+			_p(Vector3(0.56, 0.14, 0.38), Vector3(0, 1.07, 0), Color("#F7F3EC"), {"forma": "tampo_chanfrado"}),
+			_p(Vector3(0.4, 0.03, 0.01), Vector3(0, 1.07, 0.195), Color("#7FE0B0"), {"emissivo": true}),
+			_p(Vector3(0.035, 0.42, 0.035), Vector3(-0.22, 1.35, -0.12), Color("#3A3F48"), {"forma": "cilindro", "radiais": 6, "aneis": 0}),
+			_p(Vector3(0.035, 0.42, 0.035), Vector3(0, 1.35, -0.14), Color("#3A3F48"), {"forma": "cilindro", "radiais": 6, "aneis": 0}),
+			_p(Vector3(0.035, 0.42, 0.035), Vector3(0.22, 1.35, -0.12), Color("#3A3F48"), {"forma": "cilindro", "radiais": 6, "aneis": 0}),
+			_p(Vector3(0.44, 0.3, 0.02), Vector3(0, 0.62, 0.235), Color("#5BA8C9")),
+			_p(Vector3(0.3, 0.08, 0.01), Vector3(0, 0.66, 0.247), Color("#F7D154"), {"emissivo": true}),
+		],
+	}
+	# pack_a_punch (Retransmissor, modelo 22) fica em modelos_estudio.gd
 	_pecas["interfone"] = {
 		"nome": "Interfone do Fabiano", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": -0.03, "ancora": 1.5},
 		"partes": [
@@ -1207,16 +1252,18 @@ static func cor_principal(id: String, variante: int = 0) -> Color:
 	return def["partes"][0]["cor"]
 
 
-static func _aabb_base(id: String) -> AABB:
+static func _aabb_base(id: String, com_detalhes: bool = false) -> AABB:
 	var menor := Vector3(INF, INF, INF)
 	var maior := Vector3(-INF, -INF, -INF)
 	for parte in pecas()[id]["partes"]:
-		if parte.get("detalhe", false):
+		if parte.get("detalhe", false) and not com_detalhes:
 			continue
 		var t: Vector3 = parte["tam"]
 		var c: Vector3 = parte["pos"]
 		menor = menor.min(c - t * 0.5)
 		maior = maior.max(c + t * 0.5)
+	if menor.x == INF and not com_detalhes:
+		return _aabb_base(id, true)  # peça só de detalhes (céu, anel do chão): usa elas mesmas
 	return AABB(menor, maior - menor)
 
 
@@ -1563,8 +1610,14 @@ varying vec3 v_mundo;
 varying vec3 v_n;
 varying vec3 v_local;
 varying vec3 v_n_local;
+#ifdef V_PALETA
+varying vec3 v_cor;
+#endif
 
 void vertex() {
+#ifdef V_PALETA
+	v_cor = vec3(floor(UV2.x) / 255.0, floor(fract(UV2.x) * 256.0 + 0.5) / 255.0, UV2.y);
+#endif
 	v_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	v_local = VERTEX;
@@ -1623,6 +1676,10 @@ vec4 triplanar(vec3 p, vec3 n) {
 
 void fragment() {
 	vec4 c = cor;
+#ifdef V_PALETA
+	c = vec4(v_cor, 1.0);
+	// PALETA_SRGB
+#endif
 #ifdef V_TEX_UV
 	c *= texture(tex, UV);
 #endif
@@ -1687,7 +1744,32 @@ static func material_assado(defs: Array[String], cor: Color, textura: Texture2D 
 	if textura:
 		m.set_shader_parameter("tex", textura)
 	m.set_shader_parameter("escala", escala)
+	if not defs.has("ALPHA") and not defs.has("PALETA"):
+		# nos lotes, peças com o mesmo shader e a mesma textura dividem um material só; a cor
+		# (que aqui é o "cor" do material) vai no UV2 de cada vértice (ver Construtor.agrupar_malhas)
+		m.set_meta("paleta_cor", cor)
+		m.set_meta("paleta_base", [defs.duplicate(), textura, escala])
 	return m
+
+
+## Material único dos lotes para todas as peças de cor lisa: a cor de cada vértice vai no UV2
+## (ver Construtor.agrupar_malhas). 200 cores viravam 200 desenhos; assim viram 1 por lote.
+static var _mats_paleta: Dictionary = {}
+static func material_paleta(de: Material) -> ShaderMaterial:
+	var base: Array = de.get_meta("paleta_base")
+	var defs: Array[String] = []
+	defs.assign(base[0])
+	var tex: Texture2D = base[1]
+	var chave := "%s|%d|%s" % [",".join(defs), tex.get_instance_id() if tex else 0, base[2]]
+	if not _mats_paleta.has(chave):
+		defs.append("PALETA")
+		_mats_paleta[chave] = material_assado(defs, Color.WHITE, tex, float(base[2]))
+	return _mats_paleta[chave]
+
+
+## Cor guardada no UV2: x = R + G/256 (R, G de 0 a 255), y = B (0 a 1).
+static func uv2_da_cor(c: Color) -> Vector2:
+	return Vector2(float(c.r8) + float(c.g8) / 256.0, c.b)
 
 
 static var _globais_ok := false
@@ -1803,6 +1885,14 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	var imagem_face: Image
 	var m := StandardMaterial3D.new()
 	m.shading_mode = _sombreamento()
+	if nome == "ceu":
+		# faixa de céu do entardecer com cidade e coqueiros (dados/texturas_pecas/ceu_cidade.png)
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_texture = imagem(PASTA_TEXTURAS_PECAS, "ceu_cidade")
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		m.disable_fog = true
+		_materiais[chave] = m
+		return m
 	if nome == "mesa_audio":
 		imagem_face = _textura_mesa_audio()
 	elif nome == "noc":
@@ -1810,6 +1900,29 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "mapa_mundi":
 		imagem_face = _textura_mapa_mundi()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "enrolar":
+		# ripas do portão de enrolar: laranja com sombra embaixo de cada ripa
+		imagem_face = Image.create_empty(64, 128, false, Image.FORMAT_RGB8)
+		imagem_face.fill(Color("#F2A65A"))
+		for y in range(0, 128, 8):
+			imagem_face.fill_rect(Rect2i(0, y + 5, 64, 2), Color("#C9773A"))
+			imagem_face.fill_rect(Rect2i(0, y + 7, 64, 1), Color("#7A4A2E"))
+			imagem_face.fill_rect(Rect2i(0, y, 64, 1), Color("#F8C48A"))
+	elif nome == "leds_rack":
+		imagem_face = _textura_leds_rack()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "andar_elevador":
+		imagem_face = _textura_andar_elevador()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "rele":
+		imagem_face = _textura_rele()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "registro":
+		imagem_face = _textura_registro()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif nome == "sos":
+		imagem_face = _textura_sos()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	elif nome == "teclado":
 		imagem_face = Image.create_empty(256, 96, false, Image.FORMAT_RGB8)
@@ -1847,6 +1960,160 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	_materiais[chave] = m
 	return m
+
+
+## Porta do rack do NOC: fundo escuro com fileiras de LEDs azuis (alguns verdes e âmbar).
+static func _textura_leds_rack() -> Image:
+	var img := Image.create_empty(64, 160, false, Image.FORMAT_RGB8)
+	img.fill(Color("#2B2540"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 710
+	for y in range(6, 154, 10):
+		img.fill_rect(Rect2i(4, y - 2, 56, 8), Color("#352E4E"))
+		for x in range(8, 58, 7):
+			var r := rng.randf()
+			var c := Color("#6FB8FF") if r < 0.78 else (Color("#7FE0B0") if r < 0.92 else Color("#FFB347"))
+			if rng.randf() < 0.15:
+				c = Color("#3E4F7A")
+			img.fill_rect(Rect2i(x, y, 3, 3), c)
+	return img
+
+
+## Painel de andar do elevador: fundo escuro, seta para cima e "T" (térreo) em âmbar de LED.
+static func _textura_andar_elevador() -> Image:
+	var img := Image.create_empty(96, 32, false, Image.FORMAT_RGB8)
+	img.fill(Color("#1E1A26"))
+	var led := Color("#FFB347")
+	for k in 7:  # seta para cima
+		img.fill_rect(Rect2i(26 - k, 8 + k, 1 + k * 2, 2), led)
+	img.fill_rect(Rect2i(23, 22, 7, 4), led)
+	img.fill_rect(Rect2i(50, 7, 20, 4), led)  # T
+	img.fill_rect(Rect2i(58, 7, 4, 19), led)
+	for x in [78, 84]:
+		img.fill_rect(Rect2i(x, 14, 3, 3), led.darkened(0.5))
+	return img
+
+
+## Tela do relé da Arena: fundo verde-escuro, onda de sinal e barrinhas, como no concept.
+static func _textura_rele() -> Image:
+	var img := Image.create_empty(128, 72, false, Image.FORMAT_RGB8)
+	img.fill(Color("#1F3A36"))
+	img.fill_rect(Rect2i(4, 4, 120, 64), Color("#27504A"))
+	for x in range(8, 120):
+		var y := int(26.0 + sin(x * 0.19) * 9.0 * sin(x * 0.031 + 0.6))
+		img.fill_rect(Rect2i(x, y, 1, 3), Color("#7FE8C8"))
+	for k in 6:
+		var h: int = [10, 16, 7, 20, 13, 18][k]
+		img.fill_rect(Rect2i(12 + k * 18, 62 - h, 10, h), Color("#A8F0B8").darkened(0.1 * (k % 2)))
+	return img
+
+
+## Materiais com shader próprio (por nome).
+static func _material_shader(nome: String) -> Material:
+	var chave := "shader_" + nome
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var sh := Shader.new()
+	match nome:
+		"radar":
+			# anéis azuis concêntricos com um pulso que sai do centro a cada 1 s; ponto laranja no meio
+			sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled;
+void fragment() {
+	vec2 q = (UV - 0.5) * vec2(1.0, 1.38);
+	float r = length(q);
+	vec3 c = vec3(0.07, 0.16, 0.42);
+	float aneis = smoothstep(0.035, 0.0, abs(fract(r * 7.0) - 0.5) - 0.42);
+	c = mix(c, vec3(0.25, 0.62, 1.0), aneis * 0.8);
+	float pulso = fract(TIME);
+	float onda = smoothstep(0.05, 0.0, abs(r - pulso * 0.7));
+	c = mix(c, vec3(0.55, 0.95, 1.0), onda * (1.0 - pulso));
+	c = mix(c, vec3(1.0, 0.62, 0.25), smoothstep(0.06, 0.045, r));
+	c *= 1.0 - smoothstep(0.62, 0.72, r) * 0.45;
+	ALBEDO = c;
+}
+"""
+		"anel_arena":
+			# anel amarelo grande e anel interno pintados no chão; brilho ciano em volta do pedestal com
+			# um pulso que sai dele a cada 2 s (o "batimento" da rede). Fora dos anéis é furo.
+			sh.code = """shader_type spatial;
+render_mode unshaded, cull_disabled;
+void fragment() {
+	float r = length(UV - 0.5) * 20.0;
+	float amarelo = step(abs(r - 8.6), 0.2) + step(abs(r - 4.3), 0.14);
+	float pulso = fract(TIME * 0.5);
+	float raio_p = 1.7 + pulso * 3.0;
+	float onda = step(abs(r - raio_p), 0.08) * (1.0 - pulso);
+	float brilho = step(abs(r - 1.75), 0.12) + step(abs(r - 2.2), 0.04);
+	if (amarelo + onda + brilho < 0.05) { discard; }
+	vec3 c = vec3(0.97, 0.82, 0.33);
+	vec3 ciano = vec3(0.5, 0.95, 0.9);
+	c = mix(c, ciano, clamp(onda + brilho, 0.0, 1.0) * (1.0 - amarelo));
+	ALBEDO = c;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	_materiais[chave] = m
+	return m
+
+
+## Livro de registro aberto: duas páginas pautadas, uma frequência circulada duas vezes em vermelho.
+static func _textura_registro() -> Image:
+	var img := Image.create_empty(256, 176, false, Image.FORMAT_RGB8)
+	img.fill(Color("#F6EBDD"))
+	img.fill_rect(Rect2i(126, 0, 4, 176), Color("#C9B49A"))  # dobra do meio
+	var tinta := Color("#5B4A6E")
+	for pagina in 2:
+		var x0 := 10 + pagina * 128
+		for lin in 9:
+			var y := 16 + lin * 17
+			img.fill_rect(Rect2i(x0, y + 9, 108, 1), Color("#B9CDE6"))
+			var w := 40 + ((lin * 37 + pagina * 13) % 60)
+			img.fill_rect(Rect2i(x0 + 2, y + 2, w, 4), tinta)
+	# a frequência: um bloco de "números" com dois círculos vermelhos em volta
+	var c := Vector2(186, 100)
+	img.fill_rect(Rect2i(166, 96, 40, 6), Color("#2A1B2E"))
+	for raio in [24.0, 29.0]:
+		for t in 90:
+			var a := t * TAU / 90.0
+			var q := c + Vector2(cos(a) * raio * 1.3, sin(a) * raio * 0.75)
+			img.fill_rect(Rect2i(int(q.x) - 1, int(q.y) - 1, 3, 3), Color("#E8505B"))
+	return img
+
+
+## Tela do SOS do Salão: fundo marrom-escuro, grade, pulso âmbar e as letras SOS em blocos.
+static func _textura_sos() -> Image:
+	var img := Image.create_empty(256, 144, false, Image.FORMAT_RGB8)
+	var fundo := Color("#3A1E22")
+	var ambar := Color("#FFB347")
+	img.fill(fundo)
+	for x in range(0, 256, 32):
+		img.fill_rect(Rect2i(x, 0, 1, 144), fundo.lightened(0.08))
+	for y in range(0, 144, 24):
+		img.fill_rect(Rect2i(0, y, 256, 1), fundo.lightened(0.08))
+	# pulso (batimento): linha reta, pico, vale, linha reta
+	var pts := [Vector2(10, 80), Vector2(90, 80), Vector2(104, 50), Vector2(118, 112), Vector2(132, 30), Vector2(146, 92), Vector2(158, 80), Vector2(246, 80)]
+	for k in pts.size() - 1:
+		var a: Vector2 = pts[k]
+		var b: Vector2 = pts[k + 1]
+		var n := int(a.distance_to(b))
+		for t in n + 1:
+			var q := a.lerp(b, float(t) / maxf(n, 1))
+			img.fill_rect(Rect2i(int(q.x) - 3, int(q.y) - 3, 7, 7), ambar.darkened(0.55))
+			img.fill_rect(Rect2i(int(q.x) - 1, int(q.y) - 1, 3, 3), ambar)
+	# letras S O S (grade 3x5, bloco de 5 px)
+	var letras := {"S": ["111", "100", "111", "001", "111"], "O": ["111", "101", "101", "101", "111"]}
+	var x0 := 14
+	for ch in "SOS":
+		var g: Array = letras[ch]
+		for lin in 5:
+			for col in 3:
+				if String(g[lin])[col] == "1":
+					img.fill_rect(Rect2i(x0 + col * 5, 10 + lin * 5, 5, 5), ambar)
+		x0 += 20
+	img.fill_rect(Rect2i(232, 10, 12, 12), Color("#E8505B"))  # luz de gravação
+	return img
 
 
 ## Silhuetas num mapa de 160×80 pixels. O contorno faz parte da própria textura.
@@ -2360,6 +2627,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			mi.set_meta("bloqueia_luz", true)
 		if parte.get("emissivo", false) or parte.get("face", "") in ["monitor", "monitor_antigo", "noc"]:
 			mi.set_meta("tela", true)  # monitor: apaga quando leva tiro (interativos.gd)
+		if parte.has("meta"):
+			mi.set_meta(String(parte["meta"]), true)  # parte que um sistema acha depois (ex.: porta_abre)
 		if parte.has("giro"):
 			var esc_mi := mi.scale
 			mi.rotation_degrees = parte["giro"]
@@ -2370,6 +2639,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			mi.material_override = _material_face(parte["face"])
 		elif parte.has("vista"):
 			mi.material_override = material_vista(parte["vista"])
+		elif parte.has("shader"):
+			mi.material_override = _material_shader(parte["shader"])
 		elif parte.has("tex"):
 			mi.material_override = material_peca(parte["tex"], cor, parte.get("tex_escala", 1.0), parte.get("recorte", false))
 		elif parte.has("superficie"):

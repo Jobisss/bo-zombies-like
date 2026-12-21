@@ -1,0 +1,5 @@
+# Térreo, passo 4 (NOC): religar o gerador. Provisório (a defesa entra na etapa 2).
+@aviso religar o gerador
+@marca terreo_4
+: O gerador engasga duas vezes e pega. As luzes acendem uma por uma.
+: Alguma coisa grande se mexe no Galpão.

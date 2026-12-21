@@ -1,0 +1,398 @@
+ONDA FINAL
+Ordem de implementação do térreo e inventário de assets por área
+
+Base
+Planta "Térreo expandido" (plano-terreo-onda-final.pdf, página 3), 88 × 56 m.
+Proposta simplificada aprovada em conversa: ondas sem fim com a missão do Ping por cima,
+perks e Pack-a-Punch no lado oeste, ilha no meio do Pátio. A Pong é a irmã do Ping e é o Nó Fantasma.
+O Salão já tem lista própria (salao/lista-modelos-salao.txt). Esta lista continua a numeração dos modelos dela (01 a 16).
+Medidas aproximadas. A primeira montagem serve para conferir colisão, circulação e leitura em 1ª pessoa.
+
+COMO LER
+REUSAR   — existe no mapa ou no catálogo atual.
+ADAPTAR  — peça existente com outra cor, tamanho, material ou configuração.
+MODELAR  — geometria nova a produzir.
+PRODUZIR — arte, texto, áudio ou efeito novo.
+INTEGRAR — interação ou regra a ligar aos sistemas existentes.
+
+REGRAS DE ORÇAMENTO (GT 710, valem para todo modelo novo)
+- Até ~800 triângulos por móvel, ~1.500 por peça grande (gerador, empilhadeira, antena). Chefes até ~3.000.
+- Cor por vértice + paleta do jogo. Textura só nas superfícies grandes (paredes e pisos ct_).
+- Contorno de HQ vem do passe de tela; não modelar contorno.
+- Cada área: no máximo ~60 draws na pior vista com zumbis. Mostrar só a zona do jogador e as vizinhas por porta aberta.
+- Céu e cidade do lado de fora = 1 faixa de imagem plana (billboard), nunca geometria.
+
+
+═══════════════════════════════════════════════════════════
+0. ORDEM GERAL
+═══════════════════════════════════════════════════════════
+
+Etapa 1 · Blocagem (sem arte nova)
+  [ ] Montar paredes, pisos, portas, janelas e barricadas de TODAS as áreas com peças do catálogo.
+  [ ] Volumes cinza no lugar dos móveis grandes que ainda não existem.
+  [ ] Jogar a rota 1 a 8 inteira com ondas ligadas. Medir draws na vista Galpão → Pátio → Arena.
+  [ ] Ajustar medidas da planta antes de modelar qualquer coisa.
+
+Etapa 2 · Sistemas que mudam o jogo
+  [ ] Missão por passos (objetivo no adesivo do HUD, cada passo destrava o próximo).
+  [ ] Gerador religa a energia: luzes acendem em sequência, perks e Pack-a-Punch ligam.
+  [ ] Perks (roteadores da Bitonet) e Pack-a-Punch (retransmissor do Estúdio).
+  [ ] Exfil no Retorno (chamar o elevador, 90 s de defesa) e ondas que nunca param.
+  [ ] Visibilidade por zona (zona do jogador + vizinhas).
+
+Etapa 3 · Arte por área, na ordem da rota
+  Salão (lista própria) → Recepção → Copa → Estúdio → NOC → Galpão → Pátio → Arena → Retorno.
+  Em cada área: primeiro as peças grandes que dão a silhueta, depois luz e telas, depois miudezas.
+
+Etapa 4 · Personagens e chefes
+  [ ] Encarregado (minichefe do Galpão).
+  [ ] Nó Fantasma (Pong corrompida) e a Pong curada.
+  [ ] Ping 3D com rig (aparece no resgate e no elevador).
+
+Etapa 5 · Polimento
+  Segredos (A, B, E1, E2), placas, sons de cada área, ajuste de munição e preços.
+
+
+═══════════════════════════════════════════════════════════
+1. RECEPÇÃO · 14 × 20 m · passo 2
+═══════════════════════════════════════════════════════════
+
+COMO É O LUGAR
+Entrada do prédio no mundo alternativo: balcão grande e curvo, paredes azul-claro, piso de porcelanato
+com faixa de tapete até o balcão. Clima de "lugar que esperava visitas e nunca mais abriu".
+Luz fria e uniforme; o balcão é o ponto mais claro da sala. Leitura de longe: o balcão curvo + o letreiro.
+
+ESTRUTURA
+REUSAR   · Piso ct_piso_porcelanato, forro ct_forro, paredes ct_parede_pintada (azul), rodapé e friso.
+REUSAR   · Porta para o Salão (leste) e vão para a Copa (norte). Barricada em 2 janelas para o Pátio.
+ADAPTAR  · Porta de vidro 2×3 como entrada principal emparedada (fechada, só fundo).
+PRODUZIR · 1 letreiro de parede "Referência Digital" na versão alternativa (logo inventado, sem marca real).
+
+OBJETOS
+MODELAR  · 17 Balcão de recepção curvo, aprox. 5 × 1,2 m, frente lilás, tampo creme.
+REUSAR   · 2 monitores, 2 teclados, 2 cadeiras pretas de rodinha atrás do balcão.
+MODELAR  · 18 Livro de registro do plantão aberto (objeto do passo 2), kit de miudezas 13.
+REUSAR   · Sofá 02, mesa de centro 03 e cabideiro 04 do Salão para a espera.
+REUSAR   · 3 vasos com samambaia.
+ADAPTAR  · Roteador wifi vira o perk da Recepção (ver Sistemas).
+REUSAR   · Arma na parede (escolher arma e preço no balanceamento).
+
+TELAS, ÁUDIO, EFEITOS
+PRODUZIR · Arte do registro (página com a frequência destacada).
+PRODUZIR · Som de recepção vazia (ar-condicionado + telefone que toca uma vez e para).
+INTEGRAR · Ler o registro libera a porta do Estúdio e acende a luz âmbar → ciano dela.
+
+ORDEM
+1. Balcão curvo. 2. Registro + interação. 3. Letreiro. 4. Espera e vasos.
+
+
+═══════════════════════════════════════════════════════════
+2. COPA · 14 × 12 m · secundária A
+═══════════════════════════════════════════════════════════
+
+COMO É O LUGAR
+Copa amarela e quente, o lugar "aconchegante" do mapa. Bancada com pia, geladeira, mesa redonda e a
+máquina de café que é o perk. A Ping & Pong fica na parede. Luz quente de pendentes sobre a mesa.
+Leitura de longe: a máquina de café grande com luz vermelha (desligada) ou verde (ligada).
+
+ESTRUTURA
+REUSAR   · Piso ct_piso_ladrilho, parede ct_parede_metro (azulejo) até 1,5 m, pintura amarela acima.
+ADAPTAR  · Abrir vão para o Estúdio (leste) para a Copa deixar de ser beco. 1 barricada nova.
+
+OBJETOS
+REUSAR   · Balcão com frigobar, balcão com armário, garrafa de café (modelos_copa.gd).
+REUSAR   · Máquina de Café do catálogo como perk "Café Coado" (recarga rápida).
+MODELAR  · 19 Geladeira alta duas portas, creme, ímãs coloridos.
+MODELAR  · 20 Mesa redonda de copa com 4 cadeiras de plástico (cadeira = 1 modelo repetido).
+MODELAR  · 21 Armário de parede baixo com fusível (secundária A), porta abre.
+REUSAR   · Arma na parede: Ping & Pong.
+REUSAR   · Luminária de galpão pendente, encurtada, 2 sobre a mesa.
+
+TELAS, ÁUDIO, EFEITOS
+PRODUZIR · Placa da máquina "Café Coado" (preço e ícone de adesivo do HUD).
+PRODUZIR · Som de máquina de café (moer + chiado) ao comprar o perk.
+INTEGRAR · Fusível no armário 21 → máquina liga (só depois do gerador).
+
+ORDEM
+1. Vão novo + barricada. 2. Máquina de café como perk. 3. Geladeira e mesa. 4. Armário do fusível.
+
+
+═══════════════════════════════════════════════════════════
+3. ESTÚDIO · 18 × 12 m · passo 3 + Pack-a-Punch
+═══════════════════════════════════════════════════════════
+
+COMO É O LUGAR
+Estúdio de gravação/transmissão. Duas partes: a sala técnica com mesa de som e o aquário (cabine com
+vidro) onde fica o retransmissor. Paredes com espuma acústica lilás em ondinhas. Luz baixa, com a
+placa "NO AR" vermelha. Leitura de longe: a cabine de vidro iluminada com a antena do retransmissor.
+
+ESTRUTURA
+REUSAR   · Piso ct_piso_madeira, divisória de vidro 2×3 formando a cabine (6 m de frente).
+PRODUZIR · Textura de espuma acústica (ct_espuma, 256 px) para as paredes.
+REUSAR   · Portas para o Salão (sul) e Copa (oeste). Vidro lateral para o NOC.
+
+OBJETOS
+REUSAR   · Mesa de som digital, microfone de mesa, 2 monitores, cadeira de couro.
+MODELAR  · 22 Retransmissor (Pack-a-Punch): gabinete alto com antena e dial grande, aprox. 1,2 × 2,2 m.
+           3 estados de luz: desligado, sintonizando, pronto.
+MODELAR  · 23 Placa "NO AR" de parede com luz vermelha.
+MODELAR  · 24 Gravador de fita de rolo (secundária B), kit 13.
+REUSAR   · Estante de metal, caixas de som (ADAPTAR caixote em preto).
+
+TELAS, ÁUDIO, EFEITOS
+PRODUZIR · Áudio do SOS completo do Ping: "Pegaram a minha irmã. Vem pela antena." Legendado.
+PRODUZIR · Som do Pack-a-Punch (dial girando + chiado + "ping" agudo) e brilho na arma melhorada.
+PRODUZIR · Áudio da fita B.
+INTEGRAR · Sintonizar = passo 3. Depois do gerador o retransmissor vira Pack-a-Punch (5.000 pts).
+
+ORDEM
+1. Cabine de vidro. 2. Retransmissor (3 estados). 3. Espuma e placa NO AR. 4. Fita B.
+
+
+═══════════════════════════════════════════════════════════
+4. SERVIDORES / NOC · 32 × 12 m · passo 4 (energia)
+═══════════════════════════════════════════════════════════
+
+COMO É O LUGAR (concept 01-concept-noc.png)
+Corredor largo de racks com piso elevado xadrez rosa/pêssego, paredes de tijolo lilás, canos de cobre
+no teto. No fundo, o gerador amarelo com faixa zebrada e a janela redonda com o radar azul.
+Antes da energia: só os LEDs azuis dos racks. Depois: luzes do teto acendem em sequência.
+Leitura de longe: o gerador amarelo e o radar azul.
+
+ESTRUTURA
+REUSAR   · ct_piso_elevado, ct_parede_bloco (tijolo) em lilás, forro com luminárias quadradas.
+REUSAR   · Portas para o Salão (sul) e Galpão (sudeste). Barricada ao norte (defesa do gerador).
+
+OBJETOS
+REUSAR   · Rack de servidores e rack aberto (fileiras de 4, com base iluminada).
+ADAPTAR  · Gerador do catálogo maior e amarelo, com faixa zebrada (aprox. 3 × 1,6 m).
+MODELAR  · 25 Canos de cobre de teto em trechos de 2 m (reto, curva, junta).
+MODELAR  · 26 Janela-radar redonda de parede com tela animada.
+REUSAR   · Telão de NOC (parede), mesa em L 01, 2 monitores, cadeira menta.
+MODELAR  · 27 Floreira baixa de concreto com plantas (serve como cobertura baixa entre racks).
+REUSAR   · Roteador wifi como perk do NOC. Caixa de munição.
+REUSAR   · Sofá 02 em verde no canto de descanso (fundo do concept).
+
+TELAS, ÁUDIO, EFEITOS
+PRODUZIR · Tela do radar (círculos concêntricos azuis, pulso a cada 1 s).
+PRODUZIR · Logs do NOC com a pista da antena (examinar).
+PRODUZIR · Som do gerador ligando (engasga 2×, pega) e zumbido contínuo.
+INTEGRAR · Ligar o gerador = defesa curta (entradas norte e leste) → energia no mapa todo.
+INTEGRAR · Sequência de luz: luminárias acendem de 0,15 em 0,15 s da porta até o gerador.
+
+ORDEM
+1. Fileiras de racks e floreiras (cobertura). 2. Gerador. 3. Sequência de luz. 4. Canos e radar.
+
+
+═══════════════════════════════════════════════════════════
+5. GALPÃO · 24 × 20 m · passo 5 (Encarregado)
+═══════════════════════════════════════════════════════════
+
+COMO É O LUGAR (concept 02-concept-galpao.png)
+Galpão alto (6 m), tijolo lilás com faixa amarela, treliça no teto e pendentes quentes. Faixas amarelas
+no chão marcam o corredor central até o portão de enrolar, que mostra o pôr do sol e coqueiros lá fora.
+Paletes com caixas e lona lilás fazem as coberturas. Empilhadeira rosa no canto.
+Leitura de longe: o portão de enrolar laranja e o corredor amarelo.
+
+ESTRUTURA
+REUSAR   · Treliça de madeira do galpão, luminária de galpão pendente, ct_parede_bloco + faixa amarela.
+MODELAR  · 28 Portão de enrolar 4 × 4 m (fechado, abrindo, aberto). É o portão para o Pátio.
+REUSAR   · Janelas altas (vão) com a faixa de céu do Pátio atrás.
+PRODUZIR · Faixa de chão amarela (decal plano) e pilares com zebra.
+
+OBJETOS
+REUSAR   · Palete, pilha de paletes, caixote de madeira, estante de metal com latas.
+MODELAR  · 29 Pilha de caixas de papelão sobre palete (3 alturas) com lona lilás opcional.
+MODELAR  · 30 Empilhadeira rosa, aprox. 2,4 × 1,2 m. Cobertura e easter egg visual.
+MODELAR  · 31 Ventilador/exaustor de parede.
+REUSAR   · Bancada de marceneiro e painel de ferramentas (canto de manutenção).
+MODELAR  · 32 Módulo do portão (objeto que o Encarregado carrega e solta), kit 13.
+
+TELAS, ÁUDIO, EFEITOS
+PRODUZIR · Som do portão de enrolar e da batida de pé do Encarregado.
+INTEGRAR · Rodada especial depois do gerador: Encarregado nasce. Ao cair, solta o módulo e o portão abre.
+INTEGRAR · Atalho para a Arena (linha verde da planta) destrava por dentro.
+
+ORDEM
+1. Paletes e caixas (coberturas, o chefe depende delas). 2. Portão de enrolar. 3. Faixas e pilares. 4. Empilhadeira.
+
+
+═══════════════════════════════════════════════════════════
+6. PÁTIO DE SERVIÇO · 64 × 24 m · passo 6 + zona de "trem"
+═══════════════════════════════════════════════════════════
+
+COMO É O LUGAR
+Pátio externo ao entardecer roxo, muro alto com a cidade e coqueiros atrás (mesmo céu do galpão e da arena).
+Piso de concreto com faixas de estacionamento. No meio, a ilha: caminhonete, hatch e paletes formando um
+bloco que se contorna dos dois lados. Postes com luz quente em poças.
+Leitura de longe: a antena da Arena aparecendo por cima do muro em L, sempre ao leste.
+
+ESTRUTURA
+REUSAR   · ct_piso_concreto, muro ct_parede_reboco 3 m, sem teto.
+PRODUZIR · Faixa de céu + cidade + coqueiros (1 imagem 2048 × 256 em billboard no perímetro).
+ADAPTAR  · Muro em L perto do portão da Arena (esconde a Arena de quem sai do Galpão).
+REUSAR   · Janelas J1 a J3 do Salão e da Recepção dão para cá (zumbis nascem aqui).
+
+OBJETOS
+REUSAR   · Caminhonete com carroceria de madeira, hatch popular, pilha de paletes (a ilha).
+MODELAR  · 33 Poste de luz externo com cúpula (luz assada em poça no chão).
+MODELAR  · 34 Barreira de concreto zebrada (a mesma da arena do concept 03), aprox. 1,6 × 0,6 m.
+MODELAR  · 35 Caçamba de entulho (cobertura grande no canto).
+REUSAR   · Caixa de munição perto do portão da Arena. Baú do Gato em X10,5 / Z42,6 (segredo E1).
+REUSAR   · Roteador wifi como perk do Pátio, preso num poste.
+MODELAR  · 36 Portão da Arena com encaixe do módulo (fechado, módulo encaixado, aberto).
+
+TELAS, ÁUDIO, EFEITOS
+PRODUZIR · Pegadas lilás do gato até o baú (decal).
+PRODUZIR · Ambiente externo: vento, grilos, cidade distante.
+INTEGRAR · Instalar o módulo no portão 36 = passo 6. A antena da Arena acende e pulsa.
+
+ORDEM
+1. Ilha central e caminhos de volta (testar o "trem" com 24 zumbis). 2. Muro em L e portão da Arena.
+3. Faixa de céu. 4. Postes e barreiras. 5. Caçamba e decalques.
+
+
+═══════════════════════════════════════════════════════════
+7. ARENA DAS ANTENAS · 24 × 28 m · passo 7 (Nó Fantasma)
+═══════════════════════════════════════════════════════════
+
+COMO É O LUGAR (concept 03-concept-antenas.png)
+Terraço circular a céu aberto, cercado por muro baixo e tela de alambrado. Duas torres de antena treliçadas
+no fundo. No centro, um anel amarelo pintado no chão e o pedestal onde flutua o Nó Fantasma.
+Nos dois flancos, os relés R1 (amarelo) e R2 (verde) com parabólica. Barreiras zebradas como cobertura.
+Leitura de longe: o rosto de CRT flutuando e as duas torres.
+
+ESTRUTURA
+REUSAR   · ct_piso_concreto em placas grandes, muro baixo, faixa de céu do Pátio.
+MODELAR  · 37 Alambrado (tela) em trechos de 2 m com poste. Transparente por alpha recortado.
+MODELAR  · 38 Torre de antena treliçada (silhueta, fica fora da área jogável; pode ser plana).
+PRODUZIR · Anel do chão (decal) e pedestal central com brilho ciano.
+
+OBJETOS
+MODELAR  · 39 Relé com parabólica, 2 cores (R1 amarelo, R2 verde), aprox. 1,4 × 2 m, com alavanca.
+REUSAR   · Barreira zebrada 34 (6 unidades em arco).
+REUSAR   · Floreiras 27 nos cantos.
+MODELAR  · 40 Casa de máquinas com porta dupla verde (saída para o Retorno, trancada até o chefe cair).
+
+TELAS, ÁUDIO, EFEITOS
+PRODUZIR · Pulso no chão do Nó Fantasma (anel que cresce, legível, com aviso antes).
+PRODUZIR · Rosto de CRT: bravo, levando dano, e o rosto da Pong quando cai.
+PRODUZIR · Som de ping/pong distorcido a cada pulso (ritmo do SOS).
+INTEGRAR · Ativar R1 e R2 derruba o escudo. 2ª fase com Corredores. Vitória libera o Ping e a porta 40.
+
+ORDEM
+1. Layout de cobertura e relés (testar o chefe com volumes). 2. Chefe (ver Personagens). 3. Alambrado e torres.
+
+
+═══════════════════════════════════════════════════════════
+8. VESTÍBULO DE RETORNO · 24 × 16 m · passo 8 (exfil)
+═══════════════════════════════════════════════════════════
+
+COMO É O LUGAR
+Hall pequeno e limpo, verde-menta, como uma sala de espera de elevador de prédio comercial.
+Um único elevador grande com painel de andares. Contraste com o resto: o único lugar "arrumado".
+Leitura de longe: as portas do elevador com a luz do andar.
+
+ESTRUTURA
+REUSAR   · ct_piso_porcelanato, ct_parede_pintada (menta), forro e luminárias quadradas.
+MODELAR  · 41 Elevador (portas que abrem, cabine interna simples, painel de andar com números).
+REUSAR   · 2 barricadas (a defesa do exfil precisa de janelas para os zumbis entrarem).
+
+OBJETOS
+REUSAR   · 2 bancos (ADAPTAR sofá 02 sem encosto), 2 vasos.
+MODELAR  · 42 Painel de chamada do elevador (botão grande, contador de 90 s).
+
+TELAS, ÁUDIO, EFEITOS
+PRODUZIR · Contador no painel (90 → 0) e "ding" de chegada.
+PRODUZIR · Cena curta: Ping e Pong entram no elevador; portas fecham.
+INTEGRAR · Chamar o elevador = exfil opcional. Ondas mais fortes durante os 90 s. Sem chamar, segue nas ondas.
+
+ORDEM
+1. Elevador e painel. 2. Barricadas da defesa. 3. Cena final.
+
+
+═══════════════════════════════════════════════════════════
+9. SISTEMAS E ITENS QUE APARECEM EM VÁRIAS ÁREAS
+═══════════════════════════════════════════════════════════
+
+PERKS (roteadores da Bitonet)
+ADAPTAR  · Roteador wifi do catálogo em tamanho grande (aprox. 0,8 m), com antenas e luz da cor do perk.
+           4 pontos: Copa (Café Coado = máquina de café), Recepção, NOC, Pátio.
+PRODUZIR · 4 ícones de adesivo para o HUD e 4 placas com preço.
+INTEGRAR · Só ligam depois do gerador. Efeitos dos 3 que faltam a definir no balanceamento.
+
+PACK-A-PUNCH
+INTEGRAR · Retransmissor 22 do Estúdio. Arma melhorada ganha nome novo, mais dano e uma cor de brilho.
+
+PLACAS E DIREÇÃO
+PRODUZIR · Placas de saída para cada área (base gráfica do Salão reaproveitada).
+INTEGRAR · Luz âmbar → ciano em toda porta liberada (mesmo sistema do Salão).
+
+PERSONAGENS E CHEFES
+MODELAR  · 43 Encarregado: Pesado maior, colete laranja refletivo, ombreiras, crachá. Até ~3.000 tris.
+           Animações: bater o pé, abaixar o ombro, investida, atordoado, morte.
+MODELAR  · 44 Nó Fantasma: monitor CRT com rosto + 3 servidores empilhados + cabos laranja. Flutua.
+           Até ~2.500 tris. Rosto = textura trocável (bravo, dano, Pong).
+MODELAR  · 45 Pong curada: irmã do Ping, mesmo estilo (coelha, cor e acessório que diferenciem dele).
+PRODUZIR · Referência 2D da Pong (frente, perfil, costas), como as do Ping em personagens_tripo.
+MODELAR  · 46 Ping 3D com rig (já listado no Salão como pendente).
+
+
+═══════════════════════════════════════════════════════════
+10. FILA DE MODELAGEM (continua a do Salão)
+═══════════════════════════════════════════════════════════
+
+Prioridade A — dão silhueta e jogo (fazer primeiro)
+[ ] 17 Balcão de recepção curvo
+[ ] 22 Retransmissor / Pack-a-Punch (3 estados)
+[ ] 27 Floreira baixa de concreto
+[ ] 28 Portão de enrolar 4 × 4 m
+[ ] 29 Pilha de caixas sobre palete
+[ ] 34 Barreira de concreto zebrada
+[ ] 36 Portão da Arena com encaixe do módulo
+[ ] 39 Relé com parabólica (2 cores)
+[ ] 41 Elevador
+[ ] 43 Encarregado
+[ ] 44 Nó Fantasma
+
+Prioridade B — identidade de cada lugar
+[ ] 19 Geladeira
+[ ] 20 Mesa redonda de copa + cadeira
+[ ] 25 Canos de cobre de teto
+[ ] 26 Janela-radar
+[ ] 30 Empilhadeira
+[ ] 33 Poste de luz externo
+[ ] 37 Alambrado
+[ ] 38 Torre de antena
+[ ] 40 Casa de máquinas com porta dupla
+[ ] 42 Painel de chamada do elevador
+[ ] 45 Pong curada
+[ ] 46 Ping 3D
+
+Prioridade C — detalhes e segredos
+[ ] 18 Livro de registro
+[ ] 21 Armário do fusível
+[ ] 23 Placa "NO AR"
+[ ] 24 Gravador de fita de rolo
+[ ] 31 Exaustor de parede
+[ ] 32 Módulo do portão
+[ ] 35 Caçamba de entulho
+
+Texturas e imagens novas
+[ ] ct_espuma (Estúdio)
+[ ] Faixa de céu + cidade + coqueiros (Pátio, Galpão, Arena)
+[ ] Decais: faixa amarela do galpão, anel da arena, pegadas do gato, vagas do pátio
+[ ] Telas: registro, radar, logs do NOC, rosto do CRT (3), contador do elevador
+
+
+═══════════════════════════════════════════════════════════
+11. A DECIDIR ANTES DE MODELAR
+═══════════════════════════════════════════════════════════
+- Visual da Pong: cor, acessório e o que a diferencia do Ping.
+- Efeito dos 3 perks além do Café Coado.
+- Arma de parede da Recepção, do NOC e do Pátio, e os preços.
+- Se o Galpão fica com pé-direito 6 m (como hoje) ou 7 m (o concept parece mais alto).
+
+FONTES
+plano-terreo-onda-final.pdf · 01-concept-noc.png · 02-concept-galpao.png · 03-concept-antenas.png ·
+salao/lista-modelos-salao.txt · onda-final/scripts/catalogo.gd · pecas_extras.gd · modelos_copa.gd
