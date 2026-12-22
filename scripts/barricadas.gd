@@ -24,7 +24,14 @@ const DIST_CONSERTAR := 1.8
 ## Até quantos metros do lado de fora a criatura "está na janela".
 const DIST_ARRANCAR := 0.95
 const TEMPO_QUEDA := 0.7
-const COR_TABUA := Color("#C98F5A")
+## Tábua fina e com vão: dá para ver quem está do lado de fora.
+const ALTURA_TABUA := 0.075
+const GROSSURA_TABUA := 0.03
+## Quanto a tábua passa do vão, para ser pregada na parede dos dois lados.
+const SOBRA_TABUA := 0.3
+## A luz de uma janela é medida de novo de tanto em tanto (energia, luz que acabou de assar).
+const LUZ_A_CADA := 0.1
+const LUZ_MINIMA := 0.1
 ## Janela de verdade (e não porta): parede baixa até o PEITORIL, moldura em volta e um parapeito.
 ## O peitoril só existe para o desenho e para o jogador (CAMADA_JANELA): a malha de navegação
 ## continua passando pelo vão, e a criatura "pula" por cima (Zumbi.altura_peitoril).
@@ -40,8 +47,10 @@ var horda: Horda
 ## [{i, xf (Transform3D, origem no chão no meio da janela), w, h, tabuas, forma_tab, queda: Array[float]}]
 var janelas: Array = []
 
-## Sem luz (a luz assada não chega no MultiMesh); escurece com as salas distantes (SalasLonge). A janela
-## fica na borda da sala, então vale o ponto mais escuro dos dois lados da parede.
+## Luz da tábua: a luz assada é por vértice e não chega no MultiMesh, então cada tábua leva a cor da
+## luz medida na janela: INSTANCE_CUSTOM do lado de dentro, COLOR do lado de fora (_iluminar). O alfa do
+## INSTANCE_CUSTOM escolhe a faixa da textura. Escurece com as salas distantes (SalasLonge), cada face
+## pela sala do lado dela.
 const SHADER_TABUA := """
 shader_type spatial;
 render_mode unshaded;
@@ -49,18 +58,25 @@ global uniform sampler2D salas_mapa : filter_nearest, repeat_disable;
 global uniform vec4 salas_ret;
 global uniform vec3 salas_cor;
 global uniform float salas_t;
-uniform vec4 cor : source_color;
+global uniform float luz_brilho;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 varying float v_escuro;
+varying vec3 v_luz;
+varying vec2 v_uv;
 void vertex() {
+	float lado = VERTEX.z >= 0.0 ? 1.0 : -1.0;
 	vec2 m = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz;
 	vec2 f = normalize(MODEL_MATRIX[2].xz + vec2(1e-5));
-	vec2 a = textureLod(salas_mapa, (m + f * 0.8 - salas_ret.xy) * salas_ret.zw, 0.0).rg;
-	vec2 b = textureLod(salas_mapa, (m - f * 0.8 - salas_ret.xy) * salas_ret.zw, 0.0).rg;
-	vec2 e = max(a, b);
+	vec2 e = textureLod(salas_mapa, (m + f * 0.8 * lado - salas_ret.xy) * salas_ret.zw, 0.0).rg;
 	v_escuro = mix(e.r, e.g, salas_t);
+	vec3 n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	// frente e fundo com a luz cheia; quina de cima clara, de baixo e das pontas escura
+	float tom = abs(NORMAL.z) > 0.5 ? 1.12 : 0.76 + 0.44 * n.y;
+	v_luz = (lado > 0.0 ? INSTANCE_CUSTOM.rgb : COLOR.rgb) * tom * luz_brilho;
+	v_uv = vec2(UV.x, (UV.y + floor(INSTANCE_CUSTOM.a * 4.0)) * 0.25);
 }
 void fragment() {
-	ALBEDO = mix(cor.rgb, salas_cor, v_escuro);
+	ALBEDO = mix(texture(tex, v_uv).rgb * v_luz, salas_cor, v_escuro);
 }
 """
 
@@ -70,6 +86,8 @@ var _perto: Dictionary = {}
 var _t_conserto := 0.0
 var _t_arranca: Dictionary = {}  # id da criatura -> segundos na janela
 var _fonte := SystemFont.new()
+var _t_luz := 0.0
+var _luz_da_vez := 0
 
 
 ## Some com o rascunho do Montador antes de juntar as malhas (no jogo as tábuas são o MultiMesh).
@@ -165,6 +183,7 @@ static func _montar_peitoril(c: Construtor, i: int) -> void:
 		z1 = 0.1
 	if pai == null:
 		pai = pecas[0][3]
+	no_b.set_meta("face_dentro", z1 + 0.02)
 	# parapeito (sai um pouco para os dois lados) e moldura (laterais e verga) da parede inteira
 	var moldura := Catalogo.material(COR_MOLDURA)
 	var prof_m := z1 - z0 + 0.04
@@ -211,7 +230,7 @@ func ligar(c: Construtor, j: Jogador, prog: Progressao, h: Horda, hud: CanvasLay
 		var no := c._nos[i]
 		var esc := c._esc(d)
 		var jan := {"i": i, "xf": no.global_transform.orthonormalized(), "w": 1.6 * esc.x, "h": 2.2 * esc.y,
-			"tabuas": TABUAS, "queda": []}
+			"tabuas": TABUAS, "queda": [], "z": float(no.get_meta("face_dentro", 0.12))}
 		var q: Array[float] = []
 		q.resize(TABUAS)
 		q.fill(-1.0)
@@ -275,18 +294,19 @@ func _corpo(jan: Dictionary, camada: int, esp: float) -> CollisionShape3D:
 
 
 func _montar_tabuas() -> void:
-	var caixa := BoxMesh.new()
-	caixa.size = Vector3(1.0, 0.17, 0.05)
 	SalasLonge.registrar()
 	var sh := Shader.new()
 	sh.code = SHADER_TABUA
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
-	mat.set_shader_parameter("cor", COR_TABUA)
-	caixa.material = mat
+	mat.set_shader_parameter("tex", _textura())
+	var malha := _malha_tabua()
+	malha.surface_set_material(0, mat)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = caixa
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = malha
 	mm.instance_count = janelas.size() * TABUAS
 	_mm = MultiMeshInstance3D.new()
 	_mm.name = "Tabuas"
@@ -294,25 +314,122 @@ func _montar_tabuas() -> void:
 	_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mm)
 	for a in janelas.size():
+		_por_luz(a, Color(0.7, 0.7, 0.74), Color(0.7, 0.7, 0.74))
 		for k in TABUAS:
 			mm.set_instance_transform(a * TABUAS + k, _xf_tabua(janelas[a], k, -1.0))
+
+
+## Com mipmap mesmo quando a importação veio sem (de longe o veio não pode chuviscar).
+static func _textura() -> Texture2D:
+	var tex := Catalogo.imagem(Catalogo.PASTA_TEXTURAS_PECAS, "tabuas_janela")
+	if tex == null:
+		return null
+	var img := tex.get_image()
+	if img == null or img.has_mipmaps():
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## Tábua de 1 m (a largura vem da escala) com as pontas lascadas.
+static func _malha_tabua() -> ArrayMesh:
+	var a := ALTURA_TABUA * 0.5
+	var g := GROSSURA_TABUA * 0.5
+	# volta da tábua, no sentido anti-horário vista de dentro (+Z)
+	var volta := PackedVector2Array([
+		Vector2(-0.488, -a), Vector2(0.494, -a), Vector2(0.5, -a * 0.35), Vector2(0.485, -a * 0.1),
+		Vector2(0.497, a * 0.45), Vector2(0.49, a), Vector2(-0.496, a), Vector2(-0.484, a * 0.3),
+		Vector2(-0.5, a * 0.05), Vector2(-0.492, -a * 0.5)])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tris := Geometry2D.triangulate_polygon(volta)
+	for lado: float in [1.0, -1.0]:
+		for t in range(0, tris.size(), 3):
+			var v: Array[Vector2] = [volta[tris[t]], volta[tris[t + 1]], volta[tris[t + 2]]]
+			# no Godot a frente é no sentido horário
+			if ((v[1] - v[0]).cross(v[2] - v[0]) > 0.0) == (lado > 0.0):
+				v.reverse()
+			for q in v:
+				st.set_normal(Vector3(0, 0, lado))
+				st.set_uv(Vector2(q.x + 0.5, 0.5 - q.y / ALTURA_TABUA))
+				st.add_vertex(Vector3(q.x, q.y, g * lado))
+	for k in volta.size():
+		var p := volta[k]
+		var r := volta[(k + 1) % volta.size()]
+		var n := Vector3(r.y - p.y, p.x - r.x, 0).normalized()
+		for c: Array in [[p, g], [p, -g], [r, -g], [p, g], [r, -g], [r, g]]:
+			var q: Vector2 = c[0]
+			st.set_normal(n)
+			# um pouco para dentro: a quina pega a madeira, não o contorno pintado da borda
+			st.set_uv(Vector2(clampf(q.x * 0.97 + 0.5, 0.0, 1.0), 0.5 - q.y * 0.7 / ALTURA_TABUA))
+			st.add_vertex(Vector3(q.x, q.y, c[1]))
+	return st.commit()
 
 
 ## Tábua k da janela (k = 0 embaixo). queda >= 0: segundos desde que foi arrancada.
 func _xf_tabua(jan: Dictionary, k: int, queda: float) -> Transform3D:
 	var xf: Transform3D = jan["xf"]
-	var w: float = jan["w"]
 	var h: float = jan["h"]
-	var y := PEITORIL + 0.14 + float(k) * (h - PEITORIL - 0.36) / float(TABUAS - 1)
-	var inclina := 0.1 * (1.0 if k % 2 == 0 else -1.0)
-	var local := Transform3D(Basis(Vector3.BACK, inclina).scaled(Vector3(w + 0.2, 1, 1)), Vector3(0, y, 0.02))
+	# cada tábua pregada do seu jeito, sempre igual na mesma janela
+	var acaso := RandomNumberGenerator.new()
+	acaso.seed = int(jan["i"]) * 31 + k * 7 + 1
+	var y := PEITORIL + 0.15 + float(k) * (h - PEITORIL - 0.33) / float(TABUAS - 1) + acaso.randf_range(-0.012, 0.012)
+	var inclina := acaso.randf_range(0.015, 0.06) * (1.0 if k % 2 == 0 else -1.0)
+	var comprido := float(jan["w"]) + SOBRA_TABUA + acaso.randf_range(-0.06, 0.06)
+	var fina := acaso.randf_range(0.9, 1.12)
+	var base := Basis(Vector3.BACK, inclina) * Basis.from_scale(Vector3(comprido, fina, 1))
+	# encostada na parede do lado de dentro, por cima da moldura
+	var pos := Vector3(acaso.randf_range(-0.03, 0.03), y, float(jan["z"]) + GROSSURA_TABUA * 0.5 + 0.002 * float(k % 2))
+	var local := Transform3D(base, pos)
 	if queda >= 0.0:
 		if queda >= TEMPO_QUEDA:
 			return Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -5, 0))
 		var t := queda / TEMPO_QUEDA
-		# puxada para fora e caindo
-		local = Transform3D(local.basis.rotated(Vector3.RIGHT, -t * 1.4), local.origin + Vector3(0, -t * t * y, -0.3 - t * 0.9))
+		# empurrada de fora: solta da parede, gira e cai para dentro
+		var giro := Basis(Vector3.BACK, t * acaso.randf_range(0.3, 0.8) * (1.0 if k % 2 == 0 else -1.0)) * Basis(Vector3.RIGHT, t * 1.5)
+		local = Transform3D(giro * base, pos + Vector3(0, -t * t * y, 0.08 + t * 0.6))
 	return xf * local
+
+
+# ------------------------------------------------------------------ luz
+## Mede a luz dos dois lados da janela "a" e passa para as tábuas dela.
+func _iluminar(a: int) -> void:
+	var cores := _luz_da_janela(a)
+	if not cores.is_empty():
+		_por_luz(a, cores[0], cores[1])
+
+
+## [dentro, fora]; vazio enquanto a luz do mapa ainda está assando.
+func _luz_da_janela(a: int) -> Array[Color]:
+	if Zumbi.luz == null or not Catalogo.luz_assada:
+		return []
+	var xf: Transform3D = janelas[a]["xf"]
+	var meio := xf.origin + Vector3.UP * (PEITORIL + float(janelas[a]["h"])) * 0.5
+	var cores: Array[Color] = []
+	for lado: float in [1.0, -1.0]:
+		var n := xf.basis.z * lado
+		var p := meio + n * 0.6
+		var l := Zumbi.luz.amostrar(p)
+		if l.is_empty():
+			return []
+		var frente := clampf((l["dir"] as Vector3).dot(n), 0.0, 1.0)
+		var c: Color = l["ambiente"] + l["direta"] * (0.35 + 0.65 * frente)
+		# o escuro das salas distantes já entra no shader, aos poucos
+		c = c / (1.0 - SalasLonge.escuro_em(p) * 0.85)
+		var mx := maxf(c.r, maxf(c.g, c.b))
+		if mx > 1.0:
+			c = c / mx
+		cores.append(Color(maxf(c.r, LUZ_MINIMA), maxf(c.g, LUZ_MINIMA), maxf(c.b, LUZ_MINIMA)))
+	return cores
+
+
+func _por_luz(a: int, dentro: Color, fora: Color) -> void:
+	for k in TABUAS:
+		var faixa := float((int(janelas[a]["i"]) + k * 3) % 4)
+		_mm.multimesh.set_instance_custom_data(a * TABUAS + k, Color(dentro.r, dentro.g, dentro.b, (faixa + 0.5) / 4.0))
+		_mm.multimesh.set_instance_color(a * TABUAS + k, Color(fora.r, fora.g, fora.b))
 
 
 func _process(delta: float) -> void:
@@ -320,6 +437,12 @@ func _process(delta: float) -> void:
 		return
 	_animar_quedas(delta)
 	_conserto(delta)
+	# uma janela por vez: a volta toda leva poucos segundos e não pesa
+	_t_luz -= delta
+	if _t_luz <= 0.0:
+		_t_luz = LUZ_A_CADA
+		_luz_da_vez = (_luz_da_vez + 1) % janelas.size()
+		_iluminar(_luz_da_vez)
 
 
 func _animar_quedas(delta: float) -> void:
