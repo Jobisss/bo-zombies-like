@@ -1,4 +1,4 @@
 {
-	"servidor": "",
+	"servidor": "wss://salas.joaoschianti.com",
 	"_ajuda": "Endereço do servidor de salas (wss://...). Vazio = só rede local. Ver servidor/README.md"
 }

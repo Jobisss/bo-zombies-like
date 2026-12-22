@@ -34,3 +34,15 @@ Atrás de um proxy (Render, Fly...) ligue `CONFIAR_PROXY=1`: sem isso todos os j
 ## Limites
 
 4 jogadores por sala, 200 salas, 12 conexões por endereço, 512 KB/s por jogador. O código fica no começo do `servidor.js`. O servidor não guarda nada: fechou, as salas somem.
+
+## Onde está no ar
+
+`wss://salas.joaoschianti.com`: contêiner `onda-salas` na VPS, só em `127.0.0.1:3030`, atrás do nginx (certificado do certbot). Para atualizar depois de mudar o `servidor.js`:
+
+```
+sudo docker build -t onda-salas "https://github.com/Jobisss/bo-zombies-like.git#main:servidor"
+sudo docker rm -f onda-salas
+sudo docker run -d --name onda-salas --restart unless-stopped --memory 256m -e CONFIAR_PROXY=1 -p 127.0.0.1:3030:8080 onda-salas
+```
+
+Reiniciar derruba as salas abertas.
