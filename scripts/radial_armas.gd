@@ -88,7 +88,7 @@ func da_pagina() -> Array[int]:
 
 
 func abrir() -> void:
-	if jogador.travado or atirador.bloqueado:
+	if jogador.travado or atirador.bloqueado or atirador.maos_ocupadas:
 		return
 	_lista = atirador.donas()
 	if _lista.size() < 2:

@@ -88,6 +88,9 @@ var armas: Array = []
 var municao: Array = []
 var indice := 0
 var bloqueado := false
+## As mãos estão usando uma vantagem (InstalarPerk): a arma desce e não atira, mas dá para andar.
+var maos_ocupadas := false
+var _guardada := 0.0
 var municao_infinita := false
 ## Armas que o jogador tem. No modo sobrevivência começa só com a pistola (munição infinita);
 ## as outras são compradas na parede (Loja). Fora dele, tem todas.
@@ -330,7 +333,7 @@ func dispersao() -> float:
 
 # ------------------------------------------------------------------ entrada
 func _unhandled_input(event: InputEvent) -> void:
-	if bloqueado:
+	if bloqueado or (maos_ocupadas and not event is InputEventMouseMotion):
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_sway += event.relative
@@ -420,7 +423,7 @@ func _process(delta: float) -> void:
 	bloom = move_toward(bloom, 0.0, delta * 5.0)
 
 	var a := arma()
-	var ativo := not bloqueado and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var ativo := not bloqueado and not maos_ocupadas and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var gatilho := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var mirar := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _trocando <= 0.0 and not corpo_a_corpo()
 	if gatilho and not _gatilho_antes:
@@ -890,6 +893,8 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		rot += _maos.giro_recarga()
 	if _trocando > 0.0:
 		pos.y -= 0.3 * (_trocando / TEMPO_TROCA)
+	_guardada = move_toward(_guardada, 1.0 if maos_ocupadas else 0.0, dt * 4.5)
+	pos.y -= 0.75 * _guardada * _guardada
 	if _faca_anim > 0.0:
 		_faca_anim = maxf(_faca_anim - dt * 4.0, 0.0)
 		var k := sin(_faca_anim * PI)

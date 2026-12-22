@@ -362,3 +362,7 @@ godot --headless --path . -s tests/teste_basico.gd
 1. Você testa e ajusta cada arma no F2 até ficar gostoso.
 2. Modelos das armas na mão e sons definitivos.
 3. Fase 2: zonas, ondas, barricadas e Máquina de Café funcionando.
+
+## Vantagens (Café Coado, Fibra Blindada, Banda Larga, Ping Baixo)
+
+Pagar na máquina começa a instalação: o item sai dela, o jogador abaixa a arma por 1,4 s e o usa, e a vantagem passa a valer no meio do gesto. Cair antes disso devolve os pontos. Código: `scripts/perks.gd` (regras e a `LISTA`), `instalar_perk.gd` (animação), `itens_perk.gd` (modelos), `letreiro_perk.gd` (máquinas) e `hud_perks.gd` (cartão, revelação e fileira). Ícones: `dados/hud/perks/*.png`, feitos por `ferramentas/gerar_icones_perks.py`; sons por `ferramentas/gerar_sons_perks.py`. Teste: `godot --headless --fixed-fps 60 --path . -s tests/teste_compra_perks.gd`. Fotos: `tests/_foto_perks.gd`.

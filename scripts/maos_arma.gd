@@ -60,6 +60,12 @@ const PERFIS := {
 		"giro_apoio": 1.57, "giro_apoio_v": Vector3(-0.22, -0.06, 1.57),
 		"pose": Vector3(0.2, 0.15, 0.45), "queda": 0.03,
 	},
+	# item de uma vantagem (InstalarPerk): só a mão direita, o item fica na origem
+	"vantagem": {
+		"direita": Vector3(0.012, -0.012, 0.045), "apoio": FORA,
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
 	"biatrix": {
 		"direita": Vector3(0, -0.134, -0.017), "apoio": Vector3(-0.012, -0.139, -0.272),
 		"recarga": Vector3(-0.077, -0.057, 0.095), "buscar": Vector3(-0.19, -0.36, -0.04),
