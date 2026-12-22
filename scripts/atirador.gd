@@ -58,6 +58,13 @@ const TAMPA_ABERTA := 0.75
 const APOIO_TAMPA := Vector3(-0.05, 0.034, -0.194)
 const GRAMPO_VEL := 45.0
 const GRAMPO_FICA := 3.0
+const ID_MOUSE := "mouse_bumerangue"
+const POS_MOUSE := Vector3(0.205, -0.170, -0.42)
+## O mouse deitado na palma, com a frente (e o fio) virada para o jogador.
+const GIRO_MOUSE := Vector3(0.26, 2.18, 0.0)
+## Duração do arremesso e da pegada na mão (s): só animação, o mouse sai no clique.
+const TEMPO_ARREMESSO_MOUSE := 0.42
+const TEMPO_PEGA_MOUSE := 0.24
 const MODELOS := {
 	"pistola": preload("res://scenes/pistola_rd.tscn"),
 	"smg": preload("res://scenes/metralhaping.tscn"),
@@ -182,6 +189,11 @@ var _tchac := 0.0
 var _barra_grampos: MeshInstance3D
 var _grampos: Array = []
 var _grampo_i := 0
+var _voo_mouse: VooMouse
+var _mouse_mao: MeshInstance3D
+var _mouse_fio_mao: MeshInstance3D
+var _mouse_gesto := 0.0
+var _mouse_pega := 0.0
 
 
 func configurar(p_jogador: Jogador) -> void:
@@ -271,6 +283,8 @@ func donas() -> Array[int]:
 ## Começa a partida: só a pistola, com munição infinita.
 func comecar_sobrevivencia() -> void:
 	sobrevivencia = true
+	if _voo_mouse:
+		_voo_mouse.recolher()
 	municao_infinita = false  # o painel F2 liga a reserva infinita; aqui só a pistola é infinita
 	var p := maxi(indice_de("pistola"), 0)
 	for i in armas.size():
@@ -323,6 +337,8 @@ func progresso_recarga() -> float:
 ## Dispersão atual em graus (o HUD usa para abrir a mira).
 func dispersao() -> float:
 	var a := arma()
+	if a["id"] == ID_MOUSE:
+		return 0.0
 	var d := lerpf(a["disp_quadril"], a["disp_mira"], mira_t) + bloom
 	if jogador:
 		d += jogador.movendo() * 1.2 * (1.0 - mira_t)
@@ -382,7 +398,7 @@ func ajustar_municao() -> void:
 func recarregar() -> void:
 	var a := arma()
 	var m: Dictionary = municao[indice]
-	if corpo_a_corpo() or recarregando or _trocando > 0.0 or m["pente"] >= int(a["pente"]):
+	if a["id"] == ID_MOUSE or corpo_a_corpo() or recarregando or _trocando > 0.0 or m["pente"] >= int(a["pente"]):
 		return
 	if m["reserva"] <= 0 and not infinita():
 		return
@@ -425,7 +441,8 @@ func _process(delta: float) -> void:
 	var a := arma()
 	var ativo := not bloqueado and not maos_ocupadas and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var gatilho := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	var mirar := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _trocando <= 0.0 and not corpo_a_corpo()
+	var mirar: bool = ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _trocando <= 0.0 \
+		and not corpo_a_corpo() and a["id"] != ID_MOUSE
 	if gatilho and not _gatilho_antes:
 		_buffer = 0.12
 	_gatilho_antes = gatilho
@@ -468,6 +485,9 @@ func _process(delta: float) -> void:
 # ------------------------------------------------------------------- tiro
 func _disparar() -> void:
 	var a := arma()
+	if a["id"] == ID_MOUSE:
+		_arremessar_mouse(a)
+		return
 	var biatrix: bool = a["id"] == "biatrix"
 	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
 	_maos.bater(_cooldown)
@@ -730,6 +750,10 @@ func _montar_modelo() -> void:
 	_energia_biatrix = null
 	_dobradica = null
 	_barra_grampos = null
+	_mouse_mao = null
+	_mouse_fio_mao = null
+	_mouse_gesto = 0.0
+	_mouse_pega = 0.0
 	_pp.clear()
 	carga = -1.0
 	_golpe_t = -1.0
@@ -786,6 +810,8 @@ func _montar_modelo() -> void:
 			_barra_grampos.visible = false
 			_modelo.add_child(_barra_grampos)
 			pos_cano = ModeloGrampeador.BOCA
+		ID_MOUSE:
+			_montar_mouse()
 		"katana":
 			var pivo := Node3D.new()
 			pivo.name = "Katana"
@@ -819,6 +845,8 @@ func _montar_modelo() -> void:
 	_maos.name = "Maos"
 	_modelo.add_child(_maos)
 	_maos.montar(id, apoio_movel)
+	if _mouse_mao:
+		_ligar_fio_na_mao()
 
 
 func _atualizar_visores_lutogun() -> void:
@@ -866,6 +894,9 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		pos_quadril = POS_QUADRIL_GRAMPEADOR
 		pos_mira = POS_MIRA_GRAMPEADOR
 		_animar_grampeador(dt)
+	elif id == ID_MOUSE:
+		pos_quadril = POS_MOUSE
+		pos_mira = POS_MOUSE
 	var pos := pos_quadril.lerp(pos_mira, suave) + bob + respira + sway
 	pos.z += _kick
 	pos.x += _kick * _kick_lado * 0.2
@@ -883,6 +914,10 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		var k := _animar_katana(dt)
 		pos += k[0]
 		giro_katana = k[1]
+	elif id == ID_MOUSE:
+		var gesto := _animar_mao_mouse(dt)
+		pos += gesto[0]
+		rot = rot * 0.35 + gesto[1]
 	if _pp.size() == 2:
 		# cada pistola tem o seu chute (volta e sobe o cano); a mão vai junto
 		for i in 2:
@@ -1520,3 +1555,144 @@ func _tocar(nome: String, tom: float = 1.0, volume: float = 0.0) -> void:
 	s.pitch_scale = tom
 	s.volume_db = volume
 	s.play()
+
+
+# ------------------------------------------------------------ mouse bumerangue
+
+func mouse_na_mao() -> bool:
+	return _voo_mouse == null or not _voo_mouse.em_voo
+
+
+func _montar_mouse() -> void:
+	_mouse_mao = ModeloMouseBumerangue.criar()
+	_mouse_mao.basis = Basis(Vector3.RIGHT, GIRO_MOUSE.x) * Basis(Vector3.UP, GIRO_MOUSE.y) * Basis.from_scale(Vector3.ONE * 0.94)
+	_mouse_fio_mao = MeshInstance3D.new()
+	_mouse_fio_mao.name = "FioNaMao"
+	_mouse_fio_mao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_modelo.add_child(_mouse_mao)
+	_modelo.add_child(_mouse_fio_mao)
+	_mouse_mao.visible = mouse_na_mao()
+	_mouse_fio_mao.visible = _mouse_mao.visible
+	if _voo_mouse == null and jogador:
+		_voo_mouse = VooMouse.new()
+		_voo_mouse.name = "VooMouse"
+		add_child(_voo_mouse)
+		_voo_mouse.configurar(_destino_mouse, _pulso_mouse, jogador.get_rid(), MASCARA_TIRO)
+		_voo_mouse.atingiu.connect(_mouse_acertou)
+		_voo_mouse.pegou.connect(_pegar_mouse)
+
+
+## O fio parado: sai da frente do mouse, faz a barriga e dá a volta no punho.
+func _ligar_fio_na_mao() -> void:
+	var antes := _modelo.transform
+	_modelo.transform = Transform3D(Basis.from_scale(_modelo.scale), POS_MOUSE)
+	_maos.atualizar(0.0, false, 0.0)
+	var pulso := _maos.no_do_fio()
+	_modelo.transform = antes
+	var saida := _mouse_mao.transform * ModeloMouseBumerangue.SAIDA_CABO
+	var frente := -_mouse_mao.basis.z.normalized()
+	var curva := Curve3D.new()
+	curva.bake_interval = 0.02
+	curva.add_point(saida, Vector3.ZERO, frente * 0.055)
+	curva.add_point(saida.lerp(pulso, 0.45) + Vector3(-0.060, -0.050, 0.0), Vector3(-0.012, 0.050, -0.006), Vector3(0.012, -0.050, 0.006))
+	curva.add_point(pulso, Vector3(-0.075, -0.035, 0.0), Vector3.ZERO)
+	_mouse_fio_mao.mesh = ModeloMouseBumerangue.malha_fio(curva.get_baked_points())
+
+
+## Mão do Mouse Bumerangue. Devolve [deslocamento, giro] da arma inteira.
+## Arremesso: chicotada para a frente com os dedos abrindo; depois a mão espera de palma para
+## cima, sobe quando o mouse chega perto e fecha com um tranco ao pegar.
+func _animar_mao_mouse(dt: float) -> Array[Vector3]:
+	_mouse_gesto = move_toward(_mouse_gesto, 0.0, dt / TEMPO_ARREMESSO_MOUSE)
+	_mouse_pega = move_toward(_mouse_pega, 0.0, dt / TEMPO_PEGA_MOUSE)
+	var mao := _maos.mao_mouse
+	var desloc := Vector3.ZERO
+	var giro := Vector3.ZERO
+	var chicote := 0.0
+	if mouse_na_mao():
+		var fecha := smoothstep(0.0, 0.45, 1.0 - _mouse_pega)
+		mao.mostrar(MaoMouse.Pose.ESPERA, MaoMouse.Pose.SEGURA, fecha)
+		var tranco := sin(_mouse_pega * PI * 0.8)
+		desloc = Vector3(0.012, -0.030, 0.045) * tranco
+		giro = Vector3(-0.12, 0.0, -0.10) * tranco
+	else:
+		var t := 1.0 - _mouse_gesto
+		# sai rápido, segura um instante no fim do movimento e volta devagar
+		chicote = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.42, 1.0, t))
+		if t < 0.45:
+			mao.mostrar(MaoMouse.Pose.SEGURA, MaoMouse.Pose.SOLTA, t / 0.14)
+		else:
+			mao.mostrar(MaoMouse.Pose.SOLTA, MaoMouse.Pose.ESPERA, (t - 0.45) / 0.50)
+		var chega := _voo_mouse.chegando()
+		if chega > 0.0 and t >= 1.0:
+			mao.mostrar(MaoMouse.Pose.ESPERA, MaoMouse.Pose.SOLTA, chega * 0.6)
+		desloc = Vector3(-0.100, 0.050, -0.130) * chicote + Vector3(-0.015, 0.030, -0.040) * chega \
+			+ Vector3(0.0, -0.010 + sin(_t * 5.0) * 0.003, 0.0) * smoothstep(0.6, 1.0, t)
+	_maos.giro_extra_direita = Vector3(-0.30, 0.34, 0.30) * chicote
+	_maos.desloc_ombro = Vector3(-0.09, 0.02, -0.06) * chicote
+	return [desloc, giro]
+
+
+func _destino_mouse() -> Vector3:
+	if is_instance_valid(_mouse_mao):
+		return _mouse_mao.global_position
+	return jogador.camera.to_global(POS_MOUSE)
+
+
+func _pulso_mouse() -> Vector3:
+	return _maos.posicao_pulso_direito()
+
+
+func _arremessar_mouse(a: Dictionary) -> void:
+	if not mouse_na_mao() or _voo_mouse == null:
+		return
+	var cam := jogador.camera
+	var frente := -cam.global_basis.z.normalized()
+	var alcance := float(a["alcance"])
+	var consulta := PhysicsRayQueryParameters3D.create(cam.global_position,
+		cam.global_position + frente * alcance, MASCARA_TIRO, [jogador.get_rid()])
+	var espaco := get_world_3d().direct_space_state
+	var mira := espaco.intersect_ray(consulta)
+	# O clique mira a trajetória, mas é o mouse em movimento que dá o dano.
+	var origem := _destino_mouse()
+	var alvo: Vector3 = mira.get("position", cam.global_position + frente * alcance)
+	consulta.to = origem
+	var obstaculo := espaco.intersect_ray(consulta)
+	if not obstaculo.is_empty():
+		origem = (obstaculo["position"] as Vector3).move_toward(cam.global_position, 0.05)
+	var direcao := (alvo - origem).normalized() if alvo.distance_squared_to(origem) > 0.09 else frente
+	_mouse_mao.hide()
+	_mouse_fio_mao.hide()
+	_mouse_gesto = 1.0
+	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	_voo_mouse.lancar(origem, direcao, alcance, float(a["dano"]), _mouse_mao.global_rotation.y)
+	_tocar(String(a["som"]))
+
+
+func _pegar_mouse() -> void:
+	if is_instance_valid(_mouse_mao):
+		_mouse_mao.show()
+		_mouse_fio_mao.show()
+		_mouse_pega = 1.0
+	_tocar("mouse_clique")
+
+
+func _mouse_acertou(alvo: Node3D, colisao: Object, ponto: Vector3, normal: Vector3,
+			direcao: Vector3, dano: float) -> void:
+	var regiao := regiao_de(alvo, colisao, ponto)
+	var alvos: Dictionary = {}
+	_somar_alvo(alvos, alvo, regiao, dano * (2.0 if regiao == "cabeca" else 1.0), ponto, direcao)
+	var cursor := Label3D.new()
+	cursor.text = "➤"
+	cursor.font_size = 52
+	cursor.pixel_size = 0.003
+	cursor.modulate = ModeloMouseBumerangue.CREME
+	cursor.outline_modulate = ModeloMouseBumerangue.TINTA
+	cursor.outline_size = 8
+	(colisao as Node3D).add_child(cursor)
+	var fora := normal if not normal.is_zero_approx() else -direcao
+	cursor.global_position = ponto + fora * 0.045
+	cursor.look_at(cursor.global_position - fora, Vector3.RIGHT if absf(fora.y) > 0.98 else Vector3.UP)
+	cursor.rotate_object_local(Vector3.BACK, 2.25)
+	cursor.create_tween().tween_interval(0.34).finished.connect(cursor.queue_free)
+	_aplicar_alvos(alvos, ponto - direcao, 0.0)

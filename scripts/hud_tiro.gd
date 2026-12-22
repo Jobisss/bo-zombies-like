@@ -185,6 +185,7 @@ const TEMAS := {
 	"escopta": {"fundo": Color("#F59A9E"), "titulo": "PT", "fita": "cartuchos", "giro": -0.06},
 	"katana": {"fundo": Color("#A9B0F2"), "titulo": "FIBRA", "fita": "carga", "giro": 0.05},
 	"grampeador": {"fundo": Color("#A6CCF4"), "titulo": "TCHAC", "fita": "grampos", "giro": -0.05},
+	"mouse_bumerangue": {"fundo": Color("#C59BE8"), "titulo": "CLIQUE", "giro": -0.05},
 }
 const TEMA_PADRAO := {"fundo": Color("#F4E4C1"), "titulo": "", "fita": "risquinhos", "giro": 0.0}
 const LATAO := Color("#E9C47E")
@@ -202,6 +203,8 @@ func _atualizar_pop(delta: float) -> void:
 	if id == "pingpong":
 		var b := atirador.balas_pingpong()
 		p = b[0] * 1000 + b[1]
+	elif id == Atirador.ID_MOUSE:
+		p = int(atirador.mouse_na_mao())
 	if p != _pente_antes or id != _arma_antes:
 		_pop = 1.0
 	_pente_antes = p
@@ -342,6 +345,9 @@ func _desenhar_arma() -> void:
 	if atirador.corpo_a_corpo():
 		_desenhar_katana(arma)
 		return
+	if arma["id"] == Atirador.ID_MOUSE:
+		_desenhar_mouse(arma)
+		return
 	var tema: Dictionary = TEMAS.get(arma["id"], TEMA_PADRAO)
 	var capacidade := maxi(1, int(arma["pente"]))
 	var pente := atirador.pente()
@@ -387,6 +393,38 @@ func _desenhar_arma() -> void:
 			var r := Rect2(pos_status - Vector2(57, 8), Vector2(48, 3))
 			_trilho(r)
 			draw_rect(Rect2(r.position, Vector2(r.size.x * atirador.progresso_recarga(), r.size.y)), cor_status)
+
+
+func _desenhar_mouse(arma: Dictionary) -> void:
+	var tema: Dictionary = TEMAS[Atirador.ID_MOUSE]
+	var base := (size - Vector2(MARGEM, MARGEM)).round()
+	var na_mao := atirador.mouse_na_mao()
+	var fundo: Color = tema["fundo"]
+	_caixa_adesivo(base + Vector2(-63, -22), Vector2(118, 36) * (1.0 + 0.08 * _pop), tema["giro"], fundo)
+	var titulo: String = tema["titulo"]
+	draw_string(_fonte, base + Vector2(-63 - _largura_texto(titulo, 17) * 0.5, -16),
+		titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TINTA)
+	var c := base + Vector2(-63, -52)
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = fundo.lightened(0.45)
+	caixa.border_color = CONTORNO
+	caixa.set_border_width_all(2)
+	caixa.set_corner_radius_all(5)
+	draw_style_box(caixa, Rect2(c - Vector2(58, 10), Vector2(116, 20)))
+	var icon := c - Vector2(43, 0)
+	draw_circle(icon, 6.5, CONTORNO, true, -1.0, true)
+	draw_circle(icon, 5.0, fundo, true, -1.0, true)
+	draw_line(icon - Vector2(0, 5), icon - Vector2(0, 1), MENTA, 2.0, true)
+	if na_mao:
+		draw_polyline(PackedVector2Array([icon + Vector2(-7, 3), icon + Vector2(-5, 7),
+			icon + Vector2(6, 7), icon + Vector2(9, 3)]), CONTORNO, 1.5, true)
+	else:
+		var ponta := icon + Vector2(13, -3)
+		draw_arc(icon + Vector2(8, 2), 7.0, -1.7, 0.85, 10, CONTORNO, 1.5, true)
+		draw_colored_polygon(PackedVector2Array([ponta, ponta + Vector2(3, 5), ponta + Vector2(-4, 3)]), CONTORNO)
+	draw_string(_fonte, c + Vector2(-17, 5), "Na mão" if na_mao else "Em voo",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, TINTA)
+	_nome_e_icone(arma, base, 72)
 
 
 func _tipo_reserva(arma: Dictionary) -> Reserva:
