@@ -43,7 +43,7 @@ func _rodar() -> void:
 			"agachado": a.agachado = true
 			"recarga": a.recarregando = true
 			"caido": a.pose = AvatarPessoa.Pose.CAIDO
-			"morto": a.pose = AvatarPessoa.Pose.MORTO
+			"morto": a.pose = AvatarPessoa.Pose.FANTASMA
 			"mira_alta": a.mira = 0.7
 		k += 1
 	cam.position = Vector3(0, 2.6, 9.6)

@@ -10,6 +10,8 @@ signal arma_trocada
 signal acertou(tipo: String, dano: int)
 ## Um membro (ou a cabeça) soltou de uma criatura: "braco_e", "perna_d", "cabeca"...
 signal membro_solto(regiao: String)
+## Algo que os amigos também precisam ver ou ouvir (ver _avisar e scripts/rede/efeitos_amigo.gd).
+signal visual(nome: String, dados: Array)
 
 ## O tiro atravessa a janela com barricada (as tábuas e o "vidro" que só segura o jogador).
 const MASCARA_TIRO := 0xFFFFFFFF & ~(Barricadas.CAMADA_JANELA | Barricadas.CAMADA_TABUAS)
@@ -610,6 +612,7 @@ func _disparar() -> void:
 		if _carimbo_recarga <= 0.0 and _carimbo_golpe < 0.0:
 			_carimbo_golpe = 0.0
 			_carimbo_recarga = CARIMBO_RECARGA
+			_avisar("golpe", ["cima_baixo", CARIMBO_DURACAO])
 		return
 	if a["id"] == ID_DRONE:
 		if drone.lancar(_drone_mao.global_position, -jogador.global_basis.z, float(a["alcance"]), float(a["dano"])):
@@ -617,6 +620,7 @@ func _disparar() -> void:
 		return
 	if a["id"] == ID_TECLADO:
 		_teclado_golpe = 0.0
+		_avisar("golpe", ["direita_esquerda", TECLADO_DURACAO])
 		_cooldown = maxf(TECLADO_DURACAO, 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0))
 		_tocar("faca", 0.89, -7.0)
 		return
@@ -696,6 +700,7 @@ func _disparar() -> void:
 	_trauma = minf(_trauma + float(a["tremor"]) * lerpf(1.0, 0.6, mira_t), 1.0)
 	_flash_t = 0.09 if biatrix else (0.0 if grampeador else 0.04)
 	var clarao := COR_BIATRIX if biatrix else (Color("#BDF0FF") if latencia else Color.WHITE)
+	_avisar("clarao", [clarao, _flash_t])
 	(_flash.material_override as StandardMaterial3D).albedo_color = clarao
 	_luz.light_color = clarao if biatrix or latencia else COR_CLARAO
 	_flash.rotation.z = randf() * TAU
@@ -847,6 +852,13 @@ func _efeito_soltos(boneco: Variant, origem: Vector3, cor := Color("#D9B8F0")) -
 func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary, cor: Color) -> void:
 	_trauma = minf(_trauma + 0.35, 1.0)
 	_tocar("explosao", randf_range(0.95, 1.05))
+	_estilhacos(ponto, cor)
+	get_tree().call_group("interativos", "explosao", ponto, raio, dano)
+	_somar_explosao(ponto, raio, dano, alvos)
+
+
+func _estilhacos(ponto: Vector3, cor: Color) -> void:
+	_avisar("estilhacos", [ponto, cor])
 	var p := _proxima_particula()
 	p.global_position = ponto
 	p.color = cor
@@ -854,8 +866,6 @@ func _explodir(ponto: Vector3, raio: float, dano: float, alvos: Dictionary, cor:
 	p.initial_velocity_min = 3.0
 	p.initial_velocity_max = 7.0
 	p.restart()
-	get_tree().call_group("interativos", "explosao", ponto, raio, dano)
-	_somar_explosao(ponto, raio, dano, alvos)
 
 
 func _somar_explosao(ponto: Vector3, raio: float, dano: float, alvos: Dictionary, mascara := 0) -> void:
@@ -884,6 +894,7 @@ func facada() -> void:
 		return
 	_faca_cd = FACA_ESPERA
 	_faca_anim = 1.0
+	_avisar("golpe", ["faca", 0.25])
 	recarregando = false
 	_tocar("faca", randf_range(0.95, 1.08))
 	var cam := jogador.camera
@@ -1281,6 +1292,7 @@ func _animar_grampeador(dt: float) -> void:
 
 
 func _soltar_grampo(de: Vector3, ate: Vector3) -> void:
+	_avisar("grampo", [ate])
 	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
 		return
 	if _grampos.size() < 14:
@@ -1436,10 +1448,12 @@ func _arremessar_mouse(a: Dictionary) -> void:
 	_mouse_gesto = 1.0
 	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
 	_voo_mouse.lancar(origem, direcao, alcance, float(a["dano"]), _mouse_mao.global_rotation.y)
+	_avisar("mouse", [direcao, alcance])
 	_tocar(String(a["som"]))
 
 
 func _pegar_mouse() -> void:
+	_avisar("mouse_volta", [])
 	if is_instance_valid(_mouse_mao):
 		_mouse_mao.show()
 		_mouse_fio_mao.show()
@@ -1503,6 +1517,7 @@ func _arremessar_cafe(a: Dictionary) -> void:
 	_arremesso_cafe = 1.0
 	_vista_cafe.copo.hide()
 	_efeito_cafe.lancar(origem, mira.get("position", fim), float(a["dano"]), float(a["queimadura"]))
+	_avisar("cafe", [mira.get("position", fim)])
 	_tocar(String(a["som"]), 1.22, -9.0)
 
 
@@ -1544,6 +1559,7 @@ func _montar_chicote() -> void:
 		add_child(_chicote)
 		_chicote.acertou.connect(_dano_chicote)
 		_chicote.conectou.connect(_tocar.bind("chicote_plugue", 1.0, -3.0))
+		_chicote.mudou.connect(func(nome: String, dados: Array) -> void: _avisar(nome, dados))
 
 
 func _saida_chicote() -> Vector3:
@@ -1627,6 +1643,8 @@ func _apontar_fibra(tempo_dano: float) -> void:
 			hit = obstrucao
 			fim = hit["position"]
 	_fibra.mostrar_feixe(fim)
+	if tempo_dano > 0.0:
+		_avisar("laser", [fim])
 	if tempo_dano <= 0.0:
 		return
 	if hit.is_empty():
@@ -1715,6 +1733,7 @@ func _acertar_carimbo() -> void:
 	var pos: Vector3 = r["position"]
 	var normal: Vector3 = r["normal"]
 	z.marcar_demitido(pos, -dir if normal.is_zero_approx() else normal, regiao_de(z, col, pos))
+	_avisar("demitido", [z, pos - z.global_position, -dir if normal.is_zero_approx() else normal, regiao_de(z, col, pos)])
 	_demitidos[z] = {"t": CARIMBO_ATRASO, "dano": float(a["dano"]), "raio": float(a["explosao"])}
 
 
@@ -1754,11 +1773,18 @@ func _estourar_carimbo(z: Zumbi, raio: float, dano: float) -> void:
 	_somar_explosao(ponto, raio, dano, alvos, MASCARA_GOLPE)
 	_aplicar_alvos(alvos, origem, 0.0, ID_CARIMBO)
 	z.limpar_demitido(true)
+	_avisar("demitido_pof", [z])
+	_confete(ponto)
+	_tocar("carimbo_pof", randf_range(0.94, 1.08))
+
+
+func _confete(ponto: Vector3) -> void:
+	_avisar("confete", [ponto])
+	_montar_confetes_carimbo()
 	var p := _confetes_carimbo[_confete_i]
 	_confete_i = (_confete_i + 1) % _confetes_carimbo.size()
 	p.global_position = ponto
 	p.restart()
-	_tocar("carimbo_pof", randf_range(0.94, 1.08))
 
 
 func _montar_confetes_carimbo() -> void:
@@ -1898,6 +1924,7 @@ func _acertar_teclado() -> void:
 		_somar_alvo(alvos, boneco, "tronco", dano, centro + Vector3.UP * 0.34, dir)
 		if boneco is Zumbi:
 			boneco.marcar_teclado()
+			_avisar("teclado", [boneco])
 			boneco.empurrao += dir * 2.6
 		_sangue(origem, centro + Vector3.UP * 0.34, 1.0, false, false, boneco)
 	if alvos.is_empty():
@@ -1975,6 +2002,7 @@ func golpe_katana(carregado: bool, imediato := false) -> void:
 	# o carregado já está com a lâmina lá em cima (pose de carregar): começa dali
 	_golpe_t = dur * 0.25 if carregado else 0.0
 	_golpe_carregado = carregado
+	_avisar("golpe", [golpe_nome, dur])
 	_golpe_acertou = false
 	_tocar("faca", 0.75 if carregado else randf_range(1.0, 1.12))
 	if imediato:
@@ -2066,6 +2094,7 @@ func katana_dash() -> void:
 	jogador.dar_dash(dir * KATANA_DASH_DIST / KATANA_DASH_TEMPO, KATANA_DASH_TEMPO)
 	dash_recarga = KATANA_DASH_RECARGA
 	golpe_nome = "esquerda_direita"
+	_avisar("golpe", [golpe_nome, KATANA_DASH_TEMPO + 0.12])
 	_golpe_t = 0.0
 	_golpe_acertou = true  # o dano vem do caminho (_cortar_no_caminho), não do cone
 	_golpe_forte = false
@@ -2364,11 +2393,13 @@ func _proxima_particula() -> CPUParticles3D:
 
 ## Sangue reativo: usa a direção do tiro (origem -> ponto). Ver scripts/sangue.gd.
 func _sangue(origem: Vector3, ponto: Vector3, forca: float, cabeca: bool, morte: bool, boneco: Variant) -> void:
+	_avisar("sangue", [origem, ponto, forca, cabeca, morte, boneco])
 	if is_instance_valid(sangue):
 		sangue.acerto(origem, ponto, maxf(forca, 1.0), cabeca, morte, boneco.corpos_rids())
 
 
 func _poeira(ponto: Vector3, normal: Vector3, cor := Color("#E9E4D8"), qtd := 6) -> void:
+	_avisar("poeira", [ponto, normal, cor, qtd])
 	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
 		return
 	var p := _proxima_particula()
@@ -2394,10 +2425,12 @@ func _colocar_marca(ponto: Vector3, normal: Vector3, tam: float, mat: Material) 
 
 
 func _marca(ponto: Vector3, normal: Vector3) -> void:
+	_avisar("marca", [ponto, normal])
 	_colocar_marca(ponto, normal, 0.07, _mat_marca)
 
 
 func _traco(de: Vector3, ate: Vector3, biatrix := false, latencia := false) -> void:
+	_avisar("traco", [ate, biatrix, latencia])
 	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
 		return
 	var comp := de.distance_to(ate)
@@ -2463,8 +2496,35 @@ func _numero_dano(ponto: Vector3, valor: int, cabeca: bool, matou: bool) -> void
 	tw.chain().tween_callback(l.queue_free)
 
 
+# ------------------------------------------------------------------ para os amigos (multiplayer)
+## Repetindo aqui o efeito de um amigo: não avisa de volta.
+var de_longe := false
+## No efeito de um amigo o som sai de onde ele está, não dos meus ouvidos.
+var som_de_longe := Callable()
+
+
+## Toda função que só desenha ou toca avisa por aqui; no PC do amigo ela roda de novo com os mesmos
+## dados (EfeitosAmigo). Sem multiplayer ninguém escuta. dados: números, textos, Color, Vector3, Zumbi.
+func _avisar(nome: String, dados: Array) -> void:
+	if not de_longe:
+		visual.emit(nome, dados)
+
+
+## Ataque especial (função "_fx_..." que só desenha e toca): roda aqui e no PC de cada amigo.
+func _mostrar_a_todos(funcao: String, dados: Array) -> void:
+	_avisar(funcao, dados)
+	var antes := de_longe
+	de_longe = true
+	callv(funcao, dados)
+	de_longe = antes
+
+
 # ------------------------------------------------------------------ sons
 func _tocar(nome: String, tom: float = 1.0, volume: float = 0.0) -> void:
+	_avisar("som", [nome, tom, volume])
+	if som_de_longe.is_valid():
+		som_de_longe.call(nome, tom, volume)
+		return
 	if not _streams.has(nome):
 		var caminho := "res://dados/sons/%s.wav" % nome
 		_streams[nome] = load(caminho) if ResourceLoader.exists(caminho) else null

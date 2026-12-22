@@ -4,6 +4,8 @@ extends Node3D
 
 signal atingiu(alvo: Zumbi, ponto: Vector3, direcao: Vector3, dano: float)
 signal iniciando_pouso
+## Saiu uma bolinha (os amigos desenham a mesma: DroneAmigo).
+signal bolinha(pos: Vector3, dir: Vector3, alcance: float)
 signal iniciou_recarga
 
 enum Fase { PRONTO, CACANDO, VOLTANDO, POUSANDO, RECARGA }
@@ -335,6 +337,7 @@ func _disparar_bolinha(ponto: Vector3) -> void:
 	var pos := _ponta()
 	var dir := pos.direction_to(ponto)
 	_bolas.append({"pos": pos, "dir": dir, "resto": _alcance + 0.4})
+	bolinha.emit(pos, dir, _alcance)
 
 
 func _atualizar_bolas(delta: float) -> void:

@@ -4,6 +4,8 @@ extends Node3D
 
 signal acertou(alvo: Node3D, ponto: Vector3, dano: float)
 signal conectou
+## Para os amigos verem o cabo (ChicoteAmigo): "chicote" ao lançar, "chicote_prende" e "chicote_solta".
+signal mudou(nome: String, dados: Array)
 
 enum Fase { REPOUSO, ESTALO, ZUMBI, BEIRADA, VOLTA }
 
@@ -107,6 +109,7 @@ func lancar(origem: Vector3, frente: Vector3, alcance: float, dano: float, recar
 	show()
 	set_physics_process(true)
 	set_process(true)
+	mudou.emit("chicote", [origem, _mira_dir, alcance])
 	return true
 
 
@@ -116,6 +119,8 @@ func cancelar() -> void:
 	if fase == Fase.ZUMBI and is_instance_valid(_alvo) and _alvo is Zumbi:
 		_alvo.cancelar_puxao_chicote(_jogador)
 	_alvo = null
+	if ativo() and fase != Fase.VOLTA:
+		mudou.emit("chicote_solta", [_ponta])
 	fase = Fase.REPOUSO
 	_tempo = 0.0
 	_luz.hide()
@@ -201,12 +206,14 @@ func _engatar() -> void:
 			acertou.emit(_alvo, ponto, _dano)
 			if _valido(_alvo) and _alvo is Zumbi:
 				_alvo.iniciar_puxao_chicote(_jogador)
+			mudou.emit("chicote_prende", [_alvo, _ancora_local])
 			conectou.emit()
 			return
 	elif _impacto_cenario and _tentar_beirada():
 		_tempo = 0.0
 		fase = Fase.BEIRADA
 		_luz.show()
+		mudou.emit("chicote_prende", [null, _fim])
 		conectou.emit()
 		return
 	_ponta = _fim
@@ -282,6 +289,7 @@ func _recolher() -> void:
 	if fase == Fase.ZUMBI and is_instance_valid(_alvo) and _alvo is Zumbi:
 		_alvo.cancelar_puxao_chicote(_jogador)
 	_alvo = null
+	mudou.emit("chicote_solta", [_ponta])
 	_fim = _ponta
 	_luz.hide()
 	_tempo = 0.0

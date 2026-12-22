@@ -175,6 +175,7 @@ func _dono(pela_net: bool) -> void:
 	await segundos(0.4)
 	conferir("morte dada pelo dono vale para todos", await la(a, "z.has(%d)" % id2) == false and await la(b, "m.horda.vivos.size()") == h.vivos.size())
 	conferir("tiro de um aparece para os outros", await _tiro(p, a))
+	await _armas(p, a, b)
 
 	# --- porta, janela, caixa
 	await la(a, "m.progressao.dar_pontos(5000)")
@@ -211,10 +212,15 @@ func _dono(pela_net: bool) -> void:
 	await segundos(0.2)
 	await la(b, "m.horda.set('sangrando', 0.05)")
 	await segundos(0.5)
+	conferir("quem assiste vira fantasma do lado do amigo", p.remotos[b].avatar.pose == AvatarPessoa.Pose.FANTASMA
+		and await la(b, "m.horda.fantasma != null") == true
+		and minf(p.remotos[b].global_position.distance_to(m.jogador.global_position),
+			p.remotos[b].global_position.distance_to(p.remotos[a].global_position)) < 3.0)
 	conferir("sem ajuda: fica assistindo", p.remotos[b].estado == HordaRede.Estado.MORTO and await la(b, "m.horda.assistido() != null") == true)
 	h.esperando_inicio = false
 	h._t_pausa = 0.1
 	conferir("volta na onda seguinte", await esperar(func() -> bool: return h.onda == 2 and p.remotos[b].vivo(), 6.0))
+	conferir("de volta, o fantasma some", p.remotos[b].avatar.pose == AvatarPessoa.Pose.ARMADO and await la(b, "m.horda.fantasma == null") == true)
 	conferir("a partida não acabou com gente de pé", not p.acabou)
 	for id_c in [a, b]:
 		await la(id_c, "m.horda.set('_t_dano', 99.0)")
@@ -249,3 +255,62 @@ func _tiro(p: Partida, a: int) -> bool:
 	p.remotos[a].avatar._coice = 0.0
 	await la(a, "m.atirador._disparar()")
 	return await esperar(func() -> bool: return p.remotos[a].avatar._coice > 0.0, 3.0)
+
+
+## Cada arma: o convidado usa de verdade, e aqui aparece o que ela mostra (Atirador._avisar).
+const MOSTRA := {"pistola": ["clarao", "som"], "smg": ["clarao", "som"], "lutogun": ["clarao", "som"],
+	"biatrix": ["clarao", "traco", "estilhacos", "som"], "escopta": ["clarao", "traco", "som"], "pingpong": ["clarao", "som"],
+	"katana": ["golpe", "som"], "grampeador": ["clarao", "grampo", "som"], "mouse_bumerangue": ["mouse", "mouse_volta", "som"],
+	"cafeteira": ["cafe", "som"], "chicote_rede": ["chicote", "chicote_solta", "som"], "latencia_zero": ["clarao", "traco", "som"],
+	"fibra_laser": ["laser"], "teclado_mecanico": ["golpe", "som"], "carimbo_demitido": ["golpe", "som"]}
+
+
+func _armas(p: Partida, a: int, b: int) -> void:
+	var fx: EfeitosAmigo = p.remotos[a].efeitos
+	await la(a, "m.horda.set('ligada', false)")
+	for arma: Dictionary in p.main.atirador.armas:
+		var id := String(arma["id"])
+		if not MOSTRA.has(id):
+			continue
+		var i: int = p.main.atirador.indice_de(id)
+		await la(a, "m.atirador.dar_arma(%d)" % i)
+		await esperar(func() -> bool: return p.remotos[a].arma == i, 3.0)
+		fx.vistos.clear()
+		if id == "katana":
+			await la(a, "m.atirador.golpe_katana(false)")
+		elif id == "fibra_laser":
+			for k in 3:
+				await la(a, "m.atirador._apontar_fibra(0.1)")
+		else:
+			await la(a, "m.atirador._disparar()")
+		var falta := func() -> Array: return MOSTRA[id].filter(func(n: String) -> bool: return not fx.vistos.has(n))
+		conferir("%s: o amigo vê e ouve" % id, await esperar(func() -> bool: return falta.call().is_empty(), 4.0), falta.call())
+	conferir("o outro convidado também", int((await la(b, "m.get_node('Jogador_%d').efeitos.vistos" % a)).size()) > 8)
+	conferir("e o efeito não volta para quem atirou", (await la(a, "m.get_node('Jogador_1').efeitos.vistos")).is_empty())
+	# --- drone do convidado: acha caminho, atira e tira vida da criatura do dono
+	var h: HordaRede = p.horda
+	var j: Vector3 = await la(a, "m.jogador.global_position")
+	var z := h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
+	await segundos(1.6)
+	var vida := z.vida
+	await la(a, "m.atirador._montar_drone()")
+	await la(a, "m.atirador.drone.lancar(m.jogador.global_position + Vector3(0, 1.4, 0), Vector3(0, 0, 1), 7.0, 14.0)")
+	conferir("drone do amigo aparece voando", await esperar(func() -> bool:
+		return p.remotos[a].drone != null and p.remotos[a].drone.modelo.visible, 4.0))
+	conferir("as bolinhas dele aparecem", await esperar(func() -> bool: return not p.remotos[a].drone._bolas.is_empty(), 8.0))
+	conferir("e tiram vida da criatura do dono", await esperar(func() -> bool: return not is_instance_valid(z) or z.vida < vida, 6.0))
+	conferir("no mesmo lugar", p.remotos[a].drone.global_position.distance_to(await la(a, "m.atirador.drone.global_position")) < 1.2)
+	conferir("o convidado tem o mapa de caminhos", await esperar_la(a, "m.horda.nav_pronta", 25.0))
+	await la(a, "m.atirador.drone.reiniciar()")
+	conferir("pousou: some para todos", await esperar(func() -> bool: return not p.remotos[a].drone.modelo.visible, 3.0))
+	if is_instance_valid(z) and not z.morto:
+		z.levar_dano(99999.0)
+
+
+func esperar_la(id: int, texto: String, limite: float) -> bool:
+	var fim := Time.get_ticks_msec() + int(limite * 1000)
+	while Time.get_ticks_msec() < fim:
+		if await la(id, texto) == true:
+			return true
+		await segundos(0.5)
+	return false
