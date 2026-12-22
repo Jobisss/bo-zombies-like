@@ -82,7 +82,7 @@ func _initialize() -> void:
 	# ---- acertos dão pontos
 	main.atirador.acertou.emit("corpo", 20)
 	main.atirador.acertou.emit("morte", 40)
-	_confere(pr.pontos == Progressao.PONTOS_INICIAIS + Progressao.PONTOS_ACERTO + Progressao.PONTOS_ABATE, "acerto e abate dão pontos (%d)" % pr.pontos)
+	_confere(pr.pontos == Progressao.PONTOS_INICIAIS + 2 * (Progressao.PONTOS_ACERTO + Progressao.PONTOS_ABATE), "pistola dobra os pontos de acerto e abate (%d)" % pr.pontos)
 	pr.dar_pontos(1000)
 	await _quadros(1)
 	_confere(pr._aviso.text.begins_with("E: abrir Copa"), "com pontos o aviso oferece abrir (%s)" % pr._aviso.text)
@@ -111,11 +111,12 @@ func _initialize() -> void:
 
 	# ---- o mapa da Referência Digital tem a progressão montada
 	main.carregar("sala1_referencia_otimizada")
+	c.modo_cena = false  # testa os marcadores de combate sem alterar o arquivo do cenário
 	await _quadros(2)
 	main._entrar_no_teste()
 	await _quadros(3)
 	pr = main.progressao
-	_confere(pr.areas() == ["Início", "Recepção", "1º andar", "Térreo"], "mapa: 4 áreas em ordem (%s)" % str(pr.areas()))
+	_confere(pr.areas() == ["Início", "Recepção", "1º andar", "Térreo", "Marcenaria"], "mapa: 5 áreas em ordem (%s)" % str(pr.areas()))
 	_confere(pr.nascimentos.size() >= 12, "mapa: pontos de nascimento espalhados (%d)" % pr.nascimentos.size())
 	_confere(main.jogador.global_position.y > 8.5, "mapa: começa lá em cima (3º andar)")
 	main._sair_do_teste()

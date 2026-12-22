@@ -1,3 +1,4 @@
+@se voltou_estase -> gato_volta
 # O gato que ensina a jogar.
 Gato: Miau.
 Gato: ...tá bom, eu explico. Presta atenção que eu só falo isso umas mil vezes.

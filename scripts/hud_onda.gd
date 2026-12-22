@@ -10,14 +10,24 @@ const Y := 74.0
 var horda: Node
 var _onda_antes := -1
 var _pop := 0.0
+var _restantes := -1
+var _ligada := false
+var _anunciando := false
 
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(horda):
 		return
+	var total: int = horda.faltam + horda.vivos.size()
+	var anuncio: bool = is_instance_valid(horda._anuncio) and horda._anuncio.modulate.a > 0.01
 	if horda.onda != _onda_antes:
 		_pop = 1.0
 		_onda_antes = horda.onda
+	elif _pop <= 0.0 and total == _restantes and _ligada == horda.ligada and not anuncio and not _anunciando:
+		return
+	_restantes = total
+	_ligada = horda.ligada
+	_anunciando = anuncio
 	_pop = maxf(_pop - delta * 3.0, 0.0)
 	queue_redraw()
 

@@ -33,16 +33,27 @@ var _assistindo := 0
 var _giro_assistir := 0.0
 ## Chefes que ainda vêm nesta onda: [{"nome", "em"}] (nasce quando faltam "em" criaturas).
 var _chefes_onda: Array = []
+## Eu, enquanto assisto: flutua do lado do amigo (os outros veem no mesmo lugar, ver Partida).
+var fantasma: AvatarPessoa
+var _rotas := false
 
 
 func _montar_nav() -> void:
-	if dono:
+	if dono or _rotas:
 		super()
+
+
+## Convidado com drone: ele também precisa do mapa de caminhos (as criaturas aqui não usam).
+func ligar_rotas() -> void:
+	if dono or _rotas:
+		return
+	_rotas = true
+	_montar_nav()
 
 
 ## Porta que abre refaz a malha: também só no PC de quem move as criaturas.
 func _assar() -> void:
-	if dono:
+	if dono or _rotas:
 		super()
 
 
@@ -365,6 +376,11 @@ func _morrer_de_vez() -> void:
 	_assistindo = 0
 	_giro_assistir = jogador.rotation.y
 	partida.main.atirador.visible = false
+	fantasma = AvatarPessoa.new(String(partida.rede.jogadores[partida.rede.meu_id()]["pers"]))
+	fantasma.pose = AvatarPessoa.Pose.FANTASMA
+	add_child(fantasma)
+	fantasma.global_position = jogador.global_position
+	fantasma.rotation.y = jogador.rotation.y
 
 
 func _renascer() -> void:
@@ -373,6 +389,9 @@ func _renascer() -> void:
 		if r.vivo():
 			onde = r.global_position + Vector3(0, 0.1, 0)
 			break
+	if is_instance_valid(fantasma):
+		fantasma.queue_free()
+	fantasma = null
 	jogador.set_physics_process(true)
 	jogador._forma.disabled = false
 	jogador.global_position = onde
@@ -389,6 +408,7 @@ func _meu_estado(delta: float) -> void:
 			_morrer_de_vez()
 	elif estado == Estado.MORTO:
 		_assistir()
+		_flutuar(delta)
 
 
 ## Quem estou assistindo (null = ninguém de pé).
@@ -409,6 +429,25 @@ func _assistir() -> void:
 	var fim: Vector3 = foco + tras if bate.is_empty() else (bate["position"] as Vector3) - tras.normalized() * 0.2
 	jogador.rotation.y = _giro_assistir
 	jogador.global_position = fim - Vector3(0, jogador.camera.position.y, 0)
+
+
+## O fantasma acompanha o amigo, um pouco atrás e do lado (cada um do seu lado, se forem vários).
+func _flutuar(delta: float) -> void:
+	var r := assistido()
+	if r == null or not is_instance_valid(fantasma):
+		return
+	var vez := maxi(partida.rede.jogadores.keys().find(partida.rede.meu_id()), 0)
+	var lado := Vector3(-0.95 if vez % 2 == 0 else 0.95, 0, 0.35 + 0.5 * floorf(vez / 2.0))
+	var peito := r.global_position + Vector3(0, 1.1, 0)
+	var quer := Basis(Vector3.UP, r.rotation.y) * lado
+	var q := PhysicsRayQueryParameters3D.create(peito, peito + quer * 1.3, 1)
+	var bate := get_world_3d().direct_space_state.intersect_ray(q)
+	if not bate.is_empty():
+		quer *= maxf(peito.distance_to(bate["position"]) - 0.3, 0.0) / quer.length()
+	var alvo := r.global_position + quer
+	var k := 1.0 - exp(-5.0 * delta)
+	fantasma.global_position = alvo if fantasma.global_position.distance_to(alvo) > 12.0 else fantasma.global_position.lerp(alvo, k)
+	fantasma.rotation.y = lerp_angle(fantasma.rotation.y, r.rotation.y, k)
 
 
 ## Caído ou assistindo dá para olhar em volta; assistindo, o clique troca de amigo.

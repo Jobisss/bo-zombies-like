@@ -81,7 +81,7 @@ func _initialize() -> void:
 	cor._nascendo = 0.0
 	var vc := cor.velocidade()
 	cor.soltar("perna_d")
-	_confere(cor.velocidade() <= 1.0 and vc > 4.0, "Corredor sem perna: de %.1f para %.1f m/s" % [vc, cor.velocidade()])
+	_confere(is_equal_approx(cor.velocidade(), 1.0) and is_equal_approx(vc, 3.2), "Corredor sem perna: de %.1f para %.1f m/s" % [vc, cor.velocidade()])
 
 	print("cabeça:")
 	var z3 := _nova(100.0)

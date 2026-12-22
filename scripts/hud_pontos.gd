@@ -7,6 +7,7 @@ const GASTO := Color("#FF9EA7")
 const DURACAO := 0.8
 const JANELA_SOMA := 0.24
 const BASE_Y := 38.0
+const TITULO := "          PONTOS"
 
 var _total := 0
 var _exibido := 0.0
@@ -49,16 +50,17 @@ func _draw() -> void:
 	var cor := GANHO if _variacao > 0 else GASTO
 	var pulso := 1.0 - smoothstep(0.05, 0.27, _tempo)
 	# adesivo dourado com a moedinha; dá um pulinho a cada ganho/gasto
-	var saldo := str(roundi(_exibido))
-	var larg := maxf(150.0, _largura_texto(saldo, 22) + 108.0)
+	var saldo := _milhar(roundi(_exibido))
+	# título (com o lugar da moeda) e número lado a lado: cresce para a esquerda com o saldo
+	var larg := maxf(150.0, _largura_texto(TITULO, 11) + _largura_texto(saldo, 22) + 30.0)
 	var centro := Vector2(x_direita - larg * 0.5, BASE_Y - 10)
 	var fundo := Color("#FBE29A").lerp(cor, pulso * 0.5)
-	_adesivo(centro, Vector2(larg, 36) * (1.0 + 0.08 * pulso), 0.04, fundo, "     PONTOS", saldo)
+	_adesivo(centro, Vector2(larg, 36) * (1.0 + 0.08 * pulso), 0.04, fundo, TITULO, saldo)
 	_moeda(centro + Vector2(-larg * 0.5 + 6, -2).rotated(0.04), 13.0 * (1.0 + 0.15 * pulso))
 
 	# +60 / -1000 num adesivinho que sobe e some ao lado
 	if _tempo < DURACAO:
-		var texto := "%+d" % _variacao
+		var texto := ("+" if _variacao > 0 else "-") + _milhar(absi(_variacao))
 		var opacidade := 1.0 - smoothstep(0.43, DURACAO, _tempo)
 		var sobe := 10.0 * smoothstep(0.08, DURACAO, _tempo) * signi(_variacao)
 		var w := _largura_texto(texto, 18) + 18.0

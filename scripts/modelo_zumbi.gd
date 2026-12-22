@@ -147,6 +147,20 @@ static func malha_toco(eixo: Vector3, r: float) -> ArrayMesh:
 	return st.commit()
 
 
+static func malha_corte(eixo: Vector3, raio: float, afastamento: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := _base_normal(eixo)
+	var centro := eixo * (raio * afastamento)
+	for i in 10:
+		var a := i * TAU / 10.0
+		var b := (i + 1) * TAU / 10.0
+		var p := centro + (base.x * cos(a) + base.y * sin(a)) * raio
+		var q := centro + (base.x * cos(b) + base.y * sin(b)) * raio
+		_tri_fora(st, centro, p, q, eixo)
+	return st.commit()
+
+
 static func _encaixe(st: SurfaceTool, base: Vector3, eixo: Vector3, r: float) -> void:
 	var b := _base_normal(eixo)
 	var lados := 10

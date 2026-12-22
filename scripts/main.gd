@@ -715,6 +715,8 @@ func _entrar_no_teste() -> void:
 	horda.name = "Horda"
 	add_child(horda)
 	horda.ligar(construtor, jogador, progressao, interativos, get_node("Hud") as CanvasLayer, luz_assada)
+	horda.caiu.connect(atirador.cancelar_drone)
+	horda.caiu.connect(atirador.limpar_carimbos)
 	barricadas = partida.novas_barricadas() if partida else Barricadas.new()
 	barricadas.name = "Barricadas"
 	add_child(barricadas)

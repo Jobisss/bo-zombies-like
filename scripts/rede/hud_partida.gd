@@ -4,6 +4,10 @@ extends "res://scripts/hud_combate.gd"
 ## levantar alguém, o que fazer quando eu caio e o placar do fim. Mesmos adesivos do resto do HUD.
 
 const TEMPO_AVISO := 3.5
+const RETRATO := 46.0
+const ALTO_CARTAO := 54.0
+const GIRO_CARTAO := -0.015
+const LARGO_NOME := 190.0
 const VERDE := Color("#B4E88F")
 const VERMELHO := Color("#FF8E97")
 const CINZA := Color("#CFC7D9")
@@ -12,6 +16,12 @@ const CREME := Color("#FFF0CF")
 var partida: Partida
 var _avisos: Array = []  # [[texto, tempo]]
 var _fim: Control
+var _fotos := {}
+
+
+func _ready() -> void:
+	super()
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func avisar(texto: String) -> void:
@@ -30,10 +40,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not is_instance_valid(partida) or not is_instance_valid(partida.horda) or partida.acabou:
 		return
-	var y := 40.0
+	var y := 46.0
 	for r: JogadorRemoto in partida.remotos.values():
 		_amigo(r, y)
-		y += 46.0
+		y += 64.0
 	for a in _avisos:
 		_texto(a[0], Vector2(MARGEM, y + 12), 16, Color(CREME, clampf(a[1], 0.0, 1.0)))
 		y += 22.0
@@ -56,29 +66,67 @@ func _draw() -> void:
 			_barra(meio + Vector2(0, 144), partida.levantado, VERDE)
 
 
+## Cartão de um amigo: retrato do personagem dele, nome, pontos (ou o que houve com ele) e vida. O
+## cartão alarga com o texto; só um nome maior que LARGO_NOME ganha reticências.
 func _amigo(r: JogadorRemoto, y: float) -> void:
 	var estado := ""
+	var humor := ""
 	var fundo := r.cor.lightened(0.35)
 	if not r.chegou:
 		estado = "carregando"
 		fundo = CINZA
 	elif r.caido():
 		estado = "CAÍDO"
+		humor = "_assustado"
 		fundo = VERMELHO
 	elif not r.vivo():
-		estado = "fora"
+		estado = "fantasma"
+		humor = "_triste"
 		fundo = CINZA
-	var larg := 196.0
+	elif r.vida < 0.35:
+		humor = "_preocupado"
+	var nome := _cabe(r.nome, 16, LARGO_NOME)
+	var direita := estado if estado != "" else _milhar(r.pontos)
+	var texto := maxf(_largura_texto(nome, 16) + 16.0 + _largura_texto(direita, 14), 132.0)
+	var larg := RETRATO + 16.0 + texto + 12.0
 	var c := Vector2(MARGEM + larg * 0.5, y)
-	_caixa_adesivo(c, Vector2(larg, 38), -0.015, fundo)
-	draw_set_transform(c, -0.015)
-	draw_string(_fonte, Vector2(-larg * 0.5 + 12, -1), r.nome, HORIZONTAL_ALIGNMENT_LEFT, 110, 15, TINTA)
-	var direita := estado if estado != "" else str(r.pontos)
-	draw_string(_fonte, Vector2(larg * 0.5 - 12 - _largura_texto(direita, 13), -1), direita, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, TINTA)
-	var barra := Rect2(-larg * 0.5 + 12, 6, larg - 24, 6)
-	draw_rect(barra.grow(1.5), CONTORNO)
+	_caixa_adesivo(c, Vector2(larg, ALTO_CARTAO), GIRO_CARTAO, fundo)
+	draw_set_transform(c, GIRO_CARTAO)
+	var canto := Vector2(-larg, -ALTO_CARTAO) * 0.5
+	# retrato: quadro escuro, e a cabeça passa um pouco por cima da borda do cartão
+	var quadro := Rect2(canto + Vector2(6, 6), Vector2(RETRATO, ALTO_CARTAO - 12))
+	draw_rect(quadro, CONTORNO)
+	draw_rect(quadro.grow(-2), r.cor.darkened(0.12) if estado == "" else fundo.darkened(0.2))
+	var foto := _retrato(r.pers, humor)
+	if foto:
+		var lado := RETRATO + 6.0
+		var onde := Rect2(quadro.position.x - 3.0, quadro.end.y - 2.0 - lado, lado, lado)
+		draw_texture_rect(foto, onde, false, Color(1, 1, 1, 0.55) if estado == "fantasma" else Color.WHITE)
+	var x := quadro.end.x + 10.0
+	var fim := larg * 0.5 - 12.0
+	draw_string(_fonte, Vector2(x, -4), nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TINTA)
+	draw_string(_fonte, Vector2(fim - _largura_texto(direita, 14), -4), direita, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TINTA)
+	var barra := Rect2(x, 6, fim - x, 8)
+	draw_rect(barra.grow(2), CONTORNO)
 	draw_rect(Rect2(barra.position, Vector2(barra.size.x * r.vida, barra.size.y)), VERDE if r.vida > 0.35 else VERMELHO)
 	draw_set_transform(Vector2.ZERO, 0.0)
+
+
+func _retrato(pers: String, humor: String) -> Texture2D:
+	var nome := pers + humor
+	if not _fotos.has(nome):
+		var caminho := "%s/%s.png" % [Cenas.RETRATOS, nome]
+		if ResourceLoader.exists(caminho):
+			# com mipmaps: 256 px reduzido para 50 fica serrilhado sem eles
+			var img := (load(caminho) as Texture2D).get_image()
+			if img.is_compressed():
+				img.decompress()
+			img.resize(128, 128, Image.INTERPOLATE_LANCZOS)
+			img.generate_mipmaps()
+			_fotos[nome] = ImageTexture.create_from_image(img)
+		else:
+			_fotos[nome] = null if humor == "" else _retrato(pers, "")
+	return _fotos[nome]
 
 
 func _faixa(centro: Vector2, texto: String, fundo: Color, tam: int) -> void:

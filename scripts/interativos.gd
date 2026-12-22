@@ -45,9 +45,19 @@ const TIPOS := {
 	"cilindro_branco_copa": {"massa": 3.0},
 	"samambaia": {"massa": 9.0},
 	"samambaia_refinada": {"massa": 9.0},
+	"espada_sao_jorge": {"massa": 9.0},
+	"costela_adao": {"massa": 9.0},
+	"lirio_paz": {"massa": 9.0},
 	"garrafa_cafe": {"massa": 1.0},
 	"roteador": {"massa": 0.5},
 	"lixeira_pedal": {"massa": 1.5},
+	"caneca_salao": {"massa": 0.35},
+	"revista_salao": {"massa": 0.25},
+	"bloco_salao": {"massa": 0.18},
+	"bandeja_papel_salao": {"massa": 0.75},
+	"caixa_suprimentos_salao": {"massa": 2.5},
+	"modem_salao": {"massa": 0.7},
+	"modem_lilas_salao": {"massa": 0.7},
 }
 ## Portas: abrem quando o jogador empurra (anda contra) ou quando levam tiro; fecham sozinhas.
 const PORTAS := ["porta_vidro", "porta_branca_copa"]

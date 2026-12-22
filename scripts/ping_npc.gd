@@ -15,6 +15,8 @@ const LONGE_DEMAIS := 20.0  # mais longe que isso (ou sem caminho) ele reaparece
 
 ## "parado", "acenar", "seguir", "entrar" (vai até o ponto e acena virado para "olhar")
 var estado := "parado"
+## No "entrar": anda reto até o ponto, sem a malha de navegação (sair da cabine do elevador).
+var reto := false
 ## Qual modelo de dados/npcs (a Pong usa o mesmo esqueleto: scripts/pong_npc.gd).
 var arquivo := ARQUIVO
 ## Distância em que para atrás do jogador (a Pong fica um pouco mais longe para não encostar no Ping).
@@ -114,7 +116,9 @@ func _seguir(delta: float, alvo: Vector3, perto: float) -> float:
 			_virar_para(jogador.global_position, delta * 4.0)
 		return 0.0
 	_t_caminho -= delta
-	if _t_caminho <= 0.0 or _caminho.is_empty():
+	if reto:
+		_caminho = PackedVector3Array()
+	elif _t_caminho <= 0.0 or _caminho.is_empty():
 		_t_caminho = 0.5
 		_caminho = NavigationServer3D.map_get_path(get_world_3d().navigation_map, global_position, alvo, true)
 		if _caminho.size() > 0:

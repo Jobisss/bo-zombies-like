@@ -1,0 +1,307 @@
+class_name EfeitosAmigo
+extends Node3D
+## O que a arma de um amigo mostra e toca, visto daqui: traço, clarão, explosão, sangue, grampo, mouse
+## voando, café, chicote, laser, carimbo, confete, golpe e som. Ele manda só o nome do efeito e os
+## pontos (Atirador._avisar -> Partida); quem desenha é o MEU Atirador, com as mesmas funções e os
+## mesmos objetos reaproveitados, então fica igual e não pesa. O dano não passa por aqui (ZumbiRemoto).
+
+const SONS := 4
+## Sons que são só retorno para quem atirou.
+const SO_MEUS := ["acerto", "cabeca", "morte", "vazio", "troca"]
+## Sem isto o efeito some ou fica preso: vão com garantia. O resto é enfeite de um quadro.
+const CERTOS := ["mouse", "mouse_volta", "cafe", "chicote", "chicote_prende", "chicote_solta",
+	"demitido", "demitido_pof", "confete", "estilhacos", "golpe"]
+const LASER_SOME := 0.25
+const FITA := 0.16
+
+var amigo: JogadorRemoto
+var at: Atirador
+var partida: Partida
+var mouse: VooMouse
+var cafe: EfeitoCafe
+var chicote: ChicoteAmigo
+## Quantos efeitos já mostrou, por nome (para os testes).
+var vistos := {}
+var _sons: Array[AudioStreamPlayer3D] = []
+var _som_i := 0
+var _streams := {}
+var _laser_t := 0.0
+var _laser_ate := Vector3.ZERO
+var _laser_alvo := Vector3.ZERO
+var _feixe: MeshInstance3D
+var _aura: MeshInstance3D
+var _zumbido: AudioStreamPlayer3D
+## id da criatura -> {"z", "t"}: carimbadas por ele, inchando até estourar.
+var _demitidos := {}
+var _fita: MeshInstance3D
+var _fita_pts: Array = []  # [base, ponta, idade]
+
+
+func _init(p_amigo: JogadorRemoto, p_partida: Partida, atirador: Atirador) -> void:
+	amigo = p_amigo
+	partida = p_partida
+	at = atirador
+	name = "Efeitos"
+
+
+func _ready() -> void:
+	for i in SONS:
+		var s := AudioStreamPlayer3D.new()
+		s.unit_size = 6.0
+		s.max_distance = 60.0
+		s.position.y = 1.2
+		add_child(s)
+		_sons.append(s)
+
+
+## O que vai pela rede no lugar de uma criatura: o id dela.
+static func empacotar(dados: Array) -> Array:
+	return dados.map(func(d: Variant) -> Variant:
+		if not d is Object:
+			return d
+		if d is ZumbiRemoto:
+			return {"z": d.id}
+		return {"z": d.get_meta("id_rede", 0)} if d is Zumbi else null)
+
+
+func _zumbi(d: Variant) -> Zumbi:
+	if not d is Dictionary:
+		return null
+	var z: Variant = partida.horda.zumbis.get(int(d.get("z", 0)))
+	return z if is_instance_valid(z) else null
+
+
+func mostrar(nome: String, dados: Array) -> void:
+	vistos[nome] = int(vistos.get(nome, 0)) + 1
+	at.de_longe = true
+	at.som_de_longe = _tocar
+	if nome.begins_with("_fx_"):
+		if at.has_method(nome):
+			at.callv(nome, dados.map(func(d: Variant) -> Variant: return _zumbi(d) if d is Dictionary and d.has("z") else d))
+	else:
+		_mostrar(nome, dados)
+	at.som_de_longe = Callable()
+	at.de_longe = false
+
+
+func _mostrar(nome: String, d: Array) -> void:
+	match nome:
+		"som":
+			_tocar(d[0], d[1], d[2])
+		"clarao":
+			amigo.clarao(d[0], d[1])
+		"traco":
+			at._traco(amigo.avatar.cano(), d[0], d[1], d[2])
+		"grampo":
+			at._soltar_grampo(amigo.avatar.cano(), d[0])
+		"poeira":
+			at._poeira(d[0], d[1], d[2], d[3])
+		"marca":
+			at._marca(d[0], d[1])
+		"sangue":
+			var z := _zumbi(d[5])
+			if is_instance_valid(at.sangue):
+				var fora: Array[RID] = []
+				if z:
+					fora = z.corpos_rids()
+				at.sangue.acerto(d[0], d[1], maxf(d[2], 1.0), d[3], d[4], fora)
+		"estilhacos":
+			at._estilhacos(d[0], d[1])
+		"confete":
+			at._confete(d[0])
+		"golpe":
+			amigo.avatar.golpear(d[0], d[1])
+		"mouse":
+			_lancar_mouse(d[0], d[1])
+		"mouse_volta":
+			if mouse:
+				mouse.recolher()
+		"cafe":
+			_lancar_cafe(d[0])
+		"chicote", "chicote_prende", "chicote_solta":
+			if chicote == null:
+				chicote = ChicoteAmigo.new()
+				chicote.configurar(null, amigo.avatar.cano)
+				add_child(chicote)
+			if nome == "chicote":
+				amigo.avatar.coice()
+				chicote.estalar(d[0], d[1], d[2])
+			elif nome == "chicote_prende":
+				chicote.prender(_zumbi(d[0]), d[1], d[0] != null)
+			else:
+				chicote.soltar(d[0])
+		"laser":
+			if _laser_t <= 0.0:
+				_laser_ate = d[0]
+			_laser_alvo = d[0]
+			_laser_t = LASER_SOME
+		"teclado":
+			var z := _zumbi(d[0])
+			if z:
+				z.marcar_teclado()
+		"demitido":
+			var z := _zumbi(d[0])
+			if z and not z.morto:
+				z.marcar_demitido(z.global_position + d[1], d[2], d[3])
+				_demitidos[int(d[0]["z"])] = {"z": z, "t": 0.0, "pof": -1.0}
+		"demitido_pof":
+			var info: Variant = _demitidos.get(int(d[0]["z"]))
+			if info != null:
+				info["pof"] = 0.5  # a notícia da morte pode chegar um pouco depois do estouro
+
+
+func _lancar_mouse(direcao: Vector3, alcance: float) -> void:
+	if mouse == null:
+		mouse = VooMouse.new()
+		add_child(mouse)
+		# o corpo do amigo não colide; o meu é que não pode rebater o mouse dele
+		mouse.configurar(amigo.avatar.cano, amigo.avatar.cano, partida.jogador.get_rid(), Atirador.MASCARA_TIRO)
+	amigo.avatar.coice()
+	mouse.lancar(amigo.avatar.cano(), direcao, alcance, 0.0)
+
+
+func _lancar_cafe(alvo: Vector3) -> void:
+	if cafe == null:
+		cafe = EfeitoCafe.new()
+		cafe.configurar(partida.jogador.get_rid(), Atirador.MASCARA_TIRO)
+		add_child(cafe)
+	amigo.avatar.coice()
+	# queimadura 1 só pinta a criatura: ninguém escuta o sinal de dano deste
+	cafe.lancar(amigo.avatar.cano(), alvo, 0.0, 1.0)
+
+
+func _tocar(nome: String, tom := 1.0, volume := 0.0) -> void:
+	if nome in SO_MEUS:
+		return
+	var st := _stream(nome)
+	if st == null:
+		return
+	var s := _sons[_som_i]
+	_som_i = (_som_i + 1) % SONS
+	s.stream = st
+	s.pitch_scale = tom
+	s.volume_db = volume
+	s.play()
+
+
+func _stream(nome: String) -> AudioStream:
+	if not _streams.has(nome):
+		var caminho := "res://dados/sons/%s.wav" % nome.get_file()
+		_streams[nome] = load(caminho) if ResourceLoader.exists(caminho) else null
+	return _streams[nome]
+
+
+func _process(delta: float) -> void:
+	amigo.avatar.arma_fora = mouse != null and mouse.em_voo
+	_atualizar_laser(delta)
+	_atualizar_demitidos(delta)
+	_atualizar_fita(delta)
+
+
+# ------------------------------------------------------------------ fibra laser: feixe contínuo
+func _atualizar_laser(delta: float) -> void:
+	if _laser_t <= 0.0:
+		return
+	_laser_t -= delta
+	if _feixe == null:
+		_aura = _linha(ModeloFibraLaser.ROSA)
+		_feixe = _linha(ModeloFibraLaser.LUZ)
+		_zumbido = AudioStreamPlayer3D.new()
+		_zumbido.unit_size = 4.0
+		_zumbido.max_distance = 30.0
+		_zumbido.volume_db = -10.0
+		var wav := _stream("fibra_zumbido") as AudioStreamWAV
+		if wav:
+			wav = wav.duplicate()
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
+			_zumbido.stream = wav
+		add_child(_zumbido)
+	var liga := _laser_t > 0.0 and amigo.vivo()
+	_feixe.visible = liga
+	_aura.visible = liga
+	if not liga:
+		_zumbido.stop()
+		return
+	if _zumbido.stream and not _zumbido.playing:
+		_zumbido.play()
+	_laser_ate = _laser_ate.lerp(_laser_alvo, 1.0 - exp(-20.0 * delta))
+	var de := amigo.avatar.cano()
+	ModeloFibraLaser._linha(_feixe, de, _laser_ate, 0.007)
+	ModeloFibraLaser._linha(_aura, de, _laser_ate, 0.02 + 0.004 * sin(Time.get_ticks_msec() * 0.03))
+
+
+func _linha(cor: Color) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.top_radius = 1.0
+	c.bottom_radius = 1.0
+	c.height = 1.0
+	c.radial_segments = 6
+	c.rings = 0
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = cor
+	if cor == ModeloFibraLaser.ROSA:
+		mat.albedo_color.a = 0.55
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	c.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = c
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.top_level = true
+	add_child(mi)
+	return mi
+
+
+# ------------------------------------------------------------------ carimbo
+func _atualizar_demitidos(delta: float) -> void:
+	for id: int in _demitidos.keys():
+		var info: Dictionary = _demitidos[id]
+		if not is_instance_valid(info["z"]):
+			_demitidos.erase(id)
+			continue
+		var z: Zumbi = info["z"]
+		info["t"] += delta
+		if info["pof"] >= 0.0:
+			info["pof"] -= delta
+			if z.morto or info["pof"] < 0.0:
+				z.limpar_demitido(true)
+				_demitidos.erase(id)
+		elif info["t"] > Atirador.CARIMBO_ATRASO + 1.0:
+			z.limpar_demitido()  # ele caiu ou trocou de mapa antes de estourar
+			_demitidos.erase(id)
+		else:
+			z.inflar_demitido(minf(info["t"] / Atirador.CARIMBO_ATRASO, 1.0))
+
+
+# ------------------------------------------------------------------ rastro da katana
+func _atualizar_fita(delta: float) -> void:
+	for p in _fita_pts:
+		p[2] += delta
+	while not _fita_pts.is_empty() and _fita_pts[0][2] > FITA:
+		_fita_pts.pop_front()
+	if amigo.id_arma() == "katana" and amigo.avatar.cortando():
+		var t := amigo.avatar.arma.global_transform
+		_fita_pts.append([t * Vector3(0, 0.03, 0.18), t * Vector3(0, 0.03, 0.56), 0.0])
+	if _fita == null:
+		if _fita_pts.is_empty():
+			return
+		_fita = MeshInstance3D.new()
+		_fita.mesh = ImmediateMesh.new()
+		_fita.material_override = at._material_rastro()
+		_fita.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_fita.top_level = true
+		add_child(_fita)
+		_fita.global_transform = Transform3D.IDENTITY
+	var im: ImmediateMesh = _fita.mesh
+	im.clear_surfaces()
+	if _fita_pts.size() < 2:
+		return
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for p in _fita_pts:
+		var a := clampf(1.0 - float(p[2]) / FITA, 0.0, 1.0)
+		im.surface_set_color(Color(0.66, 0.69, 0.95, 0.1 * a))
+		im.surface_add_vertex(p[0])
+		im.surface_set_color(Color(0.5, 0.89, 0.71, 0.8 * a))
+		im.surface_add_vertex(p[1])
+	im.surface_end()

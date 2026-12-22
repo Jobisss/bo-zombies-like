@@ -50,6 +50,8 @@ static func registrar(tex: Texture2D = null) -> void:
 		tex = ImageTexture.create_from_image(img)
 	RenderingServer.global_shader_parameter_add("luz_telas", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, tex)
 	RenderingServer.global_shader_parameter_add("luz_telas_n", RenderingServer.GLOBAL_VAR_TYPE_INT, 0)
+	RenderingServer.global_shader_parameter_add("telas_min", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
+	RenderingServer.global_shader_parameter_add("telas_max", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
 
 
 func _montar_halos() -> void:
@@ -111,16 +113,22 @@ func atualizar() -> void:
 	var lista := telas_acesas() if ativa else []
 	var forca := luz_assada.forca if luz_assada else 0.5
 	var natural := luz_assada != null and luz_assada.meia_luz > 0.0
+	var caixa := AABB()
 	for k in lista.size():
 		var l: Dictionary = lista[k]
 		var p: Vector3 = l["pos"]
 		var d: Vector3 = l["dir"]
 		var r: float = l["alcance"] * (1.4 if natural else 1.0)
+		var volume := AABB(p - Vector3.ONE * r, Vector3.ONE * (2.0 * r))
+		caixa = volume if k == 0 else caixa.merge(volume)
 		var c: Color = l["cor"] * (float(l["energia"]) * forca)
 		_img.set_pixel(0, k, Color(p.x, p.y, p.z, r))
 		_img.set_pixel(1, k, Color(d.x, d.y, d.z, cos(deg_to_rad(float(l["angulo"])))))
 		_img.set_pixel(2, k, Color(c.r, c.g, c.b, 1.0 if natural else 0.0))
-	_tex.update(_img)
+	if not lista.is_empty():
+		_tex.update(_img)
+		RenderingServer.global_shader_parameter_set("telas_min", caixa.position)
+		RenderingServer.global_shader_parameter_set("telas_max", caixa.end)
 	RenderingServer.global_shader_parameter_set("luz_telas_n", lista.size())
 	# halos (só quando os brilhos das luminárias estão ligados: clima "noite")
 	var com_halo := ativa and brilhos != null and brilhos.visible and not lista.is_empty()

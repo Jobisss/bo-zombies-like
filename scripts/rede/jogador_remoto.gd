@@ -7,10 +7,11 @@ extends CharacterBody3D
 const SUAVE := 14.0
 const PULA := 4.0  # m: mais longe que isto é teletransporte, não anda até lá
 const CORES := [Color("#F7D154"), Color("#7FE0B4"), Color("#F27BAE"), Color("#B79AE6")]
-const TEMPO_TRACO := 0.05
 
 var id := 0
 var nome := ""
+## Personagem que ele escolheu (nome do retrato e do modelo).
+var pers := ""
 var cor := CORES[0]
 var estado := HordaRede.Estado.VIVO
 var vida := 1.0
@@ -22,22 +23,23 @@ var chegou := false
 ## Segundos desde o último estado que chegou dele.
 var silencio := 0.0
 var avatar: AvatarPessoa
+var efeitos: EfeitosAmigo
+var drone: DroneAmigo
 var _loja: Loja
 var _alvo_pos := Vector3.ZERO
 var _alvo_giro := 0.0
 var _vel := Vector3.ZERO
 var _placa: Label3D
 var _socorro: Label3D
-var _som: AudioStreamPlayer3D
 var _clarao: MeshInstance3D
-var _traco: MeshInstance3D
 var _t_tiro := 0.0
 var _t_luz := 0.0
 
 
-func montar(p_id: int, ficha: Dictionary, vaga: int, loja: Loja) -> void:
+func montar(p_id: int, ficha: Dictionary, vaga: int, loja: Loja, partida: Partida) -> void:
 	id = p_id
 	nome = String(ficha["nome"])
+	pers = String(ficha["pers"])
 	cor = CORES[vaga % CORES.size()]
 	_loja = loja
 	name = "Jogador_%d" % id
@@ -54,14 +56,9 @@ func montar(p_id: int, ficha: Dictionary, vaga: int, loja: Loja) -> void:
 	_socorro = _letra(fonte, "AJUDA!", 1.35, Color("#FF8E97"))
 	_socorro.no_depth_test = true
 	_socorro.visible = false
-	_som = AudioStreamPlayer3D.new()
-	_som.unit_size = 6.0
-	_som.max_distance = 60.0
-	_som.max_polyphony = 4
-	add_child(_som)
+	efeitos = EfeitosAmigo.new(self, partida, loja.atirador)
+	add_child(efeitos)
 	_clarao = _brilho(Vector3(0.16, 0.16, 0.16), Color("#FFF3C4"))
-	_traco = _brilho(Vector3(0.018, 0.018, 1.0), Color("#FFE58A"))
-	_traco.top_level = true
 
 
 func _letra(fonte: Font, texto: String, altura: float, c: Color) -> Label3D:
@@ -129,9 +126,9 @@ func receber(e: Dictionary) -> void:
 		HordaRede.Estado.CAIDO:
 			avatar.pose = AvatarPessoa.Pose.CAIDO
 		_:
-			avatar.pose = AvatarPessoa.Pose.MORTO
+			avatar.pose = AvatarPessoa.Pose.FANTASMA
 	_socorro.visible = estado == HordaRede.Estado.CAIDO
-	_placa.visible = estado != HordaRede.Estado.MORTO
+	_placa.modulate.a = 0.6 if estado == HordaRede.Estado.MORTO else 1.0
 	if e["arma"] != arma:
 		_trocar_arma(e["arma"])
 
@@ -149,32 +146,30 @@ func _trocar_arma(i: int) -> void:
 		pai.add_child(modelo)
 		modelo = pai
 	avatar.por_arma(modelo, caixa, caixa.size.z < 0.42)
-	var caminho := "res://dados/sons/%s.wav" % String(a["som"])
-	_som.stream = load(caminho) if ResourceLoader.exists(caminho) else null
 
 
-## Ele atirou (ou deu um golpe): tranco, som e, com arma de fogo, clarão e traço até onde a mira bate.
-func atirar(com_traco: bool) -> void:
+func id_arma() -> String:
+	return String(_loja.atirador.armas[arma]["id"]) if arma >= 0 and arma < _loja.atirador.armas.size() else ""
+
+
+func pegar_drone(meu: Jogador) -> DroneAmigo:
+	if drone == null:
+		drone = DroneAmigo.new()
+		drone.configurar(meu, Callable())
+		add_child(drone)
+	return drone
+
+
+## Ele atirou: tranco e, com arma de fogo, clarão na ponta da arma.
+func clarao(c: Color, tempo: float) -> void:
 	avatar.coice()
-	if _som.stream:
-		_som.pitch_scale = randf_range(0.95, 1.05)
-		_som.play()
-	if not com_traco or not visible:
+	if tempo <= 0.0 or not visible:
 		return
-	_t_tiro = TEMPO_TRACO
-	var de := avatar.cano()
-	var olho := global_position + Vector3(0, 1.6, 0)
-	var dir := Basis.from_euler(Vector3(avatar.mira, _alvo_giro, 0)) * Vector3.FORWARD
-	var q := PhysicsRayQueryParameters3D.create(olho, olho + dir * 45.0, 1 | Zumbi.CAMADA)
-	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	var ate: Vector3 = r["position"] if not r.is_empty() else olho + dir * 45.0
-	_clarao.global_position = de
+	_t_tiro = tempo
+	_clarao.global_position = avatar.cano()
 	_clarao.rotation = Vector3(randf(), randf(), randf()) * TAU
+	((_clarao.mesh as BoxMesh).material as StandardMaterial3D).albedo_color = c
 	_clarao.visible = true
-	if de.distance_to(ate) > 1.0:
-		var cima := Vector3.RIGHT if absf(dir.y) > 0.98 else Vector3.UP
-		_traco.global_transform = Transform3D(Basis.looking_at(ate - de, cima).scaled_local(Vector3(1, 1, de.distance_to(ate))), (de + ate) * 0.5)
-		_traco.visible = true
 
 
 func _process(delta: float) -> void:
@@ -182,7 +177,6 @@ func _process(delta: float) -> void:
 		_t_tiro -= delta
 		if _t_tiro <= 0.0:
 			_clarao.visible = false
-			_traco.visible = false
 	if not chegou:
 		return
 	# segue andando na última velocidade até o próximo estado chegar

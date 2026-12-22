@@ -16,11 +16,46 @@ var _antes := 1.0
 var _impacto := 0.0
 var _cura := 0.0
 var _status := ""
+const DURACAO_DIRECAO := 0.75
+var _direcao := Vector3.ZERO
+var _alerta := 0.0
+
+
+func indicar_ataque(quem: Node3D) -> void:
+	_alerta = 0.0
+	if is_instance_valid(quem):
+		_direcao = quem.global_position - horda.jogador.global_position
+		_direcao.y = 0.0
+		if _direcao.length_squared() > 0.0001:
+			_alerta = DURACAO_DIRECAO
+	queue_redraw()
+
+
+func _angulo_ataque() -> float:
+	var local: Vector3 = horda.jogador.global_basis.inverse() * _direcao
+	return atan2(local.z, local.x)
+
+
+func _desenhar_alerta() -> void:
+	# Arco no sentido de onde veio o golpe. Acompanha a virada do jogador.
+	var a := smoothstep(0.0, 0.32, _alerta)
+	var pulso := smoothstep(0.56, DURACAO_DIRECAO, _alerta)
+	var raio := clampf(size.y * 0.155, 56.0, 165.0) + pulso * 12.0
+	draw_set_transform(size * 0.5, _angulo_ataque())
+	draw_arc(Vector2.ZERO, raio, -0.32, 0.32, 18, Color(CONTORNO, 0.9 * a), 10.0, true)
+	draw_arc(Vector2.ZERO, raio, -0.31, 0.31, 18, Color("#F05A6E", a), 5.5, true)
+	var seta := PackedVector2Array([Vector2(raio + 17, 0), Vector2(raio - 2, -10), Vector2(raio - 2, 10)])
+	draw_colored_polygon(seta, Color(CONTORNO, a))
+	draw_colored_polygon(PackedVector2Array([Vector2(raio + 12, 0), Vector2(raio + 1, -6), Vector2(raio + 1, 6)]), Color(BRANCO_HUD, a))
+	draw_set_transform(Vector2.ZERO, 0.0)
 
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(horda):
 		return
+	if _alerta > 0.0:
+		_alerta = maxf(0.0, _alerta - delta)
+		queue_redraw()
 	var f := _fracao()
 	if f < _antes:
 		_impacto = IMPACTO
@@ -57,6 +92,8 @@ func _draw() -> void:
 		return
 	var f := _fracao()
 	var cor := SAUDAVEL
+	if _alerta > 0.0 and f > 0.0:
+		_desenhar_alerta()
 	if f <= LIMITE_CRITICO:
 		cor = CRITICO
 	elif horda.vida_jogador < horda.REGEN_ATE:

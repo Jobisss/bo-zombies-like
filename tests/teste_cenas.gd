@@ -136,8 +136,9 @@ func _initialize() -> void:
 	var j: Jogador = main.jogador
 	_confere(main.atirador == null and main.progressao == null and main.horda == null and main.loja == null,
 		"cenário: sem armas, pontos, criaturas nem loja")
-	_confere(ce.alvos.size() == 12 and ce.areas.size() == 1,
-		"9 personagens + Coronel sentado + monitor + porta, 1 área (%d, %d)" % [ce.alvos.size(), ce.areas.size()])
+	var n_pias := ce.alvos.filter(func(a: Dictionary) -> bool: return a["tipo"] == Cenas.ID_PIA).size()
+	_confere(ce.alvos.size() - n_pias == 12 and n_pias == 5 and ce.areas.size() == 1,
+		"9 personagens + Coronel sentado + monitor + porta + 5 pias, 1 área (%d, %d)" % [ce.alvos.size(), ce.areas.size()])
 	# ---- lugares: cada colega na sua estação da mesa comprida
 	var lug: LugaresNpc = ce.lugares
 	var no_de := {}
@@ -310,14 +311,14 @@ func _initialize() -> void:
 	ce.usar(fab)
 	_confere(ce.atual == "fabiano_de_novo" and ce._matrix.visible, "falar de novo reabre a escolha (%s)" % ce.atual)
 	_escolher(ce.dialogo, 0)
-	_confere(ce.atual == "fabiano_aceita", "aceitar (%s)" % ce.atual)
+	_confere(ce.atual == "fabiano_sos", "aceitar segue o SOS (%s)" % ce.atual)
 	_ate_opcoes(ce.dialogo)
 	await _espera(0.7)
-	_confere(ce._tela.color.a > 0.2 and ce._tela.color.r > 0.3 and main.painel.nome_mapa() != "referencia_terreo",
+	_confere(ce._tela.color.a > 0.2 and ce._tela.color.r > 0.3 and main.painel.nome_mapa() != "terreo_expandido",
 		"tela clareando antes de trocar de mapa (teletransporte)")
 	await _espera(1.4)
 	await _quadros(4)
-	_confere(main.painel.nome_mapa() == "referencia_terreo", "chegou no mapa 2 (%s)" % main.painel.nome_mapa())
+	_confere(main.painel.nome_mapa() == "terreo_expandido", "chegou no térreo novo (%s)" % main.painel.nome_mapa())
 	_confere(main.em_teste and main.progressao != null and main.atirador != null, "e o jogo começa lá (com armas e pontos)")
 	_confere(not main.construtor.modo_cena, "o mapa 2 não é cenário")
 	_confere(main.cenas != null and main.cenas._tela.color.a > 0.5, "chega de tela branca")

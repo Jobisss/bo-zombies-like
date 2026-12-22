@@ -7,7 +7,7 @@ extends Node3D
 ## Serve igual para os 8 e custa 1 desenho por pessoa, mais a arma.
 ## Frente do nó = -Z, como o Jogador. O modelo olha para +Z, por isso o "corpo" fica girado.
 
-enum Pose { SOLTO, ARMADO, CAIDO, MORTO }
+enum Pose { SOLTO, ARMADO, CAIDO, FANTASMA }
 
 const OSSOS := ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head",
 	"LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand", "RightShoulder", "RightArm", "RightForeArm", "RightHand",
@@ -16,6 +16,16 @@ const VEL_CORRER := 6.5
 ## Passo: metros por volta completa das pernas (andando e correndo).
 const PASSADA := Vector2(1.5, 2.6)
 const MOLE := 12.0
+## Golpe: por onde a mão passa, em relação ao peito (x + = esquerda, z + = frente): começo e fim.
+const GOLPES := {
+	"direita_esquerda": [Vector3(-0.46, 0.06, 0.16), Vector3(0.36, -0.08, 0.26)],
+	"esquerda_direita": [Vector3(0.36, 0.0, 0.2), Vector3(-0.48, -0.02, 0.2)],
+	"diagonal_desce": [Vector3(-0.42, 0.34, 0.12), Vector3(0.32, -0.32, 0.26)],
+	"diagonal_sobe": [Vector3(0.32, -0.32, 0.22), Vector3(-0.42, 0.32, 0.18)],
+	"cima_baixo": [Vector3(-0.16, 0.46, 0.06), Vector3(-0.05, -0.34, 0.36)],
+	"faca": [Vector3(-0.2, -0.05, 0.1), Vector3(-0.02, 0.02, 0.56)],
+}
+static var _shader_fantasma: Array[Shader] = []
 
 ## Para onde anda (local: x = direita, z = frente positiva), em m/s.
 var andar := Vector2.ZERO
@@ -27,6 +37,8 @@ var mira := 0.0
 var recarregando := false
 ## Só no menu: comemora de braço levantado quando fica pronto.
 var acenando := false
+## A arma saiu da mão (Mouse Bumerangue voando).
+var arma_fora := false
 
 var malha: MeshInstance3D
 var material: ShaderMaterial
@@ -42,12 +54,16 @@ var _fase := randf() * TAU
 var _t := randf() * 10.0
 var _anda := 0.0
 var _abaixa := 0.0
-var _deita := 0.0
+var _golpe := ""
+var _golpe_t := 0.0
+var _golpe_dur := 0.34
+var _mat_fantasma: ShaderMaterial
 var _coice := 0.0
 var _rec := 0.0
 var _mira_suave := 0.0
 var _dir := Vector2(0, 1)
 var _duas_maos := true
+var _ponta := 0.5  # do cabo até a boca da arma
 var _alto := 0.0
 
 
@@ -90,20 +106,76 @@ func _process(delta: float) -> void:
 	var k := 1.0 - exp(-MOLE * delta)
 	var baixo := 1.0 if pose == Pose.CAIDO else (0.62 if agachado else 0.0)
 	_abaixa = lerpf(_abaixa, baixo, k)
-	_deita = move_toward(_deita, 1.0 if pose == Pose.MORTO else 0.0, delta * 2.5)
+	if _golpe != "":
+		_golpe_t += delta
+		if _golpe_t >= _golpe_dur:
+			_golpe = ""
 	_coice = move_toward(_coice, 0.0, delta * 7.0)
 	_rec = move_toward(_rec, 1.0 if recarregando else 0.0, delta * 5.0)
 	_mira_suave = lerpf(_mira_suave, clampf(mira, -1.2, 1.2), k)
 	if is_instance_valid(arma):
-		arma.visible = pose != Pose.MORTO
+		arma.visible = pose != Pose.FANTASMA and not arma_fora
 	_posar(corre)
-	_corpo.rotation.x = -ease(_deita, 2.0) * PI * 0.49
-	_corpo.position = Vector3(0, 0.12 * _deita, 0)
+	var assombra := pose == Pose.FANTASMA
+	malha.material_override = _fantasma() if assombra else material
+	_corpo.rotation.x = 0.14 if assombra else 0.0
+	_corpo.position.y = 0.3 + sin(_t * 1.7) * 0.07 if assombra else 0.0
 
 
 ## Tranco do tiro nos braços.
 func coice() -> void:
 	_coice = 1.0
+
+
+## Golpe de corpo a corpo: os nomes são os de GolpesKatana, mais "faca" (estocada).
+func golpear(nome: String, dur: float) -> void:
+	_golpe = nome if GOLPES.has(nome) else "cima_baixo"
+	_golpe_t = 0.0
+	_golpe_dur = maxf(dur, 0.2)
+
+
+## A lâmina está passando na frente agora (é quando ela deixa rastro).
+func cortando() -> bool:
+	var k := _golpe_t / _golpe_dur
+	return _golpe != "" and is_instance_valid(arma) and arma.visible and k > 0.22 and k < 0.7
+
+
+## Mesma pessoa, transparente e brilhando na borda, sumindo para baixo. Duas passadas: a 1ª só marca a
+## frente do corpo, para não aparecer um braço por dentro do outro.
+func _fantasma() -> ShaderMaterial:
+	if _mat_fantasma:
+		return _mat_fantasma
+	if _shader_fantasma.is_empty():
+		for fragmento: String in ["ALBEDO = vec3(0.0); ALPHA = 0.0;", """
+	float cinza = dot(texture(pele, UV).rgb, vec3(0.3, 0.55, 0.15));
+	float borda = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6);
+	ALBEDO = mix(vec3(0.30, 0.52, 0.72), vec3(0.86, 1.0, 0.97), clamp(cinza * 1.5 + borda * 0.8, 0.0, 1.0));
+	ALPHA = (0.5 + 0.45 * borda) * smoothstep(0.1, 0.85, v_alto);
+	ALPHA *= smoothstep(0.7, 1.7, length(VERTEX));  // colado na câmera não tampa a tela"""]:
+			var sh := Shader.new()
+			sh.code = """shader_type spatial;
+render_mode unshaded, cull_back, blend_mix, shadows_disabled, %s;
+uniform sampler2D pele : source_color, filter_linear_mipmap;
+varying float v_alto;
+void vertex() {
+	vec4 p = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	v_alto = p.y - NODE_POSITION_WORLD.y;
+	float solto = 1.0 - smoothstep(0.0, 0.9, v_alto);
+	p.x += sin(TIME * 3.0 + v_alto * 9.0) * 0.045 * solto;
+	p.z += cos(TIME * 2.6 + v_alto * 8.0) * 0.045 * solto;
+	VERTEX = (inverse(MODEL_MATRIX) * p).xyz;
+}
+void fragment() {%s
+}
+""" % ["depth_draw_always" if _shader_fantasma.is_empty() else "depth_draw_never", fragmento]
+			_shader_fantasma.append(sh)
+	_mat_fantasma = ShaderMaterial.new()
+	_mat_fantasma.shader = _shader_fantasma[0]
+	var cor := ShaderMaterial.new()
+	cor.shader = _shader_fantasma[1]
+	cor.set_shader_parameter("pele", material.get_shader_parameter("pele"))
+	_mat_fantasma.next_pass = cor
+	return _mat_fantasma
 
 
 ## Troca a arma da mão. no: modelo com o cano para -Z (dono passa a ser o avatar); null = mãos livres.
@@ -124,6 +196,7 @@ func por_arma(no: Node3D, caixa := AABB(), curta := false) -> void:
 	# o cabo fica no terço de trás do modelo, um pouco abaixo do meio
 	var cabo := caixa.get_center() + Vector3(0, -caixa.size.y * 0.12, caixa.size.z * (0.24 if curta else 0.2))
 	no.position = -(Basis(Vector3.UP, PI) * cabo) * esc
+	_ponta = caixa.size.z * (0.74 if curta else 0.7) * esc
 	arma.add_child(no)
 	for mi: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -132,7 +205,7 @@ func por_arma(no: Node3D, caixa := AABB(), curta := false) -> void:
 ## Ponta da arma no mundo (clarão e traço do tiro).
 func cano() -> Vector3:
 	if is_instance_valid(arma):
-		return arma.global_transform * Vector3(0, 0.05, 0.5 if _duas_maos else 0.24)
+		return arma.global_transform * Vector3(0, 0.03, _ponta)
 	return global_position + Vector3(0, 1.3, 0)
 
 
@@ -186,7 +259,9 @@ func _posar(corre: float) -> void:
 		cabeca.x += 0.15
 	_girar("Head", Quaternion.from_euler(cabeca))
 	_pernas(corre, anda)
-	if armado and is_instance_valid(arma):
+	if pose == Pose.FANTASMA:
+		_bracos_fantasma()
+	elif armado and is_instance_valid(arma):
 		_bracos_armados()
 	else:
 		_bracos_soltos(anda, corre)
@@ -216,13 +291,26 @@ func _pernas(corre: float, anda: float) -> void:
 		elif agachado or _abaixa > 0.05:
 			pe.z += _abaixa * (0.2 if lado == "Left" else -0.16)
 			bico += _abaixa * (0.0 if lado == "Left" else 0.5)
-		if no_ar:
+		if pose == Pose.FANTASMA:
+			pe = no_chao + Vector3(0, 0.1, -0.3 - 0.06 * sin(_t * 2.3 + x))
+			bico = 1.1
+		if no_ar and pose != Pose.FANTASMA:
 			pe = Vector3(no_chao.x, no_chao.y + (0.22 if lado == "Left" else 0.1), 0.12 if lado == "Left" else -0.14)
 			bico = 0.4
 		_membro(lado + "UpLeg", lado + "Leg", lado + "Foot", coxa, pe, Vector3(x * 0.12, 0.1, 1.0))
 		_girar(lado + "Foot", Quaternion.from_euler(Vector3(bico, x * 0.08, 0)))
 		_onde(lado + "ToeBase")
 		_girar(lado + "ToeBase", _g[_osso[lado + "Foot"]] * Quaternion.from_euler(Vector3(-bico * 0.6, 0, 0)))
+
+
+## Braços para a frente, mãos caídas: "buuu".
+func _bracos_fantasma() -> void:
+	for lado: String in ["Left", "Right"]:
+		var x := 1.0 if lado == "Left" else -1.0
+		var ombro := _ombro(lado, 0.2)
+		var mao := ombro + Vector3(x * -0.02, 0.02 + sin(_t * 2.1 + x) * 0.05, _alcance(lado) * 0.86)
+		_membro(lado + "Arm", lado + "ForeArm", lado + "Hand", ombro, mao, Vector3(x * 0.7, -0.6, 0.0))
+		_girar(lado + "Hand", _g[_osso[lado + "ForeArm"]] * Quaternion(Vector3.RIGHT, 0.9))
 
 
 func _bracos_soltos(anda: float, corre: float) -> void:
@@ -248,6 +336,17 @@ func _bracos_armados() -> void:
 	var cabo := Vector3(-0.09, -0.07, 0.27) if _duas_maos else Vector3(-0.04, 0.0, 0.4)
 	cabo += balanco + Vector3(0, 0.02, -0.07) * _coice
 	var giro := gm * Quaternion(Vector3.RIGHT, -0.16 * _coice + 0.35 * _rec)
+	if _golpe != "":
+		# arma o braço, corta depressa e volta para a posição de guarda
+		var k := _golpe_t / _golpe_dur
+		var de: Vector3 = GOLPES[_golpe][0]
+		var ate: Vector3 = GOLPES[_golpe][1]
+		var passa := smoothstep(0.24, 0.58, k)
+		var mao := de.lerp(ate, passa) + Vector3(0, 0, 0.24 * sin(passa * PI))
+		var forca := smoothstep(0.0, 0.2, k) * (1.0 - smoothstep(0.68, 1.0, k))
+		cabo = cabo.lerp(mao, forca)
+		var aponta := (mao + Vector3(0.09, 0.0, 0.1)).normalized()
+		giro = giro.slerp(gm * Quaternion(Vector3.BACK, aponta), forca)
 	var direita := ombros + gm * cabo
 	arma.position = direita
 	arma.quaternion = giro

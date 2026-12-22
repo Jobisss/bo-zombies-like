@@ -28,6 +28,40 @@ func _largura_texto(texto: String, tamanho: int) -> float:
 	return _fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
 
 
+## Quebra o texto em linhas que cabem em "larg" (sem cortar palavra, a não ser que ela sozinha não caiba).
+func _linhas(texto: String, tamanho: int, larg: float) -> PackedStringArray:
+	var linhas := PackedStringArray()
+	var atual := ""
+	for palavra in texto.split(" ", false):
+		var junto := palavra if atual.is_empty() else atual + " " + palavra
+		if atual.is_empty() or _largura_texto(junto, tamanho) <= larg:
+			atual = junto
+		else:
+			linhas.append(atual)
+			atual = palavra
+	linhas.append(atual)
+	for i in linhas.size():
+		linhas[i] = _cabe(linhas[i], tamanho, larg)
+	return linhas
+
+
+## O texto, encurtado com reticências se não couber em "larg".
+func _cabe(texto: String, tamanho: int, larg: float) -> String:
+	if _largura_texto(texto, tamanho) <= larg:
+		return texto
+	while texto.length() > 1 and _largura_texto(texto + "…", tamanho) > larg:
+		texto = texto.left(-1)
+	return texto.strip_edges() + "…"
+
+
+## 28410 -> 28.410
+static func _milhar(n: int) -> String:
+	var t := str(n)
+	for i in range(t.length() - 3, 0, -3):
+		t = t.insert(i, ".")
+	return t
+
+
 func _trilho(r: Rect2) -> void:
 	draw_rect(r.grow(1.0), CONTORNO)
 	draw_rect(r, TRILHO)

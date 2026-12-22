@@ -24,7 +24,7 @@ const AJUSTAVEIS: Array = [
 	["chute", "Chute da arma na mão", 0.0, 0.2, 0.005],
 	["tremor", "Tremor da tela", 0.0, 1.0, 0.01],
 	["alcance", "Alcance (m)", 5, 200, 1],
-	["penetracao", "Atravessa bonecos", 0, 3, 1],
+	["penetracao", "Atravessa bonecos", 0, 4, 1],
 	["explosao", "Raio de explosão (m)", 0.0, 6.0, 0.1],
 ]
 
@@ -62,7 +62,9 @@ static func _ler(caminho: String) -> Array:
 static func _acrescentar_armas_novas(lista: Array) -> void:
 	var ids := lista.map(func(a: Dictionary) -> String: return a["id"])
 	for arma in _ler(DADOS_PADRAO):
-		if arma["id"] in ["lutogun", "biatrix", "escopta", "pingpong", "katana", "grampeador"] and not ids.has(arma["id"]):
+		if arma["id"] in ["lutogun", "biatrix", "escopta", "pingpong", "katana", "grampeador",
+				"mouse_bumerangue", "cafeteira", "chicote_rede", "latencia_zero", "fibra_laser",
+				"teclado_mecanico", "drone_entrega", "carimbo_demitido"] and not ids.has(arma["id"]):
 			lista.append(arma)
 			ids.append(arma["id"])
 

@@ -10,6 +10,9 @@ extends Node
 ## Quantas vezes por segundo vão os estados (sem garantia: o próximo corrige).
 const JOGADOR_HZ := 20.0
 const CRIATURAS_HZ := 15.0
+const DRONE_HZ := 15.0
+## Efeitos de enfeite (sangue, poeira, traço) por quadro: passou disto, os outros não vão.
+const MAX_ENFEITES := 24
 const RESUMO := 1.0
 const ESPERA_CARREGAR := 90.0
 ## Sem notícia de alguém por este tempo com o jogo rolando: a conexão dele morreu.
@@ -42,8 +45,11 @@ var _t_espera := 0.0
 var _t_jogador := 0.0
 var _t_criaturas := 0.0
 var _t_resumo := 0.0
-var _cooldown_antes := 0.0
-var _arma_antes := -1
+var _enfeites: Array = []
+var _certos: Array = []
+var _drone: DroneEntrega
+var _drone_voando := false
+var _t_drone := 0.0
 var _caixas_antes := 0
 
 
@@ -90,7 +96,7 @@ func ligar(m: Node3D) -> void:
 		if id != rede.meu_id():
 			var r := JogadorRemoto.new()
 			main.add_child(r)
-			r.montar(id, rede.jogadores[id], vaga, main.loja)
+			r.montar(id, rede.jogadores[id], vaga, main.loja, self)
 			remotos[id] = r
 			main.interativos.empurradores.append(r)
 		vaga += 1
@@ -100,6 +106,7 @@ func ligar(m: Node3D) -> void:
 		var lado: Vector3 = jogador.global_basis * [Vector3(1.1, 0, 0), Vector3(-1.1, 0, 0), Vector3(0, 0, 1.1)][minha - 1]
 		if not jogador.test_move(jogador.global_transform, lado):
 			jogador.global_position += lado
+	(main.atirador as Atirador).visual.connect(_anotar_efeito)
 	hud = HudPartida.new()
 	hud.partida = self
 	main.get_node("Hud").add_child(hud)
@@ -132,7 +139,8 @@ func _process(delta: float) -> void:
 	if _t_jogador <= 0.0:
 		_t_jogador = 1.0 / JOGADOR_HZ
 		_mandar_estado()
-	_ver_tiro()
+	_ver_drone(delta)
+	_mandar_efeitos()
 	_levantar(delta)
 	_ver_silencio(delta)
 	if dono():
@@ -148,10 +156,12 @@ func _mandar_estado() -> void:
 	var at: Atirador = main.atirador
 	var b := PackedByteArray()
 	b.resize(31)
-	b.encode_float(0, jogador.global_position.x)
-	b.encode_float(4, jogador.global_position.y)
-	b.encode_float(8, jogador.global_position.z)
-	b.encode_half(12, wrapf(jogador.rotation.y, -PI, PI))
+	# assistindo, quem os outros veem é o meu fantasma, não a minha câmera
+	var corpo: Node3D = horda.fantasma if is_instance_valid(horda.fantasma) else jogador
+	b.encode_float(0, corpo.global_position.x)
+	b.encode_float(4, corpo.global_position.y)
+	b.encode_float(8, corpo.global_position.z)
+	b.encode_half(12, wrapf(corpo.rotation.y, -PI, PI))
 	b.encode_half(14, jogador.inclinacao())
 	var v := jogador.velocity if horda.estado == HordaRede.Estado.VIVO else Vector3.ZERO
 	b.encode_half(16, v.x)
@@ -178,25 +188,86 @@ func _estado(b: PackedByteArray) -> void:
 		"arma": b[21], "vida": b[22] / 255.0, "pontos": b.decode_u32(23), "abates": b.decode_u32(27)})
 
 
-## Qualquer arma que dispara ou golpeia faz a espera entre tiros subir: é por aí que os amigos ficam
-## sabendo, sem mexer em cada arma.
-func _ver_tiro() -> void:
-	var at: Atirador = main.atirador
-	var agora: float = at._cooldown
-	var a: Dictionary = at.arma()
-	if at.indice == _arma_antes and agora > _cooldown_antes + 0.01 and not remotos.is_empty():
-		var vazia: bool = is_equal_approx(agora, 0.25) and int(at.municao[at.indice]["pente"]) <= 0
-		if not vazia:
-			_atirou.rpc(String(a["modo"]) != "corpo")
-	_arma_antes = at.indice
-	_cooldown_antes = agora
+# ------------------------------------------------------------------ o que as armas mostram
+## O Atirador avisa tudo que desenha e toca (Atirador._avisar); aqui junta o quadro num pacote só.
+func _anotar_efeito(nome: String, dados: Array) -> void:
+	if remotos.is_empty() or (nome == "som" and dados[0] in EfeitosAmigo.SO_MEUS):
+		return
+	var certo := nome in EfeitosAmigo.CERTOS or nome.begins_with("_fx_")
+	var fila := _certos if certo else _enfeites
+	if certo or fila.size() < MAX_ENFEITES:
+		fila.append([nome, EfeitosAmigo.empacotar(dados)])
+
+
+func _mandar_efeitos() -> void:
+	if not _enfeites.is_empty():
+		_efeitos.rpc(_enfeites)
+		_enfeites = []
+	if not _certos.is_empty():
+		_efeitos_certos.rpc(_certos)
+		_certos = []
 
 
 @rpc("any_peer", "call_remote", "unreliable", 2)
-func _atirou(com_traco: bool) -> void:
+func _efeitos(lista: Array) -> void:
+	_mostrar_efeitos(multiplayer.get_remote_sender_id(), lista)
+
+
+@rpc("any_peer", "call_remote", "reliable", 2)
+func _efeitos_certos(lista: Array) -> void:
+	_mostrar_efeitos(multiplayer.get_remote_sender_id(), lista)
+
+
+func _mostrar_efeitos(id: int, lista: Array) -> void:
+	var r: JogadorRemoto = remotos.get(id)
+	if r == null or not r.chegou or not is_instance_valid(horda):
+		return
+	for e: Array in lista:
+		r.efeitos.mostrar(e[0], e[1])
+
+
+## O drone é um nó solto no mundo: vai a posição dele enquanto voa e cada bolinha que sai.
+func _ver_drone(delta: float) -> void:
+	var d: DroneEntrega = main.atirador.drone
+	if not is_instance_valid(d):
+		return
+	if d != _drone:
+		_drone = d
+		d.bolinha.connect(func(pos: Vector3, dir: Vector3, alcance: float) -> void:
+			if not remotos.is_empty():
+				_bolinha.rpc(pos, dir, alcance))
+		horda.ligar_rotas()  # no convidado: sem o mapa de caminhos o drone não acha ninguém atrás da parede
+	_t_drone -= delta
+	var voando := d.modelo.visible
+	if remotos.is_empty() or (not voando and not _drone_voando) or (voando and _t_drone > 0.0):
+		return
+	_t_drone = 1.0 / DRONE_HZ
+	_drone_voando = voando
+	if voando:
+		_drone_em.rpc(d.global_position, d.rotation.y, d.fase == DroneEntrega.Fase.CACANDO, d.bateria())
+	else:
+		_drone_pousou.rpc()
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 5)
+func _drone_em(pos: Vector3, giro: float, cacando: bool, carga: float) -> void:
 	var r: JogadorRemoto = remotos.get(multiplayer.get_remote_sender_id())
-	if r and r.vivo():
-		r.atirar(com_traco)
+	if r and is_instance_valid(main):
+		r.pegar_drone(jogador).receber(true, pos, giro, cacando, carga)
+
+
+@rpc("any_peer", "call_remote", "reliable", 5)
+func _drone_pousou() -> void:
+	var r: JogadorRemoto = remotos.get(multiplayer.get_remote_sender_id())
+	if r and r.drone:
+		r.drone.receber(false, Vector3.ZERO, 0.0, false, 0.0)
+
+
+@rpc("any_peer", "call_remote", "unreliable", 5)
+func _bolinha(pos: Vector3, dir: Vector3, alcance: float) -> void:
+	var r: JogadorRemoto = remotos.get(multiplayer.get_remote_sender_id())
+	if r and r.drone:
+		r.drone.atirar_bolinha(pos, dir, alcance)
 
 
 ## O dono tira quem parou de responder; o convidado sai se quem parou foi o dono.

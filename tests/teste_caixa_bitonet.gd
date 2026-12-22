@@ -50,8 +50,9 @@ func _initialize() -> void:
 	# ---- caixa
 	var cx := loja.caixa
 	_confere(cx != null and cx.baus.size() == 1, "Caixa da Bitonet montada no baú do estande")
-	_confere(cx.sorteio.size() == 7, "7 armas no sorteio (todas menos a Pistola RD): %d" % cx.sorteio.size())
-	var tri := ModeloItens.contar_triangulos(CaixaBitonet.malha_corpo()) + ModeloItens.contar_triangulos(CaixaBitonet.malha_tampa())
+	_confere(cx.sorteio.size() >= 7 and not cx.sorteio.has(a.indice_de("pistola"))
+		and cx.sorteio.has(a.indice_de(Atirador.ID_CAFE)), "sorteio inclui a Cafeteira e deixa a Pistola RD de fora")
+	var tri := ModeloItens.contar_triangulos(ModeloCaixaBitonet.malha_corpo()) + ModeloItens.contar_triangulos(ModeloCaixaBitonet.malha_tampa())
 	_confere(tri < 1500, "baú leve: %d triângulos" % tri)
 	var no_bau: Node3D = cx.baus[0]["no"]
 	var frente := no_bau.global_basis.z

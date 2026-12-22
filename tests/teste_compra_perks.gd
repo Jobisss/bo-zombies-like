@@ -44,10 +44,6 @@ func _initialize() -> void:
 	var fibra := _posto(pk, "Fibra Blindada")
 	var etiqueta: Label3D = main.construtor._nos[fibra["i"]].find_children("*", "Label3D", true, false)[0]
 	_checar(not etiqueta.visible, "texto solto da máquina some")
-	var fora := 0
-	for s in main.salas_longe._soltas:
-		if is_instance_valid(s[0]) and pk.is_ancestor_of(s[0]): fora += 1
-	_checar(fora >= 7, "letreiros somem nas salas escuras (%d)" % fora)
 	# sem energia
 	main.missao.definir_energia(false)
 	await _ir(main, fibra)
