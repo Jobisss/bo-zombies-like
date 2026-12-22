@@ -4,7 +4,7 @@ extends Node3D
 ## E paga PRECO, a tampa abre e as armas giram por TEMPO_GIRO s até parar numa sorteada pela
 ## raridade (armas.json "raridade"). Ela fica flutuando TEMPO_PEGAR s: E pega (ou enche a
 ## munição, se já é sua). Com mais de um baú no mapa, depois de ABERTURAS aberturas a caixa
-## muda para outro baú. A Loja cuida do aviso e do E; aqui ficam o modelo e o sorteio.
+## muda para outro baú. Ela só fica em baú de área já liberada (Progressao.liberadas). A Loja cuida do aviso e do E; aqui ficam o modelo e o sorteio.
 
 const PRECO := 950
 const TEMPO_GIRO := 3.0
@@ -40,7 +40,8 @@ var preco := PRECO
 var atirador: Atirador
 ## [{i, no, modelo, tampa, mat, centro, ativo}]
 var baus: Array = []
-var ativo := 0
+## Índice do baú onde a caixa está (-1: nenhuma área liberada tem baú ainda).
+var ativo := -1
 var aberturas := 0
 ## Total de aberturas na partida (o preço sobe com ele) e quantas vezes cada arma saiu.
 var aberturas_total := 0
@@ -93,11 +94,12 @@ func montar(p_loja: Node, at: Atirador, c: Construtor, indices: Array) -> void:
 		add_child(marca)
 		marca.global_position = no.global_position + Vector3(0, 0.06, 0)
 		baus.append({"i": i, "no": no, "modelo": modelo, "tampa": dob, "mat": mat, "formas": formas,
-			"marca": marca, "centro": no.global_position + Vector3(0, 0.45, 0)})
+			"marca": marca, "centro": no.global_position + Vector3(0, 0.45, 0),
+			"area": _area_do_bau(no.global_position)})
 		Zumbi.aplicar_luz(mat, no.global_position + Vector3(0, 0.8, 0))
 	if baus.is_empty():
 		return
-	ativo = randi() % baus.size()
+	ativo = _sortear_bau()
 	# feixe de luz em cima da caixa ativa (para achar de longe), uma malha só
 	_feixe = MeshInstance3D.new()
 	_feixe.name = "Feixe"
@@ -136,6 +138,56 @@ func montar(p_loja: Node, at: Atirador, c: Construtor, indices: Array) -> void:
 	add_child(_etiqueta)
 	_colocar_feixe()
 	_atualizar_ativos()
+	var prog := _progressao()
+	if prog:
+		prog.area_liberada.connect(_ao_liberar_area)
+
+
+func _progressao() -> Progressao:
+	return loja.progressao if loja is Loja else null
+
+
+## Zona do mapa onde o baú está ("" = mapa sem zonas: vale sempre). Baú fora de todas as zonas
+## conta como da zona mais perto.
+func _area_do_bau(p: Vector3) -> String:
+	var prog := _progressao()
+	if prog == null or prog.zonas.is_empty():
+		return ""
+	var ponto := Vector2(p.x, p.z)
+	var melhor := INF
+	var area := ""
+	for z in prog.zonas:
+		var r: Rect2 = z["r"]
+		var d := ponto.distance_to(ponto.clamp(r.position, r.end))
+		if d < melhor:
+			melhor = d
+			area = z["nome"]
+	return area
+
+
+func _bau_liberado(k: int) -> bool:
+	var area: String = baus[k]["area"]
+	var prog := _progressao()
+	return area == "" or prog == null or prog.liberadas.has(area)
+
+
+## Sorteia um baú de área já liberada, sem repetir "menos" (-1 se não tem nenhum).
+func _sortear_bau(menos := -1) -> int:
+	var livres: Array = range(baus.size()).filter(
+		func(k: int) -> bool: return k != menos and _bau_liberado(k))
+	return -1 if livres.is_empty() else int(livres.pick_random())
+
+
+## Se a caixa ainda não tinha onde ficar, aparece assim que abre uma área com baú.
+func _ao_liberar_area(_nome: String) -> void:
+	if ativo >= 0:
+		return
+	ativo = _sortear_bau()
+	if ativo < 0:
+		return
+	_colocar_feixe()
+	_atualizar_ativos()
+	loja.avisar("A Caixa da Bitonet apareceu!")
 
 
 ## Só a caixa ativa aparece (e colide); nos outros lugares fica um marcador no chão.
@@ -203,9 +255,11 @@ func _mi(pai: Node3D, malha: Mesh, mat: Material) -> MeshInstance3D:
 
 
 func _colocar_feixe() -> void:
+	_feixe.visible = ativo >= 0
+	if ativo < 0:
+		return
 	var no: Node3D = baus[ativo]["no"]
 	_feixe.global_position = no.global_position + Vector3(0, 3.6, 0)
-	_feixe.visible = true
 	_suporte.global_transform = no.global_transform
 	_suporte.position += Vector3(0, 0.75, 0)
 	_etiqueta.global_position = no.global_position + Vector3(0, 1.35, 0)
@@ -226,6 +280,8 @@ func alvos() -> Array:
 ## [texto, pode_usar]
 func texto(alvo: Dictionary, pontos: int) -> Array:
 	var k: int = alvo["bau"]
+	if ativo < 0:
+		return ["A Caixa da Bitonet ainda não apareceu: abra mais áreas", false]
 	if k != ativo:
 		return ["A Caixa da Bitonet aparece aqui às vezes (agora está em outro lugar: siga a luz)", false]
 	match estado:
@@ -343,7 +399,7 @@ func _mostrar(i: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if baus.is_empty():
+	if ativo < 0:
 		return
 	var no: Node3D = baus[ativo]["no"]
 	match estado:
@@ -389,11 +445,12 @@ func _process(delta: float) -> void:
 
 
 func _mudar_de_lugar() -> void:
+	var novo := _sortear_bau(ativo)
+	if novo < 0:
+		return  # só um baú nas áreas liberadas: fica aqui e muda quando abrir outra área
 	aberturas = 0
 	(baus[ativo]["mat"] as ShaderMaterial).set_shader_parameter("flash", 0.0)
-	var antes := ativo
-	while ativo == antes:
-		ativo = randi() % baus.size()
+	ativo = novo
 	_colocar_feixe()
 	_atualizar_ativos()
 	if loja and loja.has_method("avisar"):

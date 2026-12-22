@@ -10237,6 +10237,22 @@
    "degraus": 12
   },
   {
+   "id": "bau_gato",
+   "x": 39.45,
+   "y": 0.0,
+   "z": 29.5,
+   "giro": 270.0,
+   "sx": 1.0,
+   "sy": 1.0,
+   "sz": 1.0,
+   "cor": "",
+   "textura": "",
+   "variante": 0,
+   "preco": 0,
+   "rotulo": "",
+   "degraus": 12
+  },
+  {
    "id": "arma_parede",
    "x": 30.5,
    "y": 0.0,
