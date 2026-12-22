@@ -15,7 +15,7 @@ signal comecou
 ## O dono criou a sala (já tem código) ou eu entrei nela.
 signal entrei
 
-const VERSAO := 1
+const VERSAO := 2
 const MAX_JOGADORES := 4
 const PORTA := 24680
 const TAM_NOME := 14

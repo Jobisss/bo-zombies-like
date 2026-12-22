@@ -374,6 +374,30 @@ func _nasceu(id: int, tipo: int, corre: bool, pos: Vector3, giro: float, vida: f
 		horda.nascer_remoto(id, tipo, corre, pos, giro, vida)
 
 
+## A criatura que acabou de nascer é um chefe (ver ChefeSolto).
+func virou_chefe(id: int, nome: String, vida: float) -> void:
+	_virou_chefe.rpc(id, nome, vida)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _virou_chefe(id: int, nome: String, vida: float) -> void:
+	var z: Variant = horda.zumbis.get(id) if is_instance_valid(horda) else null
+	if is_instance_valid(z):
+		(z as ZumbiRemoto).virar_chefe(nome, vida)
+
+
+## O chefe começou um golpe: cada PC mostra e confere se pegou no próprio jogador.
+func golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
+	_golpe_chefe.rpc(id, golpe, v)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
+	var z: Variant = horda.zumbis.get(id) if is_instance_valid(horda) else null
+	if is_instance_valid(z) and (z as Zumbi).has_node("Chefe"):
+		((z as Zumbi).get_node("Chefe") as ChefeSolto).comecar(golpe, v)
+
+
 func morreu(id: int, membros: int) -> void:
 	_morreu.rpc(id, membros)
 
