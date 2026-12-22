@@ -15,6 +15,11 @@ const TROCA_ALVO := 0.4
 ## Só troca de alvo se o outro estiver bem mais perto (não fica indo e voltando entre dois).
 const TEIMOSIA := 1.5
 const OLHO := 1.6
+## Chefes no meio da horda, como inimigos: da onda CHEFE_DESDE em diante vem 1 a cada CHEFE_CADA
+## ondas; de cada marca de CHEFE_MAIS em diante vem 1 a mais em TODA onda. Nunca passa de 3.
+const CHEFE_DESDE := 7
+const CHEFE_CADA := 3
+const CHEFE_MAIS := [16, 28]
 
 var partida: Partida
 var dono := false
@@ -26,6 +31,8 @@ var _prox_id := 0
 var _t_alvo := 0.0
 var _assistindo := 0
 var _giro_assistir := 0.0
+## Chefes que ainda vêm nesta onda: [{"nome", "em"}] (nasce quando faltam "em" criaturas).
+var _chefes_onda: Array = []
 ## Eu, enquanto assisto: flutua do lado do amigo (os outros veem no mesmo lugar, ver Partida).
 var fantasma: AvatarPessoa
 var _rotas := false
@@ -98,8 +105,11 @@ func _ondas(delta: float) -> void:
 			_t_spawn = maxf(2.0 - onda * 0.12, 0.5) / (1.0 + 0.35 * (partida.quantos() - 1))
 			var n := _escolher_ponto()
 			if not n.is_empty():
-				var t := _sortear_tipo()
-				nascer(t[0], t[1], n["pos"], n.get("giro", 0.0))
+				if not _chefes_onda.is_empty() and faltam <= int(_chefes_onda[0]["em"]):
+					nascer_chefe(String(_chefes_onda.pop_front()["nome"]), n["pos"], n.get("giro", 0.0))
+				else:
+					var t := _sortear_tipo()
+					nascer(t[0], t[1], n["pos"], n.get("giro", 0.0))
 				faltam -= 1
 
 
@@ -107,7 +117,35 @@ func _proxima_onda() -> void:
 	onda += 1
 	faltam = roundi(tamanho_onda(onda) * (1.0 + MAIS_POR_JOGADOR * (partida.quantos() - 1)))
 	_t_spawn = 0.5
+	_chefes_onda.clear()
+	var nomes := chefes_da_onda(onda)
+	for k in nomes.size():  # espalhados pela onda, nunca todos juntos
+		_chefes_onda.append({"nome": nomes[k], "em": faltam - roundi(faltam * (k + 1.0) / (nomes.size() + 1.0))})
 	partida.onda_comecou(onda, faltam)
+
+
+## Quais chefes vêm na onda n (contam no tamanho dela). Encarregado e Nó Fantasma se alternam.
+static func chefes_da_onda(n: int) -> Array[String]:
+	var l: Array[String] = []
+	if n < CHEFE_DESDE:
+		return l
+	var quantos := 1 if (n - CHEFE_DESDE) % CHEFE_CADA == 0 else 0
+	for marca: int in CHEFE_MAIS:
+		quantos += 1 if n >= marca else 0
+	@warning_ignore("integer_division")
+	var vez := (n - CHEFE_DESDE) / CHEFE_CADA + (n - CHEFE_DESDE) % CHEFE_CADA
+	for k in quantos:
+		l.append("encarregado" if (vez + k) % 2 == 0 else "no_fantasma")
+	return l
+
+
+func nascer_chefe(nome: String, pos: Vector3, giro: float = 0.0) -> Zumbi:
+	var z := nascer(ChefeSolto.TIPO[nome], false, pos, giro)
+	z.vida_max = vida_onda(maxi(onda, 1)) * float(ChefeSolto.VIDA[nome]) * (1.0 + ChefeSolto.VIDA_POR_JOGADOR * (partida.quantos() - 1))
+	z.vida = z.vida_max
+	partida.virou_chefe(z.get_meta("id_rede"), nome, z.vida)
+	ChefeSolto.soltar(z, nome, self)
+	return z
 
 
 ## Chega para todos (o dono também): anúncio, e quem estava assistindo volta para o jogo.

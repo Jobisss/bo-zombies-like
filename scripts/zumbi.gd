@@ -381,6 +381,8 @@ var fixo := false
 var mult_dano := 1.0
 var vida_minima := 0.0
 var vel_forcada := Vector3.INF
+## Chefe solto na horda (ChefeSolto): não perde membro (sem perna ele só se arrastaria).
+var inteiro := false
 
 func levar_dano(valor: float) -> bool:
 	if morto or _nascendo > 0.6:
@@ -596,7 +598,7 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 ## Solta o membro (ou a cabeça): some do corpo, aparece o encaixe lilás de boneco no toco
 ## e o pedaço sai voando. Perna solta = cai e rasteja.
 func soltar(nome: String, dir: Vector3 = Vector3.ZERO, cor_corte := Color.TRANSPARENT) -> void:
-	if soltos.has(nome):
+	if inteiro or soltos.has(nome):
 		return
 	var osso: int = Osso.CABECA if nome == "cabeca" else int(MEMBROS.get(nome, -1))
 	if osso < 0:

@@ -30,6 +30,14 @@ func comecar(p_id: int, p: Partida) -> void:
 	_alvo_giro = rotation.y
 
 
+## Esta criatura é um chefe: a vida certa vem junto (a do nascimento era a de uma comum).
+func virar_chefe(nome: String, p_vida: float) -> void:
+	vida = p_vida
+	vida_max = p_vida
+	_vida_antes = p_vida
+	ChefeSolto.soltar(self, nome, horda)
+
+
 static func mascara_soltos(z: Zumbi) -> int:
 	var m := 0
 	for k in NOMES.size():
