@@ -465,6 +465,9 @@ func _process(delta: float) -> void:
 				_atualizar_alvo()
 			elif not is_instance_valid(_chefe) and horda._caido <= 0.0:
 				_nascer_chefe(fase)  # o jogador caiu e as criaturas sumiram: o chefe volta
+			elif is_instance_valid(_chefe) and progressao.zona_em(_chefe.global_position) != CHEFES[fase]["zona"]:
+				_chefe.global_position = CHEFES[fase]["pos"]  # nunca fica fora da arena dele
+				_chefe.velocity = Vector3.ZERO
 			elif is_instance_valid(_chefe) and not em_luta and is_instance_valid(_chefe_no) \
 					and horda._caido <= 0.0 and progressao.zona_jogador == CHEFES[fase]["zona"]:
 				_comecar_luta()
@@ -575,7 +578,7 @@ func _fechar_arena(zona: String) -> void:
 		var pos := Vector3(float(d["x"]), float(d["y"]), float(d["z"]))
 		if progressao.zona_em(pos + normal * 1.2) != zona and progressao.zona_em(pos - normal * 1.2) != zona:
 			continue
-		var largura := float(d.get("sx", 2.0)) * 1.05 + 0.3
+		var largura := 2.0 * float(d.get("sx", 1.0)) + 0.2  # a porta paga tem 2 m × sx de largura
 		var b := StaticBody3D.new()
 		b.name = "BarreiraChefe"
 		b.collision_layer = 1
@@ -586,21 +589,36 @@ func _fechar_arena(zona: String) -> void:
 		cs.shape = bx
 		cs.position = Vector3(0, 1.6, 0)
 		b.add_child(cs)
+		# portão de aço que desce do alto da porta: lâminas, faixa zebrada embaixo e giroflex
+		var cortina := Node3D.new()
+		cortina.name = "Cortina"
+		cortina.position = Vector3(0, ALTURA_BARREIRA, 0)
+		b.add_child(cortina)
 		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(largura, 3.0, 0.06)
-		mi.mesh = bm
-		mi.position = Vector3(0, 1.5, 0)
+		var qm := QuadMesh.new()
+		qm.size = Vector2(largura, ALTURA_BARREIRA)
+		mi.mesh = qm
+		mi.position = Vector3(0, -ALTURA_BARREIRA * 0.5, 0)
 		mi.material_override = _material_barreira()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		b.add_child(mi)
+		mi.set_instance_shader_parameter("largura", largura)
+		cortina.add_child(mi)
+		var lampada := MeshInstance3D.new()
+		var lm := BoxMesh.new()
+		lm.size = Vector3(0.34, 0.2, 0.34)
+		lampada.mesh = lm
+		lampada.position = Vector3(0, ALTURA_BARREIRA + 0.12, 0)
+		lampada.material_override = _material_giroflex()
+		lampada.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.add_child(lampada)
 		add_child(b)
 		b.global_position = pos
 		b.rotation.y = giro
 		_barreiras.append(b)
 	for b in _barreiras:
-		b.scale = Vector3(1, 0.01, 1)
-		b.create_tween().tween_property(b, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var c: Node3D = b.get_node("Cortina")
+		c.scale = Vector3(1, 0.01, 1)
+		c.create_tween().tween_property(c, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
 func _abrir_arena() -> void:
@@ -610,25 +628,63 @@ func _abrir_arena() -> void:
 	_barreiras.clear()
 
 
+const ALTURA_BARREIRA := 3.0
 static var _mat_barreira: ShaderMaterial
+static var _mat_giroflex: ShaderMaterial
 
-## Faixas zebra (vermelho/creme) andando, meio transparentes.
+## Portão de aço no estilo HQ: lâminas cinza-lilás com risco de nanquim, contorno grosso,
+## faixa zebrada amarela/nanquim embaixo. Opaco (mais barato que transparente).
 static func _material_barreira() -> ShaderMaterial:
 	if _mat_barreira:
 		return _mat_barreira
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+instance uniform float largura = 2.0;
+const vec3 TINTA = vec3(0.13, 0.11, 0.17);
+const vec3 ACO = vec3(0.62, 0.59, 0.74);
+const vec3 ACO_ESCURO = vec3(0.47, 0.44, 0.59);
+const vec3 AMARELO = vec3(0.95, 0.77, 0.42);
 void fragment() {
-	vec2 p = UV * vec2(6.0, 9.0);
-	float f = step(0.5, fract(p.x + p.y + TIME * 0.6));
-	ALBEDO = mix(vec3(1.0, 0.35, 0.42), vec3(0.96, 0.9, 0.8), f);
-	ALPHA = 0.55;
+	float alt = 3.0;
+	vec2 m = vec2(UV.x * largura, (1.0 - UV.y) * alt);  // metros, y de baixo para cima
+	float borda = min(min(m.x, largura - m.x), alt - m.y);
+	// lâminas de 0,25 m: meia lâmina mais escura e um risco de nanquim entre elas
+	float l = fract(m.y / 0.25);
+	vec3 cor = mix(ACO, ACO_ESCURO, step(0.55, l));
+	cor = mix(cor, vec3(0.85, 0.82, 0.93), step(0.08, l) * (1.0 - step(0.16, l)));
+	cor = mix(cor, TINTA, 1.0 - step(0.035, l));
+	// faixa zebrada embaixo
+	if (m.y < 0.5) {
+		float z = step(0.5, fract((m.x + m.y) / 0.36));
+		cor = mix(AMARELO, TINTA, z);
+	}
+	if (abs(m.y - 0.5) < 0.035) cor = TINTA;
+	// contorno grosso nas laterais e no alto
+	cor = mix(cor, TINTA, 1.0 - step(0.07, borda));
+	ALBEDO = cor;
 }
 """
 	_mat_barreira = ShaderMaterial.new()
 	_mat_barreira.shader = sh
 	return _mat_barreira
+
+
+## Luz vermelha piscando em cima do portão (piscar no shader, sem script).
+static func _material_giroflex() -> ShaderMaterial:
+	if _mat_giroflex:
+		return _mat_giroflex
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, shadows_disabled;
+void fragment() {
+	float p = 0.5 + 0.5 * sin(TIME * 7.0);
+	ALBEDO = mix(vec3(0.45, 0.08, 0.12), vec3(1.0, 0.3, 0.32), p);
+}
+"""
+	_mat_giroflex = ShaderMaterial.new()
+	_mat_giroflex.shader = sh
+	return _mat_giroflex
 
 
 ## Barra de vida do chefe: onde as fases mudam (0..1).
