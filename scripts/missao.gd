@@ -46,6 +46,11 @@ const PORTOES := [
 	["Galpão", "Arena", 6, "trancado pelo outro lado"],
 	["Arena", "Retorno", 7, "o Nó Fantasma tranca a passagem"],
 ]
+## Portas pagas que ficam trancadas até um passo e depois voltam a ser compradas com pontos.
+## A Recepção > Pátio dava a volta no portão do Galpão: o Pátio abria antes do Encarregado.
+const TRANCADAS_ATE := [
+	["Recepção", "Pátio", 5, "o Pátio está isolado: o portão do Galpão abre com o módulo do Encarregado"],
+]
 ## Chefes provisórios (etapa 4 troca pelos de verdade): tipo, vida x, onde nasce, nome.
 const CHEFES := {
 	"encarregado": {"tipo": ModeloZumbi.Tipo.PESADO, "vida": 24.0, "pos": Vector3(52, 0, 24), "nome": "ENCARREGADO", "zona": "Galpão"},
@@ -73,6 +78,7 @@ var fase := ""
 
 var _alvos: Dictionary = {}  # n -> alvo do Cenas
 var _portoes: Array = []  # [porta, passo]
+var _trancadas: Array = []  # [porta, passo]: voltam a ser pagas no passo
 var _chefe: Zumbi
 var _chefe_nome := ""
 var _chefe_no: Chefes
@@ -124,6 +130,13 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 		p["missao"] = true
 		p["dica"] = g[3]
 		_portoes.append([p, int(g[2])])
+	for g in TRANCADAS_ATE:
+		var p := progressao.porta_entre(g[0], g[1])
+		if p.is_empty() or p["aberta"]:
+			continue
+		p["missao"] = true
+		p["dica"] = g[3]
+		_trancadas.append([p, int(g[2])])
 	cenas.cena_acabou.connect(_ao_acabar_cena)
 	cenas.cena_comecou.connect(_ao_comecar_cena)
 	horda.esperando_inicio = true  # a 1ª onda espera o SOS (passo 1)
@@ -379,6 +392,10 @@ func _ao_acabar_cena(id: String) -> void:
 	for g in _portoes:
 		if int(g[1]) == n:
 			progressao.abrir_pela_missao(g[0])
+	for g in _trancadas:
+		if int(g[1]) == n:
+			g[0]["missao"] = false  # vira porta paga comum (atalho de volta)
+			g[0].erase("dica")
 	match n:
 		6:
 			_mostrar_encaixe(true)
