@@ -363,6 +363,17 @@ godot --headless --path . -s tests/teste_basico.gd
 2. Modelos das armas na mão e sons definitivos.
 3. Fase 2: zonas, ondas, barricadas e Máquina de Café funcionando.
 
+## Céu e cidade em volta do mapa
+
+`scripts/ceu_cidade.gd` monta o fundo ao entrar no jogo (não aparece no Montador nem no cenário de conversa):
+céu pintado, sol/lua/estrelas, duas camadas de nuvens com vento, serra, duas faixas de cidade, prédios 3D com
+postes e coqueiros em volta do mapa e quatro bandos de aves.
+
+- Paralaxe: cada camada segue a câmera por uma fração (`segue`): 1 = infinito, 0 = parada no mundo.
+- Imagens em `dados/ceu`, desenhadas por `python3 ferramentas/gerar_ceu.py` (Pillow e numpy).
+- Os painéis antigos (`faixa_ceu`) somem no jogo, mesmo em mapas salvos que ainda os tenham.
+- Teste: `tests/teste_ceu.gd`. Fotos: `tests/_foto_ceu.gd` (`NOITE=1`, `MAPA=`, `SO=`).
+
 ## Vantagens (Café Coado, Fibra Blindada, Banda Larga, Ping Baixo)
 
 Pagar na máquina começa a instalação: o item sai dela, o jogador abaixa a arma por 1,4 s e o usa, e a vantagem passa a valer no meio do gesto. Cair antes disso devolve os pontos. Código: `scripts/perks.gd` (regras e a `LISTA`), `instalar_perk.gd` (animação), `itens_perk.gd` (modelos), `letreiro_perk.gd` (máquinas) e `hud_perks.gd` (cartão, revelação e fileira). Ícones: `dados/hud/perks/*.png`, feitos por `ferramentas/gerar_icones_perks.py`; sons por `ferramentas/gerar_sons_perks.py`. Teste: `godot --headless --fixed-fps 60 --path . -s tests/teste_compra_perks.gd`. Fotos: `tests/_foto_perks.gd`.
