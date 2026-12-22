@@ -48,6 +48,38 @@ func _initialize() -> void:
 			if (f as CollisionShape3D).disabled != (k != cx.ativo):
 				forma_ok = false
 	_checar(forma_ok, "só a caixa ativa tem colisão")
+	# só em área liberada
+	var prog: Progressao = main.progressao
+	_checar(cx.baus[cx.ativo]["area"] == Progressao.INICIO, "começa num baú do Início")
+	var so_inicio := true
+	for k in 200:
+		so_inicio = so_inicio and cx.baus[cx._sortear_bau()]["area"] == Progressao.INICIO
+	_checar(so_inicio, "200 sorteios no começo: sempre no Início")
+	var unico := cx.ativo
+	cx._mudar_de_lugar()
+	_checar(cx.ativo == unico, "com um lugar só liberado, a caixa fica onde está")
+	prog.liberar("Recepção")
+	cx._mudar_de_lugar()
+	_checar(cx.baus[cx.ativo]["area"] == "Recepção", "abriu a Recepção: muda para lá")
+	for area in ["Copa", "Galpão"]:
+		prog.liberar(area)
+	var vistas := {}
+	var fora := false
+	for k in 300:
+		cx._mudar_de_lugar()
+		vistas[cx.baus[cx.ativo]["area"]] = true
+		fora = fora or not prog.liberadas.has(cx.baus[cx.ativo]["area"])
+	_checar(not fora and vistas.size() == 4, "300 mudanças: só nas 4 áreas liberadas %s" % [vistas.keys()])
+	# sem baú em área liberada: some e aparece quando abrir uma área com baú
+	prog.liberadas = {}
+	cx.ativo = cx._sortear_bau()
+	cx._colocar_feixe()
+	cx._atualizar_ativos()
+	await process_frame
+	_checar(cx.ativo == -1 and not cx.texto({"bau": 0}, 9999)[1], "sem área com baú: nenhuma caixa, sem erro")
+	prog.liberar("Copa")
+	_checar(cx.ativo >= 0 and cx.baus[cx.ativo]["area"] == "Copa" and cx._feixe.visible, "aparece ao abrir a Copa")
+	prog.liberar(Progressao.INICIO)
 	# preço sobe
 	var p0 := cx.preco_atual()
 	cx.aberturas_total = 3
@@ -85,6 +117,16 @@ func _initialize() -> void:
 	cx._mudar_de_lugar()
 	_checar(cx.ativo != antes and (cx.baus[cx.ativo]["no"] as Node3D).visible and not (cx.baus[antes]["no"] as Node3D).visible \
 		and (cx.baus[antes]["marca"] as Node3D).visible, "mudou de lugar: a antiga some e vira marcador")
+	# o mapa que a história abre também tem baú no Início
+	main._sair_do_teste()
+	await process_frame
+	main.carregar(main.MAPA_JOGO)
+	await process_frame
+	main._entrar_no_teste()
+	for k in 5:
+		await process_frame
+	cx = main.loja.caixa
+	_checar(cx.ativo >= 0 and cx.baus[cx.ativo]["area"] == Progressao.INICIO, "%s: caixa no Início" % main.MAPA_JOGO)
 	print("\n%d ok, %d falhas" % [_ok, _falhas])
 	print("PASSOU" if _falhas == 0 else "FALHOU")
 	quit(1 if _falhas else 0)

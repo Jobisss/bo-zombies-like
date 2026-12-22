@@ -1597,6 +1597,12 @@ global uniform sampler2D luz_telas : filter_nearest;
 global uniform int luz_telas_n;
 // estilo HQ (Contorno): 0 = luz macia de antes; 1 = luz em 3 tons com pontinhos de meio-tom na sombra
 global uniform float cel;
+// salas distantes escurecem e perdem o foco (salas_longe.gd): 1 ponto por metro, R = antes, G = depois
+global uniform sampler2D salas_mapa : filter_nearest, repeat_disable;
+global uniform vec4 salas_ret;
+global uniform vec3 salas_cor;
+global uniform float salas_t;
+varying float v_escuro;
 uniform vec4 cor : source_color = vec4(1.0);
 #ifdef V_NEAREST
 uniform sampler2D tex : source_color, filter_nearest_mipmap, repeat_enable;
@@ -1620,6 +1626,9 @@ void vertex() {
 #endif
 	v_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	// meio metro para o lado da face: a parede entre duas salas escurece só do lado da sala escura
+	vec2 e = textureLod(salas_mapa, (v_mundo.xz + v_n.xz * 0.6 - salas_ret.xy) * salas_ret.zw, 0.0).rg;
+	v_escuro = mix(e.r, e.g, salas_t);
 	v_local = VERTEX;
 	v_n_local = NORMAL;
 	// alfa 0: luz já assada (guardada pela metade, para caber o estouro até 2x);
@@ -1671,7 +1680,8 @@ vec4 triplanar(vec3 p, vec3 n) {
 	vec3 w = abs(n);
 	w /= max(w.x + w.y + w.z, 1e-4);
 	p *= vec3(1.0, -1.0, 1.0);
-	return texture(tex, p.xy) * w.z + texture(tex, p.xz) * w.y + texture(tex, p.zy * vec2(-1.0, 1.0)) * w.x;
+	float b = v_escuro * 5.0;  // fora de foco
+	return texture(tex, p.xy, b) * w.z + texture(tex, p.xz, b) * w.y + texture(tex, p.zy * vec2(-1.0, 1.0), b) * w.x;
 }
 
 void fragment() {
@@ -1681,7 +1691,7 @@ void fragment() {
 	// PALETA_SRGB
 #endif
 #ifdef V_TEX_UV
-	c *= texture(tex, UV);
+	c *= texture(tex, UV, v_escuro * 5.0);
 #endif
 #ifdef V_TEX_OBJ
 	c *= triplanar(v_local * escala, v_n_local);
@@ -1707,7 +1717,7 @@ void fragment() {
 	// luminária acesa: um pouco acima da cor, para brilhar mais que o teto em volta
 	rgb = min(rgb * 1.2, vec3(1.0));
 #endif
-	ALBEDO = rgb;
+	ALBEDO = mix(rgb, salas_cor, v_escuro);
 #ifdef V_ALPHA
 	// vidro: de frente quase some (dá para ver a luz do outro lado), de lado reflete mais
 	float lado = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
@@ -1783,6 +1793,7 @@ static func registrar_globais_luz() -> void:
 	RenderingServer.global_shader_parameter_add("luz_jogador", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.85, 0.85, 0.85))
 	RenderingServer.global_shader_parameter_add("cel", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	Telas.registrar()
+	SalasLonge.registrar()
 
 
 ## O material usa a luz assada por vértice (e não é emissivo, que não recebe luz)?
@@ -1836,9 +1847,11 @@ uniform float altura = 52.0;
 uniform float horizonte = 0.53;
 varying vec3 pos_mundo;
 varying vec3 normal_mundo;
+// TRECHO_ESCURO
 void vertex() {
 	pos_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	normal_mundo = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	v_escuro = escuro_no_ponto(pos_mundo, normalize(normal_mundo));
 }
 void fragment() {
 	vec3 cam = CAMERA_POSITION_WORLD;
@@ -1851,7 +1864,7 @@ void fragment() {
 	float u = dot(alvo, lado) / largura + 0.5;
 	u = 1.0 - abs(mod(u, 2.0) - 1.0);  // repete espelhado: sem emenda
 	float v = clamp(horizonte - (alvo.y - cam.y) / altura, 0.002, 0.998);
-	ALBEDO = texture(foto, vec2(u, v)).rgb;
+	ALBEDO = mix(texture(foto, vec2(u, v)).rgb, salas_cor, v_escuro);
 }
 """
 
@@ -1865,8 +1878,9 @@ static func material_vista(nome: String) -> Material:
 	if tex == null:
 		m = material(Color("#1B2233"))
 	else:
+		SalasLonge.registrar()
 		var sh := Shader.new()
-		sh.code = _SHADER_VISTA
+		sh.code = _SHADER_VISTA.replace("// TRECHO_ESCURO", SalasLonge.TRECHO)
 		var sm := ShaderMaterial.new()
 		sm.shader = sh
 		sm.set_shader_parameter("foto", tex)
@@ -2052,6 +2066,12 @@ void fragment() {
 	ALBEDO = c;
 }
 """
+	# sala distante no escuro: estes brilham sozinhos e precisam apagar junto com ela
+	SalasLonge.registrar()
+	sh.code = sh.code.replace("void fragment() {", SalasLonge.TRECHO + """void vertex() {
+	v_escuro = escuro_no_ponto((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(MODEL_NORMAL_MATRIX * NORMAL));
+}
+void fragment() {""").replace("	ALBEDO = c;", "	ALBEDO = mix(c, salas_cor, v_escuro);")
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	_materiais[chave] = m

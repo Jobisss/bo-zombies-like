@@ -40,6 +40,30 @@ var horda: Horda
 ## [{i, xf (Transform3D, origem no chão no meio da janela), w, h, tabuas, forma_tab, queda: Array[float]}]
 var janelas: Array = []
 
+## Sem luz (a luz assada não chega no MultiMesh); escurece com as salas distantes (SalasLonge). A janela
+## fica na borda da sala, então vale o ponto mais escuro dos dois lados da parede.
+const SHADER_TABUA := """
+shader_type spatial;
+render_mode unshaded;
+global uniform sampler2D salas_mapa : filter_nearest, repeat_disable;
+global uniform vec4 salas_ret;
+global uniform vec3 salas_cor;
+global uniform float salas_t;
+uniform vec4 cor : source_color;
+varying float v_escuro;
+void vertex() {
+	vec2 m = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+	vec2 f = normalize(MODEL_MATRIX[2].xz + vec2(1e-5));
+	vec2 a = textureLod(salas_mapa, (m + f * 0.8 - salas_ret.xy) * salas_ret.zw, 0.0).rg;
+	vec2 b = textureLod(salas_mapa, (m - f * 0.8 - salas_ret.xy) * salas_ret.zw, 0.0).rg;
+	vec2 e = max(a, b);
+	v_escuro = mix(e.r, e.g, salas_t);
+}
+void fragment() {
+	ALBEDO = mix(cor.rgb, salas_cor, v_escuro);
+}
+"""
+
 var _mm: MultiMeshInstance3D
 var _aviso: Label
 var _perto: Dictionary = {}
@@ -253,9 +277,12 @@ func _corpo(jan: Dictionary, camada: int, esp: float) -> CollisionShape3D:
 func _montar_tabuas() -> void:
 	var caixa := BoxMesh.new()
 	caixa.size = Vector3(1.0, 0.17, 0.05)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = COR_TABUA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # a luz assada não chega no MultiMesh
+	SalasLonge.registrar()
+	var sh := Shader.new()
+	sh.code = SHADER_TABUA
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("cor", COR_TABUA)
 	caixa.material = mat
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

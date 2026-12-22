@@ -67,6 +67,9 @@ func _initialize() -> void:
 	_checar(not pr.comprar(portao_patio), "portão da história não se compra")
 	pr.liberar("Galpão")
 	_checar(not portao_patio["aberta"], "liberar o Galpão não abre o portão da história")
+	var atalho_patio := pr.porta_entre("Recepção", "Pátio")
+	_checar(atalho_patio.get("missao", false) and not pr.comprar(atalho_patio), "Recepção > Pátio trancada antes do Encarregado")
+	_checar(not pr.liberadas.has("Pátio"), "Pátio continua fechado antes do passo 5")
 	var luz_ok := false
 	for i in main.construtor.pecas.size():
 		var d: Dictionary = main.construtor.pecas[i]
@@ -173,6 +176,8 @@ func _initialize() -> void:
 	_checar(morte != Vector3.INF and Vector2(a5["pos"].x - morte.x, a5["pos"].z - morte.z).length() < 0.1, "o passo 5 vai para onde o módulo caiu")
 	await _usar(main, 5)
 	_checar(portao_patio["aberta"], "passo 5 abre o portão do Pátio")
+	_checar(not atalho_patio.get("missao", false) and not atalho_patio["aberta"], "depois do passo 5 a Recepção > Pátio vira porta paga")
+	_checar(pr.comprar(atalho_patio) and atalho_patio["aberta"], "e dá para comprar o atalho")
 	_checar(not is_instance_valid(m._modulo) or m._modulo.is_queued_for_deletion(), "pegar o módulo tira ele do chão")
 	var cortina_ok := false
 	for i in main.construtor.pecas.size():

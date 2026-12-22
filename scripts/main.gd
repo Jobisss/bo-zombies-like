@@ -671,6 +671,11 @@ func _entrar_no_teste() -> void:
 				for f in construtor._nos[i].find_children("*", "CollisionShape3D", true, false):
 					(f as CollisionShape3D).disabled = true
 	construtor.agrupar_malhas(true)
+	if not construtor.zonas_vis.is_empty():
+		salas_longe = SalasLonge.new()
+		salas_longe.name = "SalasLonge"
+		add_child(salas_longe)
+		salas_longe.ligar(construtor)
 	iluminacao._versao = -1
 	painel.visible = false
 	_dica.visible = false
@@ -749,6 +754,8 @@ func _entrar_no_teste() -> void:
 	radial.jogador = jogador
 	get_node("Hud").add_child(radial)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if is_instance_valid(salas_longe):
+		salas_longe.juntar_soltas([construtor, loja])
 	_atualizar_zonas(true)
 	_tela_de_carregamento()
 
@@ -831,6 +838,9 @@ func _sair_do_teste() -> void:
 		ceu_cidade = null
 		CeuCidade.esconder(construtor, false)
 	construtor.agrupar_malhas(false)
+	if is_instance_valid(salas_longe):
+		salas_longe.queue_free()
+		salas_longe = null
 	construtor.zonas_vis = []
 	luz_assada.por_zona = false
 	luz_assada.pressa = false
@@ -956,6 +966,8 @@ func carregar(nome: String) -> void:
 # ------------------------------------------------------------ zonas (o que aparece e o que tem luz)
 var _t_zonas := 0.0
 var _tela_carregando: TelaCarregando
+## Troca suave das zonas: escurecem e viram silhueta em vez de sumir.
+var salas_longe: SalasLonge
 ## Desligado: como antes (lotes de 64 m, luz do mapa inteiro de uma vez). Para comparar nos testes.
 static var zonas_ligadas := true
 
@@ -1023,12 +1035,12 @@ func _atualizar_zonas(_inicio: bool) -> void:
 		var todas := {}
 		for z in construtor.zonas_vis:
 			todas[z["nome"]] = true
-		construtor.mostrar_zonas(todas)
+		salas_longe.mostrar(todas)
 		return
 	var vis := {aqui: true}
 	for n in _vizinhas([aqui]):
 		vis[n] = true
-	construtor.mostrar_zonas(vis)
+	salas_longe.mostrar(vis)
 
 
 ## Pausa o jogo com uma tela "Acendendo as luzes..." até a luz das áreas liberadas ficar pronta.
