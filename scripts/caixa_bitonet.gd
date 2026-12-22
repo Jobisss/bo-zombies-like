@@ -22,7 +22,7 @@ const CHANCES := {"comum": 45.0, "incomum": 30.0, "rara": 20.0, "lendaria": 5.0}
 ## Raridade de quem não tem "raridade" no armas.json (ex.: armas.json antigo salvo no usuário).
 const RARIDADE_PADRAO := {"smg": "comum", "lutogun": "comum", "grampeador": "comum",
 	"escopta": "incomum", "pingpong": "incomum", "mouse_bumerangue": "incomum", "cafeteira": "incomum", "katana": "rara",
-	"chicote_rede": "incomum", "latencia_zero": "rara", "fibra_laser": "rara", "teclado_mecanico": "comum", "drone_entrega": "rara",
+	"chicote_rede": "incomum", "latencia_zero": "rara", "fibra_laser": "rara", "teclado_mecanico": "comum",
 	"carimbo_demitido": "incomum",
 	"biatrix": "lendaria"}
 const NOMES_RARIDADE := {"comum": "Comum", "incomum": "Incomum", "rara": "Rara", "lendaria": "Lendária"}
@@ -34,6 +34,9 @@ const ESCURO := Color("#3A2E4A")
 const LARGURA_ARMA := 0.72
 ## O piso do mapa tem esta espessura acima do y da peça: sem isso as patinhas ficam enterradas.
 const PISO := 0.05
+
+## No lugar do índice da arma: o drone, que é um upgrade e não ocupa lugar. Só sai uma vez.
+const DRONE := -2
 
 var loja: Node
 var preco := PRECO
@@ -73,6 +76,7 @@ func montar(p_loja: Node, at: Atirador, c: Construtor, indices: Array) -> void:
 	for i in atirador.armas.size():
 		if raridade(atirador.armas[i]) in CHANCES:
 			sorteio.append(i)
+	sorteio.append(DRONE)
 	for i: int in indices:
 		var d: Dictionary = c.pecas[i]
 		if int(d.get("preco", 0)) > 0:
@@ -256,6 +260,11 @@ func _colocar_feixe() -> void:
 	_etiqueta.global_position = no.global_position + Vector3(0, 1.62, 0)
 
 
+## Dados do que está na posição i do sorteio (arma ou drone).
+func _item(i: int) -> Dictionary:
+	return DroneEntrega.FICHA if i == DRONE else atirador.armas[i]
+
+
 static func raridade(arma: Dictionary) -> String:
 	return String(arma.get("raridade", RARIDADE_PADRAO.get(String(arma["id"]), "")))
 
@@ -283,13 +292,15 @@ func texto(alvo: Dictionary, pontos: int) -> Array:
 		"girando":
 			return ["Sorteando...", false]
 		"esperando":
-			var arma: Dictionary = atirador.armas[sorteada]
+			var arma := _item(sorteada)
 			var r := raridade(arma)
+			if sorteada == DRONE:
+				return ["E: instalar %s  (%s, não ocupa lugar de arma)" % [arma["nome"], NOMES_RARIDADE[r]], true]
 			if atirador.possui[sorteada]:
-				if arma["id"] in [Atirador.ID_CHICOTE, Atirador.ID_LASER, Atirador.ID_TECLADO, Atirador.ID_DRONE, Atirador.ID_CARIMBO]:
+				if arma["id"] in [Atirador.ID_CHICOTE, Atirador.ID_LASER, Atirador.ID_TECLADO, Atirador.ID_CARIMBO]:
 					return ["E: equipar %s  (%s)" % [arma["nome"], NOMES_RARIDADE[r]], true]
 				return ["E: pegar munição da %s  (%s)" % [arma["nome"], NOMES_RARIDADE[r]], true]
-			return ["E: pegar %s  (%s)" % [arma["nome"], NOMES_RARIDADE[r]], true]
+			return ["E: pegar %s  (%s)%s" % [arma["nome"], NOMES_RARIDADE[r], atirador.texto_da_troca(sorteada)], true]
 	return ["", false]
 
 
@@ -303,7 +314,9 @@ func usar(alvo: Dictionary, pagar: Callable) -> bool:
 		_abrir()
 		return true
 	if estado == "esperando":
-		if atirador.possui[sorteada]:
+		if sorteada == DRONE:
+			atirador.dar_drone()
+		elif atirador.possui[sorteada]:
 			atirador.encher_municao(sorteada)
 			atirador.trocar_para(sorteada)
 		else:
@@ -317,12 +330,13 @@ func usar(alvo: Dictionary, pagar: Callable) -> bool:
 ## cada vez que a arma já saiu (as que ainda não vieram têm prioridade).
 func pesos() -> Dictionary:
 	var por: Dictionary = {}
-	for i in sorteio:
-		var r := raridade(atirador.armas[i])
+	var valem := sorteio.filter(func(i: int) -> bool: return i != DRONE or not atirador.tem_drone)
+	for i in valem:
+		var r := raridade(_item(i))
 		por[r] = int(por.get(r, 0)) + 1
 	var p: Dictionary = {}
-	for i in sorteio:
-		var r := raridade(atirador.armas[i])
+	for i in valem:
+		var r := raridade(_item(i))
 		p[i] = float(CHANCES[r]) / float(por[r]) * pow(PESO_REPETIDA, int(saidas.get(i, 0)))
 	return p
 
@@ -379,10 +393,10 @@ func _mostrar(i: int) -> void:
 	_mostrando = i
 	for k in _vistas:
 		(_vistas[k] as Node3D).visible = false
-	if i < 0:
+	if i == -1:
 		return
 	if not _vistas.has(i):
-		var vista: Node3D = loja._modelo_arma(String(atirador.armas[i]["id"])) if loja else Node3D.new()
+		var vista: Node3D = loja._modelo_arma(String(_item(i)["id"])) if loja else Node3D.new()
 		var caixa: AABB = loja._caixa_de(vista) if loja else AABB(Vector3.ZERO, Vector3.ONE)
 		var esc := LARGURA_ARMA / maxf(caixa.size.z, 0.05)
 		var pivo := Node3D.new()
@@ -417,7 +431,7 @@ func _process(delta: float) -> void:
 				estado = "esperando"
 				t = TEMPO_PEGAR
 				_mostrar(sorteada)
-				var arma: Dictionary = atirador.armas[sorteada]
+				var arma := _item(sorteada)
 				var r := raridade(arma)
 				_etiqueta.text = "%s\n%s" % [arma["nome"], NOMES_RARIDADE[r]]
 				_etiqueta.modulate = CORES_RARIDADE[r]
@@ -443,7 +457,7 @@ func _process(delta: float) -> void:
 ## Acende por dentro quando abre e pinta a luz com a cor da raridade quando a arma para.
 func _atualizar_luz(delta: float) -> void:
 	var aberta := estado == "girando" or estado == "esperando"
-	var cor := CORES_RARIDADE[raridade(atirador.armas[sorteada])] as Color if estado == "esperando" else MENTA
+	var cor := CORES_RARIDADE[raridade(_item(sorteada))] as Color if estado == "esperando" else MENTA
 	_energia = move_toward(_energia, 1.0 if aberta else 0.0, delta * 2.5)
 	_cor_luz = _cor_luz.lerp(cor, minf(delta * 8.0, 1.0))
 	for m: ShaderMaterial in [_feixe.material_override, _halo.material_override]:

@@ -97,12 +97,6 @@ const PERFIS := {
 		"giro_apoio_v": Vector3(-0.25, 0.38, 0.57),
 		"pose": Vector3.ZERO, "queda": 0.0,
 	},
-	"drone_entrega": {
-		"direita": ModeloDroneEntrega.PEGA, "apoio": FORA,
-		"giro_direita_v": Vector3(-0.31, -0.21, -0.14),
-		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.0,
-		"pose": Vector3.ZERO, "queda": 0.0,
-	},
 	"carimbo_demitido": {
 		"direita": ModeloCarimbo.PEGA, "apoio": Vector3(-0.59, -0.127, -0.06),
 		"giro_direita_v": Vector3(-0.22, -0.35, -0.63),
@@ -181,7 +175,7 @@ func montar(id: String, apoio_movel: Node3D) -> void:
 			parte.queue_free()
 		mao_mouse = MaoMouse.new()
 		_direita.add_child(mao_mouse)
-	elif id in ["cafeteira", "drone_entrega"]:
+	elif id == "cafeteira":
 		_luva_aberta = _malha("LuvaAberta", _palma_aberta(), GRAFITE, _direita)
 	_esquerda = _criar_mao("Esquerda", -1)
 	_antebraco_direito = _criar_antebraco("AntebracoDireito", 1)

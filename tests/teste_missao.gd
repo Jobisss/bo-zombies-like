@@ -132,7 +132,13 @@ func _initialize() -> void:
 	var nome_antes := String(at.arma()["nome"])
 	_checar(pk.usar(pap) and is_equal_approx(float(at.arma()["dano"]), dano_antes * 2.0), "Retransmissor dobra o dano da arma")
 	_checar(String(at.arma()["nome"]) == nome_antes + " Turbo", "arma turbinada muda de nome")
-	_checar(not pk.usar(pap), "não turbina a mesma arma duas vezes")
+	main.progressao.pontos = Turbo.PRECO_2 - 1
+	_checar(not pk.usar(pap), "o 2º turbo custa %d" % Turbo.PRECO_2)
+	main.progressao.pontos = Turbo.PRECO_2
+	_checar(pk.usar(pap) and main.progressao.pontos == 0 and is_equal_approx(float(at.arma()["dano"]), dano_antes * 4.0)
+		and at.especiais.tem(at.arma()), "2º turbo dobra o dano de novo e libera o especial")
+	main.progressao.pontos = 90000
+	_checar(not pk.usar(pap), "não passa do 2º turbo")
 	h.ligada = true
 	h._cair()
 	_checar(pk.tem.is_empty() and h.vida_max == Horda.VIDA_JOGADOR and at.mult_recarga == 1.0, "quem cai perde as vantagens")

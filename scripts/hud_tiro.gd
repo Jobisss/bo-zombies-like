@@ -149,9 +149,9 @@ func _draw() -> void:
 		draw_string(_fonte, Vector2(-w * 0.5 + 11, 5), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(TINTA, alfa))
 		draw_set_transform(Vector2.ZERO, 0.0)
 	_desenhar_arma()
-	if atirador.drone and atirador.drone.fase != DroneEntrega.Fase.PRONTO and atirador.arma()["id"] != Atirador.ID_DRONE:
-		var base := (size - Vector2(MARGEM, MARGEM)).round()
-		_desenhar_drone(base - Vector2(237, 0))
+	_desenhar_especial()
+	if atirador.tem_drone:
+		_desenhar_drone((size - Vector2(MARGEM, MARGEM)).round() - Vector2(0, 126))
 
 
 func _alfa_luneta() -> float:
@@ -198,8 +198,8 @@ func _desenhar_mira_padrao(c: Vector2, abertura: float) -> void:
 
 func _desenhar_mira_escopeta(c: Vector2, abertura: float) -> void:
 	var mira := atirador.mira_t
-	var gap := clampf(abertura * lerpf(0.5, 0.30, mira), 8.0, 32.0)
-	var altura := clampf(gap * 0.6, 8.0, 14.0)
+	var gap := clampf(abertura * lerpf(0.6, 0.42, mira), 8.0, 90.0)
+	var altura := clampf(gap * 0.5, 8.0, 26.0)
 	var curva := altura * 0.42
 	var alfa := lerpf(1.0, 0.7, mira)
 	for lado: float in [-1.0, 1.0]:
@@ -461,11 +461,6 @@ func _fita(centro: Vector2, largura: float, giro: float, fundo: Color, tipo: Str
 
 func _desenhar_arma() -> void:
 	var arma := atirador.arma()
-	if arma["id"] == Atirador.ID_DRONE:
-		var base := (size - Vector2(MARGEM, MARGEM)).round()
-		_desenhar_drone(base)
-		_nome_e_icone(arma, base, 67)
-		return
 	if arma["id"] == "pingpong":
 		_desenhar_pingpong(arma)
 		return
@@ -560,6 +555,38 @@ func _desenhar_carimbo(arma: Dictionary) -> void:
 	draw_line(Vector2(-15, -5), Vector2(-15 + 26 * atirador.tinta_carimbo(), -5), Color("#D28BE5"), 2.0)
 	draw_set_transform(Vector2.ZERO, 0)
 	_nome_e_icone(arma, base, 61)
+
+
+## Ataque especial (2º turbo): adesivo com a tecla G que enche até ficar pronto; durante um especial
+## com tempo (Flood, Último Adeus) ele vai esvaziando.
+func _desenhar_especial() -> void:
+	var arma := atirador.arma()
+	var esp := atirador.especiais
+	if not esp.tem(arma):
+		return
+	var id: String = arma["id"]
+	var f := esp.ficha(id)
+	var ligado := esp.ativo(id)
+	var cheio := esp.carga(id)
+	if ligado:
+		cheio = esp.modo_t / (EspeciaisArmas.T_FLOOD if id == "smg" else EspeciaisArmas.T_ADEUS)
+	var pronto := cheio >= 1.0 and not ligado
+	var nome: String = f["nome"]
+	var larg := _largura_texto(nome, 15) + 52.0
+	var centro := (size - Vector2(MARGEM, MARGEM)).round() + Vector2(-larg * 0.5, -112)
+	var cor: Color = f["cor"]
+	var giro := 0.02
+	_caixa_adesivo(centro, Vector2(larg, 30), giro, cor if pronto else cor.darkened(0.55))
+	draw_set_transform(centro, giro)
+	if not pronto:
+		draw_rect(Rect2(-larg * 0.5 + 3, -12, (larg - 6) * cheio, 24), AMARELO if ligado else cor.darkened(0.12))
+	var t := Vector2(-larg * 0.5 + 18, 0)
+	var pulo := 1.0 + (0.08 * sin(Time.get_ticks_msec() * 0.008) if pronto else 0.0)
+	draw_circle(t, 11.0 * pulo, TINTA)
+	draw_circle(t, 8.5 * pulo, MARFIM if pronto else SECUNDARIO)
+	draw_string(_fonte, t + Vector2(-_largura_texto("G", 14) * 0.5, 5), "G", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TINTA)
+	draw_string(_fonte, Vector2(-larg * 0.5 + 36, 5), nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TINTA if pronto or ligado else MARFIM)
+	draw_set_transform(Vector2.ZERO, 0.0)
 
 
 func _desenhar_drone(base: Vector2) -> void:

@@ -58,12 +58,12 @@ Data: 2026-12-16. Lista tirada do doc "Onda Final: qualidade de cada arma e 10 a
 a chaleira enche o copo e você joga o copo no zumbi ou na área; ele fica queimando e levando dano.
 
 - **Forma:** mão esquerda segura uma chaleira redonda, bochechuda, com bico curvo e tampa com
-  bolinha. Mão direita segura um copo de café de papel com tampa e uma luvinha de papelão.
-- **Cores:** chaleira rosa-claro com tampa creme, bico com borda dourada. Copo creme com faixa
+  bolinha. Mão direita segura um copo de café de papel aberto com uma luva de papelão.
+- **Cores:** chaleira de inox escovado, bico com borda dourada. Copo creme com faixa
   marrom e o logo da Bitonet. Café marrom-avermelhado. Vapor branco.
 - **Parada:** a chaleira solta fumacinha o tempo todo (3 ou 4 bolinhas de vapor subindo).
-- **Recarga (encher):** a chaleira inclina, cai um fio de café no copo e o copo "enche" (a tampa
-  pula um pouco). Leva por volta de 1 s.
+- **Recarga (encher):** a chaleira inclina, cai um fio de café no copo e o nível do café sobe.
+  Leva por volta de 1 s.
 - **Tiro:** a mão direita arremessa o copo por cima, ele vai girando e espirrando gotas.
 - **No chão / no zumbi:** o copo estoura numa poça de café quente com bolhas e vapor. Quem pisa
   ou é atingido fica com a pele vermelha e saindo fumacinha (queimadura), levando dano por alguns
@@ -140,6 +140,10 @@ a chaleira enche o copo e você joga o copo no zumbi ou na área; ele fica queim
 
 ## 8. Drone de Entrega BR Connect (rara)
 
+**Mudou em 22/12/2026 (pedido do Jobiss):** o drone é um upgrade da Caixa da Bitonet, não uma arma.
+Não ocupa lugar, decola sozinho do ombro quando tem criatura por perto, voa 40 s e recarrega 20 s.
+O texto abaixo é o desenho original.
+
 **Ideia:** você solta o drone e ele anda sozinho pelo mapa caçando e matando criaturas por 40 s.
 Enquanto recarrega (20 s) só o drone fica indisponível; as outras armas trocam normalmente.
 
@@ -180,3 +184,11 @@ sangue 2 s depois e machuca quem estiver em volta.
 
 Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda não resolvem
 (por exemplo, defender uma janela ou ajudar quando você está sem pontos).
+
+## Turbos e limite de armas (22/12/2026)
+
+- **5 armas no máximo**, contando a Pistola RD, que nunca sai. A 6ª entra no lugar da que está na mão
+  (com a pistola na mão, no lugar da última usada). A arma que saiu guarda o turbo dela.
+- **1º turbo** (preço da máquina, 5000) e **2º turbo** (20000): cada um dobra o dano e melhora algo da
+  própria arma (`Turbo.MELHORIAS`; o grampeador prende 1,5 s, 3 s e 4,5 s).
+- O 2º turbo libera o **ataque especial** (tecla G, com espera por arma): `EspeciaisArmas.FICHAS`.
