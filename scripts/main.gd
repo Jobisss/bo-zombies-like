@@ -38,6 +38,8 @@ var missao: Missao
 var perks: Perks
 var segredos: Segredos
 var radial: RadialArmas
+## Céu em camadas, cidade em volta e aves (ceu_cidade.gd). Só no jogo, fora do cenário de conversa.
+var ceu_cidade: CeuCidade
 ## "assada" (por vértice, ver luz_assada.gd), "noite" (assada com clima de noite quente) ou "classica"
 var tipo_luz := "assada"
 var brilhos: Brilhos
@@ -426,6 +428,8 @@ func aplicar_tipo_luz(tipo: String, ambiente: float) -> void:
 	var noite := tipo_luz == "noite"
 	luz_assada.definir_clima("noite" if noite else "dia")
 	brilhos.ligar(noite)
+	if ceu_cidade:
+		ceu_cidade.definir_noite(noite)
 	_aplicar_ambientacao()
 	painel.definir_tipo_luz(tipo_luz, a)
 
@@ -652,6 +656,8 @@ func _entrar_no_teste() -> void:
 	Loja.esconder(construtor)  # caixa de munição e kit médico viram modelos próprios
 	Barricadas.esconder(construtor)  # as tábuas das janelas viram um MultiMesh próprio
 	Cenas.esconder(construtor)  # áreas e objetos de cena só existem no Montador
+	if not construtor.modo_cena:
+		CeuCidade.esconder(construtor)  # painéis de céu antigos: no lugar deles entra o CeuCidade
 	# mapa com zonas: lotes separados por zona (some o que está longe) e luz assada por zona
 	construtor.zonas_vis = [] if construtor.modo_cena or not zonas_ligadas else _zonas_do_mapa()
 	luz_assada.por_zona = not construtor.zonas_vis.is_empty()
@@ -679,6 +685,11 @@ func _entrar_no_teste() -> void:
 	if construtor.modo_cena:
 		_entrar_no_cenario()
 		return
+	ceu_cidade = CeuCidade.new()
+	add_child(ceu_cidade)
+	ceu_cidade.montar(CeuCidade.area_do_mapa(construtor), sol.global_basis.z)
+	ceu_cidade.definir_noite(tipo_luz == "noite")
+	jogador.camera.far = CeuCidade.ALCANCE_CAMERA
 	atirador = Atirador.new()
 	atirador.name = "Atirador"
 	atirador.configurar(jogador)
@@ -815,6 +826,10 @@ func _sair_do_teste() -> void:
 		jogador.queue_free()
 		jogador = null
 		atirador = null
+	if ceu_cidade:
+		ceu_cidade.queue_free()
+		ceu_cidade = null
+		CeuCidade.esconder(construtor, false)
 	construtor.agrupar_malhas(false)
 	construtor.zonas_vis = []
 	luz_assada.por_zona = false

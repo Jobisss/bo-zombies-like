@@ -547,13 +547,7 @@ for k, (x, z) in enumerate([(4.2, 35.2), (5.0, 36.2), (5.6, 37.3), (6.6, 38.1), 
 add("bau_gato", 10.5, 42.6, giro=180)
 add("kit_medico", 1.2, 48.0, giro=90)
 add("caixa_municao", 59.0, 44.0, giro=180)
-# faixa de céu em volta das áreas abertas (Pátio, Arena e Retorno), 18 m para fora do muro
-CEU = [(-2.5, 74, 180, 0.96875), (28.5, 74, 180, 0.96875), (59.5, 74, 180, 0.96875), (90.5, 74, 180, 0.96875),
-       (-18, 35, 90, 0.8125), (-18, 61, 90, 0.8125),
-       (106, 7.333, 270, 0.8333), (106, 34, 270, 0.8333), (106, 60.667, 270, 0.8333),
-       (42.667, -6, 0, 0.7917), (68, -6, 0, 0.7917), (93.333, -6, 0, 0.7917)]
-for (x, z, g, sx) in CEU:
-    add("faixa_ceu", x, z, giro=g, sx=sx)
+# o céu e a cidade em volta não são peças: scripts/ceu_cidade.gd monta tudo ao entrar no jogo
 
 # ------------------------------------------------------------------ Arena das Antenas
 # Etapa 3 (concept 03-concept-antenas.png): anel amarelo pintado no chão com o pedestal do Nó
