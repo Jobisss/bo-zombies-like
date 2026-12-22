@@ -303,14 +303,14 @@ add("sofa_salao", 15.05, 26.0, giro=90)
 add("mesa_centro_salao", 16.35, 26.0)
 add("revista_salao", 16.3, 25.95, y=0.445, giro=25)
 add("cabideiro_salao", 14.8, 28.3)
-add("samambaia_refinada", 14.9, 30.0, **VASO)
+add("costela_adao", 14.9, 30.0, giro=20, **VASO)
 # C · Impressão e arquivo (encostado na parede norte, fora da passagem do Estúdio)
 add("arquivo_baixo_salao", 20.45, 12.6, giro=0, sx=2.9)
 add("impressora_salao", 23.1, 12.75, giro=0)
 add("arquivo_baixo_salao", 25.0, 12.6, giro=0, sx=1.8)  # bancada auxiliar de papel (05 adaptado)
 add("bandeja_papel_salao", 24.6, 12.6, y=0.78, giro=0)
 add("caixa_suprimentos_salao", 25.45, 12.6, y=0.78, giro=-8)
-add("samambaia_refinada", 14.8, 12.8, **VASO)
+add("espada_sao_jorge", 14.8, 12.8, giro=45, **VASO)
 add("arma_parede", 17.5, 12 + 0.12, giro=0, rotulo="LutoGun", preco=1000)
 # D · Operações: bancada curva (3 postos) e mesa em L (2 postos), gaveteiro separando
 add("bancada_curva_salao", 21.75, 19.3, giro=0)
@@ -324,7 +324,7 @@ posto(27.3, 18.7, 0)
 for x in (25.8, 27.3):
     add("cadeira_refinada", x, 19.85, giro=180, **CAD)
 add("arquivo_baixo_salao", 24.45, 21.0, giro=180, sx=1.5)
-add("samambaia_refinada", 29.0, 21.2, **VASO)
+add("samambaia_refinada", 29.0, 21.2, giro=0, **VASO)
 # E · Reunião envidraçada (2 vãos: oeste e sul)
 VID = dict(cor="665175")
 for (x, z, g, sx) in [(30.45, 18.1, 90, 1.0), (30.45, 21.375, 90, 0.875),          # oeste (vão z 19,1-20,5)
@@ -337,7 +337,7 @@ add("bloco_salao", 33.3, 19.7, y=0.75, giro=12)
 for (x, z, g) in [(32.25, 18.35, 0), (34.2, 18.35, 0), (32.25, 21.05, 180), (34.2, 21.05, 180), (35.3, 19.7, 270)]:
     add("cadeira_refinada", x, z, giro=g, **CAD)
 add("quadro_branco_salao", 33.55, 17.2, giro=0)
-add("samambaia_refinada", 35.7, 21.65, **VASO)
+add("lirio_paz", 35.7, 21.65, giro=70, **VASO)
 # F · Projetos
 add("bancada_alta_salao", 30.1, 25.6, giro=0)
 add("amostras_salao", 28.1, 25.5, y=1.0)
@@ -358,8 +358,8 @@ add("carrinho_salao", 39.0, 26.2, giro=90)
 add("caixa_carrinho_salao", 38.95, 25.85, y=0.5, giro=90)
 add("caixa_carrinho_menta_salao", 39.0, 26.55, y=0.5, giro=90)
 add("caixa_carrinho_salao", 39.0, 26.2, y=0.17, giro=95)
-add("samambaia_refinada", 39.6, 24.6, **VASO)
-add("samambaia_refinada", 39.35, 31.1, **VASO)
+add("espada_sao_jorge", 39.6, 24.6, giro=10, **VASO)
+add("costela_adao", 39.35, 31.1, giro=200, **VASO)
 # H · Mural e acervo de rede (corredor oeste)
 add("mural_turnos_salao", 14.12, 15.3, giro=90)
 add("arquivo_baixo_salao", 14.95, 17.45, giro=90, sx=1.5)
@@ -368,8 +368,8 @@ for (z, cor) in [(16.95, "modem_salao"), (17.45, "modem_lilas_salao"), (17.95, "
 # perímetro sul: armários baixos entre as janelas (cobertura baixa) e vasos
 add("arquivo_baixo_salao", 23.7, 31.4, giro=180, sx=1.6)
 add("arquivo_baixo_salao", 32.15, 31.4, giro=180, sx=1.6)
-add("samambaia_refinada", 24.95, 31.35, **VASO)
-add("samambaia_refinada", 30.95, 31.25, **VASO)
+add("lirio_paz", 24.95, 31.35, giro=130, **VASO)
+add("samambaia_refinada", 30.95, 31.25, giro=40, **VASO)
 # acessos: placa ao lado de cada porta e luz no alto (âmbar trancada, ciano aberta)
 for (x, z, g, destino) in [(14.12, 25.0, 90, "Recepção"), (25.7, 12.12, 0, "Estúdio"),
                            (39.3, 12.12, 0, "NOC"), (39.88, 25.0, 270, "Galpão")]:
@@ -395,8 +395,8 @@ add("sofa_salao", 0.6, 29.5, giro=90)                    # espera (reusa 02, 03 
 add("mesa_centro_salao", 1.95, 29.5)
 add("revista_salao", 1.9, 29.4, y=0.445, giro=-20)
 add("cabideiro_salao", 0.6, 31.35)
-for (x, z) in [(13.2, 12.8), (0.6, 12.8), (3.0, 31.3)]:
-    add("samambaia_refinada", x, z, cor="B8E3F2")
+for (planta, x, z, giro) in [("lirio_paz", 13.2, 12.8, 0), ("samambaia_refinada", 0.6, 12.8, 50), ("costela_adao", 3.0, 31.3, 100)]:
+    add(planta, x, z, giro=giro, cor="B8E3F2")
 add("arma_parede", 0.12, 14.5, giro=90, rotulo="EscoPTa", preco=1500)
 add("kit_medico", 12.5, 30.8, giro=180)
 for (x, z, g, destino) in [(2.6, 12.12, 0, "Copa"), (13.88, 25.0, 270, "Salão"), (2.6, 31.88, 180, "Pátio")]:
@@ -421,8 +421,8 @@ for dx in (-0.4, 0.4):
 add("maquina_cafe_copa", 12.6, 0.43, giro=0, rotulo="Café Coado", preco=2000)   # perk (etapa 2)
 add("armario_fusivel_copa", 11.0, 11.88, giro=180)                               # 21: secundária A
 add("arma_parede", 13.88, 10.5, giro=270, rotulo="Ping & Pong", preco=1250)
-add("samambaia_refinada", 0.6, 11.4, cor="FFE7A8")
-add("samambaia_refinada", 13.4, 2.6, cor="FFE7A8")
+add("costela_adao", 0.6, 11.4, giro=60, cor="FFE7A8")
+add("lirio_paz", 13.4, 2.6, giro=15, cor="FFE7A8")
 
 # ------------------------------------------------------------------ Estúdio
 # Etapa 3: espuma acústica lilás, luz baixa. A cabine de vidro (6 m de frente, porta de 1,2 m)
@@ -452,7 +452,7 @@ add("gravador_rolo_estudio", 31.5, 10.6, giro=270)        # 24 secundária B (fi
 add("objeto_cena", 31.0, 10.6, y=0.6, rotulo="segredo_fita")
 add("bau_gato", 30.5, 1.0, giro=0)
 add("arma_parede", 23.0, 0.12, giro=0, rotulo="Metralhaping", preco=2000)
-add("samambaia_refinada", 31.4, 11.4, cor="D8CBFF")
+add("espada_sao_jorge", 31.4, 11.4, giro=80, cor="D8CBFF")
 
 # ------------------------------------------------------------------ vantagens (etapa 2): Roteadores da Bitonet
 add("roteador_perk", 10.2, 31.45, giro=180, rotulo="Fibra Blindada", preco=2500)   # Recepção
@@ -478,11 +478,11 @@ posto(59.55, 0.75, 0)
 add("objeto_cena", 59.0, 0.95, y=0.6, rotulo="segredo_log")      # secundária B: log do console
 add("armario_manutencao_noc", 36.6, 0.12, giro=0)        # secundária B: portinhola atrás do descanso
 add("cadeira_refinada", 59.0, 1.95, giro=180, cor="9DCFB4")
-add("samambaia_refinada", 61.4, 0.6, cor="E2CFF2")
+add("espada_sao_jorge", 61.4, 0.6, giro=30, cor="E2CFF2")
 add("video_wall_noc", 44.0, 0.15, giro=0)
 add("sofa_salao", 34.4, 0.6, giro=0, cor="9DBFA4")       # canto de descanso
 add("mesa_centro_salao", 34.4, 1.75)
-add("samambaia_refinada", 32.6, 0.6, cor="E2CFF2")
+add("samambaia_refinada", 32.6, 0.6, giro=110, cor="E2CFF2")
 add("caixa_municao", 57.0, 11.4, giro=180)
 
 # ------------------------------------------------------------------ Galpão
@@ -591,9 +591,9 @@ add("tapete_faixa_recepcao", 78.0, 50.4, sx=2.4, sz=7.0, cor="5FA88E")
 add("banco_espera_retorno", 70.0, 47.0, giro=90)
 add("banco_espera_retorno", 86.0, 47.0, giro=270)
 add("kit_medico", 65.0, 54.6, giro=90)
-add("samambaia_refinada", 65, 41, cor="9ED9BF")
-add("samambaia_refinada", 87, 41, cor="9ED9BF")
-add("samambaia_refinada", 75.2, 55.3, cor="9ED9BF")
+add("costela_adao", 65, 41, giro=0, cor="9ED9BF")
+add("samambaia_refinada", 87, 41, giro=75, cor="9ED9BF")
+add("lirio_paz", 75.2, 55.3, giro=160, cor="9ED9BF")
 
 # ------------------------------------------------------------------ balanceamento (etapa 5)
 # Munição perto das lutas do fim: da onda 7 em diante um pente+reserva não fecha uma onda, então

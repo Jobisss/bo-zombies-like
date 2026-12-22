@@ -316,7 +316,7 @@ func _montar_tabuas() -> void:
 	SalasLonge.registrar()
 	_shader = Shader.new()
 	_shader.code = SHADER_TABUA
-	_tex = _textura()
+	_tex = Catalogo.com_mipmap(Catalogo.imagem(Catalogo.PASTA_TEXTURAS_PECAS, "tabuas_janela"))
 	for a in janelas.size():
 		var jan: Dictionary = janelas[a]
 		jan["modelo"] = _modelo(float(jan["w"]), float(jan["h"]), float(jan["z"]), a % ARRANJOS.size())
@@ -342,20 +342,6 @@ func _no_tabua(jan: Dictionary) -> MeshInstance3D:
 func _mostrar_de_pe(jan: Dictionary) -> void:
 	var n: int = jan["tabuas"]
 	(jan["no"] as MeshInstance3D).mesh = null if n == 0 else jan["modelo"]["de_pe"][n]
-
-
-## Com mipmap mesmo quando a importação veio sem (de longe o veio não pode chuviscar).
-static func _textura() -> Texture2D:
-	var tex := Catalogo.imagem(Catalogo.PASTA_TEXTURAS_PECAS, "tabuas_janela")
-	if tex == null:
-		return null
-	var img := tex.get_image()
-	if img == null or img.has_mipmaps():
-		return tex
-	if img.is_compressed():
-		img.decompress()
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
 
 
 ## Malhas de um arranjo, no espaço da janela. As janelas do mesmo tamanho dividem as mesmas malhas.
