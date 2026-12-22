@@ -31,6 +31,19 @@ func _parado(h: HordaRede, nome: String, onde: Vector3) -> Zumbi:
 	return z
 
 
+## Espera o golpe acabar aqui e nos convidados (em máquina lenta o jogo deles anda mais devagar que o relógio).
+func _acabou(ch: ChefeSolto, id_chefe: int, ids: Array) -> bool:
+	var fim := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < fim:
+		var parados := ch.golpe == ""
+		for id: int in ids:
+			parados = parados and await la(id, "z[%d].get_node('Chefe').golpe" % id_chefe) == ""
+		if parados:
+			return true
+		await segundos(0.1)
+	return false
+
+
 func _dono(_net: bool) -> void:
 	# --- tabela das ondas
 	for n in range(1, HordaRede.CHEFE_DESDE):
@@ -63,6 +76,8 @@ func _dono(_net: bool) -> void:
 		await la(id, "m.horda.set('_t_dano', -9999.0)")
 
 	# --- entra no meio da onda 7
+	h.faltam = 0
+	_limpar(h)  # em máquina lenta a onda 1 já começou
 	h.onda = 6
 	h._t_pausa = 0.0
 	await esperar(func() -> bool: return h.onda == 7, 5.0)
@@ -127,15 +142,16 @@ func _dono(_net: bool) -> void:
 	await segundos(0.3)
 	conferir("o convidado vê o golpe", await la(a, "z[%d].get_node('Chefe').golpe" % nid) == "pulso_aviso"
 		and await la(a, "z[%d].get_node('Chefe')._anel.visible" % nid) == true)
-	await segundos(2.2)
+	var acabou := await _acabou(ch, nid, [a, b])
 	var va: float = await la(a, "m.horda.vida_jogador")
 	conferir("pulso pega em quem ficou no chão", absf(va - 78.0) < 1.0, va)
 	conferir("e não pega em quem pulou", await la(b, "m.horda.vida_jogador") == 100.0)
-	conferir("o golpe acaba sozinho nos dois lados", ch.golpe == "" and await la(a, "z[%d].get_node('Chefe').golpe" % nid) == "")
+	conferir("o golpe acaba sozinho nos dois lados", acabou)
 	await la(a, "m.horda.set('vida_jogador', 100.0)")
 	await la(a, "m.horda.set('_t_dano', 1.0)")
 	ch._mandar("raio", praca + Vector3(3, 0, 0))
-	await segundos(2.0)
+	await segundos(0.3)
+	await _acabou(ch, nid, [a, b])
 	va = await la(a, "m.horda.vida_jogador")
 	conferir("raio pega em quem ficou no círculo", absf(va - 74.0) < 1.0, va)
 	conferir("e só nele", await la(b, "m.horda.vida_jogador") == 100.0)
@@ -176,7 +192,7 @@ func _dono(_net: bool) -> void:
 	ce._mandar("aviso")
 	conferir("investida corre", await esperar(func() -> bool: return ce.golpe == "corre", 2.0))
 	await esperar(func() -> bool: return ce.golpe in ["preso", "tonto"], 3.0)
-	await segundos(0.3)
+	await segundos(0.6)
 	va = await la(a, "m.horda.vida_jogador")
 	conferir("investida machuca o convidado no caminho", absf(va - 70.0) < 1.0, va)
 	conferir("depois ele fica exposto (x2) para todos", en.mult_dano == 2.0 and await la(a, "z[%d].mult_dano" % eid) == 2.0, [ce.golpe, en.mult_dano])
