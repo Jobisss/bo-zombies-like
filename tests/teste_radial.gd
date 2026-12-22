@@ -73,7 +73,7 @@ func _initialize() -> void:
 	_checar(at.indice == katana, "abrir e soltar sem mexer fica na mesma arma")
 	# muitas armas: páginas de 8 no scroll
 	for i in at.armas.size():
-		at.possui[i] = true
+		at.possui[i] = i < 10  # este caso exercita uma página final com só duas fatias
 	while at.armas.size() < 10:
 		var extra: Dictionary = at.armas[1].duplicate(true)
 		extra["id"] = "teste_%d" % at.armas.size()
@@ -90,6 +90,11 @@ func _initialize() -> void:
 	r._mouse = Vector2.ZERO
 	_mouse(r, Vector2(0, 900))  # bem fora da roda, para baixo = 2ª fatia de 2
 	_checar(r.escolha == r.da_pagina()[1], "fora da roda vale o ângulo")
+	_tecla(r, false)
+	for i in at.armas.size():
+		at.possui[i] = true
+	_tecla(r, true)
+	_checar(r.pagina == 1 and r.da_pagina() == at.donas().slice(8, 16), "arsenal completo reabre na página da arma equipada")
 	_tecla(r, false)
 	print("\n%d ok, %d falhas" % [_ok, _falhas])
 	print("PASSOU" if _falhas == 0 else "FALHOU")

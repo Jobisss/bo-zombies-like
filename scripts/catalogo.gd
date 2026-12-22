@@ -1664,6 +1664,8 @@ global uniform vec3 luz_jogador;
 // cone, cor já com a força (alfa 1 = queda ao quadrado). Ao vivo: a luz anda com o monitor.
 global uniform sampler2D luz_telas : filter_nearest;
 global uniform int luz_telas_n;
+global uniform vec3 telas_min;
+global uniform vec3 telas_max;
 // estilo HQ (Contorno): 0 = luz macia de antes; 1 = luz em 3 tons com pontinhos de meio-tom na sombra
 global uniform float cel;
 // salas distantes escurecem e perdem o foco (salas_longe.gd): 1 ponto por metro, R = antes, G = depois
@@ -1706,7 +1708,10 @@ void vertex() {
 	// canto escuro (oclusão) guardado no alfa: 0 = nada, 0,5 = preto
 	v_canto = COLOR.a < 0.5 ? 1.0 - COLOR.a * 2.0 : 1.0;
 #ifndef V_EMISSIVO
-	for (int i = 0; i < luz_telas_n; i++) {
+	// Fora do volume de todas as telas, nenhuma amostra pode contribuir.
+	bool perto = all(greaterThanEqual(v_mundo, telas_min)) && all(lessThanEqual(v_mundo, telas_max));
+	int telas = perto ? luz_telas_n : 0;
+	for (int i = 0; i < telas; i++) {
 		vec4 a = texelFetch(luz_telas, ivec2(0, i), 0);
 		vec3 dv = a.xyz - v_mundo;
 		float d2 = dot(dv, dv);

@@ -53,7 +53,7 @@ func _draw() -> void:
 	var larg := maxf(150.0, _largura_texto(saldo, 22) + 108.0)
 	var centro := Vector2(x_direita - larg * 0.5, BASE_Y - 10)
 	var fundo := Color("#FBE29A").lerp(cor, pulso * 0.5)
-	_adesivo(centro, Vector2(larg, 36) * (1.0 + 0.08 * pulso), 0.04, fundo, "     PONTOS", saldo)
+	_adesivo(centro, Vector2(larg, 36) * (1.0 + 0.08 * pulso), 0.04, fundo, "          PONTOS", saldo)
 	_moeda(centro + Vector2(-larg * 0.5 + 6, -2).rotated(0.04), 13.0 * (1.0 + 0.15 * pulso))
 
 	# +60 / -1000 num adesivinho que sobe e some ao lado

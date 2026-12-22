@@ -99,7 +99,7 @@ func abrir() -> void:
 	pagina = maxi(_lista.find(escolha), 0) / POR_PAGINA
 	_abrir = 0.0
 	_calcular_maximos()
-	for i in _lista:
+	for i in da_pagina():
 		_icone(String(atirador.armas[i]["id"]))
 	Engine.time_scale = TEMPO_LENTO
 	queue_redraw()
@@ -124,6 +124,8 @@ func trocar_pagina(d: int) -> void:
 	if n < 2:
 		return
 	pagina = (pagina + d + n) % n
+	for i in da_pagina():
+		_icone(String(atirador.armas[i]["id"]))
 	escolha = -1
 	_atualizar_escolha()
 	if escolha < 0:
@@ -395,6 +397,8 @@ func _info(c: Vector2, rm: float, a: Dictionary, k: float) -> void:
 	# raridade
 	var rar := _raridade(a)
 	var rt := String(NOMES_RARIDADE.get(rar, rar.to_upper()))
+	if String(a["id"]) == Atirador.ID_DRONE and atirador.drone and atirador.drone.fase != DroneEntrega.Fase.PRONTO:
+		rt = "RECARREGA %d s" % ceili(atirador.drone.restante) if atirador.drone.fase == DroneEntrega.Fase.RECARGA else "EM VOO"
 	var w := _fonte.get_string_size(rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 22.0
 	var pr := Rect2(c + Vector2(-w * 0.5, -rm * 0.40), Vector2(w, 22))
 	var sb := StyleBoxFlat.new()

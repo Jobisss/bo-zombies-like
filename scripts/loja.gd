@@ -34,6 +34,8 @@ var postos: Array = []
 var itens: Array = []
 ## Caixa da Bitonet (null se o mapa não tem baú)
 var caixa: CaixaBitonet
+const Utilitarios = preload("res://scripts/utilitarios.gd")
+var utilitarios: Utilitarios
 
 var _perto: Dictionary = {}
 var _aviso: Label
@@ -92,9 +94,14 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, 
 		add_child(caixa)
 		caixa.montar(self, atirador, c, baus)
 	_montar_hud(hud)
+	utilitarios = Utilitarios.new()
+	add_child(utilitarios)
+	utilitarios.ligar(self, hud)
 
 
 func desligar() -> void:
+	if is_instance_valid(utilitarios):
+		utilitarios.desligar()
 	if is_instance_valid(_aviso):
 		_aviso.queue_free()
 	if is_instance_valid(_recado):
@@ -136,8 +143,6 @@ func _montar_posto(i: int) -> void:
 	no.global_transform = construtor._nos[i].global_transform
 	var vista := _modelo_arma(String(arma["id"]))
 	# arma deitada na placa, cano para a direita
-	if arma["id"] == Atirador.ID_MOUSE:
-		vista.rotation.z = -0.92  # deixa os botões e a rodinha visíveis na placa
 	var caixa := _caixa_de(vista)
 	var esc := LARGURA_ARMA / maxf(caixa.size.z, 0.05)
 	var suporte := Node3D.new()
@@ -148,6 +153,8 @@ func _montar_posto(i: int) -> void:
 	suporte.scale = Vector3.ONE * esc
 	suporte.add_child(vista)
 	vista.position = -caixa.get_center()
+	if arma["id"] == Atirador.ID_MOUSE:
+		vista.rotation.z = -0.92  # deixa os botões e a rodinha visíveis na placa
 	var placa := Label3D.new()
 	placa.name = "Preco"
 	placa.text = "%s  ·  %d" % [arma["nome"], preco]
@@ -170,6 +177,20 @@ func _modelo_arma(id: String) -> Node3D:
 		return ModeloKatana.criar()
 	if id == "grampeador":
 		return ModeloGrampeador.criar()
+	if id == Atirador.ID_CAFE:
+		return ModeloCafeteira.criar_mostra()
+	if id == Atirador.ID_CHICOTE:
+		return ModeloChicote.criar()
+	if id == Atirador.ID_LATENCIA:
+		return ModeloLatencia.criar()
+	if id == Atirador.ID_LASER:
+		return ModeloFibraLaser.criar()
+	if id == Atirador.ID_TECLADO:
+		return ModeloTecladoMecanico.criar()
+	if id == Atirador.ID_DRONE:
+		return ModeloDroneEntrega.criar(true)
+	if id == Atirador.ID_CARIMBO:
+		return ModeloCarimbo.criar_mostra()
 	if id == Atirador.ID_MOUSE:
 		var mouse := Node3D.new()
 		mouse.add_child(ModeloMouseBumerangue.criar())
@@ -276,8 +297,8 @@ func _montar_hud(hud: CanvasLayer) -> void:
 	_recado.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_recado.offset_left = -360
 	_recado.offset_right = 360
-	_recado.offset_top = 120
-	_recado.offset_bottom = 160
+	_recado.offset_top = 79
+	_recado.offset_bottom = 109
 	_recado.add_theme_color_override("font_color", Color("#C9A6F2"))
 	hud.add_child(_recado)
 
@@ -294,6 +315,8 @@ func avisar(texto: String) -> void:
 # ------------------------------------------------------------------ uso
 ## Usa o que está perto (o mesmo que apertar E). Devolve true se fez alguma coisa.
 func usar(alvo: Dictionary) -> bool:
+	if alvo.has("servico"):
+		return utilitarios.usar(alvo)
 	if alvo.has("bau"):
 		return caixa.usar(alvo, _pagar)
 	if alvo.has("arma"):
@@ -386,7 +409,9 @@ func _process(delta: float) -> void:
 		_t_recado -= delta
 		if _t_recado <= 0.0 and is_instance_valid(_recado):
 			_recado.visible = false
-	_perto = _mais_perto()
+	_perto = {} if jogador.travado else _mais_perto()
+	if jogador.travado or not _perto.is_empty():
+		utilitarios.ocultar_dica()
 	_atualizar_aviso()
 
 
@@ -410,6 +435,8 @@ func _mais_perto() -> Dictionary:
 			if dist < melhor and (c - olho).normalized().dot(frente) > -0.1:
 				melhor = dist
 				achado = x
+	if achado.is_empty():
+		return utilitarios.procurar(olho, frente)
 	return achado
 
 
@@ -417,6 +444,8 @@ func texto_do_aviso(x: Dictionary) -> Array:
 	## [texto, pode_usar]
 	if x.is_empty():
 		return ["", false]
+	if x.has("servico"):
+		return utilitarios.texto(x)
 	if x.has("bau"):
 		return caixa.texto(x, progressao.pontos if progressao else 0)
 	if x.has("arma"):
@@ -426,11 +455,11 @@ func texto_do_aviso(x: Dictionary) -> Array:
 			if progressao.pontos >= preco:
 				return ["E: comprar %s  (%d pts)" % [arma["nome"], preco], true]
 			return ["%s: precisa de %d pts" % [arma["nome"], preco], false]
-		var pm := _preco_municao(x)
 		if arma["id"] == Atirador.ID_MOUSE or atirador.corpo_a_corpo(x["arma"]):
 			return ["%s: já é sua" % arma["nome"], false]
 		if not atirador.precisa_municao(x["arma"]):
 			return ["%s: munição cheia" % arma["nome"], false]
+		var pm := _preco_municao(x)
 		if progressao.pontos >= pm:
 			return ["E: munição da %s  (%d pts)" % [arma["nome"], pm], true]
 		return ["Munição da %s: precisa de %d pts" % [arma["nome"], pm], false]
@@ -453,7 +482,7 @@ func _atualizar_aviso() -> void:
 	var porta: bool = progressao != null and not progressao._porta_perto.is_empty()
 	var info := texto_do_aviso(_perto)
 	_aviso.visible = not porta and info[0] != ""
-	if _aviso.visible:
+	if _aviso.visible and _aviso.text != info[0]:
 		_aviso.text = info[0]
 		_aviso.add_theme_color_override("font_color", Color("#FFF0CF") if info[1] else Color("#E8A0A8"))
 
@@ -461,7 +490,7 @@ func _atualizar_aviso() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo or event.keycode != KEY_E:
 		return
-	if _perto.is_empty() or (progressao != null and not progressao._porta_perto.is_empty()):
+	if jogador.travado or _perto.is_empty() or (progressao != null and not progressao._porta_perto.is_empty()):
 		return
 	if usar(_perto):
 		get_viewport().set_input_as_handled()

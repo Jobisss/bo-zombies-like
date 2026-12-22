@@ -228,7 +228,8 @@ func _initialize() -> void:
 
 	# ---------------------------------------------------- estande de tiro
 	var ids_armas := Armas.carregar().map(func(a: Dictionary) -> String: return a["id"])
-	_confere(ids_armas == ["pistola", "smg", "lutogun", "biatrix", "escopta"], "5 armas no armas.json, com a EscoPTa")
+	_confere(["pistola", "smg", "lutogun", "biatrix", "escopta"].all(func(id: String) -> bool:
+		return ids_armas.has(id)), "armas básicas no armas.json, com a EscoPTa")
 	main.abrir_estande()
 	await process_frame
 	await process_frame
@@ -357,6 +358,9 @@ func _initialize() -> void:
 		if not b.movel and b.global_position.z > -21.0:
 			parados.append(b)
 	for i in at.armas.size():
+		if at.armas[i]["id"] in [Atirador.ID_MOUSE, Atirador.ID_CAFE, Atirador.ID_CHICOTE, Atirador.ID_LASER,
+				Atirador.ID_TECLADO, Atirador.ID_DRONE, Atirador.ID_CARIMBO]:
+			continue  # projéteis com tempo de voo são verificados nos testes dedicados
 		alvo = parados[i % parados.size()]
 		at.trocar_para(i)
 		at._trocando = 0.0
@@ -366,8 +370,6 @@ func _initialize() -> void:
 		alvo.morto = false
 		at.armas[i]["disp_quadril"] = 0.0
 		at.armas[i]["bloom"] = 0.0
-		if at.armas[i]["id"] == Atirador.ID_MOUSE:
-			at.armas[i]["alcance"] = 20.0  # o boneco está a 15 m e o mouse só vai até 10
 		jg.olhar_para(alvo.global_position + Vector3(0, 0.8, 0))
 		await process_frame
 		await process_frame
@@ -376,12 +378,6 @@ func _initialize() -> void:
 		for bb in bonecos:
 			soma += bb.vida
 		at._disparar()
-		if at.arma()["id"] == Atirador.ID_MOUSE:
-			# o dano só vem quando o mouse chega no boneco: espera ele ir e voltar
-			for q in 120:
-				await physics_frame
-				if at.mouse_na_mao():
-					break
 		var soma2 := 0.0
 		for bb in bonecos:
 			soma2 += bb.vida

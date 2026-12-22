@@ -21,7 +21,9 @@ const PESO_REPETIDA := 0.3
 const CHANCES := {"comum": 45.0, "incomum": 30.0, "rara": 20.0, "lendaria": 5.0}
 ## Raridade de quem não tem "raridade" no armas.json (ex.: armas.json antigo salvo no usuário).
 const RARIDADE_PADRAO := {"smg": "comum", "lutogun": "comum", "grampeador": "comum",
-	"escopta": "incomum", "pingpong": "incomum", "mouse_bumerangue": "incomum", "katana": "rara",
+	"escopta": "incomum", "pingpong": "incomum", "mouse_bumerangue": "incomum", "cafeteira": "incomum", "katana": "rara",
+	"chicote_rede": "incomum", "latencia_zero": "rara", "fibra_laser": "rara", "teclado_mecanico": "comum", "drone_entrega": "rara",
+	"carimbo_demitido": "incomum",
 	"biatrix": "lendaria"}
 const NOMES_RARIDADE := {"comum": "Comum", "incomum": "Incomum", "rara": "Rara", "lendaria": "Lendária"}
 const CORES_RARIDADE := {"comum": Color("#E8E2D4"), "incomum": Color("#8FE3B9"),
@@ -284,6 +286,8 @@ func texto(alvo: Dictionary, pontos: int) -> Array:
 			var arma: Dictionary = atirador.armas[sorteada]
 			var r := raridade(arma)
 			if atirador.possui[sorteada]:
+				if arma["id"] in [Atirador.ID_CHICOTE, Atirador.ID_LASER, Atirador.ID_TECLADO, Atirador.ID_DRONE, Atirador.ID_CARIMBO]:
+					return ["E: equipar %s  (%s)" % [arma["nome"], NOMES_RARIDADE[r]], true]
 				return ["E: pegar munição da %s  (%s)" % [arma["nome"], NOMES_RARIDADE[r]], true]
 			return ["E: pegar %s  (%s)" % [arma["nome"], NOMES_RARIDADE[r]], true]
 	return ["", false]

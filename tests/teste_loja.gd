@@ -16,8 +16,10 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	main.carregar("sala1_referencia_otimizada")
+	main.construtor.modo_cena = false  # só em memória: usa os postos de combate do mapa da história
 	await process_frame
 	main._entrar_no_teste()
+	main.cenas.set_process(false)  # o prólogo automático bloquearia o dano do teste de cura
 	main.horda.alternar()  # sem ondas
 	for k in 10: await process_frame
 	var at: Atirador = main.atirador
@@ -60,7 +62,7 @@ func _initialize() -> void:
 	var caixa: Dictionary = caixas[0]
 	ok(loja.usar(caixa), "pegou munição na caixa")
 	ok(at.municao[k]["reserva"] == int(at.armas[k]["reserva"]), "reserva cheia de novo")
-	ok(not caixa["pronto"] and caixa["t"] > 50.0, "caixa fechou e vai voltar")
+	ok(not caixa["pronto"] and is_equal_approx(caixa["t"], 45.0), "caixa fechou e volta em 45 s")
 	at.municao[k]["reserva"] = 0
 	ok(not loja.usar(caixa), "caixa vazia não dá munição")
 	caixa["t"] = 0.01

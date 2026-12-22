@@ -60,15 +60,59 @@ const PERFIS := {
 		"giro_apoio": 1.57, "giro_apoio_v": Vector3(-0.22, -0.06, 1.57),
 		"pose": Vector3(0.2, 0.15, 0.45), "queda": 0.03,
 	},
-	# item de uma vantagem (InstalarPerk): só a mão direita, o item fica na origem
-	"vantagem": {
-		"direita": Vector3(0.012, -0.012, 0.045), "apoio": FORA,
-		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
-		"pose": Vector3.ZERO, "queda": 0.0,
-	},
 	"mouse_bumerangue": {
 		"direita": MaoMouse.PEGADA, "giro_direita_v": MaoMouse.GIRO, "pulso": MaoMouse.PULSO,
 		"apoio": FORA,
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
+	"cafeteira": {
+		"direita": ModeloCafeteira.POS_COPO + ModeloCafeteira.PEGA_COPO,
+		"giro_direita_v": Vector3(-0.20, 0.70, -0.27),
+		"apoio": ModeloCafeteira.POS_CHALEIRA + ModeloCafeteira.PEGA_CHALEIRA,
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.32,
+		"giro_apoio_v": Vector3(-0.46, -0.15, 0.28),
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
+	"chicote_rede": {
+		"direita": ModeloChicote.PEGA, "apoio": FORA,
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
+	"latencia_zero": {
+		"direita": ModeloLatencia.PEGA, "apoio": ModeloLatencia.APOIO,
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.84,
+		"pose": Vector3(-0.17, 0.31, 0.30), "queda": 0.033,
+	},
+	"fibra_laser": {
+		"direita": ModeloFibraLaser.PEGA, "apoio": FORA,
+		"giro_direita_v": Vector3(-0.28, 0.02, -0.31),
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
+	"teclado_mecanico": {
+		"direita": ModeloTecladoMecanico.PEGA_DIREITA, "apoio": ModeloTecladoMecanico.PEGA_ESQUERDA,
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.0,
+		"giro_direita_v": Vector3(-0.25, -0.35, -0.55),
+		"giro_apoio_v": Vector3(-0.25, 0.38, 0.57),
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
+	"drone_entrega": {
+		"direita": ModeloDroneEntrega.PEGA, "apoio": FORA,
+		"giro_direita_v": Vector3(-0.31, -0.21, -0.14),
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.0,
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
+	"carimbo_demitido": {
+		"direita": ModeloCarimbo.PEGA, "apoio": Vector3(-0.59, -0.127, -0.06),
+		"giro_direita_v": Vector3(-0.22, -0.35, -0.63),
+		"giro_apoio_v": Vector3(-0.11, -0.18, 0.18),
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.0,
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
+	# item de uma vantagem (InstalarPerk): só a mão direita, o item fica na origem
+	"vantagem": {
+		"direita": Vector3(0.012, -0.012, 0.045), "apoio": FORA,
 		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
 		"pose": Vector3.ZERO, "queda": 0.0,
 	},
@@ -99,6 +143,7 @@ static var _malhas_manga: Dictionary = {}
 static var _malhas_barra: Dictionary = {}
 static var _materiais: Dictionary = {}
 static var _malha_punho: ArrayMesh
+static var _malha_aberta: ArrayMesh
 
 var _perfil: Dictionary
 var _direita: Node3D
@@ -107,6 +152,7 @@ var _antebraco_direito: MeshInstance3D
 var _antebraco_esquerdo: MeshInstance3D
 var _punho_direita: MeshInstance3D
 var _punho_esquerda: MeshInstance3D
+var _luva_aberta: MeshInstance3D
 var _apoio_movel: Node3D
 var _apoio_reposo := Vector3.ZERO
 var _duracao_ciclo := 0.0
@@ -115,10 +161,11 @@ var _tempo_ciclo := 0.0
 var desloc_ombro := Vector3.ZERO
 var desloc_direita := Vector3.ZERO
 var desloc_apoio := Vector3.ZERO
-
+var abertura_direita := 0.0
 ## Giro extra da mão direita (o pulso vira no arremesso do Mouse Bumerangue).
 var giro_extra_direita := Vector3.ZERO
 var mao_mouse: MaoMouse
+var pivo_direita: Node3D
 
 
 func montar(id: String, apoio_movel: Node3D) -> void:
@@ -134,6 +181,8 @@ func montar(id: String, apoio_movel: Node3D) -> void:
 			parte.queue_free()
 		mao_mouse = MaoMouse.new()
 		_direita.add_child(mao_mouse)
+	elif id in ["cafeteira", "drone_entrega"]:
+		_luva_aberta = _malha("LuvaAberta", _palma_aberta(), GRAFITE, _direita)
 	_esquerda = _criar_mao("Esquerda", -1)
 	_antebraco_direito = _criar_antebraco("AntebracoDireito", 1)
 	_antebraco_esquerdo = _criar_antebraco("AntebracoEsquerdo", -1)
@@ -163,6 +212,18 @@ func no_do_fio() -> Vector3:
 	return _punho_direita.transform * MaoMouse.NO_DO_FIO
 
 
+func montagem_antebraco_direito() -> Transform3D:
+	var pulso := _punho_direita.transform
+	pulso.origin -= pulso.basis.y * 0.092
+	return pulso
+
+
+func montagem_almofada() -> Transform3D:
+	var pulso := _punho_esquerda.transform
+	pulso.origin -= pulso.basis.y * 0.033
+	return pulso
+
+
 func bater(intervalo: float) -> void:
 	if _apoio_movel:
 		_duracao_ciclo = minf(0.31, intervalo * 0.9)
@@ -180,8 +241,16 @@ func queda_recarga() -> float:
 func atualizar(delta: float, recarregando: bool, progresso: float) -> void:
 	var apoio: Vector3 = _perfil["apoio"] + desloc_apoio
 	var giro: Vector3 = _perfil.get("giro_apoio_v", Vector3(-0.22, -0.06, float(_perfil["giro_apoio"])))
-	_direita.position = _perfil["direita"] + desloc_direita
-	_direita.rotation = _perfil.get("giro_direita_v", Vector3(-0.25, 0.0, -0.15)) + giro_extra_direita
+	var pos_direita: Vector3 = _perfil["direita"] + desloc_direita
+	var giro_direita: Vector3 = _perfil.get("giro_direita_v", Vector3(-0.25, 0.0, -0.15))
+	if _luva_aberta:
+		_luva_aberta.visible = abertura_direita > 0.5
+		_direita.get_node("Luva").visible = not _luva_aberta.visible
+		_direita.get_node("Reforcos").visible = not _luva_aberta.visible
+		giro_direita.x += 0.30 * abertura_direita
+	giro_direita += giro_extra_direita
+	var pose := Transform3D(Basis.from_euler(giro_direita), pos_direita)
+	_direita.transform = pivo_direita.transform * pose if pivo_direita else pose
 	if _apoio_movel:
 		_tempo_ciclo = maxf(0.0, _tempo_ciclo - delta)
 		var fase := 1.0 - _tempo_ciclo / maxf(_duracao_ciclo, 0.001)
@@ -329,6 +398,22 @@ static func _palma(lado: int) -> ArrayMesh:
 		_anel(Vector3(lado * 0.031, -0.015, 0.036), Vector2(0.051, 0.046)),
 		_anel(Vector3(lado * 0.036, -0.034, 0.070), Vector2(0.033, 0.034)),
 	], Vector3.BACK)
+
+
+static func _palma_aberta() -> ArrayMesh:
+	if _malha_aberta:
+		return _malha_aberta
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var palma := _palma(1)
+	st.append_from(palma, 0, Transform3D(Basis.from_scale(Vector3(1.0, 0.54, 1.0)), Vector3.ZERO))
+	for i in 4:
+		var comprimento := [0.059, 0.071, 0.065, 0.051][i] as float
+		_parte(st, Vector3(0.025, 0.022, comprimento), Vector3(-0.018 + i * 0.026, 0.006,
+			-0.030 - comprimento * 0.40), Vector3(-0.14, (1.5 - i) * 0.12, 0.0))
+	_parte(st, Vector3(0.030, 0.027, 0.058), Vector3(-0.031, 0.004, 0.012), Vector3(0.0, 0.76, 0.12))
+	_malha_aberta = st.commit()
+	return _malha_aberta
 
 
 static func _unir_aneis(secoes: Array[PackedVector3Array], eixo: Vector3, fechar: bool = true,

@@ -10,14 +10,27 @@ const Y := 118.0
 var missao: Node
 var _passo_antes := -1
 var _pop := 0.0
+var _objetivo := ""
+var _segundos := -1
+var _dinamico := false
+var _ativa := false
 
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(missao):
 		return
+	var segundos := ceili(missao.contagem) if missao.contagem >= 0.0 else -1
+	var dinamico: bool = missao.vitoria or missao.vida_chefe() >= 0.0
 	if missao.passo != _passo_antes:
 		_pop = 1.0
 		_passo_antes = missao.passo
+	elif _pop <= 0.0 and not dinamico and not _dinamico and _segundos == segundos \
+			and _objetivo == missao.objetivo and _ativa == missao.ativa:
+		return
+	_ativa = missao.ativa
+	_dinamico = dinamico
+	_segundos = segundos
+	_objetivo = missao.objetivo
 	_pop = maxf(_pop - delta * 2.5, 0.0)
 	queue_redraw()
 

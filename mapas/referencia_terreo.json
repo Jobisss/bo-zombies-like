@@ -9581,6 +9581,22 @@
    "degraus": 12
   },
   {
+   "id": "arma_parede",
+   "x": 19.25,
+   "y": 0.0,
+   "z": 12.12,
+   "giro": 0.0,
+   "sx": 1.0,
+   "sy": 1.0,
+   "sz": 1.0,
+   "cor": "",
+   "textura": "",
+   "variante": 0,
+   "preco": 750,
+   "rotulo": "Mouse Bumerangue",
+   "degraus": 12
+  },
+  {
    "id": "caixa_municao",
    "x": 38.6,
    "y": 0.0,
@@ -11559,22 +11575,6 @@
    "variante": 0,
    "preco": 1750,
    "rotulo": "Katana Fibra",
-   "degraus": 12
-  },
-  {
-   "id": "arma_parede",
-   "x": 19.25,
-   "y": 0.0,
-   "z": 12.12,
-   "giro": 0.0,
-   "sx": 1.0,
-   "sy": 1.0,
-   "sz": 1.0,
-   "cor": "",
-   "textura": "",
-   "variante": 0,
-   "preco": 750,
-   "rotulo": "Mouse Bumerangue",
    "degraus": 12
   }
  ]
