@@ -343,12 +343,12 @@ func _mover_tiros(delta: float) -> void:
 	for k in range(_tiros.size() - 1, -1, -1):
 		var t: Dictionary = _tiros[k]
 		var no: MeshInstance3D = t["no"]
-		var z: Zumbi = t["alvo"]
+		var z: Variant = t["alvo"]  # sem tipo: a criatura pode ter sumido da cena (começo de luta de chefe, queda do jogador)
 		if not is_instance_valid(z) or z.morto:
 			no.queue_free()
 			_tiros.remove_at(k)
 			continue
-		var para := z.centro() - no.global_position
+		var para: Vector3 = z.centro() - no.global_position
 		var passo := TIRO_VEL * delta
 		if para.length() <= passo + 0.2:
 			z.levar_dano(float(t["dano"]))

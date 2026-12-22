@@ -141,7 +141,7 @@ a chaleira enche o copo e você joga o copo no zumbi ou na área; ele fica queim
 ## 8. Drone de Entrega BR Connect (rara)
 
 **Ideia:** você solta o drone e ele anda sozinho pelo mapa caçando e matando criaturas por 40 s.
-Enquanto recarrega (20 s) você fica só com a Pistola RD.
+Enquanto recarrega (20 s) só o drone fica indisponível; as outras armas trocam normalmente.
 
 - **Forma:** um drone redondinho de 4 hélices com uma caixinha de entrega da BR Connect pendurada
   embaixo. A caixinha abre um alçapão de onde sai um canhãozinho.

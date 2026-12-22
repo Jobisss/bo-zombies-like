@@ -85,7 +85,7 @@ func _mover_bolas(delta: float) -> void:
 	for k in range(_bolas.size() - 1, -1, -1):
 		var b: Dictionary = _bolas[k]
 		var no: MeshInstance3D = b["no"]
-		var z: Zumbi = b["alvo"]
+		var z: Variant = b["alvo"]  # sem tipo: a criatura pode ter sumido da cena (começo de luta de chefe, queda do jogador)
 		if not is_instance_valid(z) or z.morto:
 			var outro := _proximo_quique(no.global_position, b["acertados"])
 			if outro == null:
@@ -94,7 +94,7 @@ func _mover_bolas(delta: float) -> void:
 				continue
 			b["alvo"] = outro
 			z = outro
-		var para := z.centro() - no.global_position
+		var para: Vector3 = z.centro() - no.global_position
 		var passo := REBOTE_VEL * delta
 		if para.length() > passo + 0.2:
 			no.global_position += para.normalized() * passo

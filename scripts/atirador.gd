@@ -714,8 +714,12 @@ func facada() -> void:
 
 
 func _hitstop(dur: float) -> void:
+	if Qte.ativo:
+		return  # o QTE manda no tempo
 	Engine.time_scale = 0.05
-	get_tree().create_timer(dur, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+	get_tree().create_timer(dur, true, false, true).timeout.connect(func() -> void:
+		if not Qte.ativo:
+			Engine.time_scale = 1.0)
 
 
 # ------------------------------------------------------------ arma na mão
