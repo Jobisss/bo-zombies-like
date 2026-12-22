@@ -1,0 +1,4 @@
+# Depois que a Pong sai e as portas fecham: o elevador sobe e você volta para a sala do Fabiano.
+: Pela fresta da porta, a Pong acena até sumir.
+: O elevador sobe. A luz fica branca.
+@depois mapa sala1_referencia_otimizada fabiano_volta

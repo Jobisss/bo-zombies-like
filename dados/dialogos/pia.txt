@@ -1,0 +1,7 @@
+# Pia do banheiro: toda bancada_banheiro do mapa usa esta cena (peça sem rótulo).
+@aviso lavar as mãos
+@repetir
+@se voltou_estase -> pia_volta
+: Você abre a torneira. A água sai gelada.
+: Lava as mãos, depois o rosto. A marca do teclado na bochecha quase sumiu.
+@marca lavou_mao

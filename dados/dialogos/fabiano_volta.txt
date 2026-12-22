@@ -1,0 +1,15 @@
+# Volta da Estase: o elevador te deixa de novo na sala do Fabiano, com o Ping.
+# Chega aqui direto (terreo_subir); as marcas deixam as portas da história abertas.
+@marca voltou_estase
+@marca procurar_gabi
+@marca falou_gabi
+@marca chave_fabiano
+Fabiano [surpreso]: Você voltou! E...
+Ping [feliz]: Oi, Fabiano!
+Fabiano [feliz]: Ping! Eu senti o sinal voltar no mesmo instante.
+Fabiano [preocupado]: E a Pong?
+Você [triste]: Ela ficou. Disse que aquele mundo também é dela.
+Ping [determinado]: Ela responde de lá. Eu mando daqui.
+Fabiano [determinado]: Então ela entendeu antes de todos nós. Ping manda, Pong responde. É isso que segura a rede inteira.
+Fabiano [preocupado]: Enquanto os dois se falarem, a realidade está salva. Mas os Deuses não vão parar.
+Fabiano [determinado]: Descansa. Quando o sinal da Pong chamar, você vai saber.

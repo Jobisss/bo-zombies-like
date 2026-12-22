@@ -9,5 +9,6 @@
 	"renatinho": {"nome": "Renatinho", "cor": "#6FAE8C", "voz": 0.9},
 	"fabiano": {"nome": "Fabiano", "cor": "#5FD08A", "voz": 0.76},
 	"gato": {"nome": "Gato", "cor": "#E59A4E", "voz": 1.9},
-	"ping": {"nome": "Ping", "cor": "#82C8BD", "voz": 2.2}
+	"ping": {"nome": "Ping", "cor": "#82C8BD", "voz": 2.2},
+	"pong": {"nome": "Pong", "cor": "#FF7FB8", "voz": 2.0}
 }

@@ -466,10 +466,7 @@ static func _montar() -> void:
 	_pecas["porta_paga"] = {
 		"nome": "Porta paga 2×3", "cat": "Jogabilidade", "solido": true,
 		"preco_padrao": 750, "rotulo_padrao": "Zona",
-		"partes": [
-			_p(Vector3(2, 3, 0.16), Vector3(0, 1.5, 0), lilas),
-			_p(Vector3(0.4, 0.28, 0.02), Vector3(0, 1.6, 0.09), amarelo),
-		],
+		"partes": _partes_porta_paga(lilas, amarelo),
 	}
 	_pecas["arma_parede"] = {
 		"nome": "Arma na parede", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": -0.025, "ancora": 1.3},
@@ -986,6 +983,49 @@ static func _partes_ar_condicionado() -> Array:
 
 ## Bancada de banheiro 1,2 × 0,5 m: armário de 2 portas, tampo de pedra preta grosso com a cuba
 ## cavada nele, torneira preta de parede e uma bandejinha espelhada com difusor e sabonete.
+## Porta paga: porta dupla de segurança (batente de aço, 2 folhas com almofadas, visor de vidro
+## aramado, barra antipânico, chapa de chute e placa da zona), igual dos dois lados. A placa lisa
+## de antes lia como um bloco de massinha, ainda mais esticada a 4 m (sx 2) nas portas grandes.
+## Fica dentro de ±10 cm em z: a porta mora na linha da parede (divisa de lote x = 64 do térreo).
+static func _partes_porta_paga(lilas: Color, amarelo: Color) -> Array:
+	var folha := lilas.darkened(0.12)
+	var almofada := lilas.lightened(0.1)
+	var aco := Color("#4B4459")
+	var aco_claro := Color("#9CA0AA")
+	var vidro := Color("#33405F")
+	var arame := Color("#5E6C8C")
+	var zebra := Color("#E8B83A")
+	var p: Array = []
+	# folha de 12 cm; com os detalhes a porta fica dentro de ±10 cm (cabe na linha da parede)
+	p.append(_p(Vector3(2, 3, 0.12), Vector3(0, 1.5, 0), folha))
+	for lado in [1.0, -1.0]:
+		var z: float = 0.06 * lado
+		var e: float = 0.006 * lado
+		# batente (moldura de aço em volta) e fresta do meio
+		p.append(_p(Vector3(0.1, 3.0, 0.02), Vector3(-0.95, 1.5, z + e * 1.6), aco, {"detalhe": true}))
+		p.append(_p(Vector3(0.1, 3.0, 0.02), Vector3(0.95, 1.5, z + e * 1.6), aco, {"detalhe": true}))
+		p.append(_p(Vector3(2.0, 0.12, 0.02), Vector3(0, 2.94, z + e * 1.6), aco, {"detalhe": true}))
+		p.append(_p(Vector3(0.035, 2.82, 0.014), Vector3(0, 1.44, z + e), aco, {"detalhe": true}))
+		for x in [-0.46, 0.46]:
+			# almofadas (de baixo e de cima) e visor de vidro aramado com moldura
+			p.append(_p(Vector3(0.66, 0.82, 0.012), Vector3(x, 0.78, z + e), almofada, {"detalhe": true}))
+			p.append(_p(Vector3(0.66, 0.5, 0.012), Vector3(x, 2.48, z + e), almofada, {"detalhe": true}))
+			p.append(_p(Vector3(0.4, 0.62, 0.012), Vector3(x, 1.8, z + e), aco, {"detalhe": true}))
+			p.append(_p(Vector3(0.32, 0.54, 0.012), Vector3(x, 1.8, z + e * 1.5), vidro, {"detalhe": true}))
+			p.append(_p(Vector3(0.32, 0.012, 0.01), Vector3(x, 1.8, z + e * 2.2), arame, {"detalhe": true}))
+			p.append(_p(Vector3(0.012, 0.54, 0.01), Vector3(x, 1.8, z + e * 2.2), arame, {"detalhe": true}))
+			# barra antipânico com os dois suportes
+			p.append(_p(Vector3(0.7, 0.055, 0.024), Vector3(x, 1.08, z + e * 4.2), aco_claro, {"detalhe": true}))
+			for sp in [-0.32, 0.32]:
+				p.append(_p(Vector3(0.06, 0.12, 0.036), Vector3(x + sp, 1.08, z + e * 3.0), aco, {"detalhe": true}))
+			# chapa de chute escovada com faixa zebrada
+			p.append(_p(Vector3(0.82, 0.24, 0.012), Vector3(x, 0.16, z + e), aco_claro, {"detalhe": true, "tex": "escovado"}))
+			p.append(_p(Vector3(0.82, 0.04, 0.012), Vector3(x, 0.3, z + e * 1.5), zebra, {"detalhe": true}))
+		# placa da zona no meio, em cima
+		p.append(_p(Vector3(0.5, 0.2, 0.012), Vector3(0, 2.62, z + e * 2.0), amarelo, {"detalhe": true}))
+	return p
+
+
 static func _partes_bancada_banheiro(armario: Color) -> Array:
 	var pedra := Color("#1C1D20")
 	var fundo_cuba := Color("#141517")
