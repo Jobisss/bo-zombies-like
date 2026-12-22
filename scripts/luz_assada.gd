@@ -517,6 +517,10 @@ func amostrar(p: Vector3) -> Dictionary:
 		var lc: Color = l["cor"] if l["tipo"] in ["tela", "rebote"] else Color.WHITE.lerp(cor_luz if cor_luz.a > 0.0 else l["cor"], tom_luz)
 		direta += lc * att
 		dir += ldir * att
+	# sala distante no escuro: quem está lá dentro escurece junto
+	var claro := 1.0 - SalasLonge.escuro_em(p) * 0.85
+	amb *= claro
+	direta *= claro
 	return {"ambiente": amb, "direta": direta, "dir": dir.normalized() if dir.length() > 0.001 else Vector3.UP}
 
 
