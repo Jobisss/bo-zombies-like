@@ -27,57 +27,62 @@ func _initialize() -> void:
 	var b: Barricadas = main.barricadas
 	var n := Barricadas.TABUAS
 	var aberto := 1.0
-	var sobra := INF
-	var cruza := 0
-	var solta := 0
-	for a in b.janelas.size():
-		var jan: Dictionary = b.janelas[a]
-		var inv := (jan["xf"] as Transform3D).affine_inverse()
-		var faixas: Array = []
-		for k in n:
-			var t := inv * b._xf_tabua(jan, k, -1.0)
-			var meio := t.basis.x.length() * 0.5
-			sobra = minf(sobra, meio - absf(t.origin.x) - float(jan["w"]) * 0.5)
-			if t.origin.z - Barricadas.GROSSURA_TABUA * 0.5 < float(jan["z"]) - 0.001: solta += 1
-			faixas.append(t)
-		# de baixo para cima, em 21 colunas: quanto do vão fica livre e se alguma tábua cruza a outra
+	var fora := 0
+	var na_frente := 0
+	var tris := 0
+	for r in Barricadas.ARRANJOS.size():
+		var jan: Dictionary = b.janelas[0]
+		var w: float = jan["w"]
+		var h: float = jan["h"]
+		var m := Barricadas._modelo(w, h, float(jan["z"]), r)
+		var partes: Array = []
+		for t: Dictionary in m["tabuas"]:
+			var prega := false
+			for parte: PackedVector2Array in t["partes"]:
+				partes.append(parte)
+				if Geometry2D.triangulate_polygon(parte).is_empty(): na_frente += 100
+				for p in parte:
+					if absf(p.x) > w * 0.5 + 0.08: prega = true
+			if not prega: fora += 1
+			var caixa: AABB = (t["malha"] as ArrayMesh).get_aabb()
+			if caixa.position.z < float(jan["z"]) - 0.001: na_frente += 1
+		tris = maxi(tris, (m["de_pe"][n] as ArrayMesh).surface_get_array_len(0) / 3)
 		var livre := 0
 		var total := 0
-		for c in 21:
-			var x := (c / 20.0 - 0.5) * float(jan["w"]) * 0.95
-			var topo := -INF
-			for t: Transform3D in faixas:
-				var y := t.origin.y + (x - t.origin.x) * t.basis.x.y / t.basis.x.x
-				var alt := Barricadas.ALTURA_TABUA * 0.5 * t.basis.y.length()
-				if y - alt < topo: cruza += 1
-				topo = y + alt
-			for q in 60:
-				var yq := lerpf(Barricadas.PEITORIL + 0.05, float(jan["h"]) - 0.08, q / 59.0)
+		for i in 40:
+			for q in 40:
+				var p := Vector2((i / 39.0 - 0.5) * (w - 0.16), lerpf(Barricadas.PEITORIL + 0.06, h - 0.09, q / 39.0))
 				total += 1
-				var tapado := false
-				for t: Transform3D in faixas:
-					var y := t.origin.y + (x - t.origin.x) * t.basis.x.y / t.basis.x.x
-					if absf(yq - y) < Barricadas.ALTURA_TABUA * 0.5 * t.basis.y.length(): tapado = true
-				if not tapado: livre += 1
+				if not partes.any(func(v: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, v)): livre += 1
 		aberto = minf(aberto, float(livre) / total)
-	checar(aberto > 0.55, "dá para ver pelo vão em toda janela (a mais fechada tem %d%% livre)" % int(aberto * 100))
-	checar(cruza == 0, "nenhuma tábua por cima da outra")
-	checar(sobra > 0.05, "as pontas passam do vão e pregam na parede (menor sobra %.2f m)" % sobra)
-	checar(solta == 0, "tábuas por cima da moldura, do lado de dentro")
-	checar(b._mm.multimesh.mesh.surface_get_array_len(0) / 3 <= 40, "tábua leve (%d triângulos)" % (b._mm.multimesh.mesh.surface_get_array_len(0) / 3))
+		print("  arranjo %d: %d%% livre" % [r, 100 * livre / total])
+	checar(aberto > 0.4, "dá para ver pelo vão em todo arranjo (o mais fechado tem %d%% livre)" % int(aberto * 100))
+	checar(fora == 0, "toda tábua está pregada na parede de pelo menos um lado")
+	checar(na_frente == 0, "tábuas por cima da moldura, do lado de dentro, sem contorno inválido")
+	checar(tris < 1500, "janela leve (%d triângulos, só quando está na tela)" % tris)
 
 	var jan: Dictionary = b.janelas[0]
-	# (sem janela o MultiMesh não devolve o que recebeu: confere a conta que vai para ele)
-	var antes := b._xf_tabua(jan, n - 1, -1.0)
+	var no: MeshInstance3D = jan["no"]
+	var cheia := no.mesh
+	var nos := b.get_child_count()
 	b.arrancar(jan)
-	b._animar_quedas(0.2)
-	var q: Array[float] = jan["queda"]
-	var caindo := b._xf_tabua(jan, n - 1, q[n - 1])
-	checar(caindo.origin.y < antes.origin.y and b.local_de(jan, caindo.origin).z > b.local_de(jan, antes.origin).z, "arrancada cai para dentro")
+	checar(no.mesh != cheia and jan["soltas"].size() == 1, "arrancada sai da parede e vira tábua solta")
+	var solta: MeshInstance3D = jan["soltas"][n - 1]
+	var meio: Vector3 = jan["modelo"]["tabuas"][n - 1]["meio"]
+	b._animar_quedas(0.3)
+	var agora := b.local_de(jan, solta.global_transform * meio)
+	checar(agora.y < meio.y and agora.z > meio.z, "e cai para dentro")
 	b._animar_quedas(1.0)
-	checar(b._xf_tabua(jan, n - 1, q[n - 1]).origin.y < -2.0, "e some")
+	await process_frame
+	checar(jan["soltas"].is_empty() and b.get_child_count() == nos, "depois some")
+	b.arrancar(jan)
+	b.pregar(jan)  # conserto enquanto ainda cai
 	b.pregar(jan)
-	checar(q[n - 1] < 0.0 and int(jan["tabuas"]) == n, "pregada volta para o lugar")
+	await process_frame
+	checar(no.mesh == cheia and jan["soltas"].is_empty() and b.get_child_count() == nos, "pregadas voltam para o lugar")
+	while int(jan["tabuas"]) > 0: b.arrancar(jan)
+	checar(no.mesh == null, "sem tábuas, a janela fica aberta")
+	while int(jan["tabuas"]) < n: b.pregar(jan)
 
 	main.luz_assada.pressa = true
 	var t0 := Time.get_ticks_msec()

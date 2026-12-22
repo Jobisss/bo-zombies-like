@@ -43,6 +43,11 @@ func _initialize() -> void:
 	RenderingServer.global_shader_parameter_set("luz_brilho", 0.35)
 	await _foto(main, Vector3(26.1, 1.55, 30.0), Vector3(27.0, 1.45, 32.0), saida, "t5_sem_energia")
 	RenderingServer.global_shader_parameter_set("luz_brilho", 1.0)
+	for r in Barricadas.ARRANJOS.size():  # os quatro jeitos, na mesma janela
+		for jan in b.janelas:
+			jan["modelo"] = Barricadas._modelo(float(jan["w"]), float(jan["h"]), float(jan["z"]), r)
+			b._mostrar_de_pe(jan)
+		await _foto(main, Vector3(27.0, 1.6, 30.3), Vector3(27.0, 1.5, 32.0), saida, "a%d" % r)
 	for jan in b.janelas:
 		if (jan["xf"] as Transform3D).origin.distance_to(Vector3(27, 0, 32)) < 0.5:
 			b.arrancar(jan)
