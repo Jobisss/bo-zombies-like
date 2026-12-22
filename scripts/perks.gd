@@ -1,7 +1,7 @@
 class_name Perks
 extends Node
 ## Vantagens (perks) compradas nos Roteadores da Bitonet e na Máquina de Café, e o
-## Retransmissor (Pack-a-Punch) que turbina a arma da mão. Precisam de energia quando o mapa
+## Retransmissor (Pack-a-Punch) que turbina a arma da mão, em 2 níveis (Turbo). Precisam de energia quando o mapa
 ## tem missão (o gerador do NOC liga). Quem cai perde as vantagens, como no CoD Zombies.
 ## O rótulo da peça diz qual é a vantagem; o preço vem da peça (ou o padrão daqui).
 ## Pagar começa a instalação (InstalarPerk: o item sai da máquina e o jogador o usa); a vantagem só
@@ -247,11 +247,19 @@ func _process(_delta: float) -> void:
 		cor = Color("#E8A0A8")
 	else:
 		var a := atirador.arma()
-		if a.get("turbinada", false):
-			txt = "%s já está turbinada" % a["nome"]
+		preco = _preco_de(_perto)
+		if Turbo.no_maximo(a):
+			txt = "%s já está no máximo" % a["nome"]
 			cor = Color("#CFC7D9")
+			preco = 0
 		else:
-			txt = ("E: turbinar %s  (%d pts)" if progressao.pontos >= preco else "Turbinar %s: precisa de %d pts") % [a["nome"], preco]
+			var segundo := Turbo.nivel(a) == 1
+			txt = "%s%s em %s" % ["E: " if progressao.pontos >= preco else "", "2º turbo" if segundo else "turbo", a["sem_turbo"]["nome"] if segundo else a["nome"]]
+			txt += "  (%d pts)" % preco if progressao.pontos >= preco else ": precisa de %d pts" % preco
+			txt += "\ndano em dobro  •  %s" % Turbo.texto_do_proximo(a)
+			if segundo:
+				var f := atirador.especiais.ficha(a["id"])
+				txt += "\nEspecial (G): %s  •  %s" % [f["nome"], f["desc"]]
 	if cor == Color("#FFF0CF") and progressao.pontos < preco:
 		cor = Color("#E8A0A8")
 	_aviso.text = txt
@@ -289,7 +297,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func usar(p: Dictionary) -> bool:
 	if p["tipo"] == "fusivel":
 		return colocar_fusivel(p)
-	if not pronto(p) or progressao.pontos < int(p["preco"]):
+	var preco := _preco_de(p)
+	if not pronto(p) or progressao.pontos < preco:
 		return false
 	if p["tipo"] == "pap":
 		if not turbinar():
@@ -298,8 +307,13 @@ func usar(p: Dictionary) -> bool:
 		if tem.has(p["nome"]) or instalando or atirador.maos_ocupadas:
 			return false
 		_instalar(p)
-	progressao.dar_pontos(-int(p["preco"]))
+	progressao.dar_pontos(-preco)
 	return true
+
+
+## O 2º turbo tem preço próprio; o resto custa o que a peça diz.
+func _preco_de(p: Dictionary) -> int:
+	return Turbo.PRECO_2 if p["tipo"] == "pap" and Turbo.nivel(atirador.arma()) == 1 else int(p["preco"])
 
 
 func _instalar(p: Dictionary) -> void:
@@ -362,26 +376,22 @@ func _aplicar(nome: String, liga: bool) -> void:
 			atirador.mult_cadencia = 1.33 if liga else 1.0
 
 
-## Pack-a-Punch: a arma da mão fica com o dobro de dano, 50% mais pente e reserva, uma vez só.
+## Pack-a-Punch: sobe um nível de turbo na arma da mão (ver Turbo) e enche a munição dela.
 func turbinar() -> bool:
 	var i := atirador.indice
 	if i < 0 or i >= atirador.armas.size():
 		return false
 	var a: Dictionary = atirador.armas[i]
-	if a.get("turbinada", false):
+	if not Turbo.subir(a):
 		return false
-	a["turbinada"] = true
 	var som := SonsCenas.de(self)
 	if som:
 		som.tocar("retransmissor")
-	a["dano"] = float(a["dano"]) * 2.0
-	if a.has("dano_carregado"):
-		a["dano_carregado"] = float(a["dano_carregado"]) * 2.0
-	if int(a["pente"]) > 1:
-		a["pente"] = ceili(int(a["pente"]) * 1.5)
-	a["reserva"] = ceili(int(a["reserva"]) * 1.5)
-	a["nome"] = String(a["nome"]) + " Turbo"
+	atirador.recarregando = false
 	atirador.municao[i] = {"pente": int(a["pente"]), "reserva": int(a["reserva"])}
 	atirador.arma_trocada.emit()
-	horda._anunciar("%s turbinada!" % a["nome"])
+	if Turbo.no_maximo(a):
+		horda._anunciar("Aperte G: %s!" % atirador.especiais.ficha(a["id"])["nome"])
+	else:
+		horda._anunciar("%s turbinada!" % a["nome"])
 	return true

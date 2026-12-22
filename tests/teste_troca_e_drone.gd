@@ -72,20 +72,18 @@ func _initialize() -> void:
 	j.set_physics_process(false)
 	j.global_position = Vector3(0, 0.05, 0)
 	j.olhar_para(Vector3(0, 1.55, -10))
-	var id := a.indice_de(Atirador.ID_DRONE)
 	var pistola := a.indice_de("pistola")
 	var smg := a.indice_de("smg")
 	var luto := a.indice_de("lutogun")
 	a.comecar_sobrevivencia()
 	a.dar_arma(smg)
 	a.dar_arma(luto)
-	a.dar_arma(id)
-	await _quadros(26)
+	a.dar_drone()
+	await _quadros(2)
 
 	# --- a luta de chefe apaga as criaturas com o drone mirando numa delas
 	var chefe := _zumbi(h, Vector3(3, 0.05, -5))
 	_zumbi(h, Vector3(0, 0.05, -2.3))
-	a._disparar()
 	var d: DroneEntrega = a.drone
 	await _quadros(60)
 	_confere(d.fase == DroneEntrega.Fase.CACANDO and d.alvo != null and d.alvo != chefe, "drone caçando uma criatura da onda")
@@ -116,42 +114,23 @@ func _initialize() -> void:
 		_confere((npc._tiros if ping else npc._bolas).is_empty(), "%s: tiro some junto com o alvo" % ("Ping" if ping else "Pong"))
 		npc.queue_free()
 
-	# --- pouso e recarga do drone não prendem a troca de arma
+	# --- o drone nunca prende a troca de arma
 	a.trocar_para(smg)
 	d.restante = 0.02
 	for i in 600:
 		if d.fase == DroneEntrega.Fase.POUSANDO:
 			break
 		await physics_frame
-	_confere(d.fase == DroneEntrega.Fase.POUSANDO and a.indice == id, "o drone pousa na palma")
 	a.trocar_para(luto)
+	_confere(d.fase == DroneEntrega.Fase.POUSANDO and a.indice == luto, "dá para trocar de arma enquanto o drone pousa")
 	for i in 120:
 		if d.fase == DroneEntrega.Fase.RECARGA:
 			break
 		await physics_frame
-	_confere(d.fase == DroneEntrega.Fase.RECARGA and a.indice == luto, "arma pedida durante o pouso vem logo depois dele")
-	a.trocar_para(smg)
-	_confere(a.indice == smg, "dá para trocar de arma enquanto o drone recarrega")
-	a.trocar_para(id)
-	_confere(a.indice == smg, "só o drone fica indisponível na recarga")
+	_confere(d.fase == DroneEntrega.Fase.RECARGA and a.indice == luto, "o pouso não troca a arma da mão")
 	_roda()
 	await process_frame
-	_confere(a.indice == luto, "a roda do mouse troca durante a recarga")
-	_roda()
-	await process_frame
-	_confere(a.indice == pistola, "a roda pula o drone recarregando")
-	d.reiniciar()
-	a.trocar_para(smg)
-	a.trocar_para(id)
-	await _quadros(26)
-	a._disparar()
-	a.trocar_para(smg)
-	d.restante = 0.02
-	for i in 900:
-		if d.fase == DroneEntrega.Fase.RECARGA:
-			break
-		await physics_frame
-	_confere(a.indice == smg, "sem pedir nada, volta a arma que estava na mão antes do pouso")
+	_confere(a.indice == pistola, "a roda do mouse troca durante a recarga")
 
 	# --- o menu de armas não pode deixar o jogo lento para sempre
 	var radial: RadialArmas = main.find_children("*", "RadialArmas", true, false)[0]

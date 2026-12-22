@@ -12,8 +12,8 @@ const VIDA_POCA := 4.0
 const VIDA_QUEIMADURA := 2.5
 const VIDA_ESPIRRO := 0.26
 const INTERVALO_DANO := 0.5
-const MAX_COPOS := 4
-const MAX_POCAS := 4
+const MAX_COPOS := 6
+const MAX_POCAS := 6
 const MAX_FUMACAS := 16
 const CAMADAS_ALVOS := Zumbi.CAMADA | Zumbi.CAMADA_ACERTO | 1  # bonecos de treino usam a camada 1
 
@@ -37,6 +37,8 @@ class Queimadura:
 	var intervalo := INTERVALO_DANO
 	var valor: float
 
+## O turbo estica a poça e a queimadura.
+var duracao := 1.0
 var _copos: Array[Arremesso] = []
 var _pocas: Array[Poca] = []
 var _queimando: Dictionary = {}
@@ -195,7 +197,7 @@ func _deixar_poca(espaco: PhysicsDirectSpaceState3D, ponto: Vector3, valor: floa
 	var poca := _pocas[_proxima_poca]
 	_proxima_poca = (_proxima_poca + 1) % _pocas.size()
 	poca.pos = (chao["position"] as Vector3) + Vector3.UP * 0.024
-	poca.vida = VIDA_POCA
+	poca.vida = VIDA_POCA * duracao
 	poca.queimadura = valor
 	_checar_poca(espaco, poca)
 
@@ -245,7 +247,7 @@ func _molhar(alvo: Node3D, valor: float) -> void:
 		estado.alvo = weakref(alvo)
 		_queimando[id] = estado
 		_tingir(alvo, true)
-	estado.vida = VIDA_QUEIMADURA
+	estado.vida = VIDA_QUEIMADURA * duracao
 	estado.valor = maxf(estado.valor, valor)
 
 

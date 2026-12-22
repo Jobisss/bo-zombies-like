@@ -1,12 +1,11 @@
 class_name DroneEntrega
 extends Node3D
-## Companheiro de jogo. Navega pelo mapa da Horda e usa o pool de bolinhas da própria cena.
+## Upgrade da Caixa da Bitonet: companheiro que caça sozinho e não ocupa lugar de arma.
+## Navega pelo mapa da Horda e usa o pool de bolinhas da própria cena.
 
 signal atingiu(alvo: Zumbi, ponto: Vector3, direcao: Vector3, dano: float)
-signal iniciando_pouso
 ## Saiu uma bolinha (os amigos desenham a mesma: DroneAmigo).
 signal bolinha(pos: Vector3, dir: Vector3, alcance: float)
-signal iniciou_recarga
 
 enum Fase { PRONTO, CACANDO, VOLTANDO, POUSANDO, RECARGA }
 
@@ -16,7 +15,12 @@ const ALTURA := 1.46
 const VELOCIDADE := 5.2
 const TEMPO_DECOLAGEM := 0.38
 const TEMPO_POUSO := 0.38
-const TEMPO_NA_MAO := 0.28
+const LONGE_DO_JOGADOR := 2.4
+## Só decola se tiver criatura até esta distância do jogador.
+const PROCURA := 28.0
+## O que a Caixa da Bitonet e a tela mostram.
+const FICHA := {"id": "drone_entrega", "nome": "Drone de Entrega BR Connect", "raridade": "rara",
+	"dano": 19.0, "alcance": 7.0}
 const LIMITE_RETORNO := 12.0
 const MAX_BOLAS := 12
 const VELOCIDADE_BOLA := 19.0
@@ -70,14 +74,14 @@ func _ready() -> void:
 	reiniciar()
 
 
-func lancar(origem: Vector3, rumo: Vector3, alcance: float, dano: float) -> bool:
+func lancar(origem: Vector3, rumo: Vector3) -> bool:
 	if fase != Fase.PRONTO or not is_inside_tree():
 		return false
 	global_position = origem
 	_virar(rumo, 1.0)
 	_saida = origem + rumo * 0.55 + Vector3.UP * 0.17
-	_alcance = alcance
-	_dano = dano
+	_alcance = FICHA["alcance"]
+	_dano = FICHA["dano"]
 	_t_decolagem = TEMPO_DECOLAGEM
 	_t_rajada = 0.30
 	_tiros_rajada = 0
@@ -161,6 +165,7 @@ func _cacar(delta: float) -> void:
 		_t_rota = 0.42
 		_escolher_alvo()
 	if not alvo:
+		_acompanhar(delta)
 		return
 	var ponto := _mira(alvo)
 	var frente := ponto - global_position
@@ -176,6 +181,24 @@ func _cacar(delta: float) -> void:
 			_tiros_rajada %= 3
 	else:
 		_seguir(alvo.global_position, delta)
+
+
+## Sem ninguém para caçar, fica por perto do jogador.
+func _acompanhar(delta: float) -> void:
+	var pe := _jogador.global_position
+	if global_position.distance_to(pe + Vector3.UP * ALTURA) < LONGE_DO_JOGADOR:
+		return
+	if _rota.is_empty() and not _livre(global_position, pe + Vector3.UP * ALTURA):
+		_rota = _caminho(pe)
+		_passo_rota = 0
+	_seguir(pe, delta)
+
+
+func tem_alvo() -> bool:
+	for no in get_tree().get_nodes_in_group("zumbis"):
+		if _alvo_valido(no) and no.global_position.distance_to(_jogador.global_position) < PROCURA:
+			return true
+	return false
 
 
 ## Sem tipo de propósito: a criatura pode ter sido apagada (a luta de chefe tira a onda da cena), e
@@ -214,7 +237,6 @@ func _voltar(delta: float) -> void:
 		fase = Fase.POUSANDO
 		_t_pouso = 0.0
 		_inicio_pouso = global_position
-		iniciando_pouso.emit()
 		return
 	if restante <= 0.0:
 		# Um portão fechado pode isolar o drone. O resgate encerra a missão sem cruzar a parede.
@@ -244,7 +266,7 @@ func _pousar(delta: float) -> void:
 		if _t_pouso >= TEMPO_POUSO:
 			modelo.hide()
 			_motor.stop()
-	if _t_pouso >= TEMPO_POUSO + TEMPO_NA_MAO:
+	if _t_pouso >= TEMPO_POUSO:
 		_comecar_recarga()
 
 
@@ -253,7 +275,6 @@ func _comecar_recarga() -> void:
 	restante = RECARGA
 	modelo.hide()
 	_motor.stop()
-	iniciou_recarga.emit()
 
 
 func _caminho(destino: Vector3) -> PackedVector3Array:

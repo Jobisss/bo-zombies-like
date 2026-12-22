@@ -397,8 +397,6 @@ func _info(c: Vector2, rm: float, a: Dictionary, k: float) -> void:
 	# raridade
 	var rar := _raridade(a)
 	var rt := String(NOMES_RARIDADE.get(rar, rar.to_upper()))
-	if String(a["id"]) == Atirador.ID_DRONE and atirador.drone and atirador.drone.fase != DroneEntrega.Fase.PRONTO:
-		rt = "RECARREGA %d s" % ceili(atirador.drone.restante) if atirador.drone.fase == DroneEntrega.Fase.RECARGA else "EM VOO"
 	var w := _fonte.get_string_size(rt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 22.0
 	var pr := Rect2(c + Vector2(-w * 0.5, -rm * 0.40), Vector2(w, 22))
 	var sb := StyleBoxFlat.new()

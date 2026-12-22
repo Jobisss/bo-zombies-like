@@ -359,7 +359,7 @@ func _initialize() -> void:
 			parados.append(b)
 	for i in at.armas.size():
 		if at.armas[i]["id"] in [Atirador.ID_MOUSE, Atirador.ID_CAFE, Atirador.ID_CHICOTE, Atirador.ID_LASER,
-				Atirador.ID_TECLADO, Atirador.ID_DRONE, Atirador.ID_CARIMBO]:
+				Atirador.ID_TECLADO, Atirador.ID_CARIMBO]:
 			continue  # projéteis com tempo de voo são verificados nos testes dedicados
 		alvo = parados[i % parados.size()]
 		at.trocar_para(i)

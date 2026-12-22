@@ -61,7 +61,7 @@ const MAPA_JOGO := "referencia_terreo"
 const SO_COMBATE := ["arma_parede", "porta_paga"]
 const ESTANDE := "estande"
 ## Pontos ao entrar no estande (dá para abrir a Caixa da Bitonet várias vezes).
-const PONTOS_ESTANDE := 20000
+const PONTOS_ESTANDE := 200000
 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
@@ -717,6 +717,7 @@ func _entrar_no_teste() -> void:
 	horda.ligar(construtor, jogador, progressao, interativos, get_node("Hud") as CanvasLayer, luz_assada)
 	horda.caiu.connect(atirador.cancelar_drone)
 	horda.caiu.connect(atirador.limpar_carimbos)
+	horda.caiu.connect(atirador.especiais.limpar)
 	barricadas = partida.novas_barricadas() if partida else Barricadas.new()
 	barricadas.name = "Barricadas"
 	add_child(barricadas)
@@ -729,6 +730,7 @@ func _entrar_no_teste() -> void:
 		progressao.zonas.clear()
 		progressao.ligacoes.clear()
 		progressao.dar_pontos(PONTOS_ESTANDE - progressao.pontos)
+		atirador.dar_drone()
 	elif not progressao.nascimentos.is_empty():
 		atirador.comecar_sobrevivencia()
 	loja = Loja.new()

@@ -293,18 +293,35 @@ func _armas(p: Partida, a: int, b: int) -> void:
 	var z := h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
 	await segundos(1.6)
 	var vida := z.vida
-	await la(a, "m.atirador._montar_drone()")
-	await la(a, "m.atirador.drone.lancar(m.jogador.global_position + Vector3(0, 1.4, 0), Vector3(0, 0, 1), 7.0, 14.0)")
+	await la(a, "m.atirador.dar_drone()")  # decola sozinho
 	conferir("drone do amigo aparece voando", await esperar(func() -> bool:
 		return p.remotos[a].drone != null and p.remotos[a].drone.modelo.visible, 4.0))
 	conferir("as bolinhas dele aparecem", await esperar(func() -> bool: return not p.remotos[a].drone._bolas.is_empty(), 8.0))
 	conferir("e tiram vida da criatura do dono", await esperar(func() -> bool: return not is_instance_valid(z) or z.vida < vida, 6.0))
 	conferir("no mesmo lugar", p.remotos[a].drone.global_position.distance_to(await la(a, "m.atirador.drone.global_position")) < 1.2)
 	conferir("o convidado tem o mapa de caminhos", await esperar_la(a, "m.horda.nav_pronta", 25.0))
+	await la(a, "m.atirador.set('tem_drone', false)")
 	await la(a, "m.atirador.drone.reiniciar()")
 	conferir("pousou: some para todos", await esperar(func() -> bool: return not p.remotos[a].drone.modelo.visible, 3.0))
 	if is_instance_valid(z) and not z.morto:
 		z.levar_dano(99999.0)
+	# --- ataques especiais do convidado (2º turbo)
+	for id: String in ["smg", "latencia_zero", "grampeador"]:
+		z = h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
+		var i: int = p.main.atirador.indice_de(id)
+		await la(a, "m.atirador.armas[%d].merge({'turbo': 2}, true)" % i)
+		await la(a, "m.atirador.dar_arma(%d)" % i)
+		await segundos(1.6)
+		fx.vistos.clear()
+		vida = z.vida
+		conferir("%s: especial do convidado sai" % id, await la(a, "m.atirador.especiais.usar()") == true)
+		conferir("%s: o amigo vê o especial" % id, await esperar(func() -> bool: return fx.vistos.has("_fx_especial"), 3.0))
+		if id == "latencia_zero":
+			conferir("e congela a criatura do dono", await esperar(func() -> bool: return z._atordoado > 1.0 and z.vida < vida, 3.0), [z._atordoado, z.vida])
+		elif id == "grampeador":
+			conferir("e prende a criatura do dono", await esperar(func() -> bool: return z.grampeado > 1.0 and z.vida < vida, 3.0), [z.grampeado, z.vida])
+		if is_instance_valid(z) and not z.morto:
+			z.levar_dano(99999.0)
 
 
 func esperar_la(id: int, texto: String, limite: float) -> bool:

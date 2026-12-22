@@ -49,16 +49,12 @@ func _initialize() -> void:
 	var a: Atirador = main.atirador
 	var j: Jogador = main.jogador
 	var caixa: CaixaBitonet = main.loja.caixa
-	var id := a.indice_de(Atirador.ID_DRONE)
-	_confere(id >= 0 and caixa != null and id in caixa.sorteio, "drone incluído na Caixa da Bitonet")
-	if id < 0 or caixa == null:
+	_confere(caixa != null and CaixaBitonet.DRONE in caixa.sorteio and a.indice_de("drone_entrega") < 0, "drone na Caixa da Bitonet, fora da lista de armas")
+	if caixa == null:
 		quit(1)
 		return
-	var armas_antigas := [{"id": "pistola"}]
-	Armas._acrescentar_armas_novas(armas_antigas)
-	_confere(armas_antigas.any(func(item: Dictionary) -> bool: return item["id"] == Atirador.ID_DRONE)
-		and CaixaBitonet.raridade(a.armas[id]) == "rara", "catálogos anteriores recebem a arma rara")
-	var mostra: Node3D = main.loja._modelo_arma(Atirador.ID_DRONE)
+	_confere(CaixaBitonet.raridade(DroneEntrega.FICHA) == "rara", "é um item raro")
+	var mostra: Node3D = main.loja._modelo_arma("drone_entrega")
 	var tris := 0
 	for mi: MeshInstance3D in mostra.find_children("*", "MeshInstance3D", true, false):
 		tris += mi.mesh.get_faces().size() / 3
@@ -66,13 +62,21 @@ func _initialize() -> void:
 		tris += mm.multimesh.mesh.get_faces().size() / 3 * mm.multimesh.instance_count
 	_confere(Loja._caixa_de(mostra).size.x > 0.48 and tris <= 800, "vitrine pronta com %d triângulos" % tris)
 	mostra.free()
+	a.comecar_sobrevivencia()
+	_confere(not a.tem_drone, "a partida começa sem o drone")
+	var antes_dele := a.indice
 	caixa.estado = "esperando"
-	caixa.sorteada = id
-	_confere(caixa.usar({"bau": caixa.ativo}, func(_preco: int) -> bool: return true) and a.indice == id
-		and a.infinita() and not a.precisa_municao(id), "pegar na caixa equipa sem cobrar munição")
+	caixa.sorteada = CaixaBitonet.DRONE
+	var aviso: String = caixa.texto({"bau": caixa.ativo}, 99999)[0]
+	_confere("não ocupa lugar" in aviso, aviso)
+	_confere(caixa.usar({"bau": caixa.ativo}, func(_preco: int) -> bool: return true) and a.tem_drone
+		and a.indice == antes_dele and a.donas().size() == 1, "pegar na caixa instala o drone sem mexer nas armas")
+	_confere(float(caixa.pesos().get(CaixaBitonet.DRONE, 0.0)) == 0.0, "quem já tem o drone não sorteia outro")
 	var d: DroneEntrega = a.drone
 	_confere(d._motor.stream is AudioStreamWAV and d._motor.stream.loop_end > 0
 		and ResourceLoader.exists("res://dados/sons/drone_entrega.wav"), "sons de hélices e abate disponíveis")
+	await _quadros(60)
+	_confere(d.fase == DroneEntrega.Fase.PRONTO and not d.modelo.visible, "sem criatura, ele espera no ombro")
 
 	j.set_physics_process(false)
 	j.global_position = Vector3(0, 0.05, 0)
@@ -84,15 +88,10 @@ func _initialize() -> void:
 			break
 		await physics_frame
 	await _quadros(26)
-	var origem := a._drone_mao.global_position
-	var abates := a.abates
-	a._disparar()
 	_confere(d.fase == DroneEntrega.Fase.CACANDO and d.modelo.visible and d._motor.playing
-		and is_equal_approx(d.restante, 40.0) and d.global_position.distance_to(origem) < 0.01
-		and a.arma()["id"] == "pistola", "lança da palma para 40 s e equipa a Pistola RD")
-	a.trocar_para(id)
-	_confere(a.arma()["id"] == "pistola", "drone em voo não pode ser relançado")
-	await _quadros(38)
+		and d.restante > 38.0, "com criatura por perto decola sozinho")
+	var abates := a.abates
+	await _quadros(12)
 	_confere(d.alvo == perto and atras.vida == 28.0, "escolhe primeiro a criatura mais próxima")
 	await _quadros(45)
 	_confere(perto.morto and a.abates == abates + 1 and a._streams.has("drone_entrega"), "rajada mata e registra o abate com o plim")
@@ -107,43 +106,26 @@ func _initialize() -> void:
 	_confere(h.nav_pronta and contornou > 0.8 and projetil and atras.morto and a.abates == abates + 2,
 		"segue a navmesh ao redor da parede antes de acertar o alvo com bolinhas")
 
-	var outra := a.indice_de("smg")
-	a.dar_arma(outra)
-	_confere(a.indice == outra, "arsenal fica disponível enquanto o drone caça")
-	var roda := InputEventMouseButton.new()
-	roda.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	roda.pressed = true
-	a._unhandled_input(roda)
-	_confere(a.arma()["id"] == "pistola", "a roda pula o drone em voo e continua alternando o arsenal")
-	a.trocar_para(outra)
+	# sem ninguém, acompanha o jogador
+	j.global_position = Vector3(0, 0.05, 3)
+	await _quadros(150)
+	_confere(d.global_position.distance_to(j.global_position + Vector3.UP * DroneEntrega.ALTURA) < 3.0, "sem alvo, volta para perto do jogador")
 	d.restante = 0.025
-	var viu_pouso := false
-	var viu_na_mao := false
 	for i in 500:
-		viu_pouso = viu_pouso or (d.fase == DroneEntrega.Fase.POUSANDO and a.indice == id)
-		viu_na_mao = viu_na_mao or (d.fase == DroneEntrega.Fase.POUSANDO and not d.modelo.visible and a._drone_mao.visible)
 		if d.fase == DroneEntrega.Fase.RECARGA:
 			break
 		await physics_frame
-	_confere(viu_pouso and viu_na_mao and d.fase == DroneEntrega.Fase.RECARGA
-		and d.restante > 19.96 and a.indice == outra and not d.modelo.visible and not d._motor.playing,
-		"acaba a bateria, retorna pela rota, pousa na palma e inicia 20 s de recarga")
-	if d.fase == DroneEntrega.Fase.RECARGA:
-		a.trocar_para(a.indice_de("pistola"))
-		a.trocar_para(outra)
-		a.trocar_para(id)
-		_confere(a.indice == outra and d.bateria() < 0.01, "arsenal livre durante a recarga, menos o drone")
-		d._physics_process(10.0)
-		_confere(d.fase == DroneEntrega.Fase.RECARGA and absf(d.bateria() - 0.5) < 0.01, "bateria sobe pela metade em dez segundos")
-		d._physics_process(10.0)
-		a.trocar_para(id)
-		_confere(d.fase == DroneEntrega.Fase.PRONTO and a.indice == id and is_equal_approx(d.bateria(), 1.0),
-			"ao fim da recarga pode equipar de novo")
-		await _quadros(22)
-		a._disparar()
-		h.caiu.emit()
-		_confere(d.fase == DroneEntrega.Fase.PRONTO and not d.modelo.visible and d._bolas.is_empty(),
-			"queda do jogador encerra o voo e limpa o pool")
+	_confere(d.fase == DroneEntrega.Fase.RECARGA and d.restante > 19.9 and not d.modelo.visible and not d._motor.playing
+		and a.indice == antes_dele, "acaba a bateria, pousa no ombro e recarrega por 20 s, sem trocar a arma da mão")
+	_zumbi(h, Vector3(0, 0.05, -2.0), 9999.0)
+	d._physics_process(10.0)
+	_confere(d.fase == DroneEntrega.Fase.RECARGA and absf(d.bateria() - 0.5) < 0.01, "bateria sobe pela metade em dez segundos")
+	d._physics_process(10.0)
+	await _quadros(40)
+	_confere(d.fase == DroneEntrega.Fase.CACANDO, "carregado, decola de novo sozinho")
+	h.caiu.emit()
+	_confere(a.tem_drone and d.fase == DroneEntrega.Fase.PRONTO and not d.modelo.visible and d._bolas.is_empty(),
+		"queda do jogador encerra o voo, mas o drone continua dele")
 	for som in a._sons:
 		som.stop()
 	# O mixador usa tempo real mesmo com --fixed-fps no teste.

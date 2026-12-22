@@ -54,7 +54,7 @@ static func _ler(caminho: String) -> Array:
 	var lista: Array = []
 	if dados is Array:
 		for a in dados:
-			if a is Dictionary:
+			if a is Dictionary and a.get("id", "") != "drone_entrega":  # virou upgrade (DroneEntrega)
 				lista.append(_completar(a))
 	return lista
 
@@ -64,7 +64,7 @@ static func _acrescentar_armas_novas(lista: Array) -> void:
 	for arma in _ler(DADOS_PADRAO):
 		if arma["id"] in ["lutogun", "biatrix", "escopta", "pingpong", "katana", "grampeador",
 				"mouse_bumerangue", "cafeteira", "chicote_rede", "latencia_zero", "fibra_laser",
-				"teclado_mecanico", "drone_entrega", "carimbo_demitido"] and not ids.has(arma["id"]):
+				"teclado_mecanico", "carimbo_demitido"] and not ids.has(arma["id"]):
 			lista.append(arma)
 			ids.append(arma["id"])
 
@@ -100,6 +100,7 @@ static func salvar(lista: Array) -> String:
 	var f := FileAccess.open(caminho, FileAccess.WRITE)
 	if f == null:
 		return ""
-	f.store_string(JSON.stringify(lista, "\t", false))
+	var fabrica := lista.map(func(a: Dictionary) -> Dictionary: return a.get("sem_turbo", a))
+	f.store_string(JSON.stringify(fabrica, "\t", false))
 	f.close()
 	return caminho

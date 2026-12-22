@@ -74,7 +74,10 @@ const CARIMBO_DURACAO := 0.62
 const CARIMBO_IMPACTO := 0.37
 const CARIMBO_ATRASO := 2.0
 const CARIMBO_RECARGA := 1.0
-const POS_DRONE := Vector3(0.238, -0.070, -0.57)
+## O drone sai e pousa atrás do ombro esquerdo, fora da vista.
+const POS_DRONE := Vector3(-0.95, 0.4, 0.45)
+## Quantas armas dá para carregar na sobrevivência (a Pistola RD conta e nunca sai).
+const MAX_ARMAS := 5
 const POS_TECLADO := Vector3(0.205, -0.306, -0.43)
 const GIRO_TECLADO := Vector3(0.47, -0.83, -0.12)
 const TECLADO_DURACAO := 0.58
@@ -140,6 +143,10 @@ var municao_infinita := false
 ## as outras são compradas na parede (Loja). Fora dele, tem todas.
 var possui: Array[bool] = []
 var sobrevivencia := false
+## Última arma na mão que não é a pistola: é ela que sai quando a 6ª chega com a pistola na mão.
+var _anterior := -1
+var especiais: EspeciaisArmas
+var _fx: EfeitoEspecial
 
 var mira_t := 0.0
 var bloom := 0.0
@@ -252,8 +259,9 @@ var _teclado: ModeloTecladoMecanico
 var _teclado_golpe := -1.0
 var _bonus_teclado: Array[float] = []
 var drone: DroneEntrega
-var _drone_mao: ModeloDroneEntrega
-var _depois_do_pouso := -1  # arma que volta para a mão quando o drone termina de pousar
+## Upgrade: o drone caça sozinho, não ocupa lugar de arma.
+var tem_drone := false
+var _t_drone := 0.0
 var _carimbo: ModeloCarimbo
 var _almofada_carimbo: Node3D
 var _carimbo_golpe := -1.0
@@ -274,6 +282,10 @@ func _ready() -> void:
 		municao.append({"pente": a["pente"], "reserva": a["reserva"]})
 		possui.append(true)
 
+	especiais = EspeciaisArmas.new()
+	especiais.name = "Especiais"
+	especiais.atirador = self
+	add_child(especiais)
 	_cano = Marker3D.new()
 	_criar_flash()
 	_cano.add_child(_flash)
@@ -366,8 +378,10 @@ func comecar_sobrevivencia() -> void:
 	_bonus_teclado.clear()
 	limpar_carimbos()
 	_carimbo_recarga = 0.0
-	if drone:
-		drone.reiniciar()
+	tem_drone = false
+	cancelar_drone()
+	especiais.reiniciar()
+	_anterior = -1
 	municao_infinita = false  # o painel F2 liga a reserva infinita; aqui só a pistola é infinita
 	var p := maxi(indice_de("pistola"), 0)
 	for i in armas.size():
@@ -378,10 +392,38 @@ func comecar_sobrevivencia() -> void:
 
 
 ## Ganha (ou compra) a arma: vem cheia e já vai para a mão.
+## Com MAX_ARMAS na mochila, troca por outra (ver arma_que_sai); a que saiu guarda o turbo.
 func dar_arma(i: int) -> void:
+	var sai := arma_que_sai(i)
+	if sai >= 0:
+		possui[sai] = false
+		if armas[sai]["id"] == ID_MOUSE and _voo_mouse:
+			_voo_mouse.recolher()
 	possui[i] = true
 	municao[i] = {"pente": int(armas[i]["pente"]), "reserva": int(armas[i]["reserva"])}
 	trocar_para(i)
+
+
+## Arma que dá lugar à arma i: a da mão ou, com a pistola na mão, a última usada (-1 = ainda cabe).
+func arma_que_sai(i: int) -> int:
+	if not sobrevivencia or possui[i]:
+		return -1
+	var lista := donas()
+	if lista.size() < MAX_ARMAS:
+		return -1
+	var pistola := indice_de("pistola")
+	if indice != pistola:
+		return indice
+	if _anterior >= 0 and possui[_anterior]:
+		return _anterior
+	lista.erase(pistola)
+	return lista[-1]
+
+
+## Pedaço do aviso de compra que diz qual arma sai ("" = ainda cabe).
+func texto_da_troca(i: int) -> String:
+	var sai := arma_que_sai(i)
+	return "" if sai < 0 else "  •  no lugar de %s" % armas[sai]["nome"]
 
 
 ## Falta munição em alguma arma que o jogador tem?
@@ -420,8 +462,10 @@ func progresso_recarga() -> float:
 ## Dispersão atual em graus (o HUD usa para abrir a mira).
 func dispersao() -> float:
 	var a := arma()
-	if a["id"] in [ID_MOUSE, ID_CAFE, ID_CHICOTE, ID_LASER, ID_TECLADO, ID_DRONE, ID_CARIMBO]:
+	if a["id"] in [ID_MOUSE, ID_CAFE, ID_CHICOTE, ID_LASER, ID_TECLADO, ID_CARIMBO]:
 		return 0.0
+	if especiais.ativo(a["id"]) and a["id"] == "smg":
+		return 0.3
 	var d := lerpf(a["disp_quadril"], a["disp_mira"], mira_t) + bloom
 	if a["id"] == ID_LATENCIA:
 		return d
@@ -439,10 +483,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_sway += event.relative
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		var lista := donas().filter(_pode_equipar)
+		var lista := donas()
 		if lista.is_empty():
 			return
-		var pos := maxi(lista.find(_depois_do_pouso if _drone_pousando() else indice), 0)
+		var pos := maxi(lista.find(indice), 0)
 		var passo := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
 		trocar_para(lista[posmod(pos + passo, lista.size())])
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -451,6 +495,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				recarregar()
 			KEY_F:
 				facada()
+			KEY_G:
+				especiais.usar()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
 				# tecla N = N-ésima arma que o jogador tem (0 seleciona a décima)
 				var i: int = 9 if event.keycode == KEY_0 else event.keycode - KEY_1
@@ -459,27 +505,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					trocar_para(lista[i])
 
 
-## Só o próprio drone fica indisponível enquanto voa ou recarrega; as outras armas, nunca.
-func _pode_equipar(i: int) -> bool:
-	return not drone or drone.fase == DroneEntrega.Fase.PRONTO or armas[i]["id"] != ID_DRONE
-
-
-func _drone_pousando() -> bool:
-	return drone != null and drone.fase == DroneEntrega.Fase.POUSANDO
-
-
 func trocar_para(i: int) -> void:
 	i = clampi(i, 0, armas.size() - 1)
 	if i == indice and _modelo != null:
 		return
 	if not possui[i]:
 		return
-	if _drone_pousando():
-		if armas[i]["id"] != ID_DRONE:
-			_depois_do_pouso = i  # a mão está ocupada por um instante: a troca vem logo depois
-			return
-	elif not _pode_equipar(i):
-		return
+	if indice >= 0 and armas[indice]["id"] != "pistola":
+		_anterior = indice
 	indice = i
 	recarregando = false
 	bloom = 0.0
@@ -499,7 +532,7 @@ func ajustar_municao() -> void:
 func recarregar() -> void:
 	var a := arma()
 	var m: Dictionary = municao[indice]
-	if a["id"] in [ID_MOUSE, ID_LASER, ID_DRONE] or corpo_a_corpo() or recarregando or _trocando > 0.0 or m["pente"] >= int(a["pente"]):
+	if a["id"] in [ID_MOUSE, ID_LASER] or corpo_a_corpo() or recarregando or _trocando > 0.0 or m["pente"] >= int(a["pente"]):
 		return
 	if m["reserva"] <= 0 and not infinita():
 		return
@@ -551,7 +584,7 @@ func _process(delta: float) -> void:
 	var ativo := not bloqueado and not maos_ocupadas and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var gatilho := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var mirar: bool = ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _trocando <= 0.0 \
-		and not corpo_a_corpo() and a["id"] not in [ID_MOUSE, ID_CAFE, ID_LASER, ID_DRONE]
+		and not corpo_a_corpo() and a["id"] not in [ID_MOUSE, ID_CAFE, ID_LASER]
 	if gatilho and not _gatilho_antes and not laser:
 		_buffer = 0.12
 	_gatilho_antes = gatilho
@@ -566,6 +599,7 @@ func _process(delta: float) -> void:
 
 	_atualizar_bonus_teclado()
 	_atualizar_carimbos(delta)
+	_cuidar_do_drone(delta)
 	if a["id"] == ID_CARIMBO:
 		_processar_golpe_carimbo(delta)
 		if ativo and _buffer > 0.0 and _carimbo_recarga <= 0.0 and _carimbo_golpe < 0.0 and _trocando <= 0.0:
@@ -582,7 +616,7 @@ func _process(delta: float) -> void:
 		var quer := _buffer > 0.0 if a["modo"] == "semi" or a["id"] == ID_CHICOTE else gatilho
 		if quer:
 			_buffer = 0.0
-			if a["id"] in [ID_MOUSE, ID_CHICOTE, ID_DRONE] or pente() > 0:
+			if a["id"] in [ID_MOUSE, ID_CHICOTE] or pente() > 0:
 				_disparar()
 			else:
 				if a["id"] != ID_CAFE:
@@ -614,10 +648,6 @@ func _disparar() -> void:
 			_carimbo_recarga = CARIMBO_RECARGA
 			_avisar("golpe", ["cima_baixo", CARIMBO_DURACAO])
 		return
-	if a["id"] == ID_DRONE:
-		if drone.lancar(_drone_mao.global_position, -jogador.global_basis.z, float(a["alcance"]), float(a["dano"])):
-			trocar_para(indice_de("pistola"))
-		return
 	if a["id"] == ID_TECLADO:
 		_teclado_golpe = 0.0
 		_avisar("golpe", ["direita_esquerda", TECLADO_DURACAO])
@@ -646,7 +676,10 @@ func _disparar() -> void:
 		# o tiro sai da pistola da vez (Ping na direita, Pong na esquerda)
 		_cano.position = _pp[mao].position + ModeloPingPong.BOCA
 		_pp_kick[mao] = 1.0
-	municao[indice]["pente"] -= 1
+	if especiais.ativo("smg") and a["id"] == "smg":
+		_cooldown *= 0.5  # Flood de Ping: atira em dobro e não gasta bala
+	else:
+		municao[indice]["pente"] -= 1
 	_tiro_n += 1
 
 	var cam := jogador.camera
@@ -657,9 +690,11 @@ func _disparar() -> void:
 	var primeiro_ponto: Variant = null
 	var bagos := 1 if latencia else maxi(int(a["bagos"]), 1)
 	var penetra := clampi(int(a["penetracao"]), 0, 4) if latencia else int(a["penetracao"])
+	var gira := randf() * TAU
 	for b in bagos:
-		var ang := sqrt(randf()) * disp
-		var phi := randf() * TAU
+		# Escopeta: cada bago cai num anel do cone (o 1º perto da mira), para o tiro abrir igual sempre
+		var ang := sqrt((b + randf()) / bagos) * disp
+		var phi := gira + b * 2.39996
 		var dir := (base * Vector3(sin(ang) * cos(phi), sin(ang) * sin(phi), -cos(ang))).normalized()
 		var ponto := _raio(origem, dir, float(a["alcance"]), float(a["dano"]), penetra, alvos, b < 4,
 			biatrix or latencia, 4.0 if latencia else 2.0, 1.0 if latencia else 0.5)
@@ -818,6 +853,7 @@ func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.
 			if id == "lutogun":
 				_nome_lutogun_i = (_nome_lutogun_i + 1) % NOMES_LUTOGUN.size()
 				_atualizar_visores_lutogun()
+				especiais.abateu(id, info["ponto"])
 			_sangue(origem, info["ponto"], info["forca"], info["cabeca"], true, boneco)
 			_tocar("morte", 1.12 if info["cabeca"] else 1.0)
 			acertou.emit("morte", int(dano))
@@ -936,7 +972,6 @@ func _montar_modelo() -> void:
 		_chicote.cancelar()
 	_vista_chicote = null
 	_latencia = null
-	_drone_mao = null
 	_carimbo = null
 	_almofada_carimbo = null
 	_carimbo_golpe = -1.0
@@ -1041,8 +1076,6 @@ func _montar_modelo() -> void:
 			_teclado = ModeloTecladoMecanico.criar(true)
 			_teclado.name = "TecladoMecanico"
 			_modelo.add_child(_teclado)
-		ID_DRONE:
-			_montar_drone()
 		ID_CARIMBO:
 			_carimbo = ModeloCarimbo.criar()
 			_carimbo.name = "CarimboDemitido"
@@ -1089,9 +1122,6 @@ func _montar_modelo() -> void:
 		_ligar_fio_na_mao()
 	if _almofada_carimbo:
 		_almofada_carimbo.transform = _maos.montagem_almofada()
-	if _drone_mao:
-		_maos.abertura_direita = 1.0
-		_maos.atualizar(0.0, false, 0.0)
 	if _fibra:
 		_fibra.ajustar_punho(_maos.montagem_antebraco_direito())
 
@@ -1156,9 +1186,6 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	elif id == ID_TECLADO:
 		pos_quadril = POS_TECLADO
 		pos_mira = POS_TECLADO
-	elif id == ID_DRONE:
-		pos_quadril = POS_DRONE
-		pos_mira = POS_DRONE
 	elif id == ID_CARIMBO:
 		pos_quadril = POS_CARIMBO
 		pos_mira = POS_CARIMBO
@@ -1180,7 +1207,7 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		giro_quadril = 3.0  # as duas apontam para a frente
 	elif id == "katana":
 		giro_quadril = 0.0
-	elif id in [ID_CAFE, ID_LASER, ID_DRONE, ID_CARIMBO]:
+	elif id in [ID_CAFE, ID_LASER, ID_CARIMBO]:
 		giro_quadril = 0.0
 	elif id == ID_LATENCIA:
 		giro_quadril = 24.0
@@ -1212,8 +1239,6 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		rot = GIRO_TECLADO + rot * 0.20 + Vector3(-0.07, -0.63, -0.26) * preparo \
 			+ Vector3(-0.08, 2.02, 0.31) * varrida
 		_maos.desloc_ombro = Vector3(-0.13, 0.04, -0.09) * varrida
-	elif id == ID_DRONE:
-		rot += Vector3(0.31, 0.46, -0.06)
 	if _pp.size() == 2:
 		# cada pistola tem o seu chute (volta e sobe o cano); a mão vai junto
 		for i in 2:
@@ -1257,9 +1282,6 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		_fibra.ajustar_punho(_maos.montagem_antebraco_direito())
 	if _teclado:
 		_teclado.animar(dt, bonus_teclado())
-	if _drone_mao:
-		_drone_mao.visible = drone.fase != DroneEntrega.Fase.POUSANDO or not drone.modelo.visible
-		_drone_mao.atualizar(dt, drone.bateria(), false, false)
 
 
 func _atualizar_tremor(dt: float) -> void:
@@ -1516,9 +1538,16 @@ func _arremessar_cafe(a: Dictionary) -> void:
 	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
 	_arremesso_cafe = 1.0
 	_vista_cafe.copo.hide()
-	_efeito_cafe.lancar(origem, mira.get("position", fim), float(a["dano"]), float(a["queimadura"]))
-	_avisar("cafe", [mira.get("position", fim)])
+	_lancar_copo(origem, mira.get("position", fim), float(a["dano"]), float(a["queimadura"]))
 	_tocar(String(a["som"]), 1.22, -9.0)
+
+
+func _lancar_copo(origem: Vector3, alvo: Vector3, impacto: float, queimadura: float) -> void:
+	if _efeito_cafe == null:
+		return
+	_efeito_cafe.duracao = _efeito(ID_CAFE)
+	_efeito_cafe.lancar(origem, alvo, impacto, queimadura)
+	_avisar("cafe", [alvo])
 
 
 func _animar_cafe(dt: float) -> void:
@@ -1585,21 +1614,24 @@ func _dano_chicote(alvo: Node3D, ponto: Vector3, valor: float) -> void:
 # ----------------------------------------------------------------- fibra laser
 func _processar_fibra(delta: float, gatilho: bool) -> void:
 	var ligado := false
+	var ef := _efeito(ID_LASER)
+	var quente := FIBRA_TEMPO_QUENTE * ef
+	var trava := FIBRA_TRAVA / ef
 	if resfriamento_fibra > 0.0:
 		resfriamento_fibra = maxf(0.0, resfriamento_fibra - delta)
 		if is_zero_approx(resfriamento_fibra):
 			resfriamento_fibra = 0.0
-		calor_fibra = resfriamento_fibra / FIBRA_TRAVA
+		calor_fibra = minf(resfriamento_fibra / trava, 1.0)
 	elif _fibra and gatilho:
-		var ativo := minf(delta, (1.0 - calor_fibra) * FIBRA_TEMPO_QUENTE)
+		var ativo := minf(delta, (1.0 - calor_fibra) * quente)
 		_fibra_tick += ativo
 		var passos := int((_fibra_tick + 0.000001) / FIBRA_PASSO)
 		_fibra_tick = maxf(0.0, _fibra_tick - passos * FIBRA_PASSO)
 		_apontar_fibra(passos * FIBRA_PASSO)
-		calor_fibra = minf(1.0, calor_fibra + ativo / FIBRA_TEMPO_QUENTE)
+		calor_fibra = minf(1.0, calor_fibra + ativo / quente)
 		if calor_fibra >= 0.999999:
 			calor_fibra = 1.0
-			resfriamento_fibra = FIBRA_TRAVA
+			resfriamento_fibra = trava
 		else:
 			ligado = true
 	else:
@@ -1728,13 +1760,22 @@ func _acertar_carimbo() -> void:
 	_trauma = minf(0.16 + _trauma, 1.0)
 	var col: Object = r["collider"]
 	var z := col.get_meta("boneco") as Zumbi if col.has_meta("boneco") else null
-	if not is_instance_valid(z) or z.morto or z.so_visual or z.escudo or z._nascendo > 0.6 or _demitidos.has(z):
+	if not is_instance_valid(z):
 		return
 	var pos: Vector3 = r["position"]
 	var normal: Vector3 = r["normal"]
-	z.marcar_demitido(pos, -dir if normal.is_zero_approx() else normal, regiao_de(z, col, pos))
-	_avisar("demitido", [z, pos - z.global_position, -dir if normal.is_zero_approx() else normal, regiao_de(z, col, pos)])
-	_demitidos[z] = {"t": CARIMBO_ATRASO, "dano": float(a["dano"]), "raio": float(a["explosao"])}
+	demitir(z, pos, -dir if normal.is_zero_approx() else normal, regiao_de(z, col, pos), float(a["dano"]), float(a["explosao"]))
+
+
+## Carimba a criatura: ela infla e estoura depois de CARIMBO_ATRASO (+ atraso) s.
+func demitir(alvo: Node3D, pos: Vector3, normal: Vector3, regiao: String, dano: float, raio: float, atraso := 0.0) -> bool:
+	var z := alvo as Zumbi
+	if z == null or z.morto or z.so_visual or z.escudo or z._nascendo > 0.6 or _demitidos.has(z):
+		return false
+	z.marcar_demitido(pos, normal, regiao)
+	_avisar("demitido", [z, pos - z.global_position, normal, regiao])
+	_demitidos[z] = {"t": CARIMBO_ATRASO + atraso, "dano": dano, "raio": raio}
+	return true
 
 
 func _atualizar_carimbos(delta: float) -> void:
@@ -1749,7 +1790,7 @@ func _atualizar_carimbos(delta: float) -> void:
 			_demitidos.erase(z)
 			_estourar_carimbo(z, info["raio"], info["dano"])
 		else:
-			z.inflar_demitido(1.0 - info["t"] / CARIMBO_ATRASO)
+			z.inflar_demitido(maxf(1.0 - info["t"] / CARIMBO_ATRASO, 0.0))
 
 
 func limpar_carimbos() -> void:
@@ -1827,36 +1868,38 @@ func _montar_confetes_carimbo() -> void:
 
 
 # ----------------------------------------------------------------- drone de entrega
-func _montar_drone() -> void:
+## O upgrade do drone: ele decola sozinho quando tem criatura, caça até acabar a bateria, volta para
+## o ombro, recarrega e decola de novo.
+func dar_drone() -> void:
+	tem_drone = true
 	if not drone:
 		drone = DroneEntrega.new()
 		drone.name = "DroneEmMissao"
-		drone.configurar(jogador, _ponto_pouso_drone)
+		drone.configurar(jogador, _ombro_do_drone)
 		drone.atingiu.connect(_dano_drone)
-		drone.iniciando_pouso.connect(func() -> void:
-			_depois_do_pouso = indice
-			trocar_para(indice_de(ID_DRONE)))
-		drone.iniciou_recarga.connect(func() -> void:
-			if arma()["id"] == ID_DRONE:
-				trocar_para(_depois_do_pouso if _depois_do_pouso >= 0 else indice_de("pistola")))
 		_efeitos.add_child(drone)
-	_drone_mao = ModeloDroneEntrega.criar()
-	_drone_mao.name = "DroneNaMao"
-	_drone_mao.visible = drone.fase != DroneEntrega.Fase.POUSANDO
-	_modelo.add_child(_drone_mao)
+	_t_drone = 0.4
 
 
-func _ponto_pouso_drone() -> Vector3:
-	return _drone_mao.global_position if _drone_mao else jogador.camera.to_global(POS_DRONE)
+func _ombro_do_drone() -> Vector3:
+	return jogador.camera.to_global(POS_DRONE)
 
 
-func cancelar_drone() -> void:
-	if not drone:
+func _cuidar_do_drone(delta: float) -> void:
+	if not tem_drone or drone.fase != DroneEntrega.Fase.PRONTO or bloqueado or jogador.travado:
 		return
-	var pousando := drone.fase == DroneEntrega.Fase.POUSANDO
-	drone.reiniciar()
-	if pousando:
-		trocar_para(indice_de("pistola"))
+	_t_drone -= delta
+	if _t_drone > 0.0:
+		return
+	_t_drone = 0.4
+	if drone.tem_alvo() and drone.lancar(_ombro_do_drone(), -jogador.global_basis.z):
+		_tocar("drone_entrega", 1.0, -8.0)
+
+
+## Quem cai continua dono do drone: ele só volta e decola de novo depois.
+func cancelar_drone() -> void:
+	if drone:
+		drone.reiniciar()
 
 
 func _dano_drone(alvo: Zumbi, ponto: Vector3, dir: Vector3, dano: float) -> void:
@@ -1878,6 +1921,13 @@ func bonus_teclado() -> int:
 func _atualizar_bonus_teclado() -> void:
 	while not _bonus_teclado.is_empty() and _bonus_teclado[0] <= _t:
 		_bonus_teclado.pop_front()
+
+
+## Ctrl + Alt + Del: a velocidade extra vai direto para o máximo.
+func encher_bonus_teclado() -> void:
+	_bonus_teclado.clear()
+	for i in TECLADO_BONUS_MAX:
+		_bonus_teclado.append(_t + TECLADO_BONUS_TEMPO * _efeito(ID_TECLADO))
 
 
 func _processar_teclado(delta: float) -> void:
@@ -1936,7 +1986,7 @@ func _acertar_teclado() -> void:
 	for i in abates - antes:
 		if _bonus_teclado.size() == TECLADO_BONUS_MAX:
 			_bonus_teclado.pop_front()
-		_bonus_teclado.append(_t + TECLADO_BONUS_TEMPO)
+		_bonus_teclado.append(_t + TECLADO_BONUS_TEMPO * _efeito(ID_TECLADO))
 	_trauma = minf(_trauma + 0.22, 1.0)
 
 
@@ -2092,7 +2142,7 @@ func katana_dash() -> void:
 	dir = dir.normalized()
 	_dash_de = jogador.global_position
 	jogador.dar_dash(dir * KATANA_DASH_DIST / KATANA_DASH_TEMPO, KATANA_DASH_TEMPO)
-	dash_recarga = KATANA_DASH_RECARGA
+	dash_recarga = KATANA_DASH_RECARGA / _efeito("katana")
 	golpe_nome = "esquerda_direita"
 	_avisar("golpe", [golpe_nome, KATANA_DASH_TEMPO + 0.12])
 	_golpe_t = 0.0
@@ -2234,6 +2284,24 @@ func _atualizar_rastro(dt: float) -> void:
 ## Suja a lâmina (acerto). O sangue some aos poucos (manchas vão sumindo, as maiores por último).
 func sujar_katana(qtd: float) -> void:
 	sujeira_katana = minf(sujeira_katana + qtd, 1.0)
+
+
+# --------------------------------------------------------------- turbo e ataque especial
+## Quanto o turbo estica o efeito da arma (Turbo.MELHORIAS; 1 = sem turbo).
+func _efeito(id: String) -> float:
+	var i := indice_de(id)
+	return 1.0 if i < 0 else float(armas[i].get("efeito", 1.0))
+
+
+## Desenho dos ataques especiais (EfeitoEspecial.mostrar). Só visual: roda igual no PC dos amigos.
+func _fx_especial(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
+	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
+		return
+	if _fx == null:
+		_fx = EfeitoEspecial.new()
+		_fx.name = "EfeitoEspecial"
+		_efeitos.add_child(_fx)
+	_fx.mostrar(tipo, a, b, valor, cor, texto)
 
 
 # --------------------------------------------------------------- efeitos

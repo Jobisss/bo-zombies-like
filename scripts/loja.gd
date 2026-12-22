@@ -187,7 +187,7 @@ func _modelo_arma(id: String) -> Node3D:
 		return ModeloFibraLaser.criar()
 	if id == Atirador.ID_TECLADO:
 		return ModeloTecladoMecanico.criar()
-	if id == Atirador.ID_DRONE:
+	if id == DroneEntrega.FICHA["id"]:
 		return ModeloDroneEntrega.criar(true)
 	if id == Atirador.ID_CARIMBO:
 		return ModeloCarimbo.criar_mostra()
@@ -453,7 +453,7 @@ func texto_do_aviso(x: Dictionary) -> Array:
 		if not atirador.possui[x["arma"]]:
 			var preco: int = x["preco"]
 			if progressao.pontos >= preco:
-				return ["E: comprar %s  (%d pts)" % [arma["nome"], preco], true]
+				return ["E: comprar %s  (%d pts)%s" % [arma["nome"], preco, atirador.texto_da_troca(x["arma"])], true]
 			return ["%s: precisa de %d pts" % [arma["nome"], preco], false]
 		if arma["id"] == Atirador.ID_MOUSE or atirador.corpo_a_corpo(x["arma"]):
 			return ["%s: já é sua" % arma["nome"], false]
