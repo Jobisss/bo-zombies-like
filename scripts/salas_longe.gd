@@ -193,7 +193,9 @@ func juntar_soltas(raizes: Array) -> void:
 	_soltas.clear()
 	for raiz: Node in raizes:
 		var lista: Array = raiz.find_children("*", "Label3D", true, false)
-		if raiz is Loja:
+		if raiz is Perks:
+			lista = raiz.find_children("*", "GeometryInstance3D", true, false)
+		elif raiz is Loja:
 			lista = raiz.find_children("*", "GeometryInstance3D", true, false)
 			# o baú da Bitonet muda de lugar: fica sempre por conta dele
 			var bau := (raiz as Loja).caixa
