@@ -1,0 +1,251 @@
+extends SceneTree
+## Partida de verdade com 3 cópias do jogo nesta máquina: esta é o dono e abre 2 convidados.
+##   godot --headless --path . -s tests/teste_multiplayer.gd                 rede local (ENet)
+##   ONDA_SERVIDOR=ws://127.0.0.1:8080 godot --headless --path . -s tests/teste_multiplayer.gd -- net
+## (o segundo precisa do servidor de salas ligado: cd servidor && npm start)
+## O dono pergunta coisas aos convidados pela Espia (RPC que avalia uma expressão no main de lá).
+
+class Espia:
+	extends Node
+	signal respondeu
+	var resposta: Variant
+
+	@rpc("any_peer", "call_remote", "reliable")
+	func perguntar(texto: String) -> void:
+		var e := Expression.new()
+		var r: Variant = "erro: " + texto
+		if e.parse(texto, ["m", "rede", "z", "V"]) == OK:
+			var m := get_tree().current_scene
+			var h: Variant = m.get("horda") if m else null
+			r = e.execute([m, get_node("/root/Rede"), h.zumbis if h else {}, Vector3.ZERO], m)
+			if e.has_execute_failed():
+				r = "erro: %s (%s)" % [texto, e.get_error_text()]
+		_responder.rpc_id(multiplayer.get_remote_sender_id(), r)
+
+	@rpc("any_peer", "call_remote", "reliable")
+	func _responder(r: Variant) -> void:
+		resposta = r
+		respondeu.emit()
+
+var ok := 0
+var falhas := 0
+var rede: Rede
+var espia: Espia
+var filhos: Array[int] = []
+
+
+func _initialize() -> void:
+	_rodar.call_deferred()
+
+
+func conferir(nome: String, certo: bool, extra: Variant = "") -> void:
+	if certo:
+		ok += 1
+		print("  ok  ", nome)
+	else:
+		falhas += 1
+		print("  FALHOU  ", nome, "  ", extra)
+
+
+func esperar(cond: Callable, limite := 20.0) -> bool:
+	var fim := Time.get_ticks_msec() + int(limite * 1000)
+	while Time.get_ticks_msec() < fim:
+		if cond.call():
+			return true
+		await process_frame
+	return false
+
+
+func segundos(t: float) -> void:
+	await create_timer(t, true, false, true).timeout
+
+
+func la(id: int, texto: String) -> Variant:
+	espia.resposta = "sem resposta: " + texto
+	var chegou := [false]
+	espia.respondeu.connect(func() -> void: chegou[0] = true, CONNECT_ONE_SHOT)
+	espia.perguntar.rpc_id(id, texto)
+	await esperar(func() -> bool: return chegou[0], 8.0)
+	return espia.resposta
+
+
+func _rodar() -> void:
+	rede = Rede.pegar(self)
+	espia = Espia.new()
+	espia.name = "Espia"
+	root.add_child(espia)
+	rede.erro.connect(func(t: String) -> void: print("[erro da rede] ", t))
+	rede.fechou.connect(func(t: String) -> void: print("[sala fechou] ", t))
+	var args := OS.get_cmdline_user_args()
+	var pela_net := "net" in args
+	if "convidado" in args:
+		await process_frame
+		rede.entrar("Conv" + args[-1], args[-2])
+		while true:
+			await segundos(1.0)
+			if not rede.na_sala() and Time.get_ticks_msec() > 15000:
+				quit()
+				return
+	await _dono(pela_net)
+	for p in filhos:
+		OS.kill(p)
+	print("teste_multiplayer: %d ok, %d falhas" % [ok, falhas])
+	quit(1 if falhas else 0)
+
+
+func _dono(pela_net: bool) -> void:
+	var antes := [false]
+	rede.entrei.connect(func() -> void: antes[0] = true)
+	rede.criar("Dono", not pela_net)
+	if not await esperar(func() -> bool: return antes[0], 90.0 if pela_net else 10.0):
+		conferir("criou a sala", false)
+		return
+	print("sala ", rede.codigo)
+	for k in 2:
+		var a := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", "tests/teste_multiplayer.gd", "--",
+			"net" if pela_net else "local", "convidado", rede.codigo if pela_net else "127.0.0.1", str(k)]
+		if OS.has_environment("ONDA_LOG"):
+			a = ["--log-file", OS.get_environment("ONDA_LOG") + str(k) + ".log"] + a
+		filhos.append(OS.create_process(OS.get_executable_path(), a))
+	conferir("os 2 convidados entraram", await esperar(func() -> bool: return rede.jogadores.size() == 3, 40.0), rede.jogadores)
+	if rede.jogadores.size() < 3:
+		return
+	var a: int = rede.jogadores.keys()[1]
+	var b: int = rede.jogadores.keys()[2]
+	conferir("cada um com um personagem", rede.jogadores[a]["pers"] != rede.jogadores[b]["pers"] and rede.jogadores[a]["pers"] != "bia")
+	conferir("não começa antes de todos prontos", not rede.pode_comecar())
+	await la(a, "rede.pedir('fabiano', true)")
+	await la(b, "rede.pedir('fabiano', true)")
+	await esperar(func() -> bool: return rede.pode_comecar(), 5.0)
+	conferir("personagem repetido é recusado", rede.jogadores[a]["pers"] == "fabiano" and rede.jogadores[b]["pers"] != "fabiano")
+	conferir("todos prontos: pode começar", rede.pode_comecar())
+	conferir("os convidados veem a mesma sala", await la(b, "rede.jogadores.size()") == 3)
+
+	rede.comecar()
+	await esperar(func() -> bool: return rede.partida and rede.partida.main != null, 60.0)
+	var p := rede.partida
+	conferir("a partida valeu quando todos carregaram", await esperar(func() -> bool: return p.valendo, 90.0))
+	var m: Node3D = p.main
+	var h: HordaRede = m.horda
+	conferir("mapa do endless, sem missão nem cenas", m.painel.nome_mapa() == "terreo_expandido" and m.missao == null and m.cenas == null)
+	h._t_dano = -9999.0  # ninguém cai antes da hora
+	for id in [a, b]:
+		await la(id, "m.horda.set('_t_dano', -9999.0)")
+	await esperar(func() -> bool: return p.remotos[a].chegou and p.remotos[b].chegou, 10.0)
+	conferir("vejo os dois amigos", p.remotos[a].visible and p.remotos[b].visible)
+
+	# --- andar
+	var alvo: Vector3 = m.jogador.global_position + Vector3(2.0, 0, 2.0)
+	await la(a, "m.jogador.set('global_position', Vector3(%f, %f, %f))" % [alvo.x, alvo.y, alvo.z])
+	await segundos(0.8)
+	alvo = await la(a, "m.jogador.global_position")  # a mobília pode empurrar um pouco
+	conferir("o amigo aparece onde ele está", p.remotos[a].global_position.distance_to(alvo) < 0.4, p.remotos[a].global_position - alvo)
+	var visto: Vector3 = await la(b, "m.jogador.get_parent().get_node('Jogador_%d').global_position" % a)
+	conferir("os convidados se veem entre si", visto is Vector3 and visto.distance_to(alvo) < 0.4, visto)
+
+	# --- onda
+	conferir("onda 1 começa", await esperar(func() -> bool: return h.onda == 1 and h.vivos.size() >= 3, 25.0))
+	conferir("a onda cresce com 3 jogadores", h.faltam + h.vivos.size() == 13, h.faltam + h.vivos.size())
+	await segundos(0.5)
+	conferir("mesmas criaturas nos convidados", await la(a, "z.size()") == h.zumbis.size() and await la(b, "m.horda.onda") == 1)
+	h.faltam = 0
+	var id: int = h.zumbis.keys()[0]
+	var z: Zumbi = h.zumbis[id]
+	await segundos(1.2)
+	var pos: Vector3 = await la(a, "z[%d].global_position" % id)
+	conferir("criatura no mesmo lugar", pos.distance_to(z.global_position) < 0.6, pos - z.global_position)
+
+	# --- tiro de convidado
+	var vida := z.vida
+	await la(a, "z[%d].levar_dano_regioes({'tronco': 30.0}, Vector3(0,0,1), 1.0)" % id)
+	await segundos(0.4)
+	conferir("tiro do convidado tira vida da criatura do dono", is_equal_approx(z.vida, vida - 30.0), [vida, z.vida])
+	conferir("e o outro convidado também vê a vida nova", absf(float(await la(b, "z[%d].vida" % id)) - z.vida) < 1.5)
+	await la(a, "z[%d].levar_dano_regioes({'braco_e': 45.0}, Vector3(0,0,1), 1.0)" % id)
+	await segundos(0.4)
+	conferir("membro solto pelo convidado solta em todos", z.soltos.has("braco_e") and await la(b, "z[%d].soltos.has('braco_e')" % id) == true)
+	await la(a, "z[%d].grampear(3.0)" % id)
+	await segundos(0.3)
+	conferir("grampo do convidado segura a criatura do dono", z.grampeado > 1.5, z.grampeado)
+	await la(a, "z[%d].levar_dano(9999.0)" % id)
+	await segundos(0.4)
+	conferir("morte dada pelo convidado vale para todos", not h.zumbis.has(id) and await la(b, "z.has(%d)" % id) == false)
+	var id2: int = h.zumbis.keys()[0]
+	(h.zumbis[id2] as Zumbi).levar_dano_regioes({"cabeca": 9999.0}, Vector3.FORWARD)
+	await segundos(0.4)
+	conferir("morte dada pelo dono vale para todos", await la(a, "z.has(%d)" % id2) == false and await la(b, "m.horda.vivos.size()") == h.vivos.size())
+	conferir("tiro de um aparece para os outros", await _tiro(p, a))
+
+	# --- porta, janela, caixa
+	await la(a, "m.progressao.dar_pontos(5000)")
+	var pontos: int = m.progressao.pontos
+	conferir("convidado compra a porta", await la(a, "m.progressao.comprar(m.progressao.portas[0])") == true)
+	await segundos(0.4)
+	conferir("a porta abre para todos e só ele paga", m.progressao.portas[0]["aberta"] and m.progressao.pontos == pontos
+		and await la(b, "m.progressao.portas[0]['aberta']") == true)
+	var j: Dictionary = m.barricadas.janelas[3]
+	m.barricadas.arrancar(j)
+	m.barricadas.arrancar(j)
+	await segundos(0.3)
+	conferir("tábua arrancada some para todos", await la(b, "m.barricadas.janelas[3]['tabuas']") == int(j["tabuas"]))
+	await la(b, "m.barricadas.pregar(m.barricadas.janelas[3])")
+	await segundos(0.3)
+	conferir("tábua pregada pelo convidado volta para todos", int(j["tabuas"]) == 5 and await la(a, "m.barricadas.janelas[3]['tabuas']") == 5, j["tabuas"])
+	await segundos(1.2)
+	conferir("Caixa da Bitonet no mesmo lugar", await la(a, "m.loja.caixa.ativo") == m.loja.caixa.ativo)
+
+	# --- cair, levantar, morrer, voltar, fim
+	for zz: Zumbi in h.vivos.duplicate():
+		zz.levar_dano(99999.0)
+	h.esperando_inicio = true
+	await la(b, "m.horda.set('_t_dano', 99.0)")
+	p.ferir(b, 500.0, 0)
+	await segundos(0.4)
+	conferir("convidado cai e todos veem", p.remotos[b].caido() and await la(b, "m.horda.estado") == HordaRede.Estado.CAIDO)
+	conferir("criaturas não perseguem quem caiu", not p.remotos[b] in h.jogadores_vivos())
+	p._levantou.rpc_id(b)
+	await segundos(0.4)
+	conferir("levantado com pouca vida", p.remotos[b].vivo() and absf(float(await la(b, "m.horda.vida_jogador")) - 50.0) < 11.0)
+	await la(b, "m.horda.set('_t_dano', 99.0)")
+	p.ferir(b, 500.0, 0)
+	await segundos(0.2)
+	await la(b, "m.horda.set('sangrando', 0.05)")
+	await segundos(0.5)
+	conferir("sem ajuda: fica assistindo", p.remotos[b].estado == HordaRede.Estado.MORTO and await la(b, "m.horda.assistido() != null") == true)
+	h.esperando_inicio = false
+	h._t_pausa = 0.1
+	conferir("volta na onda seguinte", await esperar(func() -> bool: return h.onda == 2 and p.remotos[b].vivo(), 6.0))
+	conferir("a partida não acabou com gente de pé", not p.acabou)
+	for id_c in [a, b]:
+		await la(id_c, "m.horda.set('_t_dano', 99.0)")
+		p.ferir(id_c, 500.0, 0)
+	h._t_dano = 99.0
+	h.levar(500.0, null)
+	conferir("todos no chão: fim de jogo", await esperar(func() -> bool: return p.acabou, 5.0))
+	conferir("placar com os 3, nos convidados também", p.placar.size() == 3 and await la(a, "rede.partida.placar.size()") == 3)
+	rede.voltar_para_sala()
+	await esperar(func() -> bool: return current_scene is Menu, 20.0)
+	await segundos(1.5)
+	conferir("todos voltam para a sala", rede.jogadores.size() == 3 and not rede.em_partida and await la(a, "rede.em_partida") == false)
+
+	# --- 2ª partida e gente saindo no meio
+	await la(a, "rede.pedir('gabi', true)")
+	await la(b, "rede.pedir('joao', true)")
+	await esperar(func() -> bool: return rede.pode_comecar(), 5.0)
+	rede.comecar()
+	conferir("dá para jogar de novo", await esperar(func() -> bool: return rede.partida and rede.partida.valendo, 90.0))
+	await la(b, "rede.sair.call_deferred()")
+	conferir("convidado sai no meio e a partida segue", await esperar(func() -> bool: return rede.jogadores.size() == 2, 8.0)
+		and not rede.partida.remotos.has(b) and rede.em_partida)
+	await segundos(0.5)
+	conferir("o outro convidado também sabe", await la(a, "rede.partida.remotos.size()") == 1)
+	rede.sair()
+	await segundos(1.0)
+	conferir("dono sai: volta ao menu", current_scene is Menu and not rede.na_sala())
+
+
+## O convidado atira de verdade (pelo Atirador) e aqui o avatar dele dá o tranco.
+func _tiro(p: Partida, a: int) -> bool:
+	p.remotos[a].avatar._coice = 0.0
+	await la(a, "m.atirador._disparar()")
+	return await esperar(func() -> bool: return p.remotos[a].avatar._coice > 0.0, 3.0)

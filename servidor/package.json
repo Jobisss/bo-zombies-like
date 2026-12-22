@@ -1,0 +1,13 @@
+{
+  "name": "onda-final-salas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor de salas do Onda Final: liga os jogadores pelo código da sala.",
+  "main": "servidor.js",
+  "scripts": {
+    "start": "node servidor.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}

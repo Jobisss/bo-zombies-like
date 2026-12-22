@@ -179,8 +179,11 @@ func _ready() -> void:
 	_atualizar_painel()
 	painel.atualizar_lista_mapas()
 	# mapa principal (o único além do estande desde 2026-12-11)
-	if FileAccess.file_exists(_caminho(MAPA_INICIAL)):
-		carregar(MAPA_INICIAL)
+	var mapa := ModoJogo.MAPA_ENDLESS if ModoJogo.endless() else MAPA_INICIAL
+	if FileAccess.file_exists(_caminho(mapa)):
+		carregar(mapa)
+		if ModoJogo.atual != "":
+			_entrar_no_teste()  # veio do menu principal: direto para o jogo, sem o Montador
 
 
 ## Dentro de casa (tem teto em cima da câmera) o sol e o céu quase não entram: as luminárias mandam.
@@ -702,16 +705,17 @@ func _entrar_no_teste() -> void:
 	_hud_tiro.ligar(atirador)
 	_medidor.hide()
 	_ajuste.ligar(atirador)
-	progressao = Progressao.new()
+	var partida := Rede.partida_de(self)
+	progressao = partida.nova_progressao() if partida else Progressao.new()
 	progressao.name = "Progressao"
 	progressao.com_bonecos = false  # as criaturas de verdade (Horda) nascem nos pontos
 	add_child(progressao)
 	progressao.ligar(construtor, jogador, atirador, get_node("Hud") as CanvasLayer)
-	horda = Horda.new()
+	horda = partida.nova_horda() if partida else Horda.new()
 	horda.name = "Horda"
 	add_child(horda)
 	horda.ligar(construtor, jogador, progressao, interativos, get_node("Hud") as CanvasLayer, luz_assada)
-	barricadas = Barricadas.new()
+	barricadas = partida.novas_barricadas() if partida else Barricadas.new()
 	barricadas.name = "Barricadas"
 	add_child(barricadas)
 	barricadas.ligar(construtor, jogador, progressao, horda, get_node("Hud") as CanvasLayer)
@@ -735,19 +739,21 @@ func _entrar_no_teste() -> void:
 			_tela_ps1.name = "TelaPS1"
 			add_child(_tela_ps1)
 		_tela_ps1.ligar(jogador.camera)
-	_ligar_cenas()
-	missao = Missao.new()
-	missao.name = "Missao"
-	add_child(missao)
-	missao.ligar(construtor, jogador, cenas, horda, progressao, get_node("Hud") as CanvasLayer)
+	if partida == null:  # o Multiplayer Endless não tem história nem segredos
+		_ligar_cenas()
+		missao = Missao.new()
+		missao.name = "Missao"
+		add_child(missao)
+		missao.ligar(construtor, jogador, cenas, horda, progressao, get_node("Hud") as CanvasLayer)
 	perks = Perks.new()
 	perks.name = "Perks"
 	add_child(perks)
 	perks.ligar(construtor, jogador, atirador, progressao, horda, missao, get_node("Hud") as CanvasLayer)
-	segredos = Segredos.new()
-	segredos.name = "Segredos"
-	add_child(segredos)
-	segredos.ligar(construtor, jogador, atirador, progressao, horda, missao, cenas, get_node("Hud") as CanvasLayer)
+	if partida == null:
+		segredos = Segredos.new()
+		segredos.name = "Segredos"
+		add_child(segredos)
+		segredos.ligar(construtor, jogador, atirador, progressao, horda, missao, cenas, get_node("Hud") as CanvasLayer)
 	radial = RadialArmas.new()
 	radial.name = "RadialArmas"
 	radial.atirador = atirador
@@ -758,6 +764,8 @@ func _entrar_no_teste() -> void:
 		salas_longe.juntar_soltas([construtor, loja, perks])
 	_atualizar_zonas(true)
 	_tela_de_carregamento()
+	if partida:
+		partida.ligar(self)
 
 
 ## Cenário de conversa: só anda e conversa. Sem armas, pontos, criaturas, loja nem janelas.
@@ -797,8 +805,61 @@ func _trocar_mapa(nome: String) -> void:
 func _esc_no_teste() -> void:
 	if _ajuste.visible:
 		_fechar_ajuste()
+	elif ModoJogo.atual != "":
+		_abrir_pausa()
 	else:
 		_sair_do_teste()
+
+
+## Esc no jogo aberto pelo menu principal (no Montador, Esc volta para ele).
+var _pausa: MenuPausa
+var _antes_da_pausa := {}
+
+
+func _abrir_pausa() -> void:
+	var partida := Rede.partida_de(self)
+	if is_instance_valid(_pausa) or (partida and partida.acabou):
+		return
+	_antes_da_pausa = {"travado": jogador.travado, "bloqueado": atirador.bloqueado if atirador else false,
+		"mouse": Input.mouse_mode}
+	if radial:
+		radial.fechar(false)
+	_pausa = MenuPausa.new()
+	if partida:
+		partida.menu_aberto = true
+		_pausa.texto_sair = "Sair da partida"
+		_pausa.aviso = "A partida continua!" + ("\nSe você sair, ela acaba para todos." if partida.dono() and partida.quantos() > 1 else "")
+		jogador.travado = true
+		atirador.bloqueado = true
+		_pausa.sair.connect(partida.rede.sair)
+	else:
+		get_tree().paused = true
+		_pausa.sair.connect(func() -> void: ModoJogo.voltar_ao_menu(get_tree()))
+	_pausa.continuar.connect(fechar_pausa)
+	add_child(_pausa)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func fechar_pausa() -> void:
+	if not is_instance_valid(_pausa):
+		return
+	_pausa.queue_free()
+	_pausa = null
+	Input.mouse_mode = _antes_da_pausa["mouse"]
+	var partida := Rede.partida_de(self)
+	if partida == null:
+		get_tree().paused = false
+		return
+	partida.menu_aberto = false
+	# no meio tempo posso ter caído ou sido levantado
+	var solto: bool = (horda as HordaRede).estado == HordaRede.Estado.VIVO and not partida.acabou
+	jogador.travado = not solto
+	atirador.bloqueado = not solto
+
+
+func _exit_tree() -> void:
+	Boneco.ativos = false
+	Engine.time_scale = 1.0
 
 
 func _abrir_ajuste() -> void:
@@ -908,6 +969,8 @@ func _pasta() -> String:
 
 
 func _caminho(nome: String) -> String:
+	if ModoJogo.endless():
+		return "res://mapas/%s.json" % nome  # o que veio com o jogo: igual em todos os PCs
 	var proprio := _pasta().path_join(nome + ".json")
 	# Mapas que vêm com o jogo (ex.: estande) também são lidos de res://mapas no jogo exportado.
 	if not FileAccess.file_exists(proprio) and FileAccess.file_exists("res://mapas/%s.json" % nome):
