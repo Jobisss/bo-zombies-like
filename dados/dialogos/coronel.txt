@@ -1,1 +1,3 @@
+@se voltou_estase -> coronel_volta
+@se lavou_mao -> coronel_lavou
 Coronel [feliz]: Lava esse rosto. E vê se fala com o pessoal, alguém tava te procurando.

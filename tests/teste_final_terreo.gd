@@ -64,6 +64,7 @@ func _initialize() -> void:
 	m.soltar_ping()
 	await process_frame
 	m._estado_elevador(2)
+	cn.marcas["marca_do_comeco"] = true  # algo que a história marcou antes de descer
 	m._vencer()
 	_checar(m.despedida == "cabine", "vencer começa a despedida")
 	await _esperar(4.5)
@@ -107,6 +108,54 @@ func _initialize() -> void:
 	await _fechar_dialogo(cn)
 	await _esperar(0.3)
 	_checar(cn.marcas.has("voltou_estase") and cn.marcas.has("chave_fabiano"), "marcas da volta")
+	_checar(cn.marcas.has("marca_do_comeco"), "as marcas de antes da descida continuam valendo")
+	# colegas com falas novas
+	for quem in ["coronel", "bia", "joao", "gustavo", "salgadinho", "gabi", "renatinho"]:
+		var alvo: Dictionary = {}
+		for a in cn.alvos:
+			if a["id"] == quem:
+				alvo = a
+		if alvo.is_empty():
+			_checar(false, "%s está no mapa" % quem)
+			continue
+		cn.usar(alvo)
+		_checar(cn.atual == quem + "_volta", "%s tem fala nova (%s)" % [quem, cn.atual])
+		if quem == "gustavo":
+			main.jogador.global_position = (alvo["pos"] as Vector3) + Vector3(0, -1.4, 0) + alvo["no"].global_transform.basis.z * 1.5
+			main.jogador.look_at(Vector3(alvo["pos"].x, main.jogador.global_position.y, alvo["pos"].z))
+			await _esperar(1.0)
+			await _foto("6_gustavo")
+		await _fechar_dialogo(cn)
+		await _esperar(0.3)
+	# pia do banheiro
+	var pias: Array = cn.alvos.filter(func(x: Dictionary) -> bool: return x["tipo"] == Cenas.ID_PIA)
+	_checar(not pias.is_empty(), "as pias do banheiro dão para usar (%d)" % pias.size())
+	if not pias.is_empty():
+		var pia: Dictionary = pias[0]
+		var pn: Node3D = pia["no"]
+		var fr: Vector3 = pn.global_transform.basis.z
+		fr.y = 0.0
+		fr = fr.normalized()
+		var p0: Vector3 = pia["pos"]
+		if not cn._da_para_ver(p0 + fr * 0.85 + Vector3(0, 0.7, 0), p0, 1.1):
+			fr = -fr  # o lado aberto da bancada
+		main.jogador.global_position = (pia["pos"] as Vector3) + fr * 0.85 + Vector3(0, -0.9, 0)
+		main.jogador.velocity = Vector3.ZERO
+		main.jogador.set_physics_process(false)  # só a vista; a física do teste sem tela é lenta
+		main.jogador.look_at(Vector3(pia["pos"].x, main.jogador.global_position.y, pia["pos"].z))
+		main.jogador._inclinacao = -0.6
+		main.jogador.camera.rotation.x = -0.6
+		await _esperar(0.5)
+		_checar(String(cn._alvo_na_frente().get("tipo", "")) == Cenas.ID_PIA, "olhando a pia aparece o aviso (%s)" % cn._aviso.text)
+		cn.usar(pia)
+		_checar(cn.atual == "pia_volta", "lavar as mãos depois da volta (%s)" % cn.atual)
+		_checar(is_instance_valid(cn._agua), "a torneira solta água")
+		await _esperar(0.6)
+		await _foto("5_pia")
+		await _fechar_dialogo(cn)
+		await _esperar(0.3)
+		_checar(not is_instance_valid(cn._agua), "a água para no fim")
+		main.jogador.set_physics_process(true)
 	var f := cn.carregar_cena("fabiano")
 	_checar(not FileAccess.get_file_as_string("res://dados/dialogos/fabiano.txt").contains("referencia_terreo"), "Fabiano não leva mais ao mapa antigo")
 	_checar(FileAccess.get_file_as_string("res://dados/dialogos/fabiano_sos.txt").contains("terreo_expandido"), "SOS leva ao térreo novo")

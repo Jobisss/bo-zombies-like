@@ -136,8 +136,9 @@ func _initialize() -> void:
 	var j: Jogador = main.jogador
 	_confere(main.atirador == null and main.progressao == null and main.horda == null and main.loja == null,
 		"cenário: sem armas, pontos, criaturas nem loja")
-	_confere(ce.alvos.size() == 12 and ce.areas.size() == 1,
-		"9 personagens + Coronel sentado + monitor + porta, 1 área (%d, %d)" % [ce.alvos.size(), ce.areas.size()])
+	var n_pias := ce.alvos.filter(func(a: Dictionary) -> bool: return a["tipo"] == Cenas.ID_PIA).size()
+	_confere(ce.alvos.size() - n_pias == 12 and n_pias == 5 and ce.areas.size() == 1,
+		"9 personagens + Coronel sentado + monitor + porta + 5 pias, 1 área (%d, %d)" % [ce.alvos.size(), ce.areas.size()])
 	# ---- lugares: cada colega na sua estação da mesa comprida
 	var lug: LugaresNpc = ce.lugares
 	var no_de := {}

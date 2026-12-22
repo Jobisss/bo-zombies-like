@@ -31,7 +31,8 @@ const IDS_SOMEM := ["gatilho_cena", "objeto_cena"]
 ## Até quantos metros do olho dá para falar/examinar.
 const DIST_USAR := 2.4
 ## Altura do ponto que o jogador precisa olhar (m acima da base da peça).
-const ALTURA_ALVO := {"npc": 1.45, "npc_cabelo_longo": 1.45, "npc_sentado": 1.2, "npc_gato": 0.35, "objeto_cena": 0.25, "porta_trancada": 1.1}
+const ALTURA_ALVO := {"npc": 1.45, "npc_cabelo_longo": 1.45, "npc_sentado": 1.2, "npc_gato": 0.35, "objeto_cena": 0.25, "porta_trancada": 1.1,
+	"bancada_banheiro": 0.95}
 const PALETA := ["#6F9FD8", "#D88FB0", "#7FC29B", "#E2C15B", "#B49BE0", "#E39A6B"]
 const SHADER_MATRIX := """
 shader_type canvas_item;
@@ -66,6 +67,13 @@ static var _chegar_branco := false
 ## na frente de quem fala nela (a peça com o rótulo do 1º personagem) e as cenas de área do
 ## começo do mapa contam como vistas (a história já passou por elas).
 static var _cena_chegada := ""
+## Marcas da história levadas de um mapa para o outro (@depois mapa). Sem isso, cada mapa novo
+## começava do zero e os colegas repetiam tudo na volta da Estase. Só vale na troca: o menu e o
+## Montador (F1) começam limpos.
+static var _marcas_levadas: Dictionary = {}
+## Pia do banheiro: qualquer bancada_banheiro do mapa vira um lugar de lavar as mãos.
+const ID_PIA := "bancada_banheiro"
+const CENA_PIA := "pia"
 
 var construtor: Construtor
 var jogador: Jogador
@@ -128,6 +136,9 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 		var d: Dictionary = c.pecas[i]
 		var id := String(d["id"])
 		var rotulo := String(d["rotulo"]).strip_edges()
+		if id == ID_PIA:
+			_por_pia(i, d, rotulo)
+			continue
 		if not (id in IDS_CONVERSA or id == "gatilho_cena"):
 			continue
 		if rotulo == "":
@@ -203,6 +214,9 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 		_chegar_branco = false
 		_tela.color = Color(1, 1, 1, 1)
 		_fade(Color(1, 1, 1, 0), 1.6)
+	if not _marcas_levadas.is_empty():
+		marcas = _marcas_levadas
+		_marcas_levadas = {}
 	if _cena_chegada != "":
 		var chegada := _cena_chegada
 		_cena_chegada = ""
@@ -381,7 +395,80 @@ func usar(a: Dictionary) -> bool:
 	if not tocar(String(a["id"]), false):
 		_quem = {}
 		return false
+	if a["tipo"] == ID_PIA:
+		_abrir_torneira(a)
 	return true
+
+
+## A pia entra como alvo (sem rótulo = cena "pia"). A peça não some nem sai do lote.
+func _por_pia(i: int, d: Dictionary, rotulo: String) -> void:
+	var cena_id := rotulo if rotulo != "" else CENA_PIA
+	var cena := carregar_cena(cena_id)
+	if cena.is_empty():
+		return
+	var no := construtor._nos[i]
+	var aviso := "E: lavar as mãos"
+	if String(cena.get("aviso", "")) != "":
+		aviso = "E: " + String(cena["aviso"])
+	alvos.append({"i": i, "no": no, "tipo": ID_PIA, "giro": no.rotation.y,
+		"pos": no.global_transform * Vector3(0, float(ALTURA_ALVO[ID_PIA]), 0),
+		"id": cena_id, "aviso": aviso, "aberta": false})
+
+
+var _agua: MeshInstance3D
+
+## Filete de água saindo da torneira (Catalogo._partes_bancada_banheiro) até o fundo da cuba.
+func _abrir_torneira(a: Dictionary) -> void:
+	_fechar_torneira()
+	var no: Node3D = a["no"]
+	var cil := CylinderMesh.new()
+	cil.top_radius = 0.012
+	cil.bottom_radius = 0.016
+	cil.height = 0.27
+	cil.radial_segments = 6
+	cil.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.72, 0.9, 1.0, 0.75)
+	cil.material = mat
+	_agua = MeshInstance3D.new()
+	_agua.name = "AguaPia"
+	_agua.mesh = cil
+	_agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.add_child(_agua)
+	_agua.position = Vector3(0, 0.995, -0.08)
+	_agua.scale = Vector3(1, 0.05, 1)
+	var tw := _agua.create_tween()
+	tw.tween_property(_agua, "scale", Vector3.ONE, 0.25)
+	tw.tween_property(_agua, "scale:x", 0.8, 0.18)
+	tw.tween_property(_agua, "scale:x", 1.0, 0.18)
+	tw.set_loops(0)
+	# respingo no fundo da cuba (aparece mesmo olhando de cima, quando o filete some atrás da bica)
+	var disco := CylinderMesh.new()
+	disco.top_radius = 0.06
+	disco.bottom_radius = 0.075
+	disco.height = 0.012
+	disco.radial_segments = 8
+	disco.rings = 1
+	disco.material = mat
+	var resp := MeshInstance3D.new()
+	resp.name = "Respingo"
+	resp.mesh = disco
+	resp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_agua.add_child(resp)
+	resp.position = Vector3(0, -0.13, 0)
+	var tr := resp.create_tween().set_loops(0)
+	tr.tween_property(resp, "scale", Vector3(1.25, 1, 1.25), 0.16)
+	tr.tween_property(resp, "scale", Vector3(0.85, 1, 0.85), 0.16)
+	if sons:
+		sons.tocar("agua")
+
+
+func _fechar_torneira() -> void:
+	if is_instance_valid(_agua):
+		_agua.queue_free()
+	_agua = null
 
 
 ## Toca o diálogo "id". de_area: veio de uma Área de cena (aí, sem @repetir, toca só uma vez).
@@ -452,6 +539,7 @@ func _ao_acabar(proxima: String) -> void:
 	atual = ""
 	_cena = {}
 	_matrix.visible = false
+	_fechar_torneira()
 	cena_acabou.emit(id)
 	if lugares:
 		lugares.depois_da_cena(cena)
@@ -472,6 +560,7 @@ func _ao_acabar(proxima: String) -> void:
 			_fade(Color(1, 1, 1, 1), 1.4, func() -> void:
 				_chegar_branco = true
 				_cena_chegada = String(depois.get("cena", ""))
+				_marcas_levadas = marcas.duplicate()
 				_ocupado = false
 				pediu_mapa.emit(String(depois["valor"])))
 		"inicio":

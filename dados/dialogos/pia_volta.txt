@@ -1,0 +1,7 @@
+# Pia depois de voltar da Estase.
+@aviso lavar as mãos
+@repetir
+@marca lavou_mao
+: Você abre a torneira e esfrega as mãos com força.
+: Sai um pouco de poeira rosa da Estase. Escorre pelo ralo e some.
+Ping [feliz]: Pode lavar. Eu não saio no sabão.

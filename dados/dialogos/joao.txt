@@ -1,2 +1,3 @@
+@se voltou_estase -> joao_volta
 João [preocupado]: Você viu o ping do servidor? Nove mil e novecentos milissegundos.
 João [surpreso]: Nunca vi isso. Parece que a internet tá... longe.
