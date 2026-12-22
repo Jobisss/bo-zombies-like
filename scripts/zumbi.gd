@@ -119,8 +119,14 @@ var _t_escalar := 0.0
 var _x_grampos: MeshInstance3D
 var _t_malha := 0.0
 var _volta_malha := Vector3.ZERO
-const TEMPO_ESCALAR := 0.65
+## Duração do pulo: parte fixa + um tanto por metro subido (mesa ~0,4 s, teto da caminhonete ~0,5 s).
+const TEMPO_ESCALAR := 0.28
+const TEMPO_ESCALAR_POR_M := 0.14
+const ESPERA_ESCALAR := 0.15
+## Até onde sobe sozinha (empacada) e até onde sobe quando o jogador está lá em cima.
 const ALTURA_ESCALAR := 1.25
+const ALTURA_ESCALAR_MAX := 2.1
+var _esc_dura := TEMPO_ESCALAR
 
 
 static func malha(t: int) -> ArrayMesh:
@@ -1064,8 +1070,8 @@ func _physics_process(delta: float) -> void:
 		_subir_degrau(dir * maxf(vel * delta, 0.05))
 		# bateu em mesa/móvel: escala se o jogador está lá em cima ou se empacou
 		if not rastejando and _t_escalar <= 0.0 and ((acima > 0.3 and dist < 4.0) or _preso > 0.5):
-			_t_escalar = 0.4
-			_tentar_escalar(dir)
+			_t_escalar = ESPERA_ESCALAR
+			_tentar_escalar(dir, acima)
 	# vira para onde anda (ou para o jogador quando ataca)
 	var olhar := dir
 	if dist < 2.0 and is_instance_valid(alvo):
@@ -1104,8 +1110,13 @@ func _arrancar_tabuas(delta: float) -> void:
 	_ataque_acertou = true
 
 
-## Sobe em cima do que está na frente (até ALTURA_ESCALAR), se lá em cima tem onde pisar.
-func _tentar_escalar(dir: Vector3) -> bool:
+## Sobe em cima do que está na frente, se lá em cima tem onde pisar. O limite é ALTURA_ESCALAR; com o
+## jogador em cima de algo, vai um pouco além da altura dele (o teto da caminhonete pode estar no meio
+## do caminho até o capô), sem passar de ALTURA_ESCALAR_MAX. Jogador num andar de cima não conta.
+func _tentar_escalar(dir: Vector3, acima := 0.0) -> bool:
+	var limite := ALTURA_ESCALAR
+	if acima > 0.3 and acima < ALTURA_ESCALAR_MAX + 0.2:
+		limite = clampf(acima + 0.7, ALTURA_ESCALAR, ALTURA_ESCALAR_MAX)
 	var d := Vector3(dir.x, 0, dir.z).normalized()
 	# recua um pouco antes de medir: a criatura pode estar com a cabeça embaixo do tampo da mesa
 	var base := global_transform
@@ -1119,14 +1130,16 @@ func _tentar_escalar(dir: Vector3) -> bool:
 	var jog: PhysicsBody3D = alvo as PhysicsBody3D if is_instance_valid(alvo) else null
 	if jog:
 		add_collision_exception_with(jog)
-	var ok := _medir_escalada(base, frente)
+	var ok := _medir_escalada(base, frente, limite)
 	if jog:
 		remove_collision_exception_with(jog)
 	return ok
 
 
-func _medir_escalada(base: Transform3D, frente: Vector3) -> bool:
-	for h in [0.6, 0.85, 1.05, ALTURA_ESCALAR]:
+func _medir_escalada(base: Transform3D, frente: Vector3, limite: float) -> bool:
+	for h: float in [0.6, 0.85, 1.05, ALTURA_ESCALAR, 1.5, 1.8, ALTURA_ESCALAR_MAX]:
+		if h > limite + 0.3:
+			return false  # alto demais
 		if test_move(base, Vector3(0, h, 0)):
 			return false  # teto baixo
 		var alto := base.translated(Vector3(0, h, 0))
@@ -1140,9 +1153,12 @@ func _medir_escalada(base: Transform3D, frente: Vector3) -> bool:
 		var subida: float = h - pouso.get_travel().length()
 		if subida < DEGRAU * 0.8:
 			return false  # é só degrau (o _subir_degrau cuida)
+		if subida > limite:
+			return false
 		_esc_de = global_position
 		_esc_ate = base.origin + frente + Vector3(0, subida + 0.02, 0)
 		_escalando = 0.0
+		_esc_dura = TEMPO_ESCALAR + TEMPO_ESCALAR_POR_M * subida
 		_ataque = -1.0
 		velocity = Vector3.ZERO
 		return true
@@ -1151,7 +1167,7 @@ func _medir_escalada(base: Transform3D, frente: Vector3) -> bool:
 
 func _animar_escalada(delta: float) -> void:
 	_escalando += delta
-	var t := clampf(_escalando / TEMPO_ESCALAR, 0.0, 1.0)
+	var t := clampf(_escalando / _esc_dura, 0.0, 1.0)
 	# primeiro sobe (braços apoiados em cima), depois passa a perna para a frente
 	var sobe := ease(clampf(t / 0.6, 0.0, 1.0), 0.5)
 	var vai := ease(clampf((t - 0.25) / 0.75, 0.0, 1.0), 1.6)
@@ -1187,7 +1203,7 @@ func _rumo(alvo_p: Vector3, delta: float) -> Vector3:
 		d.y = 0.0
 		# o caminho não chega nele (jogador em cima de mesa, balcão...): perto, vai reto e escala
 		var perto := Vector2(alvo_p.x - global_position.x, alvo_p.z - global_position.z).length() < 6.0
-		if perto and _agente.get_final_position().distance_to(alvo_p) > 1.0 and absf(alvo_p.y - global_position.y) < 1.6:
+		if perto and _agente.get_final_position().distance_to(alvo_p) > 1.0 and absf(alvo_p.y - global_position.y) < ALTURA_ESCALAR_MAX + 0.2:
 			d = Vector3.ZERO
 		if d.length() > 0.05:
 			return d.normalized()
