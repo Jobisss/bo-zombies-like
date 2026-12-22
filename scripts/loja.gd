@@ -136,6 +136,8 @@ func _montar_posto(i: int) -> void:
 	no.global_transform = construtor._nos[i].global_transform
 	var vista := _modelo_arma(String(arma["id"]))
 	# arma deitada na placa, cano para a direita
+	if arma["id"] == Atirador.ID_MOUSE:
+		vista.rotation.z = -0.92  # deixa os botões e a rodinha visíveis na placa
 	var caixa := _caixa_de(vista)
 	var esc := LARGURA_ARMA / maxf(caixa.size.z, 0.05)
 	var suporte := Node3D.new()
@@ -168,6 +170,11 @@ func _modelo_arma(id: String) -> Node3D:
 		return ModeloKatana.criar()
 	if id == "grampeador":
 		return ModeloGrampeador.criar()
+	if id == Atirador.ID_MOUSE:
+		var mouse := Node3D.new()
+		mouse.add_child(ModeloMouseBumerangue.criar())
+		mouse.add_child(ModeloMouseBumerangue.cabo_na_mao())
+		return mouse
 	if id == "pingpong":
 		var par := Node3D.new()
 		par.add_child(ModeloPingPong.criar(ModeloPingPong.PING))
@@ -420,7 +427,7 @@ func texto_do_aviso(x: Dictionary) -> Array:
 				return ["E: comprar %s  (%d pts)" % [arma["nome"], preco], true]
 			return ["%s: precisa de %d pts" % [arma["nome"], preco], false]
 		var pm := _preco_municao(x)
-		if atirador.corpo_a_corpo(x["arma"]):
+		if arma["id"] == Atirador.ID_MOUSE or atirador.corpo_a_corpo(x["arma"]):
 			return ["%s: já é sua" % arma["nome"], false]
 		if not atirador.precisa_municao(x["arma"]):
 			return ["%s: munição cheia" % arma["nome"], false]

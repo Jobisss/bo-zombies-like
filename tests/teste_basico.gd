@@ -366,6 +366,8 @@ func _initialize() -> void:
 		alvo.morto = false
 		at.armas[i]["disp_quadril"] = 0.0
 		at.armas[i]["bloom"] = 0.0
+		if at.armas[i]["id"] == Atirador.ID_MOUSE:
+			at.armas[i]["alcance"] = 20.0  # o boneco está a 15 m e o mouse só vai até 10
 		jg.olhar_para(alvo.global_position + Vector3(0, 0.8, 0))
 		await process_frame
 		await process_frame
@@ -374,6 +376,12 @@ func _initialize() -> void:
 		for bb in bonecos:
 			soma += bb.vida
 		at._disparar()
+		if at.arma()["id"] == Atirador.ID_MOUSE:
+			# o dano só vem quando o mouse chega no boneco: espera ele ir e voltar
+			for q in 120:
+				await physics_frame
+				if at.mouse_na_mao():
+					break
 		var soma2 := 0.0
 		for bb in bonecos:
 			soma2 += bb.vida

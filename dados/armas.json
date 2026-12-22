@@ -210,5 +210,21 @@
 		"som": "grampo",
 		"prende": 1.5,
 		"membro": 0.0
+	},
+	{
+		"id": "mouse_bumerangue",
+		"nome": "Mouse Bumerangue",
+		"modo": "semi",
+		"dano": 20,
+		"rpm": 240,
+		"pente": 1,
+		"reserva": 0,
+		"infinita": true,
+		"disp_quadril": 0.0,
+		"disp_mira": 0.0,
+		"bloom": 0.0,
+		"alcance": 10.0,
+		"cor": "#C59BE8",
+		"som": "mouse_arremesso"
 	}
 ]

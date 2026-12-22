@@ -66,6 +66,12 @@ const PERFIS := {
 		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
 		"pose": Vector3.ZERO, "queda": 0.0,
 	},
+	"mouse_bumerangue": {
+		"direita": MaoMouse.PEGADA, "giro_direita_v": MaoMouse.GIRO, "pulso": MaoMouse.PULSO,
+		"apoio": FORA,
+		"recarga": FORA, "buscar": FORA, "giro_apoio": 0.9,
+		"pose": Vector3.ZERO, "queda": 0.0,
+	},
 	"biatrix": {
 		"direita": Vector3(0, -0.134, -0.017), "apoio": Vector3(-0.012, -0.139, -0.272),
 		"recarga": Vector3(-0.077, -0.057, 0.095), "buscar": Vector3(-0.19, -0.36, -0.04),
@@ -110,6 +116,10 @@ var desloc_ombro := Vector3.ZERO
 var desloc_direita := Vector3.ZERO
 var desloc_apoio := Vector3.ZERO
 
+## Giro extra da mão direita (o pulso vira no arremesso do Mouse Bumerangue).
+var giro_extra_direita := Vector3.ZERO
+var mao_mouse: MaoMouse
+
 
 func montar(id: String, apoio_movel: Node3D) -> void:
 	_perfil = PERFIS.get(id, PERFIS["pistola"])
@@ -118,13 +128,23 @@ func montar(id: String, apoio_movel: Node3D) -> void:
 		_apoio_reposo = _apoio_movel.position
 	_preparar_malhas()
 	_direita = _criar_mao("Direita", 1)
+	if id == "mouse_bumerangue":
+		# mão própria, com dedos articulados: troca a luva comum só nesta arma
+		for parte in _direita.get_children():
+			parte.queue_free()
+		mao_mouse = MaoMouse.new()
+		_direita.add_child(mao_mouse)
 	_esquerda = _criar_mao("Esquerda", -1)
 	_antebraco_direito = _criar_antebraco("AntebracoDireito", 1)
 	_antebraco_esquerdo = _criar_antebraco("AntebracoEsquerdo", -1)
 	_punho_direita = _malha("PunhoDireito", _malha_punho, PUNHO, self)
 	_punho_esquerda = _malha("PunhoEsquerdo", _malha_punho, PUNHO, self)
+	if mao_mouse:
+		_punho_direita.mesh = MaoMouse.punho()
+		_punho_direita.material_override = null
+		_antebraco_direito.mesh = null  # o punho comprido entra na manga: a pele não aparece
 	_direita.position = _perfil["direita"]
-	_direita.rotation = Vector3(-0.25, 0.0, -0.15)
+	_direita.rotation = _perfil.get("giro_direita_v", Vector3(-0.25, 0.0, -0.15))
 	_esquerda.position = _perfil["apoio"]
 	atualizar(0.0, false, 0.0)
 
@@ -132,6 +152,15 @@ func montar(id: String, apoio_movel: Node3D) -> void:
 ## Onde está a mão esquerda agora (espaço da arma).
 func posicao_esquerda() -> Vector3:
 	return _esquerda.position if _esquerda else Vector3.ZERO
+
+
+func posicao_pulso_direito() -> Vector3:
+	return _punho_direita.to_global(MaoMouse.NO_DO_FIO if mao_mouse else Vector3(0.040, 0.0, 0.0))
+
+
+## Onde o fio do Mouse Bumerangue prende no punho (espaço da arma).
+func no_do_fio() -> Vector3:
+	return _punho_direita.transform * MaoMouse.NO_DO_FIO
 
 
 func bater(intervalo: float) -> void:
@@ -152,6 +181,7 @@ func atualizar(delta: float, recarregando: bool, progresso: float) -> void:
 	var apoio: Vector3 = _perfil["apoio"] + desloc_apoio
 	var giro: Vector3 = _perfil.get("giro_apoio_v", Vector3(-0.22, -0.06, float(_perfil["giro_apoio"])))
 	_direita.position = _perfil["direita"] + desloc_direita
+	_direita.rotation = _perfil.get("giro_direita_v", Vector3(-0.25, 0.0, -0.15)) + giro_extra_direita
 	if _apoio_movel:
 		_tempo_ciclo = maxf(0.0, _tempo_ciclo - delta)
 		var fase := 1.0 - _tempo_ciclo / maxf(_duracao_ciclo, 0.001)
@@ -184,7 +214,10 @@ func atualizar(delta: float, recarregando: bool, progresso: float) -> void:
 
 
 func _ligar_antebraco(mao: Node3D, antebraco: MeshInstance3D, punho: MeshInstance3D, ombro: Vector3, lado: float) -> void:
-	var pulso := mao.transform * Vector3(lado * 0.037, -0.034, 0.066)
+	var no_pulso := Vector3(lado * 0.037, -0.034, 0.066)
+	if lado > 0.0:
+		no_pulso = _perfil.get("pulso", no_pulso)
+	var pulso := mao.transform * no_pulso
 	var eixo := pulso - ombro
 	var y := eixo.normalized()
 	var x := y.cross(Vector3.BACK).normalized()
