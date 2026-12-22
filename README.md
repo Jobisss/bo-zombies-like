@@ -362,3 +362,14 @@ godot --headless --path . -s tests/teste_basico.gd
 1. Você testa e ajusta cada arma no F2 até ficar gostoso.
 2. Modelos das armas na mão e sons definitivos.
 3. Fase 2: zonas, ondas, barricadas e Máquina de Café funcionando.
+
+## Céu e cidade em volta do mapa
+
+`scripts/ceu_cidade.gd` monta o fundo ao entrar no jogo (não aparece no Montador nem no cenário de conversa):
+céu pintado, sol/lua/estrelas, duas camadas de nuvens com vento, serra, duas faixas de cidade, prédios 3D com
+postes e coqueiros em volta do mapa e quatro bandos de aves.
+
+- Paralaxe: cada camada segue a câmera por uma fração (`segue`): 1 = infinito, 0 = parada no mundo.
+- Imagens em `dados/ceu`, desenhadas por `python3 ferramentas/gerar_ceu.py` (Pillow e numpy).
+- Os painéis antigos (`faixa_ceu`) somem no jogo, mesmo em mapas salvos que ainda os tenham.
+- Teste: `tests/teste_ceu.gd`. Fotos: `tests/_foto_ceu.gd` (`NOITE=1`, `MAPA=`, `SO=`).
