@@ -33,7 +33,6 @@ var _mouse := Vector2.ZERO
 var _abrir := 0.0
 var _fonte := SystemFont.new()
 var _fonte_fina := SystemFont.new()
-var _tempo_antes := 1.0
 var _icones: Dictionary = {}  # id -> SubViewport (foto feita uma vez)
 var _maximos := {"dano": 1.0, "cadencia": 1.0, "municao": 1.0}
 
@@ -102,8 +101,7 @@ func abrir() -> void:
 	_calcular_maximos()
 	for i in _lista:
 		_icone(String(atirador.armas[i]["id"]))
-	_tempo_antes = Engine.time_scale
-	Engine.time_scale = minf(_tempo_antes, TEMPO_LENTO)
+	Engine.time_scale = TEMPO_LENTO
 	queue_redraw()
 
 
@@ -113,7 +111,10 @@ func fechar(troca: bool) -> void:
 		return
 	aberto = false
 	visible = false
-	Engine.time_scale = _tempo_antes
+	# volta sempre ao normal: guardar o tempo de antes prendia o jogo na câmera lenta quando o
+	# menu abria no meio do impacto de um tiro ou da entrada de um chefe
+	if not Qte.ativo:
+		Engine.time_scale = 1.0
 	if troca and escolha >= 0 and escolha != atirador.indice:
 		atirador.trocar_para(escolha)
 
@@ -151,9 +152,10 @@ func _atualizar_escolha() -> void:
 func _process(delta: float) -> void:
 	if not aberto:
 		return
-	if jogador.travado:
+	if jogador.travado or Qte.ativo:
 		fechar(false)
 		return
+	Engine.time_scale = TEMPO_LENTO  # o fim do impacto de um tiro não acelera o menu aberto
 	# o tempo está lento: a animação usa o tempo de verdade
 	_abrir = minf(_abrir + delta / maxf(Engine.time_scale, 0.01) * 6.0, 1.0)
 	queue_redraw()
