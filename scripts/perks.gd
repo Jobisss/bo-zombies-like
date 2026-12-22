@@ -4,6 +4,8 @@ extends Node
 ## Retransmissor (Pack-a-Punch) que turbina a arma da mão. Precisam de energia quando o mapa
 ## tem missão (o gerador do NOC liga). Quem cai perde as vantagens, como no CoD Zombies.
 ## O rótulo da peça diz qual é a vantagem; o preço vem da peça (ou o padrão daqui).
+## Pagar começa a instalação (InstalarPerk: o item sai da máquina e o jogador o usa); a vantagem só
+## vale no meio do gesto. O letreiro das máquinas é o LetreiroPerk, o cartão e os ícones o HudPerks.
 
 const IDS := ["roteador_perk", "cafe_maquina", "maquina_cafe_copa", "pack_a_punch", "armario_fusivel_copa"]
 ## Copa (secundária A): com o armário do fusível no mapa, o Café Coado só liga depois do fusível.
@@ -15,12 +17,16 @@ const COR_RETRANS := [Color("#4A3F5C"), Color("#FFB347"), Color("#7FE0B0")]
 const DIST_USAR := 2.0
 const PRECO_PAP := 5000
 const VIDA_FIBRA := 175.0
-## nome -> efeito, preço padrão, cor do adesivo, letra do ícone, descrição curta
+## nome -> efeito, preço padrão, cor, ícone (dados/hud/perks), gesto e som ao usar, descrição curta
 const LISTA := {
-	"Café Coado": {"efeito": "recarga", "preco": 2000, "cor": "#C98B5A", "letra": "C", "desc": "recarrega 2x mais rápido"},
-	"Fibra Blindada": {"efeito": "vida", "preco": 2500, "cor": "#E8A0A8", "letra": "F", "desc": "vida máxima 175"},
-	"Banda Larga": {"efeito": "velocidade", "preco": 2000, "cor": "#8FD0E8", "letra": "B", "desc": "corre 15% mais"},
-	"Ping Baixo": {"efeito": "cadencia", "preco": 3000, "cor": "#B4E88F", "letra": "P", "desc": "atira 33% mais rápido"},
+	"Café Coado": {"efeito": "recarga", "preco": 2000, "cor": "#C98B5A", "icone": "cafe_coado",
+		"gesto": "beber", "som": "perk_gole", "desc": "recarrega 2x mais rápido"},
+	"Fibra Blindada": {"efeito": "vida", "preco": 2500, "cor": "#F0607A", "icone": "fibra_blindada",
+		"gesto": "peito", "som": "perk_escudo", "desc": "vida máxima 175"},
+	"Banda Larga": {"efeito": "velocidade", "preco": 2000, "cor": "#45A9DC", "icone": "banda_larga",
+		"gesto": "beber", "som": "perk_lata", "desc": "corre 15% mais"},
+	"Ping Baixo": {"efeito": "cadencia", "preco": 3000, "cor": "#7CCB52", "icone": "ping_baixo",
+		"gesto": "apertar", "som": "perk_relogio", "desc": "atira 33% mais rápido"},
 }
 ## A Máquina de Café do Montador vem com o rótulo "Expresso": vale como Café Coado.
 const APELIDOS := {"Expresso": "Café Coado", "Café": "Café Coado", "Fibra": "Fibra Blindada"}
@@ -43,7 +49,11 @@ var _estado_retrans := -1
 var _mexidas: Dictionary = {}  # índice da peça -> true (refeitas ao sair do teste)
 var _perto: Dictionary = {}
 var _aviso: Label
-var _hud: Control
+var _hud: HudPerks
+var _letreiros: Dictionary = {}  # índice da peça -> LetreiroPerk
+## Compra em andamento (null = nenhuma) e o posto dela.
+var instalando: InstalarPerk
+var _posto_instalando: Dictionary = {}
 var _fonte := SystemFont.new()
 
 
@@ -79,7 +89,13 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, 
 			else:
 				push_warning("Roteador da Bitonet com rótulo desconhecido: '%s' (use %s)" % [nome, ", ".join(LISTA.keys())])
 				continue
-		postos.append({"tipo": "perk", "nome": nome, "preco": _preco(d, int(LISTA[nome]["preco"])), "pos": pos, "i": i})
+		var topo := Catalogo.aabb(id, c._esc(d)).end.y
+		postos.append({"tipo": "perk", "nome": nome, "preco": _preco(d, int(LISTA[nome]["preco"])), "pos": pos, "i": i,
+			"saida": no.global_position + Vector3.UP * topo * (0.72 if id == "roteador_perk" else 0.9)})
+		var letreiro := LetreiroPerk.new()
+		add_child(letreiro)
+		letreiro.montar(no, id, topo, LISTA[nome])
+		_letreiros[i] = letreiro
 	if postos.is_empty():
 		return
 	horda.caiu.connect(perder_tudo)
@@ -110,7 +126,11 @@ func _preco(d: Dictionary, padrao: int) -> int:
 
 
 func desligar() -> void:
+	_parar_instalacao()
 	perder_tudo()
+	for i in _letreiros:
+		_letreiros[i].desligar()
+	_letreiros.clear()
 	fusivel = false
 	if construtor:
 		for i in _mexidas:
@@ -143,6 +163,9 @@ func estado_retransmissor() -> int:
 
 ## Luzes de estado: máquinas de café (vermelha desligada, verde pronta) e o Retransmissor.
 func _atualizar_luzes() -> void:
+	for p in postos:
+		if _letreiros.has(p["i"]):
+			_letreiros[p["i"]].mudar(2 if tem.has(p["nome"]) else (1 if pronto(p) else 0))
 	var estado := 1 if com_energia() and (fusivel or not _precisa_fusivel) else 0
 	if estado != _estado_luz:
 		_estado_luz = estado
@@ -196,6 +219,8 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(jogador) or postos.is_empty():
 		return
 	_atualizar_luzes()
+	if instalando and jogador.travado:
+		instalando.terminar_ja()  # começou uma conversa no meio (cair já passou por perder_tudo)
 	_perto = {}
 	var melhor := DIST_USAR
 	for p in postos:
@@ -203,7 +228,11 @@ func _process(_delta: float) -> void:
 		if dist < melhor:
 			melhor = dist
 			_perto = p
-	_aviso.visible = not _perto.is_empty()
+	# vantagem: cartão com o ícone; fusível e Retransmissor: aviso de texto
+	var perk: bool = _perto.get("tipo", "") == "perk"
+	var livre := not jogador.travado and not (instalando and instalando.na_mao())
+	_hud.mostrar_cartao(_dados_cartao(_perto) if perk and livre else {})
+	_aviso.visible = not _perto.is_empty() and not perk
 	if not _aviso.visible:
 		return
 	var cor := Color("#FFF0CF")
@@ -216,26 +245,35 @@ func _process(_delta: float) -> void:
 	elif not com_energia():
 		txt = "%s: sem energia (religue o gerador do NOC)" % _perto["nome"]
 		cor = Color("#E8A0A8")
-	elif not pronto(_perto):
-		txt = "%s: sem fusível (procure o armário da Copa)" % _perto["nome"]
-		cor = Color("#E8A0A8")
-	elif _perto["tipo"] == "pap":
+	else:
 		var a := atirador.arma()
 		if a.get("turbinada", false):
 			txt = "%s já está turbinada" % a["nome"]
 			cor = Color("#CFC7D9")
 		else:
 			txt = ("E: turbinar %s  (%d pts)" if progressao.pontos >= preco else "Turbinar %s: precisa de %d pts") % [a["nome"], preco]
-	elif tem.has(_perto["nome"]):
-		txt = "%s: você já tem" % _perto["nome"]
-		cor = Color("#CFC7D9")
-	else:
-		var desc: String = LISTA[_perto["nome"]]["desc"]
-		txt = ("E: %s, %s  (%d pts)" if progressao.pontos >= preco else "%s, %s: precisa de %d pts") % [_perto["nome"], desc, preco]
 	if cor == Color("#FFF0CF") and progressao.pontos < preco:
 		cor = Color("#E8A0A8")
 	_aviso.text = txt
 	_aviso.add_theme_color_override("font_color", cor)
+
+
+## O que o cartão da máquina mostra. preco 0 = só nome e recado.
+func _dados_cartao(p: Dictionary) -> Dictionary:
+	var nome: String = p["nome"]
+	var d := {"nome": nome, "linha": String(LISTA[nome]["desc"]), "ligado": true, "preco": int(p["preco"]),
+		"falta": int(p["preco"]) - progressao.pontos, "progresso": -1.0}
+	if instalando and not tem.has(nome) and _posto_instalando == p:
+		d["linha"] = "instalando..."
+		d["progresso"] = snappedf(instalando.progresso(), 0.02)
+	elif tem.has(nome):
+		d["linha"] = "instalado: " + d["linha"]
+		d["preco"] = 0
+	elif not com_energia():
+		d.merge({"linha": "sem energia: religue o gerador do NOC", "ligado": false, "preco": 0}, true)
+	elif not pronto(p):
+		d.merge({"linha": "sem fusível: procure o armário da Copa", "ligado": false, "preco": 0}, true)
+	return d
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -247,7 +285,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Compra o que o posto vende. Devolve true se comprou.
+## Compra o que o posto vende. Devolve true se comprou (a vantagem passa a valer em ganhar()).
 func usar(p: Dictionary) -> bool:
 	if p["tipo"] == "fusivel":
 		return colocar_fusivel(p)
@@ -257,11 +295,33 @@ func usar(p: Dictionary) -> bool:
 		if not turbinar():
 			return false
 	else:
-		if tem.has(p["nome"]):
+		if tem.has(p["nome"]) or instalando or atirador.maos_ocupadas:
 			return false
-		ganhar(p["nome"])
+		_instalar(p)
 	progressao.dar_pontos(-int(p["preco"]))
 	return true
+
+
+func _instalar(p: Dictionary) -> void:
+	_posto_instalando = p
+	instalando = InstalarPerk.new()
+	add_child(instalando)
+	var maquina: Node3D = construtor._nos[int(p["i"])]
+	construtor.soltar_malhas(maquina)  # sai do lote para poder tremer
+	_mexidas[p["i"]] = true
+	instalando.instalou.connect(ganhar)
+	instalando.acabou.connect(func() -> void: instalando = null)
+	instalando.comecar(p["nome"], LISTA[p["nome"]], atirador, maquina, p["saida"])
+
+
+## Interrompe a compra em andamento. Devolve true se a vantagem ainda não valia.
+func _parar_instalacao() -> bool:
+	if instalando == null:
+		return false
+	var faltava := not tem.has(instalando.nome)
+	instalando.cancelar()
+	instalando = null
+	return faltava
 
 
 func ganhar(nome: String) -> void:
@@ -269,15 +329,20 @@ func ganhar(nome: String) -> void:
 		return
 	tem.append(nome)
 	_aplicar(nome, true)
-	horda._anunciar(nome + "!")
+	if is_instance_valid(_hud):
+		_hud.revelar(nome)
 	var s := SonsCenas.de(self)
 	if s:
-		s.tocar("cafe" if String(LISTA[nome]["efeito"]) == "recarga" else "perk")
+		s.tocar("perk")
 
 
 func perder_tudo() -> void:
+	if _parar_instalacao():  # caiu antes de usar o item: os pontos voltam
+		progressao.dar_pontos(int(_posto_instalando["preco"]))
 	for nome in tem:
 		_aplicar(nome, false)
+	if is_instance_valid(_hud):
+		_hud.descolar(tem)
 	tem.clear()
 
 

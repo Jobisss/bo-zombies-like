@@ -116,11 +116,14 @@ func _initialize() -> void:
 	_checar(not pk.usar(armario), "o fusível só entra uma vez")
 	_checar(pk.pronto(cafe), "com energia e fusível o Café Coado fica pronto")
 	var vida_antes := h.vida_max
-	_checar(pk.usar(fibra) and h.vida_max == Perks.VIDA_FIBRA and vida_antes == Horda.VIDA_JOGADOR, "Fibra Blindada sobe a vida máxima")
+	_checar(pk.usar(fibra) and h.vida_max == vida_antes, "a vantagem só vale depois de usar o item")
+	await _instalar(pk)
+	_checar(pk.tem.has("Fibra Blindada") and h.vida_max == Perks.VIDA_FIBRA and vida_antes == Horda.VIDA_JOGADOR, "Fibra Blindada sobe a vida máxima")
 	_checar(not pk.usar(fibra), "não compra a mesma vantagem duas vezes")
 	for p in pk.postos:
 		if p["tipo"] == "perk" and p != fibra:
 			pk.usar(p)
+			await _instalar(pk)
 	_checar(at.mult_recarga == 0.5 and at.mult_cadencia > 1.0 and main.jogador.bonus_vel > 1.0, "Café, Ping Baixo e Banda Larga ligados")
 	var dano_antes := float(at.arma()["dano"])
 	var nome_antes := String(at.arma()["nome"])
@@ -269,3 +272,9 @@ func _initialize() -> void:
 	print("teste_missao: %d ok, %d falhas" % [_ok, _falhas])
 	print("PASSOU" if _falhas == 0 else "FALHOU")
 	quit(1 if _falhas > 0 else 0)
+
+
+## Espera a compra da vantagem terminar (o item sai da máquina e o jogador o usa).
+func _instalar(pk: Perks) -> void:
+	while pk.instalando:
+		await process_frame
