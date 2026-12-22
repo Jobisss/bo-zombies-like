@@ -755,7 +755,7 @@ func _entrar_no_teste() -> void:
 	get_node("Hud").add_child(radial)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if is_instance_valid(salas_longe):
-		salas_longe.juntar_soltas([construtor, loja])
+		salas_longe.juntar_soltas([construtor, loja, perks])
 	_atualizar_zonas(true)
 	_tela_de_carregamento()
 
