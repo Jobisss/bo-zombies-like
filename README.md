@@ -11,6 +11,12 @@ Feito para Godot **4.3 ou mais novo** com o renderizador **Compatibility** (Open
 
 Para abrir direto no Montador, como antes, abra `scenes/main.tscn` e aperte **F6** (rodar esta cena).
 
+## Gerar o jogo para baixar
+
+O `export_presets.cfg` já tem o Windows pronto: no Godot, **Projeto > Exportar > Windows > Exportar projeto** (na primeira vez ele baixa os modelos de exportação). Sai um `OndaFinal.exe` sozinho, com mapas e falas dentro. Pelo terminal: `godot --headless --path . --export-release Windows OndaFinal.exe`.
+
+Quem joga junto precisa da mesma versão: mudou mapa, arma ou rede, publique outra.
+
 ## Multiplayer Endless
 
 Até **4 jogadores** no térreo novo (`terreo_expandido`), sem história: ondas até todo mundo cair.
