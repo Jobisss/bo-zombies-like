@@ -373,3 +373,7 @@ postes e coqueiros em volta do mapa e quatro bandos de aves.
 - Imagens em `dados/ceu`, desenhadas por `python3 ferramentas/gerar_ceu.py` (Pillow e numpy).
 - Os painéis antigos (`faixa_ceu`) somem no jogo, mesmo em mapas salvos que ainda os tenham.
 - Teste: `tests/teste_ceu.gd`. Fotos: `tests/_foto_ceu.gd` (`NOITE=1`, `MAPA=`, `SO=`).
+
+## Vantagens (Café Coado, Fibra Blindada, Banda Larga, Ping Baixo)
+
+Pagar na máquina começa a instalação: o item sai dela, o jogador abaixa a arma por 1,4 s e o usa, e a vantagem passa a valer no meio do gesto. Cair antes disso devolve os pontos. Código: `scripts/perks.gd` (regras e a `LISTA`), `instalar_perk.gd` (animação), `itens_perk.gd` (modelos), `letreiro_perk.gd` (máquinas) e `hud_perks.gd` (cartão, revelação e fileira). Ícones: `dados/hud/perks/*.png`, feitos por `ferramentas/gerar_icones_perks.py`; sons por `ferramentas/gerar_sons_perks.py`. Teste: `godot --headless --fixed-fps 60 --path . -s tests/teste_compra_perks.gd`. Fotos: `tests/_foto_perks.gd`.
