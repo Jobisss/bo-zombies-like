@@ -1,8 +1,9 @@
-"""Textura das tábuas das janelas (scripts/barricadas.gd): 4 tábuas diferentes, uma por faixa.
+"""Textura das tábuas das janelas (scripts/barricadas.gd): 4 madeiras, uma por faixa.
 
 Rodar da pasta do projeto:  python ferramentas/textura_tabuas.py
-Cada faixa cobre a tábua inteira (cerca de 1,8 m x 7,5 cm), com veio, nó, racha e dois pregos em
-cada ponta. Estilo Cartum: contorno escuro na borda e brilho na quina de cima.
+Cada faixa cobre 1,8 m x 14 cm de tábua e emenda no comprimento. Estilo Cartum pintado à mão: tons chapados em manchas, veio
+de tinta que engrossa e afina com um risco claro embaixo, nós, rachas e quina gasta. Os pregos, o
+relevo e as pontas quebradas são da malha, não da textura.
 Precisa de numpy e Pillow.
 """
 import os
@@ -11,10 +12,15 @@ import numpy as np
 from PIL import Image
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LARG, ALT, FAIXAS = 1024, 64, 4
-CM_X, CM_Y = 180.0 / LARG, 7.5 / ALT  # tamanho de 1 pixel em cm (o pixel não é quadrado)
-BASES = ["#C08A58", "#B07C4C", "#CB9A68", "#A87650"]
-VEIO, TINTA = np.array([112, 70, 46.0]), np.array([58, 36, 40.0])
+LARG, ALT, MULT = 1024, 128, 2  # desenha no dobro e reduz: linha lisa
+COMP, H = 180.0, 14.0  # cm
+# sombra, meio, luz e tinta de cada madeira
+MADEIRAS = [
+    ("#A8643A", "#CC8448", "#E9AE68", "#5A2C28"),  # pinho mel
+    ("#7E4A38", "#A2624A", "#C6845E", "#44222A"),  # avermelhada
+    ("#8E7460", "#B2957A", "#D4BC9C", "#4E3A3E"),  # velha, acinzentada
+    ("#94582C", "#B87438", "#DDA050", "#4C2A24"),  # carvalho
+]
 
 
 def cor(h):
@@ -26,60 +32,87 @@ def macio(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def tabua(semente):
-    rng = np.random.default_rng(semente)
-    y, x = np.mgrid[0:ALT, 0:LARG].astype(float) + 0.5
-    cx, cy = x * CM_X, y * CM_Y
-    img = np.ones((ALT, LARG, 3)) * cor(BASES[semente % 4])
-    # nós da madeira: os veios desviam em volta deles
-    nos = [(rng.uniform(25, 155), rng.uniform(2.4, 5.1), rng.uniform(0.5, 0.8)) for _ in range(2)]
-    desvio = np.zeros_like(cx)
+def ruido(rng, nx, ny, w, h):
+    """Ruído de valor macio (nx por ny células), que emenda no comprimento."""
+    g = rng.random((ny + 1, nx + 1))
+    g[:, -1] = g[:, 0]
+    u, v = np.linspace(0, nx, w, endpoint=False), np.linspace(0, ny, h, endpoint=False)
+    i, j = u.astype(int), v.astype(int)
+    fu, fv = u - i, v - j
+    fu, fv = fu * fu * (3 - 2 * fu), (fv * fv * (3 - 2 * fv))[:, None]
+    a = g[j][:, i] * (1 - fu) + g[j][:, i + 1] * fu
+    b = g[j + 1][:, i] * (1 - fu) + g[j + 1][:, i + 1] * fu
+    return a * (1 - fv) + b * fv
+
+
+def pintar(img, c, a):
+    a = np.clip(a, 0, 1)[..., None]
+    return img * (1 - a) + c * a
+
+
+def tabua(k):
+    rng = np.random.default_rng(40 + k)
+    sombra, meio, luz, tinta = [cor(c) for c in MADEIRAS[k]]
+    w, h = LARG * MULT, ALT * MULT
+    y, x = np.mgrid[0:h, 0:w].astype(float) + 0.5
+    cx, cy = x * COMP / w, y * H / h
+    # o veio corre no comprimento, ondula e desvia dos nós
+    v = cy + 1.5 * (ruido(rng, 5, 1, w, h) - 0.5) + 0.7 * (ruido(rng, 16, 2, w, h) - 0.5)
+    nos = [(rng.uniform(22, 78), rng.uniform(4, 10), rng.uniform(1.3, 1.9)),
+           (rng.uniform(100, 160), rng.uniform(4, 10), rng.uniform(0.9, 1.5))]
+    perto = np.zeros_like(cx)
     for nx, ny, r in nos:
-        desvio += (cy - ny) * -0.75 * np.exp(-(((cx - nx) / (r * 6)) ** 2 + ((cy - ny) / (r * 2.2)) ** 2))
-    onda = 0.25 * np.sin(cx * 0.06 + rng.uniform(0, 6)) + 0.12 * np.sin(cx * 0.17 + rng.uniform(0, 6))
-    v = cy + desvio + onda
-    # faixas largas claras e escuras, depois linhas finas de veio que somem e voltam
-    img *= (1 + 0.07 * np.sin(v * 2.1 + rng.uniform(0, 6)))[..., None]
-    for k in range(9):
-        alvo = 0.5 + k * 0.82 + rng.uniform(-0.2, 0.2)
-        forca = 0.35 + 0.35 * np.sin(cx * rng.uniform(0.04, 0.1) + rng.uniform(0, 6))
-        a = (1 - macio(0.05, 0.16, np.abs(v - alvo))) * np.clip(forca, 0, 0.7)
-        img = img * (1 - a[..., None]) + VEIO * a[..., None]
+        e = np.exp(-(((cx - nx) / (r * 5)) ** 2 + ((cy - ny) / (r * 2.4)) ** 2))
+        v -= np.sign(cy - ny) * np.minimum(np.abs(cy - ny), r) * 0.8 * e
+        perto = np.maximum(perto, e)
+    # manchas chapadas em 3 tons, esticadas no sentido do veio
+    m = 0.55 * ruido(rng, 7, 5, w, h) + 0.3 * ruido(rng, 22, 11, w, h) + 0.15 * np.sin(v * 1.7) * 0.5 + 0.075
+    img = np.ones((h, w, 3)) * meio
+    img = pintar(img, sombra, 0.75 * macio(0.42, 0.37, m))
+    img = pintar(img, luz, 0.7 * macio(0.56, 0.61, m))
+    # veios: tinta que engrossa e afina, com risco claro logo abaixo (parece entalhado)
+    ns = 9
+    for q in range(ns):
+        alvo = (q + 0.5) * H / ns + rng.uniform(-0.45, 0.45)
+        g = ruido(rng, rng.integers(5, 11), 1, w, h)
+        grosso = np.clip((g - 0.3) * 0.55, 0, 0.3) * (1.35 if q % 3 == 1 else 0.8)
+        d = v - alvo
+        img = pintar(img, luz, 0.55 * macio(0.1, 0.03, np.abs(d - grosso - 0.1)) * (grosso > 0.03))
+        img = pintar(img, tinta, 0.8 * macio(grosso + 0.05, grosso - 0.03, np.abs(d)) * (grosso > 0.02))
+    # risquinhos curtos entre os veios
+    for _ in range(46):
+        px, py, c = rng.uniform(0, COMP), rng.uniform(0.8, H - 0.8), rng.uniform(2, 8)
+        dx = (cx - px + COMP / 2) % COMP - COMP / 2
+        t = np.clip(1 - (dx / c) ** 2, 0, 1)
+        img = pintar(img, sombra * 0.8, 0.75 * macio(0.1, 0.04, np.abs(cy - py - 0.1 * np.sin(dx * 0.4)) + 0.1 * (1 - t)) * (t > 0))
+    # nós: miolo escuro, anel claro, anéis de tinta
     for nx, ny, r in nos:
-        d = np.hypot((cx - nx) / 1.5, cy - ny)
-        a = 0.75 * (1 - macio(r * 0.55, r * 0.75, d)) + 0.55 * (1 - macio(0.05, 0.16, np.abs(d - r)))
-        a = np.clip(a, 0, 0.85)[..., None]
-        img = img * (1 - a) + VEIO * 0.8 * a
-    # racha comprida saindo de uma das pontas
-    lado = rng.choice([0, 1])
-    fim = rng.uniform(16, 34)
-    dist = cx if lado == 0 else 180 - cx
-    linha = rng.uniform(2.6, 4.9) + 0.22 * np.sin(cx * 0.5) + 0.1 * np.sin(cx * 1.7)
-    grossa = 0.2 * np.clip(1 - dist / fim, 0, 1)
-    a = (1 - macio(grossa * 0.6, grossa + 0.06, np.abs(cy - linha))) * (dist < fim)
-    img = img * (1 - a[..., None]) + TINTA * a[..., None]
-    # quina: brilho em cima, sombra embaixo e contorno escuro na borda
-    borda = np.minimum(np.minimum(cy, 7.5 - cy), np.minimum(cx, 180 - cx))
-    a = 0.45 * macio(0.3, 0.45, cy) * (1 - macio(0.7, 0.95, cy))
-    img = img * (1 - a[..., None]) + np.array([255, 226, 178.0]) * a[..., None]
-    img *= (1 - 0.22 * macio(6.0, 7.1, cy))[..., None]
-    a = 0.8 * (1 - macio(0.12, 0.26, borda))
-    img = img * (1 - a[..., None]) + TINTA * a[..., None]
-    # dois pregos em cada ponta: sombra, contorno, cabeça e brilho
-    for px in (6.0, 174.0):
-        for py, dx in ((2.1, -1.0), (5.3, 1.1)):
-            qx, qy = px + dx, py + rng.uniform(-0.2, 0.2)
-            for ox, oy, r, c, f in ((0.25, 0.4, 0.85, TINTA, 0.5), (0, 0, 0.8, TINTA, 1.0),
-                                    (0, 0, 0.6, np.array([176, 172, 188.0]), 1.0),
-                                    (-0.14, -0.16, 0.25, np.array([232, 230, 240.0]), 1.0)):
-                d = np.hypot(cx - qx - ox, cy - qy - oy)
-                a = f * (1 - macio(r - 0.09, r + 0.09, d))[..., None]
-                img = img * (1 - a) + c * a
+        d = np.hypot((cx - nx) / 1.45, cy - ny) + 0.05 * np.sin(3 * np.arctan2(cy - ny, cx - nx) + k)
+        img = pintar(img, meio, macio(r + 0.15, r, d))
+        img = pintar(img, sombra * 0.85, macio(r * 0.74, r * 0.66, d))
+        img = pintar(img, tinta, 0.95 * macio(r * 0.34, r * 0.24, d))
+        for ra in (0.52, 1.0):
+            img = pintar(img, tinta, 0.85 * macio(0.17, 0.07, np.abs(d - r * ra)))
+        img = pintar(img, luz, 0.6 * macio(0.12, 0.05, np.abs(d - r * 1.15)) * (cy > ny))
+    # rachas compridas
+    for ini, fim in ((rng.uniform(4, 10), rng.uniform(24, 40)), (rng.uniform(66, 90), rng.uniform(98, 125)),
+                     (rng.uniform(160, 174), rng.uniform(136, 150))):
+        t = (cx - ini) / (fim - ini)
+        dentro = (t > 0) & (t < 1)
+        larg = 0.22 * np.sqrt(np.clip(4 * t * (1 - t), 0, 1))
+        yc = rng.uniform(3.5, 10.5) + 0.35 * np.sin(cx * 0.32 + k) + 0.14 * np.sin(cx * 1.1)
+        img = pintar(img, luz, 0.7 * macio(0.12, 0.04, np.abs(cy - yc - larg - 0.13)) * dentro)
+        img = pintar(img, tinta * 0.75, macio(larg + 0.05, larg - 0.04, np.abs(cy - yc)) * dentro * (larg > 0.02))
+    # quina gasta: lascas claras irregulares em cima, sombra embaixo
+    lasca = 0.35 + 0.9 * np.clip(ruido(rng, 40, 1, w, h) - 0.35, 0, 1)
+    img = pintar(img, luz * 1.06, 0.8 * macio(lasca, lasca - 0.12, cy))
+    lasca = 0.5 + 1.0 * np.clip(ruido(rng, 34, 1, w, h) - 0.3, 0, 1)
+    img = pintar(img, sombra * 0.8, 0.8 * macio(lasca, lasca - 0.15, H - cy))
     return img
 
 
 if __name__ == "__main__":
-    tudo = np.concatenate([tabua(k) for k in range(FAIXAS)])
+    tudo = np.clip(np.concatenate([tabua(k) for k in range(len(MADEIRAS))]), 0, 255).astype(np.uint8)
     destino = os.path.join(RAIZ, "dados", "texturas_pecas", "tabuas_janela.png")
-    Image.fromarray(np.clip(tudo, 0, 255).astype(np.uint8)).save(destino)
+    Image.fromarray(tudo).resize((LARG, ALT * len(MADEIRAS)), Image.LANCZOS).save(destino)
     print(destino)
