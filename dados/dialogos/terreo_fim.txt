@@ -1,0 +1,19 @@
+# Fim do térreo: você, o Ping e a Pong na cabine do elevador do Retorno.
+# Quando acabar, a Pong sai da cabine, acena e as portas fecham (Missao._pong_sai).
+: As portas fecham o barulho lá fora. A luz da cabine é quente, quase de verdade.
+Ping [feliz]: Conseguimos! Os três!
+Pong [feliz]: Eu lembro de tudo agora. Da Estase me prendendo... e de você me chamando, Ping.
+Ping [determinado]: Eu mando, você responde. Sempre foi assim.
+Você [feliz]: Então vamos embora. Os três.
+Pong [triste]: ...
+Pong [triste]: Eu não posso ir.
+Ping [surpreso]: Como assim? A gente acabou de te achar!
+Pong [determinado]: Esse mundo também é meu. Se eu sair, ele fica sem ninguém para responder.
+Pong [determinado]: E os Deuses vão voltar. Alguém tem que ficar aqui e defender.
+Ping [triste]: E eu?
+Pong [feliz]: Você vai com ele. Lá do outro lado, você manda. Daqui, eu respondo.
+Pong [feliz]: Enquanto o Ping e a Pong estiverem se falando, a realidade fica de pé.
+Ping [triste]: Então a gente tem que se separar...
+Pong [feliz]: Pra continuar junto.
+Você [determinado]: A gente volta. Prometo.
+Pong [feliz]: Eu sei. Vou estar ouvindo.

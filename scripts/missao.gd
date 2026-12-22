@@ -179,6 +179,9 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 
 func desligar() -> void:
 	_brilho(1.0)
+	if na_cutscene and is_instance_valid(cenas) and is_instance_valid(cenas.atirador):
+		cenas.atirador.maos_ocupadas = false  # a arma volta depois da cena do elevador
+	na_cutscene = false
 	_abrir_arena()
 	em_luta = false
 	if is_instance_valid(_qte):
@@ -376,6 +379,9 @@ func _ao_comecar_cena(_id: String) -> void:
 
 
 func _ao_acabar_cena(id: String) -> void:
+	if id == CENA_FIM and despedida == "cabine":
+		_pong_sai.call_deferred()
+		return
 	# cenas emendadas: só solta quando não tem mais diálogo aberto
 	(func() -> void:
 		if cenas.atual == "" and horda.pausada:
@@ -795,6 +801,8 @@ func _estado_elevador(e: int) -> void:
 				mi.material_override = Catalogo.material(COR_BOTAO[e], true)
 			elif e == 2 and (mi.has_meta("porta_elev_esq") or mi.has_meta("porta_elev_dir")):
 				var lado := -1.0 if mi.has_meta("porta_elev_esq") else 1.0
+				if not mi.has_meta("x_fechada"):
+					mi.set_meta("x_fechada", mi.position.x)
 				var tw := mi.create_tween()
 				tw.tween_interval(0.5)
 				tw.tween_property(mi, "position:x", mi.position.x + lado * 1.1, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1080,3 +1088,82 @@ func _vencer() -> void:
 	horda._anunciar("Você escapou!")
 	_atualizar_alvo()
 	venceu.emit()
+	_comecar_despedida()
+
+
+# ------------------------------------------------------------------ final: despedida no elevador
+## Depois de vencer: os três na cabine, conversa (terreo_fim), a Pong sai para defender o mundo
+## dela e acena, as portas fecham e terreo_subir leva de volta ao mundo real (sala do Fabiano).
+const CENA_FIM := "terreo_fim"
+const CENA_SUBIR := "terreo_subir"
+var despedida := ""  # "", "cabine", "pong_sai", "subindo"
+## A cena do elevador já começou (o HUD esconde o "Você escapou").
+var na_cutscene := false
+
+
+func _no_elevador() -> Node3D:
+	for i in construtor.pecas.size():
+		if construtor.pecas[i]["id"] == "elevador_retorno":
+			return construtor._nos[i]
+	return null
+
+
+func _comecar_despedida() -> void:
+	var el := _no_elevador()
+	if el == null or cenas == null or not is_instance_valid(ping) or not FileAccess.file_exists("res://dados/dialogos/%s.txt" % CENA_FIM):
+		return
+	despedida = "cabine"
+	jogador.travado = true
+	get_tree().create_timer(2.6, true, false, true).timeout.connect(func() -> void:
+		cenas._fade(Color(0, 0, 0, 1), 0.5, func() -> void:
+			var t := el.global_transform
+			for cs in el.find_children("*", "CollisionShape3D", true, false):
+				(cs as CollisionShape3D).disabled = true  # a peça é um bloco sólido: deixa entrar na cabine
+			na_cutscene = true
+			if cenas.atirador:
+				cenas.atirador.maos_ocupadas = true  # arma abaixada na cena
+			jogador.global_position = t * Vector3(0, 0.08, 0.3)
+			jogador.velocity = Vector3.ZERO
+			var fora := t.basis.z
+			jogador.rotation.y = atan2(-fora.x, -fora.z)
+			jogador.definir_inclinacao(-0.12)
+			for par in [[ping, 0.65], [pong, -0.65]]:
+				var npc: PingNpc = par[0]
+				if is_instance_valid(npc):
+					npc.ponto = t * Vector3(float(par[1]) * 1.1, 0.06, 1.5)
+					npc.global_position = npc.ponto
+					npc.olhar = (t * Vector3(0, 0, 0.3) - npc.ponto).normalized()  # virados para você
+					npc.estado = "entrar"
+			cenas._fade(Color(0, 0, 0, 0), 0.7, func() -> void:
+				cenas.tocar(CENA_FIM, false, true))))
+
+
+func _pong_sai() -> void:
+	var el := _no_elevador()
+	despedida = "pong_sai"
+	jogador.travado = true
+	if is_instance_valid(pong) and el:
+		var t := el.global_transform
+		pong.ponto = t * Vector3(-0.3, 0.06, 3.0)
+		pong.olhar = -t.basis.z  # de frente para a cabine
+		pong.reto = true
+		pong.estado = "entrar"
+	if is_instance_valid(ping):
+		ping.olhar = el.global_transform.basis.z if el else ping.olhar
+	get_tree().create_timer(3.2, true, false, true).timeout.connect(func() -> void:
+		_fechar_portas_elevador()
+		get_tree().create_timer(1.8, true, false, true).timeout.connect(func() -> void:
+			despedida = "subindo"
+			cenas.tocar(CENA_SUBIR, false, true)))
+
+
+func _fechar_portas_elevador() -> void:
+	for i in _elevador_nos:
+		var no: Node3D = construtor._nos[int(i)]
+		for filho in no.find_children("*", "MeshInstance3D", true, false):
+			var mi := filho as MeshInstance3D
+			if mi.has_meta("x_fechada"):
+				mi.create_tween().tween_property(mi, "position:x", float(mi.get_meta("x_fechada")), 1.4) \
+					.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if cenas and cenas.sons:
+		cenas.sons.tocar("ding")

@@ -60,7 +60,7 @@ func _draw() -> void:
 		for m in missao.marcas_chefe():
 			var x: float = r.position.x + r.size.x * float(m)
 			draw_rect(Rect2(x - 2, r.position.y - 3, 4, r.size.y + 6), Color("#211C2B"))
-	if missao.vitoria:
+	if missao.vitoria and not missao.na_cutscene:
 		var t := "VOCÊ ESCAPOU!"
 		var sub := "O Ping e a Pong estão a salvo. Onda %d." % int(missao.horda.onda)
 		var w2 := maxf(_largura_texto(t, 44), _largura_texto(sub, 18)) + 60.0

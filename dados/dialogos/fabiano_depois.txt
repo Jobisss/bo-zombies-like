@@ -1,0 +1,5 @@
+# Falar com o Fabiano de novo depois de voltar da Estase.
+Fabiano [feliz]: O Ping já está de volta na rede. Escuta só: ping... pong.
+Fabiano [determinado]: Se o sinal da Pong falhar, a porta para o térreo continua aberta.
+- Voltar para o térreo. -> fabiano_sos
+- Agora não.

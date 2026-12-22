@@ -62,6 +62,10 @@ void fragment() {
 
 ## Entrar no próximo mapa vindo de branco (fim de cena com @depois mapa).
 static var _chegar_branco := false
+## "@depois mapa <nome> <cena>": cena que toca assim que o próximo mapa abre. O jogador aparece
+## na frente de quem fala nela (a peça com o rótulo do 1º personagem) e as cenas de área do
+## começo do mapa contam como vistas (a história já passou por elas).
+static var _cena_chegada := ""
 
 var construtor: Construtor
 var jogador: Jogador
@@ -199,6 +203,78 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 		_chegar_branco = false
 		_tela.color = Color(1, 1, 1, 1)
 		_fade(Color(1, 1, 1, 0), 1.6)
+	if _cena_chegada != "":
+		var chegada := _cena_chegada
+		_cena_chegada = ""
+		_chegar_na_cena.call_deferred(chegada)
+
+
+## Abre o mapa já dentro de uma cena (ex.: voltar da Estase direto na sala do Fabiano).
+func _chegar_na_cena(id: String) -> void:
+	for a in areas:
+		vistas[a["id"]] = true  # o começo da história já passou
+	var quem := _primeiro_que_fala(id)
+	for a in alvos:
+		if String(a["id"]) == quem:
+			_por_jogador_na_frente(a)
+			break
+	tocar(id, false, true)
+
+
+## Rótulo (chave) do primeiro personagem que fala na cena, "" se só tem narração.
+func _primeiro_que_fala(id: String) -> String:
+	var cena := carregar_cena(id)
+	for f in cena.get("falas", []):
+		var nome := chave_de(String((f as Dictionary).get("nome", "")))
+		if nome != "" and nome != "voce":
+			return nome
+	return ""
+
+
+## Põe o jogador a 1,7 m da pessoa, num lugar com chão e sem parede no meio, de frente para ela.
+func _por_jogador_na_frente(a: Dictionary) -> void:
+	var alvo: Vector3 = a["pos"]
+	var no: Node3D = a["no"]
+	var frente := no.global_transform.basis.z  # a frente das pessoas é +Z
+	frente.y = 0.0
+	frente = frente.normalized() if frente.length() > 0.01 else Vector3.FORWARD
+	var espaco := jogador.get_world_3d().direct_space_state
+	var chao_npc := no.global_position.y
+	var melhor := Vector3.INF
+	var melhor_nota := INF
+	for k in 16:
+		var dir := frente.rotated(Vector3.UP, TAU * k / 16.0)
+		var p := Vector3(alvo.x, chao_npc, alvo.z) + dir * 1.7
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.0, p + Vector3.DOWN * 1.0, 1)
+		var chao := espaco.intersect_ray(q)
+		if chao.is_empty():
+			continue
+		var olho := Vector3(alvo.x, chao_npc + 1.2, alvo.z)
+		var pe := Vector3(p.x, (chao["position"] as Vector3).y + 1.2, p.z)
+		var livre := PhysicsRayQueryParameters3D.create(olho, pe, 1)
+		if not espaco.intersect_ray(livre).is_empty():
+			continue
+		var forma := PhysicsShapeQueryParameters3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.3
+		cap.height = 1.2
+		forma.shape = cap
+		forma.collision_mask = 1
+		forma.transform = Transform3D(Basis(), (chao["position"] as Vector3) + Vector3.UP * 0.9)
+		if not espaco.intersect_shape(forma, 1).is_empty():
+			continue
+		var nota := absf(TAU * k / 16.0 - (TAU if k > 8 else 0.0))  # perto da frente da pessoa
+		if nota < melhor_nota:
+			melhor_nota = nota
+			melhor = chao["position"]
+	if melhor == Vector3.INF:
+		return
+	jogador.global_position = melhor + Vector3.UP * 0.05
+	jogador.velocity = Vector3.ZERO
+	var para := alvo - jogador.global_position
+	jogador.rotation.y = atan2(-para.x, -para.z)
+	var olho := jogador.global_position.y + 1.6
+	jogador.definir_inclinacao(atan2(alvo.y - olho, Vector2(para.x, para.z).length()))
 
 
 func desligar() -> void:
@@ -395,6 +471,7 @@ func _ao_acabar(proxima: String) -> void:
 			sons.tocar("luz_branca")
 			_fade(Color(1, 1, 1, 1), 1.4, func() -> void:
 				_chegar_branco = true
+				_cena_chegada = String(depois.get("cena", ""))
 				_ocupado = false
 				pediu_mapa.emit(String(depois["valor"])))
 		"inicio":
@@ -538,7 +615,9 @@ func ler_texto(texto: String) -> Dictionary:
 				"repetir", "sempre":
 					cena["uma_vez"] = false
 				"depois":
-					if partes.size() >= 3:
+					if partes.size() >= 4:
+						cena["depois"] = {"tipo": partes[1].to_lower(), "valor": partes[2], "cena": partes[3]}
+					elif partes.size() >= 3:
 						cena["depois"] = {"tipo": partes[1].to_lower(), "valor": partes[2]}
 					elif partes.size() == 2:
 						cena["depois"] = {"tipo": partes[1].to_lower(), "valor": ""}
