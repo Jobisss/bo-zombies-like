@@ -25,6 +25,11 @@ func _ready() -> void:
 		mat.shader = Zumbi.shader()
 		mi.material_override = mat
 		add_child(mi)
+		var corte := MeshInstance3D.new()
+		corte.name = "Corte"
+		corte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		corte.hide()
+		mi.add_child(corte)
 		_pecas.append({"no": mi, "mat": mat, "vel": Vector3.ZERO, "giro": Vector3.ZERO, "t": -1.0, "parada": false})
 
 
@@ -36,6 +41,7 @@ func soltar(malha: Mesh, onde: Transform3D, dir: Vector3, luz: ShaderMaterial, f
 	var mi: MeshInstance3D = p["no"]
 	mi.mesh = malha
 	mi.global_transform = onde
+	(mi.get_node("Corte") as MeshInstance3D).hide()
 	mi.visible = true
 	var mat: ShaderMaterial = p["mat"]
 	if luz:

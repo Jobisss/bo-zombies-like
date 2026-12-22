@@ -1,0 +1,60 @@
+# Gera o jogo de Windows e publica a release. Só roda quando alguém clica:
+# Actions > Publicar release > Run workflow > escreve a versão.
+# As novidades que aparecem na página ficam em release/notas.md.
+name: Publicar release
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão nova, por exemplo v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: release
+
+env:
+  GODOT: https://github.com/godotengine/godot/releases/download/4.7-stable
+  VERSAO: ${{ inputs.versao }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir a versão
+        run: |
+          [[ $VERSAO =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Use o formato v0.2.0"; exit 1; }
+          if gh release view "$VERSAO" > /dev/null 2>&1; then
+            echo "::error::A release $VERSAO já existe. Escolha outro número."; exit 1
+          fi
+
+      - name: Instalar o Godot 4.7
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSL --retry 3 -O "$GODOT/Godot_v4.7-stable_linux.x86_64.zip"
+          curl -fsSL --retry 3 -O "$GODOT/Godot_v4.7-stable_export_templates.tpz"
+          sha512sum -c <<'SOMAS'
+          b639ca9c1ddea39bb3df89bd5283a51ca6047467abe6b25e9436566f2b2082ede633025073989ecf39c7d5d3c2493d80ea13e3af6dd5e261bbf89e462d6d2214  Godot_v4.7-stable_linux.x86_64.zip
+          1035dfde4edcc2472bb0c0b9610ce3ee9302642c2b9957e9066372f9f6bb759ab250c8887551a66f0bc5f51bbd9a58bb45e33a0f29844e97615a9b1138c1120e  Godot_v4.7-stable_export_templates.tpz
+          SOMAS
+          unzip -q Godot_v4.7-stable_linux.x86_64.zip
+          sudo install Godot_v4.7-stable_linux.x86_64 /usr/local/bin/godot
+          unzip -q Godot_v4.7-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          mv templates ~/.local/share/godot/export_templates/4.7.stable
+          rm -f *.zip *.tpz
+
+      - name: Gerar o jogo
+        run: ferramentas/gerar_release.sh "$VERSAO" "$RUNNER_TEMP/saida"
+
+      - name: Publicar
+        run: |
+          gh release create "$VERSAO" "$RUNNER_TEMP/saida/OndaFinal-$VERSAO-windows.zip" \
+            --target "$GITHUB_SHA" --title "Onda Final $VERSAO" --notes-file "$RUNNER_TEMP/saida/notas.md"

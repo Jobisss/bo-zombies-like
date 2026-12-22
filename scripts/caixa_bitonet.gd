@@ -4,7 +4,8 @@ extends Node3D
 ## E paga PRECO, a tampa abre e as armas giram por TEMPO_GIRO s até parar numa sorteada pela
 ## raridade (armas.json "raridade"). Ela fica flutuando TEMPO_PEGAR s: E pega (ou enche a
 ## munição, se já é sua). Com mais de um baú no mapa, depois de ABERTURAS aberturas a caixa
-## muda para outro baú. Ela só fica em baú de área já liberada (Progressao.liberadas). A Loja cuida do aviso e do E; aqui ficam o modelo e o sorteio.
+## muda para outro baú. Ela só fica em baú de área já liberada (Progressao.liberadas). A Loja cuida do aviso e do E; aqui ficam o sorteio e a animação
+## (o modelo e as luzes são do ModeloCaixaBitonet).
 
 const PRECO := 950
 const TEMPO_GIRO := 3.0
@@ -20,20 +21,22 @@ const PESO_REPETIDA := 0.3
 const CHANCES := {"comum": 45.0, "incomum": 30.0, "rara": 20.0, "lendaria": 5.0}
 ## Raridade de quem não tem "raridade" no armas.json (ex.: armas.json antigo salvo no usuário).
 const RARIDADE_PADRAO := {"smg": "comum", "lutogun": "comum", "grampeador": "comum",
-	"escopta": "incomum", "pingpong": "incomum", "mouse_bumerangue": "incomum", "katana": "rara",
+	"escopta": "incomum", "pingpong": "incomum", "mouse_bumerangue": "incomum", "cafeteira": "incomum", "katana": "rara",
+	"chicote_rede": "incomum", "latencia_zero": "rara", "fibra_laser": "rara", "teclado_mecanico": "comum",
+	"carimbo_demitido": "incomum",
 	"biatrix": "lendaria"}
 const NOMES_RARIDADE := {"comum": "Comum", "incomum": "Incomum", "rara": "Rara", "lendaria": "Lendária"}
 const CORES_RARIDADE := {"comum": Color("#E8E2D4"), "incomum": Color("#8FE3B9"),
 	"rara": Color("#C9A6F2"), "lendaria": Color("#F7CF5A")}
-## Cores do baú (lilás da Bitonet, tampa creme, ferragens douradas, logo menta).
-const LILAS := Color("#B79AE6")
-const LILAS_ESCURO := Color("#7E63B0")
-const CREME := Color("#F4E6C8")
-const DOURADO := Color("#E9C46A")
-const MENTA := Color("#7FE0B4")
+## Cor da luz da caixa (parada); quando a arma sai, a luz fica na cor da raridade dela.
+const MENTA := Color("#7CF5C4")
 const ESCURO := Color("#3A2E4A")
-const DOBRADICA := Vector3(0, 0.56, -0.33)
 const LARGURA_ARMA := 0.72
+## O piso do mapa tem esta espessura acima do y da peça: sem isso as patinhas ficam enterradas.
+const PISO := 0.05
+
+## No lugar do índice da arma: o drone, que é um upgrade e não ocupa lugar. Só sai uma vez.
+const DRONE := -2
 
 var loja: Node
 var preco := PRECO
@@ -56,6 +59,10 @@ var _vistas: Dictionary = {}
 var _suporte: Node3D
 var _etiqueta: Label3D
 var _feixe: MeshInstance3D
+var _halo: MeshInstance3D
+## Luz da caixa agora: 0 parada, 1 aberta. Segue o estado aos poucos.
+var _energia := 0.0
+var _cor_luz := MENTA
 var _t_troca := 0.0
 var _mostrando := -1
 var _fonte := SystemFont.new()
@@ -69,6 +76,7 @@ func montar(p_loja: Node, at: Atirador, c: Construtor, indices: Array) -> void:
 	for i in atirador.armas.size():
 		if raridade(atirador.armas[i]) in CHANCES:
 			sorteio.append(i)
+	sorteio.append(DRONE)
 	for i: int in indices:
 		var d: Dictionary = c.pecas[i]
 		if int(d.get("preco", 0)) > 0:
@@ -77,18 +85,18 @@ func montar(p_loja: Node, at: Atirador, c: Construtor, indices: Array) -> void:
 		no.name = "Caixa_%d" % i
 		add_child(no)
 		no.global_transform = c._nos[i].global_transform
-		var mat := ShaderMaterial.new()
-		mat.shader = Zumbi.shader()
+		var mat := ModeloCaixaBitonet.material()
 		var modelo := Node3D.new()
 		modelo.name = "Modelo"
 		modelo.scale = c._esc(d)
+		modelo.position.y = PISO
 		no.add_child(modelo)
-		_mi(modelo, malha_corpo(), mat)
+		_mi(modelo, ModeloCaixaBitonet.malha_corpo(), mat)
 		var dob := Node3D.new()
 		dob.name = "Dobradica"
-		dob.position = DOBRADICA
+		dob.position = ModeloCaixaBitonet.DOBRADICA
 		modelo.add_child(dob)
-		_mi(dob, malha_tampa(), mat)
+		_mi(dob, ModeloCaixaBitonet.malha_tampa(), mat)
 		var formas: Array = c._nos[i].find_children("*", "CollisionShape3D", true, false)
 		var marca := _marcador()
 		add_child(marca)
@@ -100,27 +108,11 @@ func montar(p_loja: Node, at: Atirador, c: Construtor, indices: Array) -> void:
 	if baus.is_empty():
 		return
 	ativo = _sortear_bau()
-	# feixe de luz em cima da caixa ativa (para achar de longe), uma malha só
-	_feixe = MeshInstance3D.new()
-	_feixe.name = "Feixe"
-	var cil := CylinderMesh.new()
-	cil.top_radius = 0.3
-	cil.bottom_radius = 0.42
-	cil.height = 6.0
-	cil.radial_segments = 10
-	cil.rings = 1
-	cil.cap_top = false
-	cil.cap_bottom = false
-	_feixe.mesh = cil
-	var mf := StandardMaterial3D.new()
-	mf.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mf.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mf.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mf.albedo_color = Color(0.45, 0.85, 0.75, 0.18)
-	_feixe.material_override = mf
-	_feixe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# feixe de luz em cima da caixa ativa (para achar de longe) e o brilho no chão
+	_feixe = ModeloCaixaBitonet.feixe()
 	add_child(_feixe)
+	_halo = ModeloCaixaBitonet.halo()
+	add_child(_halo)
 	# arma girando/flutuando e a etiqueta com o nome e a raridade
 	_suporte = Node3D.new()
 	_suporte.name = "ArmaSorteada"
@@ -256,13 +248,21 @@ func _mi(pai: Node3D, malha: Mesh, mat: Material) -> MeshInstance3D:
 
 func _colocar_feixe() -> void:
 	_feixe.visible = ativo >= 0
+	_halo.visible = ativo >= 0
 	if ativo < 0:
 		return
 	var no: Node3D = baus[ativo]["no"]
-	_feixe.global_position = no.global_position + Vector3(0, 3.6, 0)
+	_feixe.global_position = no.global_position + Vector3(0, 3.45, 0)
+	_halo.global_transform = no.global_transform
+	_halo.position += Vector3(0, PISO + 0.012, 0)
 	_suporte.global_transform = no.global_transform
 	_suporte.position += Vector3(0, 0.75, 0)
-	_etiqueta.global_position = no.global_position + Vector3(0, 1.35, 0)
+	_etiqueta.global_position = no.global_position + Vector3(0, 1.62, 0)
+
+
+## Dados do que está na posição i do sorteio (arma ou drone).
+func _item(i: int) -> Dictionary:
+	return DroneEntrega.FICHA if i == DRONE else atirador.armas[i]
 
 
 static func raridade(arma: Dictionary) -> String:
@@ -292,11 +292,15 @@ func texto(alvo: Dictionary, pontos: int) -> Array:
 		"girando":
 			return ["Sorteando...", false]
 		"esperando":
-			var arma: Dictionary = atirador.armas[sorteada]
+			var arma := _item(sorteada)
 			var r := raridade(arma)
+			if sorteada == DRONE:
+				return ["E: instalar %s  (%s, não ocupa lugar de arma)" % [arma["nome"], NOMES_RARIDADE[r]], true]
 			if atirador.possui[sorteada]:
+				if arma["id"] in [Atirador.ID_CHICOTE, Atirador.ID_LASER, Atirador.ID_TECLADO, Atirador.ID_CARIMBO]:
+					return ["E: equipar %s  (%s)" % [arma["nome"], NOMES_RARIDADE[r]], true]
 				return ["E: pegar munição da %s  (%s)" % [arma["nome"], NOMES_RARIDADE[r]], true]
-			return ["E: pegar %s  (%s)" % [arma["nome"], NOMES_RARIDADE[r]], true]
+			return ["E: pegar %s  (%s)%s" % [arma["nome"], NOMES_RARIDADE[r], atirador.texto_da_troca(sorteada)], true]
 	return ["", false]
 
 
@@ -310,7 +314,9 @@ func usar(alvo: Dictionary, pagar: Callable) -> bool:
 		_abrir()
 		return true
 	if estado == "esperando":
-		if atirador.possui[sorteada]:
+		if sorteada == DRONE:
+			atirador.dar_drone()
+		elif atirador.possui[sorteada]:
 			atirador.encher_municao(sorteada)
 			atirador.trocar_para(sorteada)
 		else:
@@ -324,12 +330,13 @@ func usar(alvo: Dictionary, pagar: Callable) -> bool:
 ## cada vez que a arma já saiu (as que ainda não vieram têm prioridade).
 func pesos() -> Dictionary:
 	var por: Dictionary = {}
-	for i in sorteio:
-		var r := raridade(atirador.armas[i])
+	var valem := sorteio.filter(func(i: int) -> bool: return i != DRONE or not atirador.tem_drone)
+	for i in valem:
+		var r := raridade(_item(i))
 		por[r] = int(por.get(r, 0)) + 1
 	var p: Dictionary = {}
-	for i in sorteio:
-		var r := raridade(atirador.armas[i])
+	for i in valem:
+		var r := raridade(_item(i))
 		p[i] = float(CHANCES[r]) / float(por[r]) * pow(PESO_REPETIDA, int(saidas.get(i, 0)))
 	return p
 
@@ -359,7 +366,9 @@ func _abrir() -> void:
 	aberturas_total += 1
 	saidas[sorteada] = int(saidas.get(sorteada, 0)) + 1
 	var tampa: Node3D = baus[ativo]["tampa"]
-	create_tween().tween_property(tampa, "rotation:x", -1.9, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(tampa, "rotation:x", ModeloCaixaBitonet.ANGULO_ABERTA, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(tampa, "position:z", ModeloCaixaBitonet.Z_ABERTA, 0.25)
 	_suporte.visible = true
 	_suporte.position.y = baus[ativo]["no"].global_position.y + 0.4
 	_etiqueta.visible = false
@@ -373,7 +382,9 @@ func _fechar() -> void:
 	_mostrar(-1)
 	_etiqueta.visible = false
 	var tampa: Node3D = baus[ativo]["tampa"]
-	create_tween().tween_property(tampa, "rotation:x", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(tampa, "rotation:x", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(tampa, "position:z", ModeloCaixaBitonet.DOBRADICA.z, 0.35)
 
 
 func _mostrar(i: int) -> void:
@@ -382,10 +393,10 @@ func _mostrar(i: int) -> void:
 	_mostrando = i
 	for k in _vistas:
 		(_vistas[k] as Node3D).visible = false
-	if i < 0:
+	if i == -1:
 		return
 	if not _vistas.has(i):
-		var vista: Node3D = loja._modelo_arma(String(atirador.armas[i]["id"])) if loja else Node3D.new()
+		var vista: Node3D = loja._modelo_arma(String(_item(i)["id"])) if loja else Node3D.new()
 		var caixa: AABB = loja._caixa_de(vista) if loja else AABB(Vector3.ZERO, Vector3.ONE)
 		var esc := LARGURA_ARMA / maxf(caixa.size.z, 0.05)
 		var pivo := Node3D.new()
@@ -420,7 +431,7 @@ func _process(delta: float) -> void:
 				estado = "esperando"
 				t = TEMPO_PEGAR
 				_mostrar(sorteada)
-				var arma: Dictionary = atirador.armas[sorteada]
+				var arma := _item(sorteada)
 				var r := raridade(arma)
 				_etiqueta.text = "%s\n%s" % [arma["nome"], NOMES_RARIDADE[r]]
 				_etiqueta.modulate = CORES_RARIDADE[r]
@@ -440,8 +451,21 @@ func _process(delta: float) -> void:
 				if aberturas >= ABERTURAS and baus.size() > 1:
 					_mudar_de_lugar()
 	_suporte.rotation.y += delta * (6.0 if estado == "girando" else 0.8)
+	_atualizar_luz(delta)
+
+
+## Acende por dentro quando abre e pinta a luz com a cor da raridade quando a arma para.
+func _atualizar_luz(delta: float) -> void:
+	var aberta := estado == "girando" or estado == "esperando"
+	var cor := CORES_RARIDADE[raridade(_item(sorteada))] as Color if estado == "esperando" else MENTA
+	_energia = move_toward(_energia, 1.0 if aberta else 0.0, delta * 2.5)
+	_cor_luz = _cor_luz.lerp(cor, minf(delta * 8.0, 1.0))
+	for m: ShaderMaterial in [_feixe.material_override, _halo.material_override]:
+		m.set_shader_parameter("cor", _cor_luz)
+		m.set_shader_parameter("energia", _energia)
 	var mat: ShaderMaterial = baus[ativo]["mat"]
-	mat.set_shader_parameter("flash", 0.06 + 0.05 * sin(Time.get_ticks_msec() * 0.003) if estado == "pronta" else 0.0)
+	mat.set_shader_parameter("cor_brilho", _cor_luz)
+	mat.set_shader_parameter("energia", _energia)
 
 
 func _mudar_de_lugar() -> void:
@@ -449,116 +473,9 @@ func _mudar_de_lugar() -> void:
 	if novo < 0:
 		return  # só um baú nas áreas liberadas: fica aqui e muda quando abrir outra área
 	aberturas = 0
-	(baus[ativo]["mat"] as ShaderMaterial).set_shader_parameter("flash", 0.0)
+	(baus[ativo]["mat"] as ShaderMaterial).set_shader_parameter("energia", 0.0)
 	ativo = novo
 	_colocar_feixe()
 	_atualizar_ativos()
 	if loja and loja.has_method("avisar"):
 		loja.avisar("A Caixa da Bitonet mudou de lugar!")
-
-
-# ------------------------------------------------------------------ modelo
-static var _corpo: ArrayMesh
-static var _tampa: ArrayMesh
-
-
-## Baú lilás com cantoneiras douradas e o logo de sinal (menta) na frente. Frente = +Z.
-static func malha_corpo() -> ArrayMesh:
-	if _corpo:
-		return _corpo
-	var st := ModeloItens._comecar()
-	var C := ModeloItens
-	st.set_color(LILAS)
-	C.caixa(st, Vector3(0, 0.29, 0), Vector3(0.9, 0.54, 0.66), 0.03)
-	# faixa escura na boca da caixa e fundo (o lado de dentro quando abre)
-	st.set_color(ESCURO)
-	C.caixa(st, Vector3(0, 0.562, 0), Vector3(0.8, 0.012, 0.56), 0.0)
-	st.set_color(LILAS_ESCURO)
-	C.caixa(st, Vector3(0, 0.03, 0), Vector3(0.94, 0.06, 0.7), 0.015)
-	# cantoneiras douradas
-	st.set_color(DOURADO)
-	for x: float in [-0.44, 0.44]:
-		for z: float in [-0.32, 0.32]:
-			C.caixa(st, Vector3(x, 0.3, z), Vector3(0.05, 0.54, 0.05), 0.012)
-	# logo: bolinha e 2 arcos de sinal na frente, numa placa creme
-	st.set_color(CREME)
-	C.caixa(st, Vector3(0, 0.3, 0.334), Vector3(0.36, 0.26, 0.012), 0.0)
-	st.set_color(MENTA)
-	var c := Vector3(0, 0.24, 0.342)
-	_disco(st, c, 0.028, 10)
-	for k in 2:
-		_arco(st, c, 0.06 + k * 0.05, 0.022, 9)
-	_corpo = ModeloItens._fechar(st)
-	return _corpo
-
-
-## Tampa abaulada (gira na dobradiça de trás, em DOBRADICA). Espaço relativo à dobradiça.
-static func malha_tampa() -> ArrayMesh:
-	if _tampa:
-		return _tampa
-	var st := ModeloItens._comecar()
-	var C := ModeloItens
-	var d := DOBRADICA
-	# casco em meia-elipse (eixo em X): frente em z +R, dobradiça atrás em z -R
-	var R := 0.335
-	var alto := 0.2
-	var xm := 0.46
-	var n := 8
-	var meio := Vector3(0, 0.56, 0) - d
-	var arco: Array[Vector3] = []
-	for k in n + 1:
-		var a := PI * k / n
-		arco.append(Vector3(0, 0.56 + sin(a) * alto, cos(a) * R) - d)
-	st.set_color(CREME)
-	for k in n:
-		var p0 := arco[k]
-		var p1 := arco[k + 1]
-		var dentro := meio + Vector3(0, -0.05, 0)
-		C._tri(st, p0 + Vector3(-xm, 0, 0), p0 + Vector3(xm, 0, 0), p1 + Vector3(xm, 0, 0), dentro)
-		C._tri(st, p0 + Vector3(-xm, 0, 0), p1 + Vector3(xm, 0, 0), p1 + Vector3(-xm, 0, 0), dentro)
-		# tampas dos lados (meia-elipse)
-		for sx: float in [-xm, xm]:
-			var o := Vector3(sx, 0, 0)
-			C._tri(st, meio + o, p0 + o, p1 + o, meio + o - Vector3(signf(sx), 0, 0))
-	# lado de baixo (aparece com a tampa aberta)
-	st.set_color(LILAS_ESCURO)
-	var b0 := arco[0] + Vector3(-xm, 0, 0)
-	var b1 := arco[0] + Vector3(xm, 0, 0)
-	var b2 := arco[n] + Vector3(xm, 0, 0)
-	var b3 := arco[n] + Vector3(-xm, 0, 0)
-	var cima := meio + Vector3(0, 0.1, 0)
-	C._tri(st, b0, b1, b2, cima)
-	C._tri(st, b0, b2, b3, cima)
-	# faixa dourada no meio do casco
-	st.set_color(DOURADO)
-	for k in n:
-		var q0 := arco[k] + (arco[k] - meio).normalized() * 0.006
-		var q1 := arco[k + 1] + (arco[k + 1] - meio).normalized() * 0.006
-		var dentro2 := meio
-		C._tri(st, q0 + Vector3(-0.05, 0, 0), q0 + Vector3(0.05, 0, 0), q1 + Vector3(0.05, 0, 0), dentro2)
-		C._tri(st, q0 + Vector3(-0.05, 0, 0), q1 + Vector3(0.05, 0, 0), q1 + Vector3(-0.05, 0, 0), dentro2)
-	C.caixa(st, Vector3(0, 0.575, 0.335) - d, Vector3(0.94, 0.04, 0.04), 0.01)
-	C.caixa(st, Vector3(0, 0.6, 0.35) - d, Vector3(0.1, 0.12, 0.03), 0.01)  # fecho
-	_tampa = ModeloItens._fechar(st)
-	return _tampa
-
-
-static func _disco(st: SurfaceTool, c: Vector3, r: float, lados: int) -> void:
-	for i in lados:
-		var a0 := TAU * i / lados
-		var a1 := TAU * (i + 1) / lados
-		ModeloItens._tri(st, c, c + Vector3(cos(a0), sin(a0), 0) * r, c + Vector3(cos(a1), sin(a1), 0) * r, c + Vector3.FORWARD)
-
-
-## Arco de sinal (para cima, de -50° a 50° em volta da vertical), espessura "e".
-static func _arco(st: SurfaceTool, c: Vector3, r: float, e: float, n: int) -> void:
-	for i in n:
-		var a0 := deg_to_rad(40.0 + 100.0 * i / n)
-		var a1 := deg_to_rad(40.0 + 100.0 * (i + 1) / n)
-		var p0 := c + Vector3(cos(a0), sin(a0), 0) * r
-		var p1 := c + Vector3(cos(a1), sin(a1), 0) * r
-		var q0 := c + Vector3(cos(a0), sin(a0), 0) * (r + e)
-		var q1 := c + Vector3(cos(a1), sin(a1), 0) * (r + e)
-		var dentro := c + Vector3.FORWARD
-		ModeloItens._tri(st, p0, p1, q1, dentro)
-		ModeloItens._tri(st, p0, q1, q0, dentro)

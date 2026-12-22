@@ -1,0 +1,5 @@
+@efeito matrix
+Fabiano [determinado]: Achei o sinal do Ping. Quando chegar lá embaixo, procure o monitor com o pedido de socorro.
+Fabiano: Se passar pela impressora do salão, pega uma ordem de serviço. O pessoal ainda paga hora extra por lá.
+: O sinal fica mais forte. A sala se enche de luz.
+@depois mapa terreo_expandido

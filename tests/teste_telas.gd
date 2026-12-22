@@ -18,7 +18,8 @@ func _initialize() -> void:
 	main.aplicar_tipo_luz("noite", 0.42)
 	await process_frame
 	main._entrar_no_teste()
-	main.horda.alternar()
+	# O cenário de conversa não cria uma horda. Evita o prólogo ao posicionar a câmera.
+	main.cenas.set_process(false)
 	var it: Interativos = main.interativos
 	var c: Construtor = main.construtor
 	var j: Jogador = main.jogador

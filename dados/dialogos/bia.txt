@@ -1,3 +1,4 @@
+@se voltou_estase -> bia_volta
 @se falou_gabi -> bia_depois
 Bia [feliz]: Finalmente acordou! A Gabi passou aqui te procurando umas três vezes.
 Você [surpreso]: A Gabi? O que ela queria?

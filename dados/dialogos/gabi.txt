@@ -1,3 +1,4 @@
+@se voltou_estase -> gabi_volta
 @se chave_fabiano -> gabi_com_chave
 @se falou_gabi -> gabi_de_novo
 @gesto gabi acenando

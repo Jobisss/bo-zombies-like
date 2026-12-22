@@ -35,7 +35,7 @@ static func _material(id: String, cat: String, parte: Dictionary) -> void:
 	var cor: Color = parte["cor"]
 	var t: Vector3 = parte["tam"]
 	var madeira := cor.r > cor.g * 1.08 and cor.g > cor.b * 1.12
-	if parte.has("face") or parte.has("vista") or parte.get("recorte", false):
+	if parte.has("face") or parte.has("vista") or parte.has("atlas") or parte.get("recorte", false):
 		return
 	if cor.a < 0.9:
 		if id in VIDROS:
@@ -116,13 +116,6 @@ static func _detalhes(id: String, p: Array) -> void:
 		"esponja_copa":
 			p[1]["tex"] = "tela"
 			p[1]["tex_escala"] = 21.0
-		"samambaia":
-			p[1]["forma"] = "folhagem"
-			p[1]["pos"].y = 0.68
-			p[0]["raio_topo"] = 1.08
-			p[0]["tex"] = "laminado"
-		"samambaia_refinada":
-			p[0]["tex"] = "laminado"
 		"garrafa_cafe":
 			_placa(p, Vector3(0.034, 0.14, 0.03), Vector3(0, 0.19, 0.066), BORRACHA)
 			_placa(p, Vector3(0.055, 0.025, 0.035), Vector3(0, 0.257, 0.057), PLASTICO)
@@ -148,10 +141,6 @@ static func _detalhes(id: String, p: Array) -> void:
 				_placa(p, Vector3(0.14, 0.018, 0.13), Vector3(x, 0.01, 0), METAL)
 		"escada":
 			p[0]["superficie"] = "ps1_cimento_batido"
-		"porta_paga":
-			_placa(p, Vector3(1.8, 0.14, 0.02), Vector3(0, 0.085, 0.091), BORRACHA)
-			_placa(p, Vector3(0.12, 0.29, 0.026), Vector3(0.72, 1.1, 0.098), METAL)
-			_placa(p, Vector3(0.048, 0.044, 0.006), Vector3(0.72, 1.158, 0.114), COBRE)
 		"caixa_municao":
 			for x in [-0.255, 0.255]:
 				_placa(p, Vector3(0.046, 0.10, 0.014), Vector3(x, 0.238, 0.18), BORRACHA)

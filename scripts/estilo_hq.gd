@@ -1,0 +1,141 @@
+class_name EstiloHq
+extends RefCounted
+## Peças de menu no estilo de adesivo do HUD (borda grossa de nanquim, cor chapada, sombra curta).
+
+const NANQUIM := Color("#211C2B")
+const TINTA := Color("#2A1B2E")
+const CREME := Color("#FFF0CF")
+const AMARELO := Color("#F7D154")
+const MENTA := Color("#7FE0B4")
+const LILAS := Color("#B79AE6")
+const ROSA := Color("#F27BAE")
+const VINHO := Color("#4C2139")
+const CINZA := Color("#CFC7D9")
+
+static var _fontes := {}
+
+
+static func fonte(peso := 800) -> SystemFont:
+	if not _fontes.has(peso):
+		var f := SystemFont.new()
+		f.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
+		f.font_weight = peso
+		_fontes[peso] = f
+	return _fontes[peso]
+
+
+static func adesivo(cor: Color, borda := 4, canto := 14, margem := 14) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = cor
+	s.border_color = NANQUIM
+	s.set_border_width_all(borda)
+	s.set_corner_radius_all(canto)
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_offset = Vector2(3, 4)
+	s.shadow_size = 1
+	s.set_content_margin_all(margem)
+	return s
+
+
+static func texto(t: String, tam := 18, cor := TINTA, meio := true) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_override("font", fonte(700))
+	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_color_override("font_color", cor)
+	if meio:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+
+static func titulo(t: String, tam := 40, cor := TINTA) -> Label:
+	var l := texto(t, tam, cor)
+	l.add_theme_font_override("font", fonte(800))
+	return l
+
+
+static func botao(t: String, acao: Callable, cor := AMARELO, tam := 22) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.add_theme_font_override("font", fonte(800))
+	b.add_theme_font_size_override("font_size", tam)
+	b.custom_minimum_size.y = tam * 2.3
+	pintar(b, cor)
+	if acao.is_valid():
+		b.pressed.connect(acao)
+	return b
+
+
+## Cores do botão. Passar o mouse ou focar com o teclado clareia e "levanta" o adesivo.
+static func pintar(b: BaseButton, cor: Color) -> void:
+	for estado: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var s := adesivo(cor, 4, 12, 10)
+		s.content_margin_left = 20
+		s.content_margin_right = 20
+		match estado:
+			"hover":
+				s.bg_color = cor.lightened(0.3)
+				s.shadow_offset = Vector2(4, 6)
+			"pressed":
+				s.bg_color = cor.darkened(0.12)
+				s.shadow_offset = Vector2(1, 1)
+			"disabled":
+				s.bg_color = cor.lerp(CINZA, 0.75)
+				s.shadow_size = 0
+				s.shadow_offset = Vector2.ZERO
+			"focus":
+				s.draw_center = false
+				s.border_color = Color.WHITE
+				s.set_border_width_all(2)
+				s.set_expand_margin_all(3)
+				s.shadow_size = 0
+				s.shadow_offset = Vector2.ZERO
+		b.add_theme_stylebox_override(estado, s)
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, TINTA)
+	b.add_theme_color_override("font_disabled_color", Color(TINTA, 0.5))
+
+
+static func campo(dica: String, limite: int, tam := 22) -> LineEdit:
+	var e := LineEdit.new()
+	e.placeholder_text = dica
+	e.max_length = limite
+	e.add_theme_font_override("font", fonte(700))
+	e.add_theme_font_size_override("font_size", tam)
+	e.add_theme_color_override("font_color", TINTA)
+	e.add_theme_color_override("font_placeholder_color", Color(TINTA, 0.45))
+	e.add_theme_color_override("caret_color", TINTA)
+	e.add_theme_color_override("selection_color", Color(LILAS, 0.7))
+	for estado in ["normal", "focus"]:
+		var s := adesivo(Color("#FFFAF0"), 3, 10, 8)
+		s.shadow_size = 0
+		s.shadow_offset = Vector2.ZERO
+		s.content_margin_left = 14
+		if estado == "focus":
+			s.border_color = Color("#7E63B0")
+		e.add_theme_stylebox_override(estado, s)
+	return e
+
+
+## Fundo escurecido que cobre a tela (o painel vai dentro).
+static func fundo(opaco := 0.6) -> ColorRect:
+	var f := ColorRect.new()
+	f.color = Color(NANQUIM, opaco)
+	f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return f
+
+
+## Adesivo grande no meio da tela; devolve a coluna onde vão os itens.
+static func painel(pai: Control, largura: float, cor := CREME) -> VBoxContainer:
+	var centro := CenterContainer.new()
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pai.add_child(centro)
+	var p := PanelContainer.new()
+	p.custom_minimum_size.x = largura
+	p.add_theme_stylebox_override("panel", adesivo(cor, 5, 18, 28))
+	centro.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+	return v

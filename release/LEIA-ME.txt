@@ -1,0 +1,20 @@
+﻿ONDA FINAL (@VERSAO@, em desenvolvimento)
+
+Extraia o ZIP e abra OndaFinal.exe. Não precisa instalar nada.
+Se o Windows mostrar "O Windows protegeu o computador", é porque o jogo não tem
+assinatura paga: clique em "Mais informações" e "Executar assim mesmo".
+
+JOGAR COM AMIGOS
+1. Multiplayer Endless > escreva seu nome > Pela internet.
+2. Passe o código da sala. Cada um escolhe um personagem e fica pronto.
+3. Todos precisam ter a mesma versão (@VERSAO@). Máximo de 4 jogadores.
+
+TECLAS
+WASD anda | Shift corre | Espaço pula | Ctrl agacha
+Mouse esquerdo atira | R recarrega | roda do mouse ou números trocam de arma
+Q ou Tab abre a roda de armas
+G usa o ataque especial (arma com o segundo turbo)
+E usa, compra, conserta janela e levanta amigo (segurar)
+Esc pausa
+
+Feito com Godot Engine (licença em LICENCA-GODOT.txt).

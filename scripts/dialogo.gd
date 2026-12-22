@@ -255,6 +255,12 @@ func _montar_opcoes(f: Dictionary) -> void:
 		c.queue_free()
 	_opcoes.visible = false
 	var ops: Array = f.get("opcoes", [])
+	var altura := ALT_CAIXA + 34.0 * maxi(0, ops.size() - 2)
+	_caixa.offset_top = -altura - 24.0
+	for lado in _lados:
+		var retrato: Control = _lados[lado]["caixa"]
+		retrato.offset_top = _caixa.offset_top + 18.0 - TAM_RETRATO
+		retrato.offset_bottom = _caixa.offset_top + 18.0
 	for k in ops.size():
 		var l := _rotulo(21, COR_TEXTO)
 		l.text = "%d. %s" % [k + 1, String(ops[k]["texto"])]

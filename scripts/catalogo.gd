@@ -16,6 +16,7 @@ const ModelosGalpao = preload("res://scripts/modelos_galpao.gd")
 const ModelosPatio = preload("res://scripts/modelos_patio.gd")
 const ModelosArena = preload("res://scripts/modelos_arena.gd")
 const ModelosRetorno = preload("res://scripts/modelos_retorno.gd")
+const ModelosPlantas = preload("res://scripts/modelos_plantas.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -319,20 +320,7 @@ static func _montar() -> void:
 		"nome": "Ar-condicionado split", "cat": "Escritório", "solido": false, "parede": {"fundo": 0.1, "ancora": 2.36},
 		"partes": _partes_ar_condicionado(),
 	}
-	_pecas["samambaia"] = {
-		"nome": "Vaso com samambaia", "cat": "Escritório", "solido": false,
-		"partes": [
-			_p(Vector3(0.36, 0.38, 0.36), Vector3(0, 0.19, 0), preto, {"forma": "cilindro"}),
-			_p(Vector3(0.9, 0.7, 0.9), Vector3(0, 0.85, 0), verde, {"forma": "esfera"}),
-		],
-	}
-	_pecas["samambaia_refinada"] = _pecas["samambaia"].merged({
-		"nome": "Samambaia com folhas arqueadas",
-		"partes": [
-			_p(Vector3(0.36, 0.38, 0.36), Vector3(0, 0.19, 0), preto, {"forma": "cilindro", "raio_topo": 1.06, "aneis": 0}),
-			_p(Vector3(0.9, 0.7, 0.9), Vector3(0, 0.68, 0), verde, {"forma": "folhagem"}),
-		],
-	}, true)
+	_pecas.merge(ModelosPlantas.pecas(_p))
 	_pecas["garrafa_cafe"] = {
 		"nome": "Garrafa de café", "cat": "Escritório", "solido": false,
 		"partes": [
@@ -466,10 +454,7 @@ static func _montar() -> void:
 	_pecas["porta_paga"] = {
 		"nome": "Porta paga 2×3", "cat": "Jogabilidade", "solido": true,
 		"preco_padrao": 750, "rotulo_padrao": "Zona",
-		"partes": [
-			_p(Vector3(2, 3, 0.16), Vector3(0, 1.5, 0), lilas),
-			_p(Vector3(0.4, 0.28, 0.02), Vector3(0, 1.6, 0.09), amarelo),
-		],
+		"partes": _partes_porta_paga(lilas, amarelo),
 	}
 	_pecas["arma_parede"] = {
 		"nome": "Arma na parede", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": -0.025, "ancora": 1.3},
@@ -986,6 +971,49 @@ static func _partes_ar_condicionado() -> Array:
 
 ## Bancada de banheiro 1,2 × 0,5 m: armário de 2 portas, tampo de pedra preta grosso com a cuba
 ## cavada nele, torneira preta de parede e uma bandejinha espelhada com difusor e sabonete.
+## Porta paga: porta dupla de segurança (batente de aço, 2 folhas com almofadas, visor de vidro
+## aramado, barra antipânico, chapa de chute e placa da zona), igual dos dois lados. A placa lisa
+## de antes lia como um bloco de massinha, ainda mais esticada a 4 m (sx 2) nas portas grandes.
+## Fica dentro de ±10 cm em z: a porta mora na linha da parede (divisa de lote x = 64 do térreo).
+static func _partes_porta_paga(lilas: Color, amarelo: Color) -> Array:
+	var folha := lilas.darkened(0.12)
+	var almofada := lilas.lightened(0.1)
+	var aco := Color("#4B4459")
+	var aco_claro := Color("#9CA0AA")
+	var vidro := Color("#33405F")
+	var arame := Color("#5E6C8C")
+	var zebra := Color("#E8B83A")
+	var p: Array = []
+	# folha de 12 cm; com os detalhes a porta fica dentro de ±10 cm (cabe na linha da parede)
+	p.append(_p(Vector3(2, 3, 0.12), Vector3(0, 1.5, 0), folha))
+	for lado in [1.0, -1.0]:
+		var z: float = 0.06 * lado
+		var e: float = 0.006 * lado
+		# batente (moldura de aço em volta) e fresta do meio
+		p.append(_p(Vector3(0.1, 3.0, 0.02), Vector3(-0.95, 1.5, z + e * 1.6), aco, {"detalhe": true}))
+		p.append(_p(Vector3(0.1, 3.0, 0.02), Vector3(0.95, 1.5, z + e * 1.6), aco, {"detalhe": true}))
+		p.append(_p(Vector3(2.0, 0.12, 0.02), Vector3(0, 2.94, z + e * 1.6), aco, {"detalhe": true}))
+		p.append(_p(Vector3(0.035, 2.82, 0.014), Vector3(0, 1.44, z + e), aco, {"detalhe": true}))
+		for x in [-0.46, 0.46]:
+			# almofadas (de baixo e de cima) e visor de vidro aramado com moldura
+			p.append(_p(Vector3(0.66, 0.82, 0.012), Vector3(x, 0.78, z + e), almofada, {"detalhe": true}))
+			p.append(_p(Vector3(0.66, 0.5, 0.012), Vector3(x, 2.48, z + e), almofada, {"detalhe": true}))
+			p.append(_p(Vector3(0.4, 0.62, 0.012), Vector3(x, 1.8, z + e), aco, {"detalhe": true}))
+			p.append(_p(Vector3(0.32, 0.54, 0.012), Vector3(x, 1.8, z + e * 1.5), vidro, {"detalhe": true}))
+			p.append(_p(Vector3(0.32, 0.012, 0.01), Vector3(x, 1.8, z + e * 2.2), arame, {"detalhe": true}))
+			p.append(_p(Vector3(0.012, 0.54, 0.01), Vector3(x, 1.8, z + e * 2.2), arame, {"detalhe": true}))
+			# barra antipânico com os dois suportes
+			p.append(_p(Vector3(0.7, 0.055, 0.024), Vector3(x, 1.08, z + e * 4.2), aco_claro, {"detalhe": true}))
+			for sp in [-0.32, 0.32]:
+				p.append(_p(Vector3(0.06, 0.12, 0.036), Vector3(x + sp, 1.08, z + e * 3.0), aco, {"detalhe": true}))
+			# chapa de chute escovada com faixa zebrada
+			p.append(_p(Vector3(0.82, 0.24, 0.012), Vector3(x, 0.16, z + e), aco_claro, {"detalhe": true, "tex": "escovado"}))
+			p.append(_p(Vector3(0.82, 0.04, 0.012), Vector3(x, 0.3, z + e * 1.5), zebra, {"detalhe": true}))
+		# placa da zona no meio, em cima
+		p.append(_p(Vector3(0.5, 0.2, 0.012), Vector3(0, 2.62, z + e * 2.0), amarelo, {"detalhe": true}))
+	return p
+
+
 static func _partes_bancada_banheiro(armario: Color) -> Array:
 	var pedra := Color("#1C1D20")
 	var fundo_cuba := Color("#141517")
@@ -1347,6 +1375,25 @@ static func imagem(pasta: String, nome: String) -> Texture2D:
 	return tex
 
 
+## Com mipmap mesmo quando a importação veio sem (de longe o desenho não pode chuviscar).
+## Guarda o resultado: quem pede a mesma textura divide a mesma (e o mesmo lote).
+static func com_mipmap(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var chave := "mip_%d" % tex.get_instance_id()
+	if _imagens.has(chave):
+		return _imagens[chave]
+	var pronta := tex
+	var img := tex.get_image()
+	if img != null and not img.has_mipmaps():
+		if img.is_compressed():
+			img.decompress()
+		img.generate_mipmaps()
+		pronta = ImageTexture.create_from_image(img)
+	_imagens[chave] = pronta
+	return pronta
+
+
 ## Material com textura que se repete a cada 2 m no mundo (não estica quando a parede cresce).
 static func material_textura(nome: String, tinta: Color = Color.WHITE) -> Material:
 	var chave := "tex_%s_%s" % [nome, tinta.to_html(true)]
@@ -1410,6 +1457,28 @@ static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.5
 		# sem CULL_DISABLED: as faces de dentro não são desenhadas (menos trabalho para a placa)
+	_materiais[chave] = m
+	return m
+
+
+## Material de peça com UV próprio num atlas (ModelosPlantas). Dois lados: folha não tem avesso.
+static func material_atlas(nome: String, cor: Color) -> Material:
+	var chave := "atlas_%s_%s" % [nome, cor.to_html(true)]
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var tex := com_mipmap(imagem(PASTA_TEXTURAS_PECAS, nome))
+	if tex == null:
+		return material(cor)
+	if luz_assada:
+		var defs: Array[String] = ["TEX_UV", "DOIS_LADOS"]
+		_materiais[chave] = material_assado(defs, cor, tex)
+		return _materiais[chave]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.albedo_color = cor
+	m.roughness = 1.0
+	m.shading_mode = _sombreamento()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_materiais[chave] = m
 	return m
 
@@ -1595,6 +1664,8 @@ global uniform vec3 luz_jogador;
 // cone, cor já com a força (alfa 1 = queda ao quadrado). Ao vivo: a luz anda com o monitor.
 global uniform sampler2D luz_telas : filter_nearest;
 global uniform int luz_telas_n;
+global uniform vec3 telas_min;
+global uniform vec3 telas_max;
 // estilo HQ (Contorno): 0 = luz macia de antes; 1 = luz em 3 tons com pontinhos de meio-tom na sombra
 global uniform float cel;
 // salas distantes escurecem e perdem o foco (salas_longe.gd): 1 ponto por metro, R = antes, G = depois
@@ -1637,7 +1708,10 @@ void vertex() {
 	// canto escuro (oclusão) guardado no alfa: 0 = nada, 0,5 = preto
 	v_canto = COLOR.a < 0.5 ? 1.0 - COLOR.a * 2.0 : 1.0;
 #ifndef V_EMISSIVO
-	for (int i = 0; i < luz_telas_n; i++) {
+	// Fora do volume de todas as telas, nenhuma amostra pode contribuir.
+	bool perto = all(greaterThanEqual(v_mundo, telas_min)) && all(lessThanEqual(v_mundo, telas_max));
+	int telas = perto ? luz_telas_n : 0;
+	for (int i = 0; i < telas; i++) {
 		vec4 a = texelFetch(luz_telas, ivec2(0, i), 0);
 		vec3 dv = a.xyz - v_mundo;
 		float d2 = dot(dv, dv);
@@ -2450,31 +2524,6 @@ static func _malha_base_cadeira(tam: Vector3) -> ArrayMesh:
 	return st.commit()
 
 
-static func _malha_folhagem(tam: Vector3) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 12:
-		var frente := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 12.0)
-		var lado := frente.cross(Vector3.UP) * (0.08 if i % 2 == 0 else 0.06)
-		var folha := 1.0 if i % 2 == 0 else 0.68
-		var base := Vector3.DOWN * 0.44
-		var miolo := frente * 0.21 * folha + Vector3.UP * (0.36 - folha * 0.17)
-		var ponta := frente * 0.5 * folha + Vector3.UP * (0.5 - folha * 0.66)
-		var vertices := [base, miolo + lado, ponta, miolo - lado, miolo + Vector3.UP * 0.1]
-		st.set_tangent(Plane(frente, 1.0))
-		for k in 4:
-			var a: Vector3 = vertices[k] * tam
-			var b: Vector3 = vertices[(k + 1) % 4] * tam
-			var c: Vector3 = vertices[4] * tam
-			var n := (b - a).cross(c - a).normalized()
-			if n.y < 0:
-				n = -n
-			_tri(st, a, b, c, n, n, n)
-			_tri(st, a, b, c, -n, -n, -n)
-	st.index()
-	return st.commit()
-
-
 static func _ponto_painel_audio(tam: Vector3, face: int, u: float, v: float) -> Vector3:
 	var p: Vector2 = PERFIL_MESA_AUDIO[face + 1].lerp(PERFIL_MESA_AUDIO[face], lerpf(0.045, 0.955, v))
 	return Vector3((u - 0.5) * 0.91 * tam.x, p.y * tam.y + 0.0009, p.x * tam.z)
@@ -2596,7 +2645,10 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			"lente":
 				mi.mesh = _malha_lente(tam.x * 0.5)
 			"folhagem":
-				mi.mesh = _malha_folhagem(tam)
+				mi.mesh = ModelosPlantas.malha_folhas(tam, parte["especie"])
+				mi.set_meta("luz_ignorar_caixa", true)  # a luz passa entre as folhas
+			"vaso_planta":
+				mi.mesh = ModelosPlantas.malha_vaso(tam, parte["especie"])
 			"vasilha":
 				mi.mesh = _malha_vasilha(tam)
 			"base_cadeira":
@@ -2661,6 +2713,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			mi.material_override = material_vista(parte["vista"])
 		elif parte.has("shader"):
 			mi.material_override = _material_shader(parte["shader"])
+		elif parte.has("atlas"):
+			mi.material_override = material_atlas(parte["atlas"], cor)
 		elif parte.has("tex"):
 			mi.material_override = material_peca(parte["tex"], cor, parte.get("tex_escala", 1.0), parte.get("recorte", false))
 		elif parte.has("superficie"):

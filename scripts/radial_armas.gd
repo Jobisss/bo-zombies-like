@@ -99,7 +99,7 @@ func abrir() -> void:
 	pagina = maxi(_lista.find(escolha), 0) / POR_PAGINA
 	_abrir = 0.0
 	_calcular_maximos()
-	for i in _lista:
+	for i in da_pagina():
 		_icone(String(atirador.armas[i]["id"]))
 	Engine.time_scale = TEMPO_LENTO
 	queue_redraw()
@@ -124,6 +124,8 @@ func trocar_pagina(d: int) -> void:
 	if n < 2:
 		return
 	pagina = (pagina + d + n) % n
+	for i in da_pagina():
+		_icone(String(atirador.armas[i]["id"]))
 	escolha = -1
 	_atualizar_escolha()
 	if escolha < 0:

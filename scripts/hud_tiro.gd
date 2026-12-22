@@ -23,18 +23,46 @@ const ICONES := {
 ## Adesivos das Ping & Pong (cor de cada pistola) e da katana.
 const MENTA := Color("#74D4AA")
 const LILAS := Color("#C8A2EA")
+const RAIO_LUNETA := 0.372
 
-enum Reserva { PENTE, CARTUCHO, CARGA, GRAMPOS }
+enum Reserva { PENTE, CARTUCHO, CARGA, GRAMPOS, CAFE }
 
 var atirador: Atirador
 var _marca_t := 0.0
 var _marca_cor := BRANCO
 var _marca_grande := false
+var _prioridade := 0
+var _sequencia := 0
+var _janela := 0.0
+const JANELA_ABATES := 2.4
+var _mascara_latencia: ColorRect
 
 
 func _ready() -> void:
 	super()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_mascara_latencia = ColorRect.new()
+	_mascara_latencia.name = "MascaraLatencia"
+	_mascara_latencia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mascara_latencia.show_behind_parent = true
+	var sombreado := Shader.new()
+	sombreado.code = """shader_type canvas_item;
+render_mode unshaded;
+uniform float opacidade = 0.0;
+uniform float raio = 0.372;
+void fragment() {
+	vec2 p = (UV - vec2(0.5)) * vec2(SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 1.0);
+	float fora = smoothstep(raio - 0.004, raio + 0.007, length(p));
+	COLOR = vec4(0.075, 0.052, 0.101, fora * opacidade * 0.97);
+}
+"""
+	var material_mira := ShaderMaterial.new()
+	material_mira.shader = sombreado
+	material_mira.set_shader_parameter("raio", RAIO_LUNETA)
+	_mascara_latencia.material = material_mira
+	add_child(_mascara_latencia)
+	_mascara_latencia.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mascara_latencia.hide()
 
 
 func ligar(p: Atirador) -> void:
@@ -49,19 +77,37 @@ func desligar() -> void:
 		atirador.acertou.disconnect(_ao_acertar)
 	atirador = null
 	_marca_t = 0.0
+	_janela = 0.0
+	_sequencia = 0
 	visible = false
 
 
 func _ao_acertar(tipo: String, _dano: int) -> void:
+	var prioridade := 3 if tipo == "morte" else (2 if tipo == "cabeca" else 1)
+	if tipo == "morte":
+		_sequencia += 1
+		_janela = JANELA_ABATES
+	# Um disparo pode atravessar vários alvos. Preserve a melhor confirmação.
+	if _marca_t > 0.0 and prioridade < _prioridade:
+		return
+	_prioridade = prioridade
 	_marca_t = 0.22 if tipo == "morte" else 0.16
 	_marca_grande = tipo == "morte"
 	_marca_cor = VERMELHO if tipo == "morte" else (AMARELO if tipo == "cabeca" else BRANCO)
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(atirador):
 		return
 	_marca_t = maxf(_marca_t - delta, 0.0)
+	_janela = maxf(_janela - delta, 0.0)
+	if _janela <= 0.0:
+		_sequencia = 0
+	var opacidade := _alfa_luneta()
+	_mascara_latencia.visible = opacidade > 0.0
+	if _mascara_latencia.visible:
+		(_mascara_latencia.material as ShaderMaterial).set_shader_parameter("opacidade", opacidade)
 	_atualizar_pop(delta)
 	queue_redraw()
 
@@ -74,20 +120,66 @@ func _draw() -> void:
 	var abre := tan(deg_to_rad(atirador.dispersao())) / tan(fov * 0.5) * size.y * 0.5
 	if atirador.arma()["id"] == "escopta":
 		_desenhar_mira_escopeta(c, abre)
-	elif atirador.corpo_a_corpo():
+	elif _alfa_luneta() > 0.0:
+		_desenhar_luneta_latencia(c, _alfa_luneta())
+	elif atirador.arma()["id"] == "katana":
 		_desenhar_mira_katana(c)
 	else:
 		_desenhar_mira_padrao(c, abre)
 	if _marca_t > 0.0:
 		var t := 9.0 if not _marca_grande else 14.0
-		var i := 5.0
+		var pulso := pow(_marca_t / (0.22 if _marca_grande else 0.16), 3.0)
+		var i := 5.0 + pulso * (9.0 if _marca_grande else 5.0)
 		var cor := _marca_cor
 		cor.a = clampf(_marca_t / 0.1, 0.0, 1.0)
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var dn: Vector2 = d.normalized()
 			draw_line(c + dn * i, c + dn * (i + t), Color(0, 0, 0, cor.a * 0.6), 5.0)
 			draw_line(c + dn * i, c + dn * (i + t), cor, 2.5)
+	if _sequencia >= 2:
+		var alfa := smoothstep(0.0, 0.35, _janela)
+		var texto := "%d EM SÉRIE" % _sequencia
+		var w := _largura_texto(texto, 15) + 22.0
+		var centro := c + Vector2(0, -minf(82.0, size.y * 0.11))
+		var pop := 1.0 + 0.17 * smoothstep(JANELA_ABATES - 0.16, JANELA_ABATES, _janela)
+		draw_set_transform(centro, -0.055, Vector2.ONE * pop)
+		draw_rect(Rect2(-w * 0.5, -13, w, 26), Color(CONTORNO, alfa))
+		draw_rect(Rect2(-w * 0.5 + 2, -11, w - 4, 22), Color(AMARELO, alfa))
+		draw_rect(Rect2(-w * 0.5 + 2, 9, (w - 4) * _janela / JANELA_ABATES, 2), Color(VERMELHO, alfa))
+		draw_string(_fonte, Vector2(-w * 0.5 + 11, 5), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(TINTA, alfa))
+		draw_set_transform(Vector2.ZERO, 0.0)
 	_desenhar_arma()
+	_desenhar_especial()
+	if atirador.tem_drone:
+		_desenhar_drone((size - Vector2(MARGEM, MARGEM)).round() - Vector2(0, 126))
+
+
+func _alfa_luneta() -> float:
+	if atirador.arma()["id"] != Atirador.ID_LATENCIA:
+		return 0.0
+	return smoothstep(0.28, 0.91, atirador.mira_t)
+
+
+func _desenhar_luneta_latencia(c: Vector2, alfa: float) -> void:
+	var r := size.y * RAIO_LUNETA
+	draw_arc(c, r, 0.0, TAU, 96, Color(CONTORNO, alfa), 13.0, true)
+	draw_arc(c, r - 5.0, 0.0, TAU, 96, Color(LILAS, 0.82 * alfa), 3.0, true)
+	for eixo in [Vector2.RIGHT, Vector2.DOWN]:
+		for sentido in [-1.0, 1.0]:
+			var d: Vector2 = eixo * sentido
+			var comeco := c + d * (r * 0.28)
+			var fim := c + d * 9.0
+			draw_line(comeco, fim, Color(CONTORNO, alfa), 4.0, true)
+			draw_line(comeco, fim, Color(MARFIM, 0.92 * alfa), 1.75, true)
+			for graduacao: float in [0.38, 0.53, 0.68]:
+				var meio := c + d * r * graduacao
+				var lado := Vector2(-d.y, d.x) * 5.0
+				draw_line(meio - lado, meio + lado, Color(LILAS, alfa), 2.0, true)
+	draw_circle(c, 2.6, Color(CONTORNO, alfa))
+	draw_circle(c, 1.3, Color(MENTA, alfa))
+	var ping := "0 ms"
+	var pulso := 0.74 + 0.26 * sin(Time.get_ticks_msec() * 0.006)
+	_texto(ping, c + Vector2(-_largura_texto(ping, 24) * 0.5, r * 0.76), 24, Color(MARFIM, alfa * pulso))
 
 
 func _desenhar_mira_padrao(c: Vector2, abertura: float) -> void:
@@ -106,8 +198,8 @@ func _desenhar_mira_padrao(c: Vector2, abertura: float) -> void:
 
 func _desenhar_mira_escopeta(c: Vector2, abertura: float) -> void:
 	var mira := atirador.mira_t
-	var gap := clampf(abertura * lerpf(0.5, 0.30, mira), 8.0, 32.0)
-	var altura := clampf(gap * 0.6, 8.0, 14.0)
+	var gap := clampf(abertura * lerpf(0.6, 0.42, mira), 8.0, 90.0)
+	var altura := clampf(gap * 0.5, 8.0, 26.0)
 	var curva := altura * 0.42
 	var alfa := lerpf(1.0, 0.7, mira)
 	for lado: float in [-1.0, 1.0]:
@@ -185,6 +277,10 @@ const TEMAS := {
 	"escopta": {"fundo": Color("#F59A9E"), "titulo": "PT", "fita": "cartuchos", "giro": -0.06},
 	"katana": {"fundo": Color("#A9B0F2"), "titulo": "FIBRA", "fita": "carga", "giro": 0.05},
 	"grampeador": {"fundo": Color("#A6CCF4"), "titulo": "TCHAC", "fita": "grampos", "giro": -0.05},
+	"mouse_bumerangue": {"fundo": Color("#C59BE8"), "titulo": "CLIQUE", "giro": -0.05},
+	"cafeteira": {"fundo": Color("#DAB38A"), "titulo": "CAFÉ", "fita": "cafe", "giro": -0.04},
+	"chicote_rede": {"fundo": Color("#91CFEB"), "titulo": "CONECTA", "fita": "sinal", "giro": 0.04},
+	"latencia_zero": {"fundo": Color("#A7E3CC"), "titulo": "0 MS", "fita": "antenas", "giro": -0.044},
 }
 const TEMA_PADRAO := {"fundo": Color("#F4E4C1"), "titulo": "", "fita": "risquinhos", "giro": 0.0}
 const LATAO := Color("#E9C47E")
@@ -202,6 +298,8 @@ func _atualizar_pop(delta: float) -> void:
 	if id == "pingpong":
 		var b := atirador.balas_pingpong()
 		p = b[0] * 1000 + b[1]
+	elif id == Atirador.ID_MOUSE:
+		p = int(atirador.mouse_na_mao())
 	if p != _pente_antes or id != _arma_antes:
 		_pop = 1.0
 	_pente_antes = p
@@ -319,6 +417,33 @@ func _fita(centro: Vector2, largura: float, giro: float, fundo: Color, tipo: Str
 					draw_line(Vector2(x - w * 0.5, -6), Vector2(x - w * 0.5, 5), Color(TINTA, 0.6), 1.0)
 				else:
 					draw_rect(Rect2(Vector2(x - w * 0.5, 2), Vector2(w, 3)), vazio)
+		"cafe":
+			_icone_copo(Vector2(-36, 0), cheio)
+			var legenda := "Enchendo" if atirador.recarregando else ("Cheio" if cheio >= 1.0 else "Vazio")
+			draw_string(_fonte, Vector2(-24, 4), legenda, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TINTA)
+		"sinal":
+			for i in 4:
+				var altura := 4.0 + 2.5 * i
+				var x := -largura * 0.5 + 10.0 + i * 9.0
+				var r := Rect2(Vector2(x, 6.0 - altura), Vector2(6.0, altura))
+				var carga := clampf(cheio * 4.0 - i, 0.0, 1.0)
+				draw_rect(r, vazio)
+				if carga > 0.0:
+					draw_rect(Rect2(Vector2(x, 6.0 - altura * carga), Vector2(r.size.x, altura * carga)),
+						MENTA.darkened(0.35) if cheio >= 1.0 else TINTA)
+			var legenda := "Pronto" if cheio >= 1.0 else "Recarregando"
+			draw_string(_fonte, Vector2(-20, 4), legenda, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TINTA)
+		"antenas":
+			var passo := util / float(total)
+			var largura_antena := minf(passo * 0.24, 6.0)
+			for i in total:
+				var x := x0 + passo * (i + 0.5)
+				var cor := TINTA if i < int(cheio) else vazio
+				var n := Vector2(x, -4)
+				draw_line(n, Vector2(x, 5), cor, 2.0, true)
+				draw_line(Vector2(x - largura_antena, 5), Vector2(x + largura_antena, 5), cor, 1.5, true)
+				draw_circle(n, 1.8, cor)
+				draw_arc(n, largura_antena, -PI * 0.77, -PI * 0.23, 5, cor, 1.25, true)
 		"bateria", "carga":
 			# 5 células acendendo; a ponta de bateria fica do lado direito
 			if tipo == "bateria":
@@ -339,25 +464,41 @@ func _desenhar_arma() -> void:
 	if arma["id"] == "pingpong":
 		_desenhar_pingpong(arma)
 		return
+	if arma["id"] == Atirador.ID_CHICOTE:
+		_desenhar_chicote(arma)
+		return
+	if arma["id"] == Atirador.ID_LASER:
+		_desenhar_fibra(arma)
+		return
+	if arma["id"] == Atirador.ID_TECLADO:
+		_desenhar_teclado(arma)
+		return
+	if arma["id"] == Atirador.ID_CARIMBO:
+		_desenhar_carimbo(arma)
+		return
 	if atirador.corpo_a_corpo():
 		_desenhar_katana(arma)
+		return
+	if arma["id"] == Atirador.ID_MOUSE:
+		_desenhar_mouse(arma)
 		return
 	var tema: Dictionary = TEMAS.get(arma["id"], TEMA_PADRAO)
 	var capacidade := maxi(1, int(arma["pente"]))
 	var pente := atirador.pente()
 	var tipo := _tipo_reserva(arma)
+	var cafe := tipo == Reserva.CAFE
 	var base := (size - Vector2(MARGEM, MARGEM)).round()
 	var status := ""
 	var cor_status := AZUL
 	if atirador.recarregando:
-		status = "Recarregando"
+		status = "Enchendo o copo" if cafe else "Recarregando"
 	elif pente == 0:
 		if atirador.infinita() or atirador.reserva() > 0:
 			cor_status = AMARELO
-			status = "R para recarregar"
+			status = "R para encher" if cafe else "R para recarregar"
 		else:
 			cor_status = SEM_MUNICAO
-			status = "Sem munição"
+			status = "Sem café" if cafe else "Sem munição"
 
 	# adesivo principal: cor da arma, apelido e o pente; vazio = escurece e treme
 	var fundo: Color = tema["fundo"]
@@ -375,7 +516,7 @@ func _desenhar_arma() -> void:
 	_desenhar_reserva(tipo, c_res + Vector2(-larg_res * 0.5 + 8, -8))
 	# fita: o pente do jeito da arma (balas, risquinhos, cartuchos, bateria)
 	var cheio := float(pente)
-	if tema["fita"] == "bateria":
+	if tema["fita"] == "bateria" or cafe:
 		cheio = 1.0 if pente > 0 else (atirador.progresso_recarga() if atirador.recarregando else 0.0)
 	_fita(base + Vector2(-86, -52), 156.0, -giro * 0.6, tema["fundo"], tema["fita"], cheio, capacidade)
 	_nome_e_icone(arma, base, 72)
@@ -389,7 +530,172 @@ func _desenhar_arma() -> void:
 			draw_rect(Rect2(r.position, Vector2(r.size.x * atirador.progresso_recarga(), r.size.y)), cor_status)
 
 
+func _desenhar_chicote(arma: Dictionary) -> void:
+	var tema: Dictionary = TEMAS[Atirador.ID_CHICOTE]
+	var fundo: Color = tema["fundo"]
+	var base := (size - Vector2(MARGEM, MARGEM)).round()
+	var titulo: String = tema["titulo"]
+	_caixa_adesivo(base + Vector2(-65, -21), Vector2(126, 34), tema["giro"], fundo)
+	draw_string(_fonte, base + Vector2(-65 - _largura_texto(titulo, 17) * 0.5, -15),
+		titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TINTA)
+	_fita(base + Vector2(-77, -51), 150, -0.025, fundo, tema["fita"], atirador.carga_chicote(), 4)
+	_nome_e_icone(arma, base, 70)
+
+
+func _desenhar_carimbo(arma: Dictionary) -> void:
+	var base := (size - Vector2(MARGEM, MARGEM)).round()
+	var centro := base + Vector2(-72, -22)
+	_caixa_adesivo(centro, Vector2(140, 36), -0.03, ModeloCarimbo.VERMELHO)
+	_texto("TCHAU", centro + Vector2(-55, 6), 17, ModeloCarimbo.LETRAS)
+	var pad := centro + Vector2(36, 0)
+	_caixa_adesivo(pad, Vector2(49, 27), 0.12, Color("#B082C6"))
+	draw_set_transform(pad, 0.12)
+	draw_rect(Rect2(-17, -7, 34, 14), Color("#533960"))
+	draw_rect(Rect2(-17, -7, 34 * atirador.tinta_carimbo(), 14), Color("#8C44A8"))
+	draw_line(Vector2(-15, -5), Vector2(-15 + 26 * atirador.tinta_carimbo(), -5), Color("#D28BE5"), 2.0)
+	draw_set_transform(Vector2.ZERO, 0)
+	_nome_e_icone(arma, base, 61)
+
+
+## Ataque especial (2º turbo): adesivo com a tecla G que enche até ficar pronto; durante um especial
+## com tempo (Flood, Último Adeus) ele vai esvaziando.
+func _desenhar_especial() -> void:
+	var arma := atirador.arma()
+	var esp := atirador.especiais
+	if not esp.tem(arma):
+		return
+	var id: String = arma["id"]
+	var f := esp.ficha(id)
+	var ligado := esp.ativo(id)
+	var cheio := esp.carga(id)
+	if ligado:
+		cheio = esp.modo_t / (EspeciaisArmas.T_FLOOD if id == "smg" else EspeciaisArmas.T_ADEUS)
+	var pronto := cheio >= 1.0 and not ligado
+	var nome: String = f["nome"]
+	var larg := _largura_texto(nome, 15) + 52.0
+	var centro := (size - Vector2(MARGEM, MARGEM)).round() + Vector2(-larg * 0.5, -112)
+	var cor: Color = f["cor"]
+	var giro := 0.02
+	_caixa_adesivo(centro, Vector2(larg, 30), giro, cor if pronto else cor.darkened(0.55))
+	draw_set_transform(centro, giro)
+	if not pronto:
+		draw_rect(Rect2(-larg * 0.5 + 3, -12, (larg - 6) * cheio, 24), AMARELO if ligado else cor.darkened(0.12))
+	var t := Vector2(-larg * 0.5 + 18, 0)
+	var pulo := 1.0 + (0.08 * sin(Time.get_ticks_msec() * 0.008) if pronto else 0.0)
+	draw_circle(t, 11.0 * pulo, TINTA)
+	draw_circle(t, 8.5 * pulo, MARFIM if pronto else SECUNDARIO)
+	draw_string(_fonte, t + Vector2(-_largura_texto("G", 14) * 0.5, 5), "G", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TINTA)
+	draw_string(_fonte, Vector2(-larg * 0.5 + 36, 5), nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TINTA if pronto or ligado else MARFIM)
+	draw_set_transform(Vector2.ZERO, 0.0)
+
+
+func _desenhar_drone(base: Vector2) -> void:
+	var drone := atirador.drone
+	var centro := base + Vector2(-89, -22)
+	_caixa_adesivo(centro, Vector2(173, 36), -0.024, ModeloDroneEntrega.LARANJA)
+	_texto("ENTREGA", centro + Vector2(-75, 6), 16, TINTA)
+	var p := centro + Vector2(16, -9)
+	draw_rect(Rect2(p - Vector2(2, 2), Vector2(55, 21)), TINTA)
+	draw_rect(Rect2(p + Vector2(53, 4), Vector2(5, 9)), TINTA)
+	var bateria := drone.bateria() * 5.0
+	for i in 5:
+		var celula := p + Vector2(i * 10, 1)
+		draw_rect(Rect2(celula, Vector2(8, 15)), Color("#604753"))
+		var carga := clampf(bateria - i, 0.0, 1.0)
+		if carga > 0.0:
+			draw_rect(Rect2(celula, Vector2(8 * carga, 15)), ModeloDroneEntrega.VERDE)
+	var estado := ""
+	match drone.fase:
+		DroneEntrega.Fase.CACANDO:
+			estado = "Em voo  %d s" % ceili(drone.restante)
+		DroneEntrega.Fase.VOLTANDO, DroneEntrega.Fase.POUSANDO:
+			estado = "Voltando"
+		DroneEntrega.Fase.RECARGA:
+			estado = "Recarregando  %d s" % ceili(drone.restante)
+	if not estado.is_empty():
+		_texto(estado, centro + Vector2(-_largura_texto(estado, 14) * 0.5, -27), 14)
+
+
+func _desenhar_teclado(arma: Dictionary) -> void:
+	var base := (size - Vector2(MARGEM, MARGEM)).round()
+	var centro := base + Vector2(-70, -23)
+	var bonus := atirador.bonus_teclado()
+	_caixa_adesivo(centro, Vector2(136, 36), -0.034, ModeloTecladoMecanico.COR)
+	_texto("TECLA", centro + Vector2(-52, 6), 17, TINTA)
+	for i in 3:
+		var p := centro + Vector2(8 + 14 * i, 0)
+		var linha := PackedVector2Array([p + Vector2(-3, -5), p + Vector2(3, 0), p + Vector2(-3, 5)])
+		var cor := MENTA if i < bonus else Color("#8B779D")
+		draw_polyline(linha, TINTA, 5.0, true)
+		draw_polyline(linha, cor, 2.5, true)
+	for i in 24:
+		var p := base + Vector2(-119 + i * 4, -49)
+		draw_rect(Rect2(p, Vector2(4, 3)), Color.from_hsv(fposmod(i / 24.0 - atirador._teclado.fase_rgb, 1.0), 0.55, 1.0))
+	if bonus > 0:
+		var texto := "+%d%%" % (10 * bonus)
+		_texto(texto, base + Vector2(-_largura_texto(texto, 13), -53), 13, MENTA)
+	_nome_e_icone(arma, base, 68)
+
+
+func _desenhar_fibra(arma: Dictionary) -> void:
+	var base := (size - Vector2(MARGEM, MARGEM)).round()
+	var rosa := Color("#FF9DCE")
+	_caixa_adesivo(base + Vector2(-67, -21), Vector2(132, 34), -0.043, rosa)
+	var estado := "LUZ"
+	if atirador.resfriamento_fibra > 0.0:
+		estado = "LUZ  •  %.1f s" % atirador.resfriamento_fibra
+	_texto(estado, base + Vector2(-67 - _largura_texto(estado, 17) * 0.5, -15), 17, TINTA)
+	_caixa_adesivo(base + Vector2(-69, -52), Vector2(132, 18), 0.0, Color("#F7D6E7"))
+	var canto := base + Vector2(-129, -56)
+	draw_rect(Rect2(canto, Vector2(120, 8)), Color("#684D63"))
+	var calor := atirador.calor_fibra
+	for i in 24:
+		var fatia := clampf(calor * 24 - i, 0.0, 1.0)
+		if fatia <= 0.0:
+			break
+		var t := i / 23.0
+		var cor := MENTA.lerp(Color("#FFD783"), minf(t * 2.0, 1.0)).lerp(Color("#FF575C"), maxf(0.0, t * 2.0 - 1.0))
+		draw_rect(Rect2(canto + Vector2(i * 5, 0), Vector2(5 * fatia, 8)), cor)
+	var cursor := canto + Vector2(calor * 120, 0)
+	draw_line(cursor, cursor + Vector2(0, 8), Color("#FDF7EF"), 2.0)
+	_nome_e_icone(arma, base, 70)
+
+
+func _desenhar_mouse(arma: Dictionary) -> void:
+	var tema: Dictionary = TEMAS[Atirador.ID_MOUSE]
+	var base := (size - Vector2(MARGEM, MARGEM)).round()
+	var na_mao := atirador.mouse_na_mao()
+	var fundo: Color = tema["fundo"]
+	_caixa_adesivo(base + Vector2(-63, -22), Vector2(118, 36) * (1.0 + 0.08 * _pop), tema["giro"], fundo)
+	var titulo: String = tema["titulo"]
+	draw_string(_fonte, base + Vector2(-63 - _largura_texto(titulo, 17) * 0.5, -16),
+		titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TINTA)
+	var c := base + Vector2(-63, -52)
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = fundo.lightened(0.45)
+	caixa.border_color = CONTORNO
+	caixa.set_border_width_all(2)
+	caixa.set_corner_radius_all(5)
+	draw_style_box(caixa, Rect2(c - Vector2(58, 10), Vector2(116, 20)))
+	var icon := c - Vector2(43, 0)
+	draw_circle(icon, 6.5, CONTORNO, true, -1.0, true)
+	draw_circle(icon, 5.0, fundo, true, -1.0, true)
+	draw_line(icon - Vector2(0, 5), icon - Vector2(0, 1), MENTA, 2.0, true)
+	if na_mao:
+		draw_polyline(PackedVector2Array([icon + Vector2(-7, 3), icon + Vector2(-5, 7),
+			icon + Vector2(6, 7), icon + Vector2(9, 3)]), CONTORNO, 1.5, true)
+	else:
+		var ponta := icon + Vector2(13, -3)
+		draw_arc(icon + Vector2(8, 2), 7.0, -1.7, 0.85, 10, CONTORNO, 1.5, true)
+		draw_colored_polygon(PackedVector2Array([ponta, ponta + Vector2(3, 5), ponta + Vector2(-4, 3)]), CONTORNO)
+	draw_string(_fonte, c + Vector2(-17, 5), "Na mão" if na_mao else "Em voo",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, TINTA)
+	_nome_e_icone(arma, base, 72)
+
+
 func _tipo_reserva(arma: Dictionary) -> Reserva:
+	if arma["id"] == Atirador.ID_CAFE:
+		return Reserva.CAFE
 	if arma["id"] == "grampeador":
 		return Reserva.GRAMPOS
 	if arma["id"] == "biatrix":
@@ -431,4 +737,18 @@ func _desenhar_reserva(tipo: Reserva, pos: Vector2) -> void:
 			draw_rect(Rect2(pos + Vector2(2, 1), Vector2(10, 13)), CONTORNO)
 			draw_rect(Rect2(pos + Vector2(5, -1), Vector2(4, 3)), CONTORNO)
 			draw_rect(Rect2(pos + Vector2(4, 3), Vector2(6, 9)), VERDE)
+		Reserva.CAFE:
+			_icone_copo(pos + Vector2(7, 7), 1.0)
+
+
+func _icone_copo(p: Vector2, nivel: float) -> void:
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -7), p + Vector2(7, -7),
+		p + Vector2(4.8, 7), p + Vector2(-4.8, 7)]), TINTA)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-5.3, -5), p + Vector2(5.3, -5),
+		p + Vector2(3.6, 5.5), p + Vector2(-3.6, 5.5)]), MARFIM)
+	if nivel > 0.0:
+		var y := lerpf(5.0, -4.0, nivel)
+		var x := lerpf(3.6, 5.0, nivel)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-x, y), p + Vector2(x, y),
+			p + Vector2(3.6, 5.4), p + Vector2(-3.6, 5.4)]), ModeloCafeteira.CAFE)
 

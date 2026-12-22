@@ -311,7 +311,7 @@ func criatura_morreu(z: Zumbi) -> void:
 	_atualizar_hud()
 
 
-func ferir_jogador(dano: float, _quem: Node3D) -> void:
+func ferir_jogador(dano: float, quem: Node3D) -> void:
 	if _caido > 0.0 or jogador.voando or jogador.invulneravel() or jogador.travado:
 		return
 	if _t_dano < GRACA_HIT:
@@ -319,6 +319,8 @@ func ferir_jogador(dano: float, _quem: Node3D) -> void:
 	vida_jogador -= dano
 	_t_dano = 0.0
 	_flash_dano = 1.0
+	if is_instance_valid(_hud_vida):
+		_hud_vida.indicar_ataque(quem)
 	jogador.rolagem = 0.06 * (1.0 if randf() < 0.5 else -1.0)
 	if vida_jogador <= 0.0:
 		_cair()
@@ -419,8 +421,8 @@ func _vigiar_travados(dt: float) -> void:
 	var olho := jogador.camera.global_position
 	var espaco := get_world_3d().direct_space_state
 	for z in vivos:
-		if z.morto or z._nascendo > 0.0 or z.so_visual:
-			continue
+		if z.morto or z._nascendo > 0.0 or z.so_visual or z.fixo or z.has_node("Chefe"):
+			continue  # chefe espera parado de propósito: não pode ser levado para outro ponto
 		var p := z.global_position
 		var d := p.distance_to(jogador.global_position)
 		var caiu := p.y < jogador.global_position.y - 12.0
@@ -451,31 +453,46 @@ func _vigiar_travados(dt: float) -> void:
 		reposicionados += 1
 
 
+var _posicoes := PackedVector3Array()
+var _escalas := PackedFloat32Array()
+
+
 func _physics_process(_delta: float) -> void:
 	# empurrão macio entre as criaturas (não colidem entre si): ninguém fica dentro do outro e,
 	# numa porta, quem está atrás espera a vez em vez de travar todo mundo.
 	# O Pesado empurra mais forte e não é empurrado pelos menores.
 	var n := vivos.size()
+	if n == 0:
+		return
+	# A posição e a escala não mudam durante a separação. Leia cada nó uma vez.
+	if _posicoes.size() != n:
+		_posicoes.resize(n)
+		_escalas.resize(n)
+	for i in n:
+		_posicoes[i] = vivos[i].global_position
+		_escalas[i] = vivos[i].escala()
+	var jogador_pos := jogador.global_position
 	for a in n:
 		var za := vivos[a]
-		var pa := za.global_position
+		var pa := _posicoes[a]
 		for b in range(a + 1, n):
-			var zb := vivos[b]
-			var d := zb.global_position - pa
+			var d := _posicoes[b] - pa
 			if absf(d.y) > 1.2:
 				continue
 			d.y = 0.0
-			var minimo := 0.34 * (za.escala() + zb.escala())
-			var dist := d.length()
-			if dist >= minimo:
+			var minimo := 0.34 * (_escalas[a] + _escalas[b])
+			var dist2 := d.length_squared()
+			if dist2 >= minimo * minimo:
 				continue
+			var zb := vivos[b]
+			var dist := sqrt(dist2)
 			var dir := d / dist if dist > 0.01 else Vector3(randf() - 0.5, 0, randf() - 0.5).normalized()
 			var forca := (minimo - dist) / minimo * 4.0
 			var pesa_a := za.tipo == ModeloZumbi.Tipo.PESADO
 			var pesa_b := zb.tipo == ModeloZumbi.Tipo.PESADO
 			# quem está mais longe do jogador cede mais (fila: o da frente segue andando)
-			var ja := za.global_position.distance_squared_to(jogador.global_position)
-			var jb := zb.global_position.distance_squared_to(jogador.global_position)
+			var ja := pa.distance_squared_to(jogador_pos)
+			var jb := _posicoes[b].distance_squared_to(jogador_pos)
 			var cede_a := 0.7 if ja > jb else 0.3
 			if pesa_a and not pesa_b:
 				cede_a = 0.0
@@ -484,7 +501,7 @@ func _physics_process(_delta: float) -> void:
 			za.empurrao -= dir * forca * cede_a
 			zb.empurrao += dir * forca * (1.0 - cede_a)
 	for z in vivos:
-		if z.empurrao.length() > 3.5:
+		if z.empurrao.length_squared() > 3.5 * 3.5:
 			z.empurrao = z.empurrao.normalized() * 3.5
 
 

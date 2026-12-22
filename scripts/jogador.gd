@@ -47,6 +47,10 @@ var _inclinacao := 0.0
 var _dash_vel := Vector3.ZERO
 var _dash_t := 0.0
 var _dash_mascara := 0
+const VEL_PUXAO_CHICOTE := 15.0
+var _puxao_guia := Vector3.ZERO
+var _puxao_destino := Vector3.ZERO
+var _puxao_etapa := -1
 var _forma: CollisionShape3D
 ## Anti-trava: último lugar firme onde o jogador esteve (de pé no chão, sem nada dentro dele).
 ## Se ele cair muito abaixo disso ou ficar preso dentro de parede/piso, volta para lá.
@@ -92,6 +96,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func alternar_voo() -> void:
+	cancelar_puxao_chicote()
 	voando = not voando
 	_forma.disabled = voando
 	_agachar(false)
@@ -163,6 +168,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if _dash_t < 0.0:
 		_dash_t = minf(_dash_t + delta, 0.0)
+	if em_puxao_chicote():
+		if not travado and not sentado:
+			_mover_puxao_chicote(delta)
+			return
+		cancelar_puxao_chicote()
 	var vel := (VEL_AGACHADO if agachado else (VEL_CORRER if correndo else VEL_ANDAR)) * mult_vel * bonus_vel
 	if lento > 0.0:
 		lento -= delta
@@ -250,6 +260,7 @@ func esquecer_seguro() -> void:
 func voltar_ao_seguro() -> void:
 	if _seguro == Vector3.INF:
 		return
+	cancelar_puxao_chicote()
 	global_position = _seguro + Vector3(0, 0.05, 0)
 	velocity = Vector3.ZERO
 	_t_preso = 0.0
@@ -281,6 +292,7 @@ func _subir_degrau(passo: Vector3) -> void:
 
 
 func dar_dash(vel: Vector3, tempo: float) -> void:
+	cancelar_puxao_chicote()
 	if _dash_t <= 0.0:
 		_dash_mascara = collision_mask
 	collision_mask = collision_mask & ~Zumbi.CAMADA
@@ -290,6 +302,43 @@ func dar_dash(vel: Vector3, tempo: float) -> void:
 
 func em_dash() -> bool:
 	return _dash_t > 0.0
+
+
+## O primeiro trecho deixa a cápsula acima da quina antes de atravessar até o piso.
+func iniciar_puxao_chicote(guia: Vector3, destino: Vector3) -> bool:
+	if voando or travado or sentado or em_dash() or em_puxao_chicote():
+		return false
+	var subida := guia - global_position
+	if test_move(global_transform, subida) or test_move(global_transform.translated(subida), destino - guia):
+		return false
+	_puxao_guia = guia
+	_puxao_destino = destino
+	_puxao_etapa = 0
+	velocity = Vector3.ZERO
+	return true
+
+
+func em_puxao_chicote() -> bool:
+	return _puxao_etapa >= 0
+
+
+func cancelar_puxao_chicote() -> void:
+	if em_puxao_chicote():
+		_puxao_etapa = -1
+		velocity = Vector3.ZERO
+
+
+func _mover_puxao_chicote(delta: float) -> void:
+	var destino := _puxao_guia if _puxao_etapa == 0 else _puxao_destino
+	var falta := destino - global_position
+	var passo := falta.limit_length(VEL_PUXAO_CHICOTE * delta)
+	if move_and_collide(passo):
+		cancelar_puxao_chicote()
+	elif passo.is_equal_approx(falta):
+		if _puxao_etapa == 0:
+			_puxao_etapa = 1
+		else:
+			cancelar_puxao_chicote()
 
 
 ## Sem levar dano: no dash e um instante depois.

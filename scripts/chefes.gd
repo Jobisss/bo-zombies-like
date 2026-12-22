@@ -731,8 +731,8 @@ func _exit_tree() -> void:
 
 
 # ------------------------------------------------------------------ Nó Fantasma
-func _montar_no_fantasma() -> void:
-	z.fixo = true
+func _montar_no_fantasma(com_luta := true) -> void:
+	z.fixo = com_luta
 	(z.get_node("Visual") as Node3D).visible = false
 	_visual = Node3D.new()
 	_visual.name = "NoFantasma"
@@ -816,8 +816,9 @@ func _montar_no_fantasma() -> void:
 	srv.add_child(cs2)
 	_visual.add_child(srv)
 	z.add_collision_exception_with(srv)
-	luta = LutaNoFantasma.new(self)
-	add_child(luta)
+	if com_luta:
+		luta = LutaNoFantasma.new(self)
+		add_child(luta)
 
 
 func _flutuar(delta: float) -> void:
@@ -861,8 +862,9 @@ func _acabar() -> void:
 			_rotulo_x2.visible = false
 	if qual != "no_fantasma" or _visual == null:
 		return
-	luta.acabar()
-	_trocar_rosto("pong")
+	if luta:
+		luta.acabar()
+	_trocar_rosto("pong" if luta else "dano")
 	var mundo := z.get_parent()
 	var g := _visual.global_transform
 	_visual.get_parent().remove_child(_visual)

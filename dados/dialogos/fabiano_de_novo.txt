@@ -1,5 +1,5 @@
 @efeito matrix
 Fabiano [feliz]: Voltou.
 Fabiano [preocupado]: O Ping ainda está lá. E a porta continua aberta.
-- Aceitar e ir salvar o Ping. -> fabiano_aceita
+- Seguir o sinal de SOS e salvar o Ping. -> fabiano_sos
 - Ainda não. -> fabiano_recusa

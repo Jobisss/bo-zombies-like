@@ -1,3 +1,4 @@
+@se voltou_estase -> renatinho_volta
 @se chave_fabiano -> renatinho_depois
 @se_nao falou_gabi -> renatinho_antes
 : O Renatinho tira os olhos das telas e fica um tempo te olhando, sem falar nada.

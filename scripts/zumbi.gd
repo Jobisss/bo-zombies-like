@@ -55,6 +55,9 @@ var alvo: Node3D
 var horda: Node
 ## Empurrão de fora (o Pesado empurra as outras criaturas).
 var empurrao := Vector3.ZERO
+const VEL_PUXAO_CHICOTE := 13.0
+var _puxador_chicote: Jogador
+var _puxao_chicote_t := 0.0
 ## Parada numa janela com tábuas, arrancando (Barricadas): ponto da janela; INF = não está.
 var na_janela := Vector3.INF
 ## Altura do peitoril embaixo dela agora (Barricadas): passando pela janela sem tábuas, o corpo
@@ -85,6 +88,8 @@ var _mat: ShaderMaterial
 var _cabeca: StaticBody3D
 var _acertos: Dictionary = {}
 var _anexos: Dictionary = {}
+var _marca_demitido: Label3D
+var _pos_marca_demitido := Vector3.ZERO
 var _forma: CollisionShape3D
 var _agente: NavigationAgent3D
 var _fase := 0.0
@@ -136,6 +141,8 @@ uniform vec3 luz_amb = vec3(0.82);
 uniform vec3 luz_cor = vec3(0.32);
 uniform vec3 luz_dir = vec3(0.35, 0.85, 0.4);
 uniform float flash = 0.0;
+uniform float queimando = 0.0;
+uniform float pressao_carimbo = 0.0;
 uniform float sumir = 0.0;
 // estilo HQ: luz em 2 tons (lado iluminado e lado da sombra), corte curto e liso
 global uniform float cel;
@@ -145,10 +152,19 @@ uniform bool usa_pele = false;
 varying vec3 v_luz;
 varying float v_d;
 varying float v_cima;
+varying float v_recorte;
 void vertex() {
+	if (pressao_carimbo > 0.0) {
+		VERTEX.xz *= 1.0 + pressao_carimbo * 0.24;
+		VERTEX.y *= 1.0 + pressao_carimbo * 0.10;
+		VERTEX.x += sin(TIME * 48.0 + VERTEX.y * 5.0) * 0.035 * pressao_carimbo;
+	}
 	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_d = dot(n, normalize(luz_dir));
 	v_cima = n.y * 0.5 + 0.5;
+	// Reflexo suave nas bordas da silhueta, calculado por vértice.
+	float borda = 1.0 - abs(dot(normalize(MODELVIEW_NORMAL_MATRIX * NORMAL), normalize((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)));
+	v_recorte = borda * borda * max(v_cima, 0.0);
 	float d = max(v_d, 0.0);
 	v_luz = luz_amb * (0.78 + 0.22 * v_cima) + luz_cor * d;
 }
@@ -164,7 +180,12 @@ void fragment() {
 		vec3 cc = base * (luz_amb * (0.84 + 0.1 * step(0.5, v_cima)) * mix(0.78, 1.0, d) + luz_cor * d * 0.9);
 		c = mix(c, cc, cel);
 	}
-	ALBEDO = mix(min(c, base * 1.12 + 0.03), vec3(1.0), flash);
+	vec3 cor = min(c, base * 1.12 + 0.03);
+	if (usa_pele) {
+		cor += vec3(0.13, 0.105, 0.16) * v_recorte;
+	}
+	cor = mix(cor, cor * vec3(0.8, 0.32, 0.27) + vec3(0.31, 0.045, 0.035), queimando * 0.68);
+	ALBEDO = mix(cor, vec3(1.0), flash);
 }
 """
 	return _shader
@@ -345,6 +366,10 @@ func velocidade() -> float:
 
 
 # ------------------------------------------------------------------ dano (mesma cara do Boneco)
+func visual_queimadura(ativo: bool) -> void:
+	_mat.set_shader_parameter("queimando", 1.0 if ativo else 0.0)
+
+
 ## Chefe com escudo (Nó Fantasma até ligar os relés R1 e R2 da Arena): não leva dano.
 var escudo := false
 ## Chefes (scripts/chefes.gd): multiplica a velocidade (investida do Encarregado) e "fixo" não sai do
@@ -356,6 +381,8 @@ var fixo := false
 var mult_dano := 1.0
 var vida_minima := 0.0
 var vel_forcada := Vector3.INF
+## Chefe solto na horda (ChefeSolto): não perde membro (sem perna ele só se arrastaria).
+var inteiro := false
 
 func levar_dano(valor: float) -> bool:
 	if morto or _nascendo > 0.6:
@@ -372,6 +399,23 @@ func levar_dano(valor: float) -> bool:
 		_morrer()
 		return true
 	return false
+
+
+var _atordoado := 0.0
+
+
+func pulso_sonoro(origem: Vector3) -> bool:
+	if morto or so_visual or _nascendo > 0.0 or has_node("Chefe") or na_janela != Vector3.INF or _escalando >= 0.0:
+		return false
+	var pesado := tipo == Tipo.PESADO
+	_atordoado = 0.65 if pesado else 1.3
+	_ataque = -1.0
+	_flinch = 0.45
+	_flash = 0.08
+	var fora := global_position - origem
+	fora.y = 0.0
+	empurrao = fora.normalized() * (1.6 if pesado else 3.5)
+	return true
 
 
 ## Grampo no pé: fica parada no lugar (ainda dá patada em quem chegar perto) e aparece um X de
@@ -394,6 +438,9 @@ func grampear(segundos: float) -> void:
 
 ## Volta a nascer em outro lugar (empacou longe do jogador): zera rota, escalada e janela.
 func reposicionar(pos: Vector3) -> void:
+	_atordoado = 0.0
+	_puxador_chicote = null
+	_puxao_chicote_t = 0.0
 	global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3))
 	velocity = Vector3.ZERO
 	empurrao = Vector3.ZERO
@@ -512,7 +559,8 @@ static func _dist_seg(p: Vector3, a: Vector3, b: Vector3) -> float:
 ## Dano por região (o tiro soma os bagos da escopeta por região e chama uma vez só).
 ## regioes = {regiao: dano}; a cabeça já vem com o ×2. bonus_membro multiplica o dano que vai
 ## para o limite do membro (golpe carregado da katana). Devolve true se matou.
-func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_membro: float = 1.0) -> bool:
+func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_membro: float = 1.0,
+		cor_corte := Color.TRANSPARENT) -> bool:
 	ultimos_soltos.clear()
 	if morto or _nascendo > 0.6:
 		return false
@@ -521,6 +569,8 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 		return false
 	var dano_vida := 0.0
 	var arrancar: Array[String] = []
+	if cor_corte.a > 0.0 and tipo == Tipo.CORREDOR:
+		bonus_membro *= 2.0  # corte do laser no Corredor: membro sai bem mais fácil
 	for r in regioes:
 		var d: float = regioes[r]
 		if MEMBROS.has(r) and not soltos.has(r):
@@ -530,7 +580,7 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 				arrancar.append(r)
 		else:
 			dano_vida += d
-	if regioes.has("tronco"):
+	if regioes.has("tronco") and cor_corte.a == 0.0:
 		# tranco: o tronco recebe o impacto e a criatura dá um passo para trás
 		_flinch = minf(_flinch + 0.25, 0.7)
 		var plano := Vector3(dir.x, 0, dir.z)
@@ -538,17 +588,17 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 			empurrao += plano.normalized() * 1.6
 	var matou := levar_dano(dano_vida)
 	for r in arrancar:
-		soltar(r, dir)
+		soltar(r, dir, cor_corte)
 	# a cabeça só sai quando o tiro na cabeça mata
 	if matou and regioes.has("cabeca"):
-		soltar("cabeca", dir)
+		soltar("cabeca", dir, cor_corte)
 	return matou
 
 
 ## Solta o membro (ou a cabeça): some do corpo, aparece o encaixe lilás de boneco no toco
 ## e o pedaço sai voando. Perna solta = cai e rasteja.
-func soltar(nome: String, dir: Vector3 = Vector3.ZERO) -> void:
-	if soltos.has(nome):
+func soltar(nome: String, dir: Vector3 = Vector3.ZERO, cor_corte := Color.TRANSPARENT) -> void:
+	if inteiro or soltos.has(nome):
 		return
 	var osso: int = Osso.CABECA if nome == "cabeca" else int(MEMBROS.get(nome, -1))
 	if osso < 0:
@@ -563,10 +613,13 @@ func soltar(nome: String, dir: Vector3 = Vector3.ZERO) -> void:
 				f.set_deferred("disabled", true)
 	# encaixe de boneco no corpo, preso no osso pai (o osso do membro ficou com escala ~0)
 	var info: Array = ModeloZumbi.ossos(tipo)[osso]
+	var eixo := ModeloZumbi.eixo_junta(osso)
+	var raio := ModeloZumbi.raio_junta(osso) * _esc
+	var material_corte: Material = Catalogo.material(cor_corte, true) if cor_corte.a > 0.0 else null
 	var toco := MeshInstance3D.new()
 	toco.name = "Toco_" + nome
-	toco.mesh = ModeloZumbi.malha_toco(ModeloZumbi.eixo_junta(osso), ModeloZumbi.raio_junta(osso) * _esc)
-	toco.material_override = _mat
+	toco.mesh = ModeloZumbi.malha_corte(eixo, raio, 0.12) if material_corte else ModeloZumbi.malha_toco(eixo, raio)
+	toco.material_override = material_corte if material_corte else _mat
 	toco.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	toco.position = info[2]
 	_anexo(int(info[1])).add_child(toco)
@@ -576,8 +629,13 @@ func soltar(nome: String, dir: Vector3 = Vector3.ZERO) -> void:
 			pecas = PecasSoltas.new()
 			pecas.name = "PecasSoltas"
 			get_parent().add_child(pecas)
-		pecas.soltar(ModeloZumbi.malha_peca(tipo, osso), Transform3D(pose.basis.orthonormalized(), pose.origin), dir, _mat,
-			1.3 if osso == Osso.CABECA else 1.0)
+		var peca := pecas.soltar(ModeloZumbi.malha_peca(tipo, osso), Transform3D(pose.basis.orthonormalized(), pose.origin),
+			dir, _mat, 1.3 if osso == Osso.CABECA else 1.0)
+		if material_corte:
+			var ponta := peca.get_node("Corte") as MeshInstance3D
+			ponta.mesh = ModeloZumbi.malha_corte(-eixo, raio, 0.46)
+			ponta.material_override = material_corte
+			ponta.show()
 	if nome.begins_with("perna") and not rastejando and not morto:
 		_comecar_rastejo()
 
@@ -599,11 +657,87 @@ func _comecar_rastejo() -> void:
 	tw.parallel().tween_property(_visual, "position:y", 0.16 * _esc, 0.35)
 
 
+func marcar_teclado() -> void:
+	if soltos.has("cabeca"):
+		return
+	var anexo := _anexo(Osso.CABECA)
+	var marca := anexo.get_node_or_null("MarcaTeclado") as Label3D
+	if marca == null:
+		var raio := float(ModeloZumbi.parametros(tipo)["cabeca"]) * _esc
+		marca = Label3D.new()
+		marca.name = "MarcaTeclado"
+		marca.text = "QWERTY"
+		marca.font_size = 40
+		marca.outline_size = 8
+		marca.pixel_size = raio / 138.0
+		marca.position = Vector3(0, raio * 0.83, -raio * 1.045)
+		marca.rotation.y = PI
+		marca.scale.x = -1.0
+		anexo.add_child(marca)
+	var anterior: Tween = marca.get_meta("sumindo", null) if marca.has_meta("sumindo") else null
+	if anterior and anterior.is_valid():
+		anterior.kill()
+	marca.show()
+	marca.modulate = Color("#6C3562")
+	marca.outline_modulate = Color("#FFD0B9")
+	var anima := marca.create_tween()
+	marca.set_meta("sumindo", anima)
+	anima.tween_interval(0.32)
+	anima.tween_property(marca, "modulate:a", 0.0, 0.30)
+	anima.parallel().tween_property(marca, "outline_modulate:a", 0.0, 0.30)
+	anima.tween_callback(marca.hide)
+
+
+func marcar_demitido(ponto: Vector3, normal: Vector3, regiao: String) -> void:
+	var anexo := _anexo(Osso.CABECA if regiao == "cabeca" else Osso.TRONCO)
+	if not _marca_demitido:
+		_marca_demitido = Label3D.new()
+		_marca_demitido.name = "MarcaDemitido"
+		_marca_demitido.text = "DEMITIDO"
+		_marca_demitido.font_size = 42
+		_marca_demitido.outline_size = 5
+		_marca_demitido.pixel_size = 0.00163 * _esc
+		_marca_demitido.modulate = Color("#B82846")
+		_marca_demitido.outline_modulate = Color("#FFE3CB")
+		anexo.add_child(_marca_demitido)
+	elif _marca_demitido.get_parent() != anexo:
+		_marca_demitido.reparent(anexo, false)
+	var pos := ponto + normal * 0.022
+	if regiao == "cabeca":
+		var raio := float(ModeloZumbi.parametros(tipo)["cabeca"]) * _esc
+		pos += normal * (0.08 * raio) - anexo.global_basis.y.normalized() * (0.17 * raio)
+	elif regiao != "tronco":
+		pos = anexo.global_position + Vector3.UP * (0.18 * _esc) + normal * (0.23 * _esc)
+	_marca_demitido.global_position = pos
+	var cima := Vector3.UP if absf(normal.y) < 0.9 else Vector3.FORWARD
+	_marca_demitido.global_basis = Basis.looking_at(-normal, cima)
+	_pos_marca_demitido = _marca_demitido.position
+	_marca_demitido.show()
+
+
+func inflar_demitido(progresso: float) -> void:
+	var pressao := smoothstep(0.12, 1.0, progresso)
+	_mat.set_shader_parameter("pressao_carimbo", pressao)
+	if _marca_demitido:
+		_marca_demitido.position = _pos_marca_demitido + _marca_demitido.basis.z * (0.071 * _esc * pressao) \
+			+ Vector3.UP * (0.06 * _esc * pressao)
+
+
+func limpar_demitido(estourou := false) -> void:
+	inflar_demitido(0.0)
+	if _marca_demitido:
+		_marca_demitido.hide()
+	if estourou and morto and not has_node("Chefe"):
+		_visual.hide()
+
+
 func centro() -> Vector3:
 	return global_position + Vector3(0, 0.75 * _esc, 0)
 
 
 func _morrer() -> void:
+	_puxador_chicote = null
+	_puxao_chicote_t = 0.0
 	morto = true
 	vida = 0.0
 	_ataque = -1.0
@@ -791,6 +925,49 @@ func pose_teste(qual: String) -> void:
 
 
 # ------------------------------------------------------------------ andar e atacar
+func iniciar_puxao_chicote(puxador: Jogador) -> bool:
+	if morto or so_visual or grampeado > 0.0 or _nascendo > 0.0 or _escalando >= 0.0:
+		return false
+	_puxador_chicote = puxador
+	_puxao_chicote_t = 0.68
+	_ataque = -1.0
+	_espera_ataque = maxf(_espera_ataque, 0.35)
+	empurrao = Vector3.ZERO
+	return true
+
+
+func puxado_por(j: Jogador) -> bool:
+	return _puxao_chicote_t > 0.0 and is_instance_valid(_puxador_chicote) and _puxador_chicote == j
+
+
+func cancelar_puxao_chicote(j: Jogador) -> void:
+	if puxado_por(j):
+		_puxador_chicote = null
+		_puxao_chicote_t = 0.0
+		velocity.x = 0.0
+		velocity.z = 0.0
+
+
+func _mover_puxao_chicote(delta: float) -> bool:
+	if _puxao_chicote_t <= 0.0 or not is_instance_valid(_puxador_chicote):
+		return false
+	var frente := (_puxador_chicote.global_position - global_position) * Vector3(1, 0, 1)
+	var falta := frente.length() - 1.15
+	if falta <= 0.03 or grampeado > 0.0 or _puxador_chicote.travado:
+		cancelar_puxao_chicote(_puxador_chicote)
+		return false
+	var antes := global_position
+	var vel := frente.normalized() * minf(VEL_PUXAO_CHICOTE, falta / maxf(delta, 0.001))
+	velocity = Vector3(vel.x, velocity.y, vel.z)
+	move_and_slide()
+	_vel_atual = Vector2(global_position.x - antes.x, global_position.z - antes.z).length() / maxf(delta, 0.001)
+	if _vel_atual < 0.2 or delta >= _puxao_chicote_t:
+		cancelar_puxao_chicote(_puxador_chicote)
+	else:
+		_puxao_chicote_t -= delta
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	if morto:
 		if not is_on_floor():
@@ -807,13 +984,16 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVIDADE * delta
 	else:
 		velocity.y = 0.0
+	if _mover_puxao_chicote(delta):
+		return
 	if na_janela != Vector3.INF and _nascendo <= 0.0:
 		_arrancar_tabuas(delta)
 		return
 	var dir := Vector3.ZERO
 	var acima := 0.0  # quanto o jogador está mais alto (em cima de mesa, balcão...)
 	var dist := INF
-	if _nascendo <= 0.0 and is_instance_valid(alvo):
+	_atordoado = maxf(0.0, _atordoado - delta)
+	if _nascendo <= 0.0 and is_instance_valid(alvo) and _atordoado <= 0.0:
 		var alvo_p := alvo.global_position
 		var plano := Vector2(alvo_p.x - global_position.x, alvo_p.z - global_position.z)
 		dist = plano.length()
@@ -851,7 +1031,7 @@ func _physics_process(delta: float) -> void:
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
 	vel *= ritmo
-	if fixo:
+	if fixo or _atordoado > 0.0:
 		vel = 0.0
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada

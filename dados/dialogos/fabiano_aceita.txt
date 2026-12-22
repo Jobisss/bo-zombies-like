@@ -3,4 +3,4 @@ Fabiano [feliz]: Eu sabia.
 Fabiano [preocupado]: Lá, nada vai fazer sentido. Confia nos seus olhos e não fica parado num lugar só.
 Fabiano [determinado]: Traz o Ping de volta.
 : A chuva verde vira uma luz branca que engole a sala inteira.
-@depois mapa referencia_terreo
+@depois mapa terreo_expandido

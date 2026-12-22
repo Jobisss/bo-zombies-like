@@ -6,8 +6,33 @@ Feito para Godot **4.3 ou mais novo** com o renderizador **Compatibility** (Open
 ## Como abrir
 
 1. Abra o Godot e clique em **Importar**, escolha o `project.godot` desta pasta.
-2. Aperte **F5** para rodar.
-3. No painel, clique em **Estande de tiro** para ir direto atirar. Ou aperte **F1** para entrar em qualquer mapa.
+2. Aperte **F5** para rodar. Abre o **menu principal**: Modo História, Multiplayer Endless e, rodando pelo editor, o Montador de mapas.
+3. No Montador, clique em **Estande de tiro** para ir direto atirar. Ou aperte **F1** para entrar em qualquer mapa.
+
+Para abrir direto no Montador, como antes, abra `scenes/main.tscn` e aperte **F6** (rodar esta cena).
+
+## Gerar o jogo para baixar
+
+O `export_presets.cfg` já tem o Windows pronto: no Godot, **Projeto > Exportar > Windows > Exportar projeto** (na primeira vez ele baixa os modelos de exportação). Sai um `OndaFinal.exe` sozinho, com mapas e falas dentro. Pelo terminal: `godot --headless --path . --export-release Windows OndaFinal.exe`.
+
+Quem joga junto precisa da mesma versão: mudou mapa, arma ou rede, publique outra.
+
+## Multiplayer Endless
+
+Até **4 jogadores** no térreo novo (`terreo_expandido`), sem história: ondas até todo mundo cair.
+
+- **Criar a sala:** escreva seu nome e escolha *Pela internet* (dá um código para passar aos amigos; precisa do servidor de salas, ver `servidor/README.md`) ou *Na rede local* (PCs na mesma rede; a sala aparece sozinha na lista dos outros).
+- **Entrar:** escreva o código, ou clique na sala da lista. Na rede local também vale o IP do dono.
+- **Personagens:** Bia, João, Coronel, Gustavo, Salgadinho, Gabi, Renatinho e Fabiano, um de cada por sala. Todos ficam prontos e o dono começa. Depois que começa ninguém mais entra.
+- **Vida:** quem zera a vida cai e tem 30 s para um amigo levantar (**segurar E** perto dele por 3 s). Se ninguém chega, assiste até a próxima onda. Todos no chão = fim de jogo, com placar.
+- **De cada um:** pontos, armas, munição, vantagens e a própria abertura da Caixa da Bitonet. **De todos:** portas (quem paga abre para o grupo), tábuas das janelas, lugar da caixa e criaturas.
+- A onda cresce 60% por jogador a mais. A roda de armas não deixa o tempo lento e o Esc não pausa. As teclas de teste (H, Z, N, P, F1, F2) ficam desligadas.
+
+Portas usadas na rede local: UDP 24680 (jogo) e 24681 (achar salas). Se o Windows perguntar, libere o Godot em redes privadas.
+
+**Como funciona:** o código está em `scripts/rede/`. O PC do dono move as criaturas (`HordaRede`); nos outros elas são cópias (`ZumbiRemoto`) que aceitam o tiro na hora e contam ao dono o que mudou, então arma nova funciona sem código de rede. `Partida` tem todas as mensagens; `Rede` cuida da sala.
+
+**Testar com 3 cópias no mesmo PC:** `godot --headless --path . -s tests/teste_multiplayer.gd`.
 
 ### Mapa Referência 1 otimizado
 

@@ -1189,6 +1189,23 @@
 			"x": 5.6,
 			"y": 0.0,
 			"z": -4.0
+		},
+		{
+			"cor": "",
+			"degraus": 12,
+			"giro": -90.0,
+			"id": "pack_a_punch",
+			"preco": 5000,
+			"rot": 3,
+			"rotulo": "",
+			"sx": 1.0,
+			"sy": 1.0,
+			"sz": 1.0,
+			"textura": "",
+			"variante": 0,
+			"x": 5.6,
+			"y": 0.0,
+			"z": -7.5
 		}
 	],
 	"versao": 2
