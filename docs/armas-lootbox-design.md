@@ -189,6 +189,32 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 
 - **5 armas no máximo**, contando a Pistola RD, que nunca sai. A 6ª entra no lugar da que está na mão
   (com a pistola na mão, no lugar da última usada). A arma que saiu guarda o turbo dela.
-- **1º turbo** (preço da máquina, 5000) e **2º turbo** (20000): cada um dobra o dano e melhora algo da
-  própria arma (`Turbo.MELHORIAS`; o grampeador prende 1,5 s, 3 s e 4,5 s).
+- **1º turbo** (preço da máquina, 5000): dobra o dano e melhora algo da própria arma. **2º turbo** (25000):
+  dano x1,5 em cima disso, uma **mecânica nova** (abaixo) e visual novo. Tudo em `Turbo.MELHORIAS`.
+- Fogem da regra do dano: Metralhaping (x1,6 e x1,25, era forte demais) e EscoPTa (x2 e x0,7, porque vira automática).
 - O 2º turbo libera o **ataque especial** (tecla G, com espera por arma): `EspeciaisArmas.FICHAS`.
+- Modelos próprios do 2º turbo (`ModeloTurbo`) têm que rodar numa GT 710: até uns 5 mil triângulos, quase tudo
+  calculado por vértice, cores lidas de uma paleta pronta. Malha e gravura vêm montadas de `dados/armas_turbo`:
+  mexeu no modelo ou na textura, rode `ferramentas/assar_armas_turbo.gd` de novo.
+- Mecânicas do 2º turbo (`MecanicasTurbo`; o dano extra não dispara outra mecânica):
+
+| Arma | O que muda | Tecla G |
+|---|---|---|
+| Pistola RD | vira outra arma, toda de ouro (`scripts/modelo_pistola_ouro.gd`), 500 pontos por morte, com moedinhas saltando de quem morre | Febre do Ouro: dano x1,5 por 8 s |
+| Metralhaping | vira o próprio Ping: boné, orelhas, olhos e três canos (`scripts/modelo_metralhaping_turbo.gd`), recarrega mais rápido | Flood de Ping: 3 s sem gastar bala |
+| LutoGun | vira um caixão que atira, com um fantasminha na ponta, velas e lápide (`scripts/modelo_lutogun_turbo.gd`); quem morre vira alma e caça outra criatura | Último Adeus: por 10 s, 6 espíritos com os nomes da arma caçam sozinhos em até 16 m, atravessando parede (`scripts/espiritos_luto.gd`); cada batida é 2x o dano da bala, metade em chefe |
+| BIATRIX | o tiro suga em volta e depois explode | Buraco Verde: redemoinho de 2,5 s e explosão |
+| EscoPTa | automática, tambor de 30 | Tambor Sem Fim: 4 s sem gastar, cada tiro empurra |
+| Ping & Pong | a bola quica para outra criatura (60%) | Partida Relâmpago |
+| Katana Fibra | 3 de vida por criatura cortada (até 12) | Onda de Fibra: 6 por criatura (até 40) |
+| Grampeador | grampeados dividem 30% do dano; prende 4,5 s | Tudo Grampeado |
+| Mouse Bumerangue | selecionada sofre 40% a mais de tudo por 5 s | Selecionar Tudo |
+| Cafeteira | pisar na própria poça cura 5/s e dá +25% de velocidade | Bule Cheio |
+| Chicote | o cabo se divide e puxa até 3 | Puxão Geral |
+| Latência Zero | eco: 60% do dano de novo após 0,9 s | Lag Geral |
+| Fibra Laser | o feixe se divide para mais 2 (50%) | Varredura |
+| Teclado | 3 teclas voam em quem está longe (50%) | Ctrl + Alt + Del |
+| Carimbo | a explosão demite mais 2 que sobraram | Demissão em Massa |
+
+- Visual (`VisualTurbo`): pintura leve no 1º turbo; no 2º, pintura animada e peças novas. Os amigos veem o mesmo
+  (nível do turbo nos bits 5 e 6 do estado do jogador, `Partida`).

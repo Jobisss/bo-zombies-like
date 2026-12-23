@@ -8,13 +8,13 @@ extends Node
 const DANO_CHEFE := 0.5
 ## Quanto do dano da arma cada golpe do especial dá, a espera (s) e o que ele faz.
 const FICHAS := {
-	"pistola": {"nome": "Rajada RD", "desc": "8 tiros na cabeça de quem está na frente", "espera": 20.0, "dano": 5.0, "cor": Color("#9ED9B0")},
-	"smg": {"nome": "Flood de Ping", "desc": "5 s atirando em dobro sem gastar bala", "espera": 30.0, "dano": 1.0, "cor": Color("#8DB8F2")},
-	"lutogun": {"nome": "Último Adeus", "desc": "por 7 s, quem morre explode", "espera": 30.0, "dano": 6.0, "cor": Color("#CDBFE0")},
-	"biatrix": {"nome": "Tempestade Verde", "desc": "6 explosões em linha reta", "espera": 35.0, "dano": 0.4, "cor": Color("#74FF38")},
-	"escopta": {"nome": "Volta Completa", "desc": "tiro em volta que joga todo mundo longe", "espera": 20.0, "dano": 6.0, "cor": Color("#F59A9E")},
+	"pistola": {"nome": "Febre do Ouro", "desc": "8 s com o dano x1,5", "espera": 25.0, "dano": 1.0, "cor": Color("#FFD35C")},
+	"smg": {"nome": "Flood de Ping", "desc": "3 s atirando mais rápido sem gastar bala", "espera": 35.0, "dano": 1.0, "cor": Color("#8DB8F2")},
+	"lutogun": {"nome": "Último Adeus", "desc": "por 10 s, 6 espíritos caçam as criaturas em volta", "espera": 30.0, "dano": 2.0, "cor": Color("#CDBFE0")},
+	"biatrix": {"nome": "Buraco Verde", "desc": "abre um redemoinho que suga todos e explode", "espera": 35.0, "dano": 1.5, "cor": Color("#74FF38")},
+	"escopta": {"nome": "Tambor Sem Fim", "desc": "4 s sem gastar cartucho e cada tiro empurra", "espera": 28.0, "dano": 1.0, "cor": Color("#FF9A3C")},
 	"pingpong": {"nome": "Partida Relâmpago", "desc": "a bola quica em 14 criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
-	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e atravessa tudo", "espera": 18.0, "dano": 5.0, "cor": Color("#A9B0F2")},
+	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#A9B0F2")},
 	"grampeador": {"nome": "Tudo Grampeado", "desc": "prende todo mundo em volta", "espera": 25.0, "dano": 4.0, "cor": Color("#A6CCF4")},
 	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e deleta", "espera": 25.0, "dano": 8.0, "cor": Color("#C59BE8")},
 	"cafeteira": {"nome": "Bule Cheio", "desc": "6 copos de uma vez", "espera": 25.0, "dano": 1.5, "cor": Color("#DAB38A")},
@@ -24,20 +24,25 @@ const FICHAS := {
 	"teclado_mecanico": {"nome": "Ctrl + Alt + Del", "desc": "3 ondas de choque para a frente", "espera": 22.0, "dano": 1.2, "cor": Color("#B9A6DA")},
 	"carimbo_demitido": {"nome": "Demissão em Massa", "desc": "demite até 12 de uma vez", "espera": 40.0, "dano": 1.0, "cor": Color("#E65761")},
 }
-const T_FLOOD := 5.0
-const T_ADEUS := 7.0
+## Especiais que ligam um modo por alguns segundos.
+const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0}
 const CONGELA := 4.5
 const TONTO_PUXAO := 2.5
-const MAX_ADEUS := 12
+## Último Adeus: quantos espíritos, até onde (do jogador) caçam e a velocidade do voo.
+const ESPIRITOS := 6
+const ESPIRITO_ALCANCE := 16.0
+const ESPIRITO_VEL := 10.0
 
 var atirador: Atirador
 ## id -> segundos que faltam para usar de novo
 var esperas: Dictionary = {}
-## Especial com duração (Metralhaping e LutoGun): id e quanto falta.
+## Especial com duração ligado agora (DURACAO): id e quanto falta.
 var modo_id := ""
 var modo_t := 0.0
 ## Golpes marcados para daqui a pouco: [{t, f}]
 var _fila: Array = []
+## Quem cada espírito está indo pegar: número -> id da criatura (para se espalharem).
+var _presas := {}
 
 
 func tem(a: Dictionary) -> bool:
@@ -59,6 +64,7 @@ func carga(id: String) -> float:
 
 func limpar() -> void:
 	_fila.clear()
+	_presas.clear()
 	modo_id = ""
 	modo_t = 0.0
 
@@ -101,11 +107,11 @@ func usar() -> bool:
 		return false
 	var saiu := true
 	match id:
-		"pistola": saiu = _rajada(a)
+		"pistola": _modo("pistola", "FEBRE DO OURO!", "pistola", 0.6)
 		"smg": _flood(a)
-		"lutogun": _adeus()
-		"biatrix": _tempestade(a)
-		"escopta": _volta_completa(a)
+		"lutogun": _ultimo_adeus(a)
+		"biatrix": _buraco(a)
+		"escopta": _tambor(a)
 		"pingpong": saiu = _partida(a)
 		"katana": _onda_de_fibra(a)
 		"grampeador": _grampear_tudo(a)
@@ -218,50 +224,99 @@ static func _atordoar(z: Node3D, segundos: float) -> void:
 
 
 # ------------------------------------------------------------------ um por arma
-func _rajada(a: Dictionary) -> bool:
-	var lista := _alvos(30.0, 0.35, 8)
-	if lista.is_empty():
-		return false
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS["pistola"]["cor"], "RAJADA RD!")
-	for i in 8:
-		var alvo: Variant = lista[i % lista.size()]
-		_depois(0.07 * i, func() -> void:
-			if not _vale(alvo):
-				return
-			var alvos := {}
-			_somar(alvos, alvo, _dano(a, alvo), "cabeca")
-			_fx("raio", atirador._cano.global_position, alvos[alvo]["ponto"], 0.05, FICHAS["pistola"]["cor"])
-			atirador._kick += 0.03
-			atirador._tocar("pistola", 1.0 + 0.05 * i)
-			atirador._aplicar_alvos(alvos, _olho(), 1.0, "pistola"))
-	return true
+## Liga um especial que dura alguns segundos.
+func _modo(id: String, grito: String, som: String, tom: float) -> void:
+	modo_id = id
+	modo_t = DURACAO[id]
+	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS[id]["cor"], grito)
+	_fx("anel", _chao(), Vector3.ZERO, 2.2, FICHAS[id]["cor"])
+	atirador._tocar(som, tom)
 
 
 func _flood(a: Dictionary) -> void:
-	modo_id = "smg"
-	modo_t = T_FLOOD
 	atirador.municao[atirador.indice]["pente"] = int(a["pente"])
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS["smg"]["cor"], "FLOOD!")
-	atirador._tocar("latencia_piu", 0.8)
+	_modo("smg", "FLOOD!", "latencia_piu", 0.8)
 
 
-func _adeus() -> void:
-	modo_id = "lutogun"
-	modo_t = T_ADEUS
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS["lutogun"]["cor"], "ADEUS!")
-	atirador._tocar("carimbo_tum", 0.6)
+func _tambor(a: Dictionary) -> void:
+	atirador.municao[atirador.indice]["pente"] = int(a["pente"])
+	_modo("escopta", "TAMBOR SEM FIM!", "escopeta", 0.7)
 
 
-## O Atirador avisa cada abate da LutoGun: durante o Último Adeus o corpo explode, e quem morre na
-## explosão explode também.
-func abateu(id: String, ponto: Vector3) -> void:
-	if id != "lutogun" or not ativo("lutogun") or _fila.size() >= MAX_ADEUS:
+## Espíritos com os nomes da arma saem do caixão e caçam sozinhos, como o drone, até o tempo acabar.
+func _ultimo_adeus(a: Dictionary) -> void:
+	_modo("lutogun", "ADEUS!", "carimbo_tum", 0.6)
+	atirador._tocar("fantasma", 1.0)
+	_presas.clear()
+	var nomes := atirador.nomes_lutogun(ESPIRITOS)
+	for i in ESPIRITOS:
+		_depois(0.30 + 0.13 * i, func() -> void:
+			# do caixão para um leque na frente, e dali cada um escolhe o seu
+			var de := _olho() + _frente() * 0.75 + atirador.jogador.camera.global_basis * Vector3(0.22, -0.20, 0.0)
+			var lado := (i - (ESPIRITOS - 1) * 0.5) * 0.34
+			var ate := _olho() + _frente_plana().rotated(Vector3.UP, -lado) * 2.8 + Vector3.UP * (0.35 + 0.22 * (i % 2))
+			_fx("espirito", de, ate, 0.55, FICHAS["lutogun"]["cor"], "%d|%s|0" % [i, nomes[i]])
+			_depois(0.55, func() -> void: _espirito_cacar(a, i, nomes[i], ate)))
+
+
+func _espirito_cacar(a: Dictionary, i: int, nome: String, de: Vector3) -> void:
+	_presas.erase(i)
+	if not ativo("lutogun"):
 		return
-	var a: Dictionary = atirador.armas[atirador.indice_de("lutogun")]
-	_depois(0.12, func() -> void:
-		var raio := 3.0
-		_fx("anel", ponto, Vector3.ZERO, raio, FICHAS["lutogun"]["cor"])
-		_explodir(ponto, raio, float(a["dano"]) * float(FICHAS["lutogun"]["dano"]), Atirador.COR_CLARAO, "lutogun"))
+	var cor: Color = FICHAS["lutogun"]["cor"]
+	var alvo: Variant = _presa(de)
+	if alvo == null:
+		# ninguém por perto: roda em volta do jogador
+		var volta := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / ESPIRITOS + modo_t * 1.3) * 2.3
+		var ate := _olho() + volta + Vector3.UP * 0.3
+		_fx("espirito", de, ate, 0.7, cor, "%d|%s|0" % [i, nome])
+		_depois(0.7, func() -> void: _espirito_cacar(a, i, nome, ate))
+		return
+	_presas[i] = alvo.get_instance_id()
+	var ponto: Vector3 = alvo.centro() + Vector3.UP * 0.3
+	var tempo := clampf(de.distance_to(ponto) / ESPIRITO_VEL, 0.26, 1.2)
+	if alvo is CharacterBody3D:
+		ponto += alvo.velocity.slide(Vector3.UP).limit_length(4.0) * tempo  # onde a criatura vai estar
+	_fx("espirito", de, ponto, tempo, cor, "%d|%s|1" % [i, nome])
+	_depois(tempo, func() -> void:
+		if _vale(alvo) and alvo.centro().distance_to(ponto) < 2.0:
+			var alvos := {}
+			_somar(alvos, alvo, _dano(a, alvo), "tronco", de)
+			_empurrar(alvo, ponto - de, 2.5)
+			_bater(alvos, de, 0.0, "lutogun")
+			atirador._tocar("fantasma", randf_range(1.5, 1.9), -14.0)
+		_depois(EspiritosLuto.RECUO, func() -> void: _espirito_cacar(a, i, nome, EspiritosLuto.recuo(de, ponto))))
+
+
+## A criatura mais perto do espírito, de preferência uma que nenhum outro esteja indo pegar.
+## Parede não atrapalha: eles atravessam.
+func _presa(de: Vector3) -> Variant:
+	var dono := atirador.jogador.global_position
+	var melhor: Variant = null
+	var menor := INF
+	for b in get_tree().get_nodes_in_group("bonecos"):
+		if not _vale(b):
+			continue
+		var c: Vector3 = b.centro()
+		if absf(c.y - dono.y) > 4.0 or c.distance_to(dono) > ESPIRITO_ALCANCE:
+			continue
+		var d := c.distance_to(de) + 6.0 * _presas.values().count(b.get_instance_id())
+		if d < menor:
+			menor = d
+			melhor = b
+	return melhor
+
+
+## Tambor Sem Fim: o chumbo joga para trás quem ele acerta.
+func empurrar_chumbo(alvos: Dictionary) -> void:
+	for z in alvos:
+		if _vale(z):
+			_empurrar(z, alvos[z]["dir"], 7.0)
+
+
+## Dano de especial: não dispara a mecânica da própria arma de novo.
+func _bater(alvos: Dictionary, de: Vector3, membro: float, id: String) -> void:
+	atirador.mecanicas.aplicar_extra(alvos, de, membro, id)
 
 
 func _explodir(ponto: Vector3, raio: float, dano: float, cor: Color, id: String) -> void:
@@ -272,41 +327,37 @@ func _explodir(ponto: Vector3, raio: float, dano: float, cor: Color, id: String)
 			alvos[z]["dano"] *= DANO_CHEFE
 			for r in alvos[z]["regioes"]:
 				alvos[z]["regioes"][r] *= DANO_CHEFE
-	atirador._aplicar_alvos(alvos, ponto, 1.0, id)
+	_bater(alvos, ponto, 1.0, id)
 
 
-func _tempestade(a: Dictionary) -> void:
-	var dir := _frente_plana()
-	var de := _chao() + Vector3.UP * 0.7
+## Redemoinho onde a mira bate (até 9 m): suga por 2,4 s ferindo um pouco e explode no fim.
+func _buraco(a: Dictionary) -> void:
+	const RAIO := 7.0
+	var olho := _olho()
+	var fim := olho + _frente() * 9.0
+	var q := PhysicsRayQueryParameters3D.create(olho, fim, Atirador.MASCARA_TIRO, [atirador.jogador.get_rid()])
+	var r := atirador.get_world_3d().direct_space_state.intersect_ray(q)
+	var centro: Vector3 = r.get("position", fim)
+	# desce até o chão
+	centro += (r.get("normal", Vector3.ZERO) as Vector3) * 0.4
+	q = PhysicsRayQueryParameters3D.create(centro, centro - Vector3.UP * 5.0, Atirador.MASCARA_GOLPE, [atirador.jogador.get_rid()])
+	r = atirador.get_world_3d().direct_space_state.intersect_ray(q)
+	if not r.is_empty() and not (r["collider"] as Object).has_meta("boneco"):
+		centro = r["position"] + Vector3.UP * 0.7
 	var cor: Color = FICHAS["biatrix"]["cor"]
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "TEMPESTADE!")
-	var antes := de
-	for i in 6:
-		var p := de + dir * (3.0 + 2.6 * i)
-		if not _livre(antes, p):
-			break
-		antes = p
-		_depois(0.13 * i, func() -> void:
-			_fx("raio", p + Vector3.UP * 5.0, p, 0.18, cor)
-			_fx("anel", p - Vector3.UP * 0.6, Vector3.ZERO, 3.0, cor)
-			_explodir(p, 3.5, float(a["dano"]) * float(FICHAS["biatrix"]["dano"]), cor, "biatrix"))
-
-
-func _volta_completa(a: Dictionary) -> void:
-	const RAIO := 7.5
-	var cor: Color = FICHAS["escopta"]["cor"]
-	_fx("anel", _chao() + Vector3.UP * 0.8, Vector3.ZERO, RAIO, cor)
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "BLAM!")
-	atirador._tocar("escopeta", 0.8)
-	atirador._tocar("explosao", 1.2, -4.0)
-	atirador._kick += 0.15
-	var alvos := {}
-	for z in _alvos(RAIO):
-		var fora: Vector3 = z.centro() - _olho()
-		_somar(alvos, z, _dano(a, z) * (1.0 - 0.5 * fora.length() / RAIO))
-		_empurrar(z, fora, 14.0)
-	_sangrar(alvos)
-	atirador._aplicar_alvos(alvos, _olho(), 1.5, "escopta")
+	_fx("palavra", olho + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "BURACO VERDE!")
+	atirador._tocar("latencia_piu", 0.35)
+	for i in 8:
+		_depois(0.3 * i, func() -> void:
+			_fx("suga", centro, Vector3.ZERO, RAIO, cor)
+			atirador.mecanicas.puxar(centro, RAIO, 8.0)
+			var alvos := {}
+			for z in atirador.mecanicas.perto(centro, 2.6, 24):
+				_somar(alvos, z, _dano(a, z) * 0.06, "tronco", centro)
+			_bater(alvos, centro, 0.0, "biatrix"))
+	_depois(2.5, func() -> void:
+		_fx("anel", centro - Vector3.UP * 0.5, Vector3.ZERO, 5.0, cor)
+		_explodir(centro, 5.0, float(a["dano"]) * float(FICHAS["biatrix"]["dano"]), cor, "biatrix"))
 
 
 func _partida(a: Dictionary) -> bool:
@@ -327,7 +378,7 @@ func _quicar(a: Dictionary, de: Vector3, alvo: Variant, n: int, vezes: Dictionar
 		var alvos := {}
 		_somar(alvos, alvo, _dano(a, alvo), "tronco", de)
 		ponto = alvos[alvo]["ponto"]
-		atirador._aplicar_alvos(alvos, de, 1.0, "pingpong")
+		_bater(alvos, de, 1.0, "pingpong")
 		vezes[alvo.get_instance_id()] = int(vezes.get(alvo.get_instance_id(), 0)) + 1
 	_fx("raio", de, ponto, 0.06, cor)
 	atirador._tocar("pistola", 1.5 if n % 2 == 0 else 1.25, -3.0)
@@ -355,6 +406,7 @@ func _onda_de_fibra(a: Dictionary) -> void:
 	var cor: Color = FICHAS["katana"]["cor"]
 	var fim := de
 	var cortados := {}
+	atirador.mecanicas.comecar_onda()
 	atirador.golpe_nome = "esquerda_direita"
 	atirador._golpe_t = 0.0
 	atirador._golpe_acertou = true
@@ -386,7 +438,8 @@ func _cortar_trecho(a: Dictionary, de: Vector3, ate: Vector3, dir: Vector3, cort
 	if alvos.is_empty():
 		return
 	_sangrar(alvos)
-	atirador._aplicar_alvos(alvos, de, 1.0, "katana")
+	_bater(alvos, de, 1.0, "katana")
+	atirador.mecanicas.cortou_na_onda(alvos.size())
 
 
 func _grampear_tudo(a: Dictionary) -> void:
@@ -401,7 +454,7 @@ func _grampear_tudo(a: Dictionary) -> void:
 		_somar(alvos, z, _dano(a, z))
 		atirador._soltar_grampo(atirador._cano.global_position, z.global_position + Vector3.UP * 0.1)
 	_sangrar(alvos)
-	atirador._aplicar_alvos(alvos, _olho(), 0.0, "grampeador")
+	_bater(alvos, _olho(), 0.0, "grampeador")
 	for z in alvos:
 		if is_instance_valid(z) and z.has_method("grampear") and not z.morto and not _chefe(z):
 			z.grampear(float(a.get("prende", 1.5)) * 1.8)
@@ -427,7 +480,7 @@ func _selecionar(a: Dictionary) -> bool:
 		_fx("palavra", _olho() + _frente() * 4.0 + Vector3.UP * 1.1, Vector3.ZERO, 1.0, Color("#FF8E97"), "DELETE!")
 		atirador._tocar("explosao", 1.5, -5.0)
 		_sangrar(alvos)
-		atirador._aplicar_alvos(alvos, _olho(), 0.0, "mouse_bumerangue"))
+		_bater(alvos, _olho(), 0.0, "mouse_bumerangue"))
 	return true
 
 
@@ -460,7 +513,7 @@ func _puxao(a: Dictionary) -> bool:
 	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "CONECTA!")
 	atirador._tocar("chicote_estalo", 0.8)
 	atirador._tocar("chicote_plugue", 0.9)
-	atirador._aplicar_alvos(alvos, _olho(), 0.0, "chicote_rede")
+	_bater(alvos, _olho(), 0.0, "chicote_rede")
 	for z in lista:
 		if _vale(z) and z is Zumbi and not _chefe(z):
 			z.iniciar_puxao_chicote(atirador.jogador)
@@ -479,7 +532,7 @@ func _lag(a: Dictionary) -> void:
 		_atordoar(z, CONGELA)
 		if not _chefe(z):
 			_fx("palavra", z.centro() + Vector3.UP * 0.75, Vector3.ZERO, 1.0, cor, "LAG")
-	atirador._aplicar_alvos(alvos, _olho(), 0.0, "latencia_zero")
+	_bater(alvos, _olho(), 0.0, "latencia_zero")
 
 
 func _varredura(a: Dictionary) -> void:
@@ -499,7 +552,7 @@ func _varredura(a: Dictionary) -> void:
 			for perna in ["perna_e", "perna_d"]:
 				_somar(alvos, z, _dano(a, z), perna if z is Zumbi else "tronco")
 			_sangrar(alvos)
-			atirador._aplicar_alvos(alvos, _olho(), 2.0, "fibra_laser"))
+			_bater(alvos, _olho(), 2.0, "fibra_laser"))
 
 
 func _ctrl_alt_del(a: Dictionary) -> void:
@@ -521,7 +574,7 @@ func _ctrl_alt_del(a: Dictionary) -> void:
 				if z is Zumbi:
 					z.marcar_teclado()
 			_sangrar(alvos)
-			atirador._aplicar_alvos(alvos, _olho(), 0.0, "teclado_mecanico"))
+			_bater(alvos, _olho(), 0.0, "teclado_mecanico"))
 	atirador.encher_bonus_teclado()
 
 

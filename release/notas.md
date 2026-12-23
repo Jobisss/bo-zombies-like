@@ -14,7 +14,7 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - Os chefes aparecem no meio da horda conforme as rodadas passam.
 
 **Armas**
-- Segundo turbo por 20.000 pontos: dobra o dano de novo e libera um ataque especial (tecla **G**), diferente para cada arma.
+- Segundo turbo por 25.000 pontos: dano x1,5, visual novo, uma mecânica nova para cada arma e um ataque especial (tecla **G**).
 - Máximo de 5 armas, contando a pistola.
 - O drone virou upgrade e não ocupa mais lugar de arma.
 - A EscoPTa abre mais o tiro.

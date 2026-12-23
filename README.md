@@ -157,7 +157,7 @@ Se quiser me mandar os números para eu ajustar junto, é só mandar esse arquiv
 
 As 5 armas, nas teclas 1 a 5: Pistola RD, Metralhaping, LutoGun, BIATRIX e EscoPTa (escopeta de bomba vermelha com estrelas). Todas têm modelo próprio.
 As armas antigas feitas de caixinhas (Escopeta da Copa, Rifle Firmware e Caça-Bug) saíram. O modelo da EscoPTa fica em `scripts/modelo_escopta.gd`.
-O visor da LutoGun começa em Kevin e passa ao próximo nome da lista a cada abate dessa arma.
+O visor da LutoGun começa em Kevin e passa ao próximo nome da lista a cada abate dessa arma. Ela é a de pente grande (64) e pouca precisão, no estilo da PP-Bizon.
 A BIATRIX dispara uma carga de energia por recarga, com dano em área e um impacto verde.
 Os sons são provisórios, gerados por `ferramentas/gerar_sons.py`; troque qualquer `.wav` em `dados/sons/` mantendo o nome.
 

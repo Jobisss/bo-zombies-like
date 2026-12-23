@@ -116,6 +116,14 @@ func lancar(origem: Vector3, alvo: Vector3, impacto: float, queimadura: float) -
 	set_physics_process(true)
 
 
+## O ponto (pé do jogador) está em cima de alguma poça?
+func pisando(pe: Vector3) -> bool:
+	for p in _pocas:
+		if p.vida > 0.0 and absf(pe.y - p.pos.y) < 0.6 and Vector2(pe.x - p.pos.x, pe.z - p.pos.z).length() < RAIO_POCA:
+			return true
+	return false
+
+
 func limpar() -> void:
 	for copo in _copos:
 		copo.modelo.hide()

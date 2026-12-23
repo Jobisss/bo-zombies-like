@@ -25,6 +25,8 @@ var silencio := 0.0
 var avatar: AvatarPessoa
 var efeitos: EfeitosAmigo
 var drone: DroneAmigo
+## Nível do turbo da arma dele: muda o visual dela.
+var turbo := 0
 var _loja: Loja
 var _alvo_pos := Vector3.ZERO
 var _alvo_giro := 0.0
@@ -129,7 +131,8 @@ func receber(e: Dictionary) -> void:
 			avatar.pose = AvatarPessoa.Pose.FANTASMA
 	_socorro.visible = estado == HordaRede.Estado.CAIDO
 	_placa.modulate.a = 0.6 if estado == HordaRede.Estado.MORTO else 1.0
-	if e["arma"] != arma:
+	if e["arma"] != arma or e["turbo"] != turbo:
+		turbo = e["turbo"]
 		_trocar_arma(e["arma"])
 
 
@@ -145,6 +148,7 @@ func _trocar_arma(i: int) -> void:
 		var pai := Node3D.new()
 		pai.add_child(modelo)
 		modelo = pai
+	VisualTurbo.vestir(modelo, String(a["id"]), turbo)
 	avatar.por_arma(modelo, caixa, caixa.size.z < 0.42)
 
 

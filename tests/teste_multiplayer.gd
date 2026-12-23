@@ -361,6 +361,7 @@ func _armas(p: Partida, a: int, b: int) -> void:
 		await la(a, "m.atirador.armas[%d].merge({'turbo': 2}, true)" % i)
 		await la(a, "m.atirador.dar_arma(%d)" % i)
 		await segundos(1.6)
+		conferir("%s: o amigo vê a arma turbinada" % id, p.remotos[a].turbo == 2 and p.remotos[a].find_child("RoupaTurbo", true, false) != null, [p.remotos[a].turbo])
 		fx.vistos.clear()
 		vida = z.vida
 		conferir("%s: especial do convidado sai" % id, await la(a, "m.atirador.especiais.usar()") == true)

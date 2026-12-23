@@ -1,34 +1,41 @@
 class_name Turbo
 extends RefCounted
-## Os dois níveis do Retransmissor (Pack-a-Punch). Cada nível dobra o dano; o que mais melhora
-## depende da arma (MELHORIAS): grampo segura mais tempo, café queima mais, cabo fica mais longo...
-## O 2º nível também libera o ataque especial da arma (tecla G, ver EspeciaisArmas).
+## Os dois níveis do Retransmissor (Pack-a-Punch).
+## 1º: dano em dobro e uma melhoria simples da arma. 2º: dano x1,5 (sobre o dobro) e a arma passa a
+## funcionar de outro jeito (MecanicasTurbo), ganha ataque especial na tecla G (EspeciaisArmas) e
+## visual novo (VisualTurbo).
 ## "efeito" no dicionário da arma multiplica a duração do que ela faz (poça do café, bônus do
 ## teclado, tempo do laser antes de esquentar) e encurta a espera do dash da katana.
 
 const NIVEL_MAX := 2
-const PRECO_2 := 20000
-const DANO := 2.0
+const PRECO_2 := 25000
+const DANO := [2.0, 1.5]
+## Armas que fogem da regra do dano: a Metralhaping era forte demais; a EscoPTa vira automática.
+const DANO_ESPECIAL := {"smg": [1.6, 1.25], "escopta": [2.0, 0.7]}
 const PENTE := 1.5
-## id -> [[texto, {chave: vezes}, {chave: soma}] do nível 1, o mesmo do nível 2]
+## Pontos por criatura morta com a Pistola RD dourada (no lugar de 120, ou 200 na cabeça).
+const PONTOS_OURO := 500
+## id -> [[texto, {chave: vezes}, {chave: soma}, {chave: valor novo}] do nível 1, o mesmo do nível 2]
 const MELHORIAS := {
-	"pistola": [["atravessa 1 criatura", {}, {"penetracao": 1}], ["atravessa 2 criaturas", {}, {"penetracao": 1}]],
-	"smg": [["recarrega mais rápido", {"recarga": 0.75}, {}], ["recarrega mais rápido", {"recarga": 0.75}, {}]],
-	"lutogun": [["atira mais rápido", {"rpm": 1.15}, {}], ["atira mais rápido", {"rpm": 1.15}, {}]],
-	"biatrix": [["explosão maior", {"explosao": 1.25}, {}], ["explosão maior", {"explosao": 1.2}, {}]],
-	"escopta": [["+2 bagos por tiro", {}, {"bagos": 2}], ["+2 bagos por tiro", {}, {"bagos": 2}]],
-	"pingpong": [["a bola atravessa 1 criatura", {}, {"penetracao": 1}], ["a bola atravessa 2 criaturas", {}, {"penetracao": 1}]],
-	"katana": [["o dash volta mais rápido", {"efeito": 1.4}, {}], ["o dash volta mais rápido", {"efeito": 1.4}, {}]],
-	"grampeador": [["prende o dobro do tempo", {"prende": 2.0}, {}], ["prende por mais tempo ainda", {"prende": 1.5}, {}]],
-	"mouse_bumerangue": [["vai mais longe", {"alcance": 1.35}, {}], ["vai mais longe", {"alcance": 1.3}, {}]],
+	"pistola": [["atravessa 1 criatura", {}, {"penetracao": 1}], ["toda de ouro: cada morte vale 500 pontos", {}, {}]],
+	"smg": [["recarrega mais rápido", {"recarga": 0.75}, {}], ["recarrega mais rápido", {"recarga": 0.85}, {}]],
+	"lutogun": [["atira mais rápido", {"rpm": 1.15}, {}], ["quem morre vira alma e caça outra criatura", {}, {}]],
+	"biatrix": [["explosão maior", {"explosao": 1.25}, {}], ["o tiro suga todo mundo e só depois explode", {}, {}]],
+	"escopta": [["+2 bagos por tiro", {}, {"bagos": 2}], ["vira automática, com tambor de 30 cartuchos", {}, {},
+		{"modo": "auto", "rpm": 270, "pente": 30, "reserva": 180, "por_cartucho": false, "recarga": 2.6,
+		"recuo_v": 1.7, "recuo_h": 0.8, "recuperacao": 10, "chute": 0.05, "tremor": 0.22}]],
+	"pingpong": [["a bola atravessa 1 criatura", {}, {"penetracao": 1}], ["a bola quica para outra criatura", {}, {}]],
+	"katana": [["o dash volta mais rápido", {"efeito": 1.4}, {}], ["cada corte devolve vida para você", {}, {}]],
+	"grampeador": [["prende o dobro do tempo", {"prende": 2.0}, {}], ["prende mais tempo e liga os grampeados: ferir um fere os outros", {"prende": 1.5}, {}]],
+	"mouse_bumerangue": [["vai mais longe", {"alcance": 1.35}, {}], ["seleciona a criatura: ela sofre 40% a mais de qualquer arma", {}, {}]],
 	"cafeteira": [["queima mais forte e por mais tempo", {"efeito": 1.6, "queimadura": 1.5}, {}],
-		["queima mais forte e por mais tempo", {"efeito": 1.4, "queimadura": 1.5}, {}]],
+		["pisar na sua poça cura e acelera você", {"efeito": 1.25}, {}]],
 	"chicote_rede": [["cabo mais longo e volta mais rápido", {"alcance": 1.25, "rpm": 1.5}, {}],
-		["cabo mais longo e volta mais rápido", {"alcance": 1.2, "rpm": 1.4}, {}]],
-	"latencia_zero": [["recarrega mais rápido", {"recarga": 0.7}, {}], ["recarrega mais rápido", {"recarga": 0.75}, {}]],
-	"fibra_laser": [["demora mais para esquentar", {"efeito": 1.5}, {}], ["demora mais para esquentar", {"efeito": 1.4}, {}]],
-	"teclado_mecanico": [["a velocidade extra dura mais", {"efeito": 1.6}, {}], ["a velocidade extra dura mais", {"efeito": 1.5}, {}]],
-	"carimbo_demitido": [["explosão maior", {"explosao": 1.3}, {}], ["explosão maior", {"explosao": 1.2}, {}]],
+		["o cabo se divide e puxa até 3 criaturas", {}, {}]],
+	"latencia_zero": [["recarrega mais rápido", {"recarga": 0.7}, {}], ["o tiro tem eco: acerta de novo 1 s depois", {}, {}]],
+	"fibra_laser": [["demora mais para esquentar", {"efeito": 1.5}, {}], ["o feixe se divide para mais 2 criaturas", {}, {}]],
+	"teclado_mecanico": [["a velocidade extra dura mais", {"efeito": 1.6}, {}], ["as teclas voam e acertam quem está longe", {}, {}]],
+	"carimbo_demitido": [["explosão maior", {"explosao": 1.3}, {}], ["demissão contagiosa: a explosão carimba quem sobrou", {}, {}]],
 }
 const INTEIROS := ["pente", "reserva", "bagos", "penetracao"]
 
@@ -41,10 +48,23 @@ static func no_maximo(a: Dictionary) -> bool:
 	return nivel(a) >= NIVEL_MAX
 
 
+## Quanto o dano multiplica ao subir do nível n para o próximo.
+static func vezes_dano(id: String, n: int) -> float:
+	return float((DANO_ESPECIAL.get(id, DANO) as Array)[n])
+
+
 ## O que o próximo nível melhora além do dano ("" se já está no máximo ou a arma não tem extra).
 static func texto_do_proximo(a: Dictionary) -> String:
 	var n := nivel(a)
 	return "" if n >= NIVEL_MAX or not MELHORIAS.has(a["id"]) else String(MELHORIAS[a["id"]][n][0])
+
+
+## "dano em dobro", "dano x1,5"...
+static func texto_do_dano(a: Dictionary) -> String:
+	var v := vezes_dano(a["id"], mini(nivel(a), NIVEL_MAX - 1))
+	if is_equal_approx(v, 2.0):
+		return "dano em dobro"
+	return "bala um pouco mais fraca" if v < 1.0 else "dano x%s" % str(v).replace(".", ",")
 
 
 ## Sobe um nível. Mexe no próprio dicionário da arma. Devolve false se já estava no máximo.
@@ -57,9 +77,10 @@ static func subir(a: Dictionary) -> bool:
 	a["turbo"] = n + 1
 	a["turbinada"] = true
 	a["nome"] = String(a["sem_turbo"]["nome"]) + (" Turbo" if n == 0 else " Turbo 2")
-	a["dano"] = float(a["dano"]) * DANO
+	var vezes := vezes_dano(a["id"], n)
+	a["dano"] = float(a["dano"]) * vezes
 	if a.has("dano_carregado"):
-		a["dano_carregado"] = float(a["dano_carregado"]) * DANO
+		a["dano_carregado"] = float(a["dano_carregado"]) * vezes
 	if n == 0:
 		if int(a["pente"]) > 1:
 			a["pente"] = ceili(int(a["pente"]) * PENTE)
@@ -70,6 +91,8 @@ static func subir(a: Dictionary) -> bool:
 			a[k] = float(a.get(k, 1.0)) * float(m[1][k])
 		for k in m[2]:
 			a[k] = int(a.get(k, 0)) + int(m[2][k])
+		if m.size() > 3:
+			a.merge(m[3], true)
 	for k in INTEIROS:
 		a[k] = int(a[k])
 	return true

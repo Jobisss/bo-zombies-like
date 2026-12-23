@@ -190,7 +190,8 @@ func _ao_acertar(tipo: String, _dano: int) -> void:
 	var mult := float(atirador.arma().get("pontos", 1.0)) if is_instance_valid(atirador) else 1.0
 	if tipo == "morte":
 		var cabeca: bool = is_instance_valid(atirador) and atirador.ultimo_cabeca
-		dar_pontos(roundi((PONTOS_ABATE_CABECA if cabeca else PONTOS_ABATE) * mult))
+		var ouro: bool = is_instance_valid(atirador) and atirador.arma()["id"] == "pistola" and Turbo.no_maximo(atirador.arma())
+		dar_pontos(Turbo.PONTOS_OURO if ouro else roundi((PONTOS_ABATE_CABECA if cabeca else PONTOS_ABATE) * mult))
 	else:
 		dar_pontos(roundi(PONTOS_ACERTO * mult))
 
