@@ -457,7 +457,7 @@ func _virou_chefe(id: int, nome: String, vida: float) -> void:
 		(z as ZumbiRemoto).virar_chefe(nome, vida)
 
 
-## O chefe começou um golpe: cada PC mostra e confere se pegou no próprio jogador.
+## O chefe (ou o Ramal) começou um golpe: cada PC mostra e confere se pegou no próprio jogador.
 func golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 	_golpe_chefe.rpc(id, golpe, v)
 
@@ -467,6 +467,8 @@ func _golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 	var z: Variant = horda.zumbis.get(id) if is_instance_valid(horda) else null
 	if is_instance_valid(z) and (z as Zumbi).has_node("Chefe"):
 		((z as Zumbi).get_node("Chefe") as ChefeSolto).comecar(golpe, v)
+	elif is_instance_valid(z) and (z as Zumbi).fone:
+		(z as Zumbi).fone.de_longe(golpe, v)
 
 
 func morreu(id: int, membros: int) -> void:

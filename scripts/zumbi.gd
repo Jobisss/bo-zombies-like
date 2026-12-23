@@ -1,6 +1,6 @@
 class_name Zumbi
 extends CharacterBody3D
-## Criatura da Estase (Errante, Corredor, Pesado, Gotejador). Modelo em modelo_zumbi.gd.
+## Criatura da Estase (Errante, Corredor, Pesado, Gotejador, Ramal). Modelo em modelo_zumbi.gd.
 ## Nasce saindo do chão, persegue o jogador pela malha de navegação (Horda faz a malha),
 ## anda balançando nas perninhas gordinhas com os braços para a frente, dá patada de perto
 ## e cai para trás quando morre (depois afunda no chão e some).
@@ -32,6 +32,7 @@ const DADOS := {
 	Tipo.CORREDOR: {"vida": 0.42, "vel": 3.2, "dano": 25.0, "passo": 10.5},  # 18/12: -30% vida, mais lento
 	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
 	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 1.45, "dano": 30.0, "passo": 5.0},
+	Tipo.RAMAL: {"vida": 1.0, "vel": 1.55, "dano": 24.0, "passo": 5.7},
 }
 
 ## Luz assada (o Zumbi pega a luz do lugar onde está, como a mão do jogador).
@@ -100,6 +101,8 @@ var _nascendo := 1.0
 var _ataque := -1.0  # tempo dentro da patada (-1 = não está atacando)
 var _ataque_acertou := false
 var _espera_ataque := 0.0
+## Ramal: o telefone (fio mole e golpes próprios).
+var fone: FoneRamal
 var _t_luz := 0.0
 var _t_rota := 0.0
 var _vel_atual := 0.0
@@ -282,6 +285,8 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 		_criar_acerto("tronco", Osso.TRONCO, caixa, Vector3(0, c.y * 0.75, 0) * e, Vector3.ZERO)
 	for nome in ["braco_e", "braco_d"]:
 		var cxb := ModeloZumbi.caixa_osso(tipo, MEMBROS[nome])
+		if tipo == Tipo.RAMAL and nome == "braco_e" and cxb.size != Vector3.ZERO:
+			cxb = AABB(Vector3(-0.17, -0.18, -0.19), Vector3(0.23, 0.2, 0.19))  # só a manga; fio e fone: FoneRamal
 		if cxb.size != Vector3.ZERO:
 			# modelo novo: caixa do braço inteiro (até a mão), um pouco mais gorda que a malha
 			var bx := BoxShape3D.new()
@@ -306,6 +311,9 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 		_criar_acerto(nome, MEMBROS[nome], cp, Vector3(0, -0.18, -0.01) * e, Vector3.ZERO)
 
 	_fase = randf() * TAU
+	if tipo == Tipo.RAMAL and ModeloZumbi.tem_modelo(tipo):
+		fone = FoneRamal.new(self)
+		add_child(fone)
 
 
 func _anexo(osso: int) -> BoneAttachment3D:
@@ -484,6 +492,8 @@ func corpos_rids() -> Array[RID]:
 	var l: Array[RID] = [get_rid(), _cabeca.get_rid()]
 	for parte in _acertos:
 		l.append((_acertos[parte] as StaticBody3D).get_rid())
+	if fone:
+		l.append_array(fone.rids())
 	return l
 
 
@@ -592,6 +602,8 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 		var plano := Vector3(dir.x, 0, dir.z)
 		if plano.length() > 0.01:
 			empurrao += plano.normalized() * 1.6
+	if fone:
+		fone.levou(regioes)
 	var matou := levar_dano(dano_vida)
 	for r in arrancar:
 		soltar(r, dir, cor_corte)
@@ -611,6 +623,7 @@ func soltar(nome: String, dir: Vector3 = Vector3.ZERO, cor_corte := Color.TRANSP
 		return
 	soltos[nome] = true
 	var pose := _esq.global_transform * _esq.get_bone_global_pose(osso)
+	var peca_fone: ArrayMesh = fone.cortar() if fone and osso == Osso.BRACO_E else null
 	_esq.set_bone_pose_scale(osso, Vector3.ONE * 0.001)
 	var corpo: StaticBody3D = _cabeca if osso == Osso.CABECA else _acertos.get(nome)
 	if corpo:
@@ -635,7 +648,7 @@ func soltar(nome: String, dir: Vector3 = Vector3.ZERO, cor_corte := Color.TRANSP
 			pecas = PecasSoltas.new()
 			pecas.name = "PecasSoltas"
 			get_parent().add_child(pecas)
-		var peca := pecas.soltar(ModeloZumbi.malha_peca(tipo, osso), Transform3D(pose.basis.orthonormalized(), pose.origin),
+		var peca := pecas.soltar(peca_fone if peca_fone else ModeloZumbi.malha_peca(tipo, osso), Transform3D(pose.basis.orthonormalized(), pose.origin),
 			dir, _mat, 1.3 if osso == Osso.CABECA else 1.0)
 		if material_corte:
 			var ponta := peca.get_node("Corte") as MeshInstance3D
@@ -760,6 +773,8 @@ func _morrer() -> void:
 			if f is CollisionShape3D:
 				f.set_deferred("disabled", true)
 	remove_from_group("bonecos")
+	if fone:
+		fone.morreu()
 	grampeado = 0.0
 	if _x_grampos:
 		_x_grampos.visible = false
@@ -974,6 +989,10 @@ func _mover_puxao_chicote(delta: float) -> bool:
 	return true
 
 
+func fone_ativo() -> bool:
+	return fone != null and not rastejando and not soltos.has("braco_e")
+
+
 func _physics_process(delta: float) -> void:
 	if morto:
 		if not is_on_floor():
@@ -998,6 +1017,7 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector3.ZERO
 	var acima := 0.0  # quanto o jogador está mais alto (em cima de mesa, balcão...)
 	var dist := INF
+	var ao_telefone := fone != null and fone.ocupado()
 	_atordoado = maxf(0.0, _atordoado - delta)
 	if _nascendo <= 0.0 and is_instance_valid(alvo) and _atordoado <= 0.0:
 		var alvo_p := alvo.global_position
@@ -1012,7 +1032,7 @@ func _physics_process(delta: float) -> void:
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
 		var alcance := ALCANCE_PATADA + (0.5 * _esc if rastejando else 0.0)  # deitado, a cabeça fica lá na frente
-		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0:
+		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone:
 			_ataque = 0.0
 			_ataque_acertou = false
 		if _ataque >= 0.0:
@@ -1037,7 +1057,7 @@ func _physics_process(delta: float) -> void:
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
 	vel *= ritmo
-	if fixo or _atordoado > 0.0:
+	if fixo or _atordoado > 0.0 or ao_telefone:
 		vel = 0.0
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada
@@ -1076,6 +1096,8 @@ func _physics_process(delta: float) -> void:
 	var olhar := dir
 	if dist < 2.0 and is_instance_valid(alvo):
 		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
+	if ao_telefone:
+		olhar = fone.olhar()
 	if vel_forcada != Vector3.INF and vel_forcada.length() > 0.1:
 		olhar = vel_forcada
 	if olhar.length() > 0.05:

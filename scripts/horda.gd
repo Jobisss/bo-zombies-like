@@ -3,7 +3,7 @@ extends Node3D
 ## Ondas de criaturas da Estase no modo de teste (regras do documento de game design):
 ##   onda 1 = 6 criaturas com 100 de vida; depois 6 + 3 × onda, +40 de vida por onda (vida_onda);
 ##   no máximo 24 vivas ao mesmo tempo; da onda 5 em diante metade dos Errantes corre;
-##   Corredor a partir da onda 5, Pesado a partir da 8, Gotejador a partir da 10.
+##   Ramal na onda 3, Corredor a partir da 5, Pesado a partir da 8, Gotejador a partir da 10.
 ## As criaturas nascem nos "Pontos de nascimento" das áreas já liberadas (Progressao), de
 ## preferência fora da vista do jogador, e andam pela malha de navegação feita aqui (refeita
 ## quando uma área abre). Patada tira vida do jogador; a vida volta sozinha (até 60) depois de 4 s;
@@ -71,6 +71,7 @@ var _de_novo := false
 var _sombras: MultiMeshInstance3D
 var _mm_pocas: MultiMeshInstance3D
 var _ciclo := 0
+var _ramal_apresentado := false
 var _txt_onda: Label
 var _anuncio: Label
 var _hud_onda: HudOnda
@@ -219,7 +220,13 @@ func _proxima_onda() -> void:
 
 
 func _sortear_tipo() -> Array:
+	# A estreia ocupa uma vaga normal. Depois, só substitui parte dos Errantes.
+	if onda == 3 and not _ramal_apresentado:
+		_ramal_apresentado = true
+		return [ModeloZumbi.Tipo.RAMAL, false]
 	var r := randf()
+	if onda >= 4 and r >= 0.90:
+		return [ModeloZumbi.Tipo.RAMAL, false]
 	if onda >= 10 and r < 0.12:
 		return [ModeloZumbi.Tipo.GOTEJADOR, false]
 	if onda >= 8 and r < 0.24:
@@ -533,7 +540,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				pos = jogador.global_position - jogador.global_basis.z * 5.0
 			else:
 				pos = n["pos"]
-			var t := _ciclo % 4
+			var t := _ciclo % ModeloZumbi.Tipo.size()
 			_ciclo += 1
 			nascer(t, t == ModeloZumbi.Tipo.CORREDOR, pos)
 			_anunciar(ModeloZumbi.NOMES[t])

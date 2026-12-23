@@ -222,6 +222,19 @@ func _dono(pela_net: bool) -> void:
 	conferir("volta na onda seguinte", await esperar(func() -> bool: return h.onda == 2 and p.remotos[b].vivo(), 6.0))
 	conferir("de volta, o fantasma some", p.remotos[b].avatar.pose == AvatarPessoa.Pose.ARMADO and await la(b, "m.horda.fantasma == null") == true)
 	conferir("a partida não acabou com gente de pé", not p.acabou)
+	# Avança a fila normal do Endless até a primeira vaga da onda 3.
+	h.faltam = 0
+	for zz: Zumbi in h.vivos.duplicate():
+		zz._morrer()
+	h._t_pausa = 0.0
+	var abriu := await esperar(func() -> bool: return h.onda == 3 and not h.vivos.is_empty(), 6.0)
+	conferir("Ramal abre a onda 3 do Endless", abriu and h.vivos[0].tipo == ModeloZumbi.Tipo.RAMAL)
+	if abriu:
+		var ramal_id: int = h.vivos[0].get_meta("id_rede")
+		await segundos(0.5)
+		for conv in [a, b]:
+			conferir("convidado recebe o Ramal com telefone", await la(conv, "z.has(%d) and z[%d].fone_ativo()" % [ramal_id, ramal_id]) == true)
+		await _telefone(p, h, h.vivos[0], ramal_id, a, b)
 	for id_c in [a, b]:
 		await la(id_c, "m.horda.set('_t_dano', 99.0)")
 		p.ferir(id_c, 500.0, 0)
@@ -251,6 +264,42 @@ func _dono(pela_net: bool) -> void:
 
 
 ## O convidado atira de verdade (pelo Atirador) e aqui o avatar dele dá o tranco.
+## O Ramal do dono lança em um convidado: cada PC confere o próprio jogador e todos veem o mesmo.
+func _telefone(p: Partida, h: HordaRede, z: Zumbi, id: int, a: int, b: int) -> void:
+	var f := z.fone
+	h.esperando_inicio = true  # o alvo não troca no meio
+	z._nascendo = 0.0
+	z.set_physics_process(false)
+	f._espera_lance = 99.0
+	f._espera_varre = 99.0
+	var pe: Vector3 = p.remotos[a].global_position
+	for k in 16:
+		z.global_position = pe + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16.0) * 4.5
+		await segundos(0.1)
+		if f.linha_livre(pe) and z.na_janela == Vector3.INF:  # numa janela com tábuas ele não lança
+			break
+	z.alvo = p.remotos[a]
+	await segundos(0.8)
+	await la(a, "m.horda.set('_t_dano', 99.0)")
+	await la(a, "m.horda.set('vida_jogador', 100.0)")
+	await la(b, "m.horda.set('_t_dano', 99.0)")
+	f._mandar("lanca", ((pe - z.global_position) * Vector3(1, 0, 1)).normalized())
+	conferir("fone do Ramal pega o convidado (e o dono sabe)", await esperar(func() -> bool: return f.fase == FoneRamal.Fase.PUXA, 4.0))
+	conferir("quem foi pego é o convidado certo", f._presa == p.remotos[a] and not f.minha_presa, f._presa)
+	conferir("o puxão traz ele para perto", await esperar(func() -> bool: return f.fase != FoneRamal.Fase.PUXA, 4.0)
+		and p.remotos[a].global_position.distance_to(pe) > 1.0, p.remotos[a].global_position.distance_to(pe))
+	conferir("tira a vida só dele", float(await la(a, "m.horda.vida_jogador")) < 95.0)
+	await segundos(0.6)
+	f._mandar("giro", Vector3.ZERO)
+	await segundos(0.3)
+	await la(b, "z[%d].levar_dano_regioes({'tronco': 60.0})" % id)
+	conferir("amigo corta a ligação com um tiro no peito", await esperar(func() -> bool: return f.fase == FoneRamal.Fase.TONTO, 2.0), f.fase)
+	await la(a, "z[%d].soltar('braco_e', V)" % id)
+	conferir("braço que o convidado arranca solta para todos", await esperar(func() -> bool: return z.soltos.has("braco_e"), 2.0)
+		and not f.ocupado() and await esperar_la(b, "z[%d].soltos.has('braco_e')" % id, 2.0))
+	h.esperando_inicio = false
+
+
 func _tiro(p: Partida, a: int) -> bool:
 	p.remotos[a].avatar._coice = 0.0
 	await la(a, "m.atirador._disparar()")

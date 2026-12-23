@@ -10,6 +10,7 @@ O que faz com cada modelo:
   que é o que a animação, as caixas de acerto e o desmembramento usam (ModeloZumbi).
 
 Uso: python3 ferramentas/converter_zumbis.py <pasta com os .glb>
+Para atualizar só um infectado: python3 ferramentas/converter_zumbis.py <pasta> ramal
 Formato do .bin (little endian): u32 n_vert, u32 n_idx, float32 pos[n*3], float32 normal[n*3],
 float32 uv[n*2], u8 osso[n], u32 idx[n_idx].
 """
@@ -31,6 +32,7 @@ TIPOS = {
     "corredor": ("zombie fast.glb", 1.42),
     "pesado": ("zumbi-bruto.glb", 1.85),
     "gotejador": ("zombie girl 3d model.glb", 1.58),
+    "ramal": ("ramal-godot.glb", 1.82),
 }
 TRIANGULOS = 3000
 TEXTURA = 512
@@ -248,10 +250,15 @@ def converter(nome: str, arquivo: Path, altura: float):
 
 def main():
     pasta = Path(sys.argv[1])
-    tudo = {}
-    for nome, (arquivo, altura) in TIPOS.items():
+    destino = DESTINO / "esqueletos.json"
+    tudo = json.loads(destino.read_text()) if destino.exists() else {}
+    nomes = sys.argv[2:] or [k for k, (arq, _) in TIPOS.items() if (pasta / arq).is_file()]
+    if not nomes or any(nome not in TIPOS for nome in nomes):
+        raise SystemExit("Informe a pasta dos modelos e, opcionalmente, os tipos: " + ", ".join(TIPOS))
+    for nome in nomes:
+        arquivo, altura = TIPOS[nome]
         tudo[nome] = converter(nome, pasta / arquivo, altura)
-    (DESTINO / "esqueletos.json").write_text(json.dumps(tudo, indent=1))
+    destino.write_text(json.dumps(tudo, indent=1), newline="\n")
 
 
 if __name__ == "__main__":

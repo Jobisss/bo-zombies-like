@@ -307,6 +307,8 @@ func golpe_de(quem: int, id: int, g: Dictionary) -> void:
 	if g.has("tonto") and "_atordoado" in z:
 		z.set("_atordoado", float(g["tonto"]))
 		z._ataque = -1.0
+	if g.has("fone") and z.fone:
+		z.fone.pedido(String(g["fone"][0]), g["fone"][1])
 	if g.has("morto") or z.vida <= 0.0:
 		z._morrer()
 		if not g.has("morto"):

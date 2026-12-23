@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste automático das criaturas e das ondas: godot --headless --path . -s tests/teste_zumbis.gd
-## Modelos dos 4 tipos dentro do orçamento, criatura nasce, anda até o jogador pela malha de
+## Modelos de todos os tipos dentro do orçamento, criatura nasce, anda até o jogador pela malha de
 ## navegação, dá patada (tira vida), leva tiro (cabeça vale mais), morre e some; onda começa,
 ## Gotejador deixa poça que deixa lento, e sair do teste limpa tudo.
 
@@ -37,10 +37,11 @@ func _initialize() -> void:
 	main.aplicar_tipo_luz("classica", 0.42)
 
 	# ---- modelos
-	for t in 4:
+	for t in ModeloZumbi.Tipo.size():
 		var m := ModeloZumbi.criar_malha(t)
 		var tris := ModeloZumbi.contar_triangulos(m)
-		_confere(tris > 600 and tris <= 2000, "%s: malha com %d triângulos (orçamento até 2.000)" % [ModeloZumbi.NOMES[t], tris])
+		var limite := 3000 if ModeloZumbi.tem_modelo(t) else 2000
+		_confere(tris > 600 and tris <= limite, "%s: malha com %d triângulos (orçamento até %d)" % [ModeloZumbi.NOMES[t], tris, limite])
 		_confere(m.get_surface_count() == 1, "%s: uma superfície só (1 draw call)" % ModeloZumbi.NOMES[t])
 
 	# ---- sala com uma parede no meio (a criatura precisa dar a volta)
@@ -102,7 +103,15 @@ func _initialize() -> void:
 	h.soltar_poca(j.global_position, 1.0)
 	await _quadros(2)
 	_confere(j.lento > 0.0, "pisar na poça deixa o jogador lento")
-	g.queue_free()
+	g.levar_dano(9999.0)
+
+	# ---- Ramal: a primeira vaga da onda 3, com a mesma malha que o convidado recebe
+	h.onda = 2
+	_confere(h._sortear_tipo()[0] == ModeloZumbi.Tipo.ERRANTE, "sem Ramal na onda 2")
+	h.onda = 3
+	var sorteio := h._sortear_tipo()
+	_confere(sorteio[0] == ModeloZumbi.Tipo.RAMAL and not sorteio[1], "Ramal abre a onda 3")
+	# (os golpes do telefone ficam em tests/teste_ramal.gd)
 
 	# ---- onda de verdade
 	h.ligada = true

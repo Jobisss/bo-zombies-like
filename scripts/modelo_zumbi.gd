@@ -11,19 +11,27 @@ extends RefCounted
 ## 1 draw call por criatura, ~1.200 triângulos. A malha tem pesos de esqueleto (1 osso por vértice)
 ## para a animação procedural do Zumbi. Frente = -Z, pé no y = 0.
 
-enum Tipo { ERRANTE, CORREDOR, PESADO, GOTEJADOR }
+enum Tipo { ERRANTE, CORREDOR, PESADO, GOTEJADOR, RAMAL }
 
-const NOMES := ["Errante", "Corredor", "Pesado", "Gotejador"]
+const NOMES := ["Errante", "Corredor", "Pesado", "Gotejador", "Ramal"]
 
 enum Osso { RAIZ, TRONCO, CABECA, BRACO_E, BRACO_D, PERNA_E, PERNA_D }
 const NOMES_OSSOS := ["raiz", "tronco", "cabeca", "braco_e", "braco_d", "perna_e", "perna_d"]
+## Ramal: o fio do telefone tem ossos próprios (NOS_FIO nós + o fone), soltos no esqueleto; quem os
+## move é o FoneRamal. FIO_DE = saída da manga, FIO_ATE = onde o fio entra no fone (no modelo).
+const NOS_FIO := 9
+const OSSO_FIO := 7
+const VOLTAS_FIO := 7
+const COR_FIO := Color("#5A2D4C00")  # alfa 0 = cor pura, sem a textura
+const FIO_DE := Vector3(-0.2, 1.085, -0.115)
+const FIO_ATE := Vector3(-0.02, 0.965, -0.68)
 
 const PELE := Color("#B7DCA0")
 const CABELO := Color("#C9A2D8")
 const CEREBRO := Color("#F2A3A6")
-const CAMISAS := [Color("#F3E5CF"), Color("#B8A4D5"), Color("#706E78"), Color("#789381")]
-const CALCAS := [Color("#D7B26B"), Color("#5F527F"), Color("#756356"), Color("#586D64")]
-const CALCADOS := [Color("#79554B"), Color("#E5D9DA"), Color("#504B51"), Color("#454D47")]
+const CAMISAS := [Color("#F3E5CF"), Color("#B8A4D5"), Color("#706E78"), Color("#789381"), Color("#D93A49")]
+const CALCAS := [Color("#D7B26B"), Color("#5F527F"), Color("#756356"), Color("#586D64"), Color("#533049")]
+const CALCADOS := [Color("#79554B"), Color("#E5D9DA"), Color("#504B51"), Color("#454D47"), Color("#944B39")]
 const GRAVATA := Color("#527FBD")
 const SANGUE := Color("#E5484D")
 const OLHO := Color("#3A2E33")
@@ -199,7 +207,8 @@ static func _tri_fora(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, fora:
 static func contar_triangulos(malha: ArrayMesh) -> int:
 	var n := 0
 	for s in malha.get_surface_count():
-		n += (malha.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		var indices := malha.surface_get_array_index_len(s)
+		n += (indices if indices > 0 else malha.surface_get_array_len(s)) / 3
 	return n
 
 
@@ -699,7 +708,7 @@ static func _base_olhando(dir: Vector3) -> Basis:
 ## ~3.000 triângulos com textura de 512, cada vértice preso a um dos 7 ossos do jogo (a mesma
 ## animação, caixas de acerto e desmembramento dos modelos de código). Sem o arquivo, fica o antigo.
 const PASTA_MODELOS := "res://dados/zumbis"
-const ARQUIVOS := ["errante", "corredor", "pesado", "gotejador"]
+const ARQUIVOS := ["errante", "corredor", "pesado", "gotejador", "ramal"]
 static var _modelos: Dictionary = {}
 static var _esqueletos: Dictionary = {}
 static var _texturas: Dictionary = {}
@@ -758,6 +767,11 @@ static func _modelo(tipo: int) -> Dictionary:
 	d["uv"] = vt
 	d["osso"] = osso
 	d["idx"] = idx
+	if tipo == Tipo.RAMAL:
+		_trocar_fio(d)
+		v = d["v"]
+		osso = d["osso"]
+		n = v.size()
 	_modelos[tipo] = d
 	# caixa de cada osso (em volta dos vértices dele, a partir da junta): as caixas de acerto
 	# cobrem o membro inteiro, mão e pé incluídos
@@ -795,7 +809,7 @@ static func _junta(tipo: int, nome: String) -> Vector3:
 static func _ossos_modelo(tipo: int) -> Array:
 	var raiz := _junta(tipo, "raiz")
 	var tronco := _junta(tipo, "tronco")
-	return [
+	var lista := [
 		["raiz", -1, raiz],
 		["tronco", Osso.RAIZ, tronco - raiz],
 		["cabeca", Osso.TRONCO, _junta(tipo, "cabeca") - tronco],
@@ -804,6 +818,139 @@ static func _ossos_modelo(tipo: int) -> Array:
 		["perna_e", Osso.RAIZ, _junta(tipo, "perna_e") - raiz],
 		["perna_d", Osso.RAIZ, _junta(tipo, "perna_d") - raiz],
 	]
+	if tipo == Tipo.RAMAL:
+		for k in NOS_FIO:
+			lista.append(["fio%d" % k, -1, FIO_DE.lerp(FIO_ATE, k / (NOS_FIO - 1.0))])
+		lista.append(["fone", -1, FIO_ATE])
+	return lista
+
+
+static func junta_braco_ramal() -> Vector3:
+	return _junta(Tipo.RAMAL, "braco_e")
+
+
+## Troca a mola do modelo (dura e colada na mão, vira lasca quando estica) por um fio espiral de
+## verdade, com cada anel preso aos nós do fio. Marca também o que é fone. Guarda em d["fio"], por
+## vértice: [osso, osso, peso do segundo] ou null (segue d["osso"]).
+static func _trocar_fio(d: Dictionary) -> void:
+	var img := textura(Tipo.RAMAL).get_image()
+	var v: PackedVector3Array = d["v"]
+	var nrm: PackedVector3Array = d["n"]
+	var uv: PackedVector2Array = d["uv"]
+	var osso: PackedByteArray = d["osso"]
+	var fio := []
+	fio.resize(v.size())
+	var mola := PackedByteArray()
+	mola.resize(v.size())
+	for k in v.size():
+		if osso[k] != Osso.BRACO_E and osso[k] != Osso.BRACO_D:
+			continue
+		var c := img.get_pixelv(Vector2i(uv[k].posmod(1.0) * Vector2(img.get_size() - Vector2i.ONE)))
+		var p := v[k]
+		var esq := osso[k] == Osso.BRACO_E
+		var escuro := c.get_luminance() < 0.3 and c.g < c.r
+		if p.z > -0.12 or (not esq and p.x > 0.06):
+			if esq and escuro and p.z < -0.03:
+				osso[k] = Osso.BRACO_E
+				mola[k] = 1  # resto da mola dentro da manga
+			continue
+		if c.g > c.r and c.g > c.b * 1.5 and p.z > -0.7:
+			osso[k] = Osso.BRACO_D  # pedaço da mão direita que veio no braço errado
+		elif p.z < -0.7 or (p.z < -0.58 and (p.y < 0.88 or (c.r > 0.5 and c.g < 0.36 and c.b < 0.44))):
+			osso[k] = Osso.BRACO_E
+			fio[k] = [OSSO_FIO + NOS_FIO, 0, 0.0]
+		elif esq and p.z > -0.17 and c.get_luminance() > 0.45:
+			pass  # barra da manga
+		else:
+			osso[k] = Osso.BRACO_E
+			mola[k] = 1
+	var idx := PackedInt32Array()
+	var velho: PackedInt32Array = d["idx"]
+	for t in range(0, velho.size(), 3):
+		if mola[velho[t]] + mola[velho[t + 1]] + mola[velho[t + 2]] == 0:
+			idx.append_array([velho[t], velho[t + 1], velho[t + 2]])
+	var cores := PackedColorArray()
+	cores.resize(v.size())
+	cores.fill(Color.WHITE)
+	# o fio: tubo de 3 lados em espiral, 7 pedaços por volta
+	var reto := Basis.looking_at(FIO_ATE - FIO_DE)
+	var comp := FIO_DE.distance_to(FIO_ATE)
+	var passos := VOLTAS_FIO * 7
+	var base := v.size()
+	for k in passos + 1:
+		var s := k / float(passos)
+		var ang := s * VOLTAS_FIO * TAU
+		var raio := 0.062 * minf(1.0, minf(s, 1.0 - s) * 14.0)
+		var fora := reto * Vector3(cos(ang), sin(ang), 0)
+		var centro := FIO_DE + reto * Vector3(0, 0, -comp * s) + fora * raio
+		var no := s * (NOS_FIO - 1)
+		var i := mini(int(no), NOS_FIO - 2)
+		for l in 3:
+			var a := l * TAU / 3.0
+			var normal := fora * cos(a) + reto.z * sin(a)
+			v.append(centro + normal * 0.03)
+			nrm.append(normal)
+			uv.append(Vector2.ZERO)
+			osso.append(Osso.BRACO_E)
+			cores.append(COR_FIO)
+			fio.append([OSSO_FIO + i, OSSO_FIO + i + 1, no - i])
+			if k < passos:
+				var p0 := base + k * 3 + l
+				var p1 := base + k * 3 + (l + 1) % 3
+				idx.append_array([p0, p0 + 3, p1, p1, p0 + 3, p1 + 3])
+	# tampa escura na boca da manga, de onde o fio sai
+	var tampa := v.size()
+	for l in 9:
+		var a := l * TAU / 8.0
+		v.append(FIO_DE + reto * (Vector3(0, 0, -0.03) if l == 8 else Vector3(cos(a), sin(a), 0) * 0.075 + Vector3(0, 0, 0.03)))
+		nrm.append(-reto.z)
+		uv.append(Vector2.ZERO)
+		osso.append(Osso.BRACO_E)
+		cores.append(COR_FIO)
+		fio.append(null)
+		if l < 8:
+			idx.append_array([tampa + 8, tampa + (l + 1) % 8, tampa + l])
+	d["v"] = v
+	d["n"] = nrm
+	d["uv"] = uv
+	d["osso"] = osso
+	d["idx"] = idx
+	d["cor"] = cores
+	d["fio"] = fio
+
+
+## O braço do Ramal na pose de agora, com a origem na junta: a peça que cai quando ele solta (o fio
+## fica torto como estava, em vez de esticado como no modelo).
+static func malha_braco_ramal(esq: Skeleton3D) -> ArrayMesh:
+	criar_malha(Tipo.RAMAL)
+	var d := _modelo(Tipo.RAMAL)
+	var v: PackedVector3Array = d["v"]
+	var n: PackedVector3Array = d["n"]
+	var uv: PackedVector2Array = d["uv"]
+	var cor: PackedColorArray = d["cor"]
+	var osso: PackedByteArray = d["osso"]
+	var fio: Array = d["fio"]
+	var idx: PackedInt32Array = d["idx"]
+	var braco_inv := esq.get_bone_global_pose(Osso.BRACO_E).affine_inverse()
+	var poses: Array[Transform3D] = []
+	for o in esq.get_bone_count():
+		poses.append(braco_inv * esq.get_bone_global_pose(o) * esq.get_bone_global_rest(o).affine_inverse())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in range(0, idx.size(), 3):
+		if osso[idx[t]] != Osso.BRACO_E or osso[idx[t + 1]] != Osso.BRACO_E or osso[idx[t + 2]] != Osso.BRACO_E:
+			continue
+		for c in 3:
+			var k := idx[t + c]
+			var w: Array = fio[k] if fio[k] else [Osso.BRACO_E, 0, 0.0]
+			var a: Transform3D = poses[w[0]]
+			var b: Transform3D = poses[w[1]] if w[2] > 0.0 else a
+			st.set_color(cor[k])
+			st.set_normal((a.basis * n[k]).lerp(b.basis * n[k], w[2]).normalized())
+			st.set_uv(uv[k])
+			st.add_vertex((a * v[k]).lerp(b * v[k], w[2]))
+	_encaixe(st, Vector3.ZERO, -eixo_junta(Osso.BRACO_E), raio_junta(Osso.BRACO_E))
+	return st.commit()
 
 
 static func _criar_malha_modelo(tipo: int) -> ArrayMesh:
@@ -821,6 +968,15 @@ static func _criar_malha_modelo(tipo: int) -> ArrayMesh:
 		ossos[k * 4] = osso[k]
 		pesos[k * 4] = 1.0
 		cores[k] = Color.WHITE
+	var fio: Array = d.get("fio", [])
+	for k in fio.size():
+		if fio[k]:
+			ossos[k * 4] = fio[k][0]
+			ossos[k * 4 + 1] = fio[k][1]
+			pesos[k * 4] = 1.0 - fio[k][2]
+			pesos[k * 4 + 1] = fio[k][2]
+	if d.has("cor"):
+		cores = d["cor"]
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
