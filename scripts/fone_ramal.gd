@@ -5,7 +5,7 @@ extends Node3D
 ##   - Ligação (de longe): gira o fone em cima da cabeça, mira onde a pessoa VAI estar (faixa e
 ##     círculo no chão) e lança. Pegou: puxa a pessoa até ele. Errou: o fone fica no chão, ele puxa
 ##     o fio de volta e leva o fone na cara (leva x1,5 enquanto isso). Andar reto não salva.
-##     Desvio: mudar de direção quando o aviso aparece, agachar ou cobertura.
+##     Desvio: voltar para o outro lado ou correr quando o aviso aparece (parar não basta), agachar ou cobertura.
 ##   - Pula-corda (de perto): vem para cima rodando o fone rente ao chão. Desvio: pular ou correr.
 ## Tiro no peito ou no fio interrompe a preparação e solta quem está preso (um amigo também solta).
 ## Rede: quem escolhe o golpe é o PC do dono; o golpe roda igual em todos e cada PC confere só o
@@ -20,17 +20,17 @@ const GRAVIDADE := 14.0
 const LANCE_DE := 2.8
 const LANCE_ATE := 7.0
 const LANCE_FIO := 10.5  # até onde o fio estica: alcança quem recua andando
-const LANCE_VEL := 17.0
+const LANCE_VEL := 22.0
 const LANCE_ALTURA := 1.3  # agachado (1,05 m) passa por baixo
-const LANCE_LARGO := 0.7  # meia largura da faixa
-const LANCE_RAIO := 1.4  # raio de acerto em volta de onde o fone cai
+const LANCE_LARGO := 0.9  # meia largura da faixa
+const LANCE_RAIO := 2.0  # raio de acerto em volta de onde o fone cai
 const MIRA_VEL_MAX := 7.5  # mais rápido que isto (vantagem de velocidade) ele não acompanha
 const LANCE_DANO := 12.0
-const ESPERA_LANCE := 4.5
+const ESPERA_LANCE := 3.5
 ## Entre um lançamento e outro, contando todos os Ramais (nunca dois puxões seguidos).
-const ESPERA_ENTRE := 2.5
-const T_GIRO := 0.9
-const T_TRAVA := 0.5
+const ESPERA_ENTRE := 2.0
+const T_GIRO := 0.65
+const T_TRAVA := 0.4
 const T_CRAVADO := 1.1
 const T_VOLTA := 0.28
 const T_TONTO := 1.2
