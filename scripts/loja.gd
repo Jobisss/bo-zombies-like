@@ -3,19 +3,23 @@ extends Node3D
 ## O que o jogador usa no mapa durante o teste (modo sobrevivência):
 ##   - "Arma na parede": o rótulo é o nome (ou id) da arma, o preço é o da peça. A arma de verdade
 ##     fica pendurada na placa. E compra; se já tem, E compra munição pela metade do preço;
-##   - "Caixa de munição": E enche a munição das armas que o jogador tem; a caixa fecha e volta
-##     cheia depois de VOLTA_MUNICAO segundos;
-##   - "Kit médico": E devolve CURA de vida; o kit some e volta depois de VOLTA_MEDICO segundos.
+##   - "Posto de munição" (caixa_municao): armário na parede. E enche a munição das armas que o
+##     jogador tem; a porta de enrolar desce e volta a abrir depois de VOLTA_MUNICAO segundos;
+##   - "Posto de cura" (kit_medico): E devolve CURA de vida; os tubos esvaziam e enchem de novo
+##     em VOLTA_MEDICO segundos.
 ##   - "Baú do Gato" (bau_gato): a Caixa da Bitonet (CaixaBitonet), paga e sorteia uma arma.
-## A caixa e o kit do Montador são só rascunho: no jogo eles saem do lote e aparecem os modelos
-## de ModeloItens (com a luz assada lida no lugar, como as criaturas).
+## Os postos do Montador são só rascunho: no jogo eles saem do lote e aparecem os modelos de
+## ModeloPostos (com a luz assada lida no lugar, como as criaturas).
 
 const IDS_ITENS := ["caixa_municao", "kit_medico", "bau_gato"]
 const DIST_USAR := 1.9
 const VOLTA_MUNICAO := 45.0  # era 60: da onda 7 em diante uma onda gasta mais que pente + reserva
 const VOLTA_MEDICO := 75.0
 const CURA := 60.0
-const TAMPA_ABERTA := -1.95
+## Luz dos letreiros: pulsa de leve com o posto pronto e apaga enquanto ele se recupera.
+const ENERGIA_VAZIO := -1.2
+const COR_PRONTO := Color("#7CF5C4")
+const COR_VAZIO := Color("#FF6B7A")
 const LARGURA_ARMA := 0.82  # m que a arma ocupa na placa
 ## Outros nomes que a gente escreve no rótulo
 const APELIDOS := {"escopeta": "escopta", "metralhadora": "smg", "furafila": "lutogun",
@@ -30,7 +34,7 @@ var progressao: Progressao
 var horda: Horda
 ## [{i, no, arma, preco, centro}]
 var postos: Array = []
-## [{i, tipo, no, modelo, tampa, balas, mat, centro, pronto, t}]
+## Postos de munição e de cura: [{i, tipo, no, movel, recheio, mat, visor, lampada, centro, pronto, t}]
 var itens: Array = []
 ## Caixa da Bitonet (null se o mapa não tem baú)
 var caixa: CaixaBitonet
@@ -46,7 +50,7 @@ var _t_luz := 0.0
 var _fonte := SystemFont.new()
 
 
-## Esconde o rascunho da caixa e do kit ANTES de juntar as malhas (no jogo entram os modelos).
+## Esconde o rascunho dos postos e do baú ANTES de juntar as malhas (no jogo entram os modelos).
 static func esconder(c: Construtor) -> void:
 	for i in c.pecas.size():
 		if String(c.pecas[i]["id"]) in IDS_ITENS:
@@ -241,29 +245,55 @@ static func _caixa_de(raiz: Node3D) -> AABB:
 func _montar_item(i: int) -> void:
 	var d: Dictionary = construtor.pecas[i]
 	var tipo := String(d["id"])
+	var de_municao := tipo == "caixa_municao"
 	var no := Node3D.new()
 	no.name = "Item_%s_%d" % [tipo, i]
 	add_child(no)
 	no.global_transform = construtor._nos[i].global_transform
 	no.scale = construtor._esc(d)
-	var mat := ShaderMaterial.new()
-	mat.shader = Zumbi.shader()
-	var modelo := Node3D.new()
-	modelo.name = "Modelo"
-	no.add_child(modelo)
-	var it := {"i": i, "tipo": tipo, "no": no, "modelo": modelo, "mat": mat, "pronto": true, "t": 0.0,
-		"tampa": null, "balas": null, "centro": no.global_position + Vector3(0, 0.2, 0)}
-	if tipo == "caixa_municao":
-		_mi(modelo, ModeloItens.malha("municao_corpo"), mat)
-		var tampa := _mi(modelo, ModeloItens.malha("municao_tampa"), mat)
-		tampa.position = ModeloItens.DOBRADICA
-		tampa.rotation.x = TAMPA_ABERTA
-		it["tampa"] = tampa
-		it["balas"] = _mi(modelo, ModeloItens.malha("municao_balas"), mat)
+	var mat := ModeloPostos.material(de_municao)
+	_mi(no, ModeloPostos.malha("municao_corpo" if de_municao else "cura_corpo"), mat)
+	var it := {"i": i, "tipo": tipo, "no": no, "mat": mat, "pronto": true, "t": 0.0, "recheio": null,
+		"centro": no.global_transform * Vector3(0, 1.3, 0.1)}
+	if de_municao:
+		it["recheio"] = _mi(no, ModeloPostos.malha("municao_recheio"), mat)
+		it["movel"] = _mi(no, ModeloPostos.malha("municao_porta"), mat)
+		it["movel"].position = ModeloPostos.TOPO_PORTA
+		it["movel"].scale.y = ModeloPostos.PORTA_ABERTA
 	else:
-		_mi(modelo, ModeloItens.malha("medico"), mat)
+		# material à parte: o líquido continua aceso com o letreiro apagado
+		it["movel"] = _mi(no, ModeloPostos.malha("cura_liquido"), ModeloPostos.material(false))
+		it["movel"].position = ModeloPostos.FUNDO_TUBOS
+		_mi(no, ModeloPostos.malha("cura_vidro"), ModeloPostos.material_vidro())
+	var luz := StandardMaterial3D.new()
+	luz.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	it["lampada"] = luz
+	_mi(no, ModeloPostos.malha("lampadas"), luz)
+	var visor := Label3D.new()
+	visor.name = "Visor"
+	visor.font = _fonte
+	visor.font_size = 40
+	visor.pixel_size = 0.0014
+	visor.outline_size = 0
+	visor.double_sided = false
+	visor.position = ModeloPostos.VISOR
+	visor.visibility_range_end = 14.0
+	no.add_child(visor)
+	it["visor"] = visor
+	_mostrar_estado(it)
 	itens.append(it)
-	Zumbi.aplicar_luz(mat, no.global_position + Vector3(0, 0.6, 0))
+	Zumbi.aplicar_luz(mat, it["centro"] + no.global_basis.z * 0.4)
+
+
+## Visor e lâmpadas: verde "PRONTO" ou vermelho com os segundos que faltam.
+func _mostrar_estado(it: Dictionary) -> void:
+	var c := COR_PRONTO if it["pronto"] else COR_VAZIO
+	var texto: String = "PRONTO" if it["pronto"] else "%d s" % ceili(it["t"])
+	var visor: Label3D = it["visor"]
+	if visor.text != texto:
+		visor.text = texto
+		visor.modulate = c
+		(it["lampada"] as StandardMaterial3D).albedo_color = c
 
 
 func _mi(pai: Node3D, malha: Mesh, mat: Material) -> MeshInstance3D:
@@ -354,38 +384,48 @@ func _preco_municao(p: Dictionary) -> int:
 func _usar_item(it: Dictionary) -> bool:
 	if not it["pronto"]:
 		return false
+	var movel: Node3D = it["movel"]
 	if it["tipo"] == "caixa_municao":
 		if not atirador.precisa_municao():
 			return false
 		atirador.encher_municao()
-		it["pronto"] = false
 		it["t"] = VOLTA_MUNICAO
-		var tw := create_tween()
-		tw.tween_property(it["tampa"], "rotation:x", 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		(it["balas"] as Node3D).visible = false
+		(it["recheio"] as Node3D).visible = false
+		_mover(it, 1.0, 0.45, Tween.TRANS_BOUNCE)
 	else:
 		if horda == null or horda.vida_jogador >= horda.vida_max - 0.5:
 			return false
 		horda.curar(CURA)
-		it["pronto"] = false
 		it["t"] = VOLTA_MEDICO
-		var tw := create_tween()
-		tw.tween_property(it["modelo"], "scale", Vector3.ONE * 1.15, 0.08)
-		tw.tween_property(it["modelo"], "scale", Vector3.ONE * 0.001, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func() -> void: (it["modelo"] as Node3D).visible = false)
+		_mover(it, 0.001, 0.4, Tween.TRANS_QUAD)
+	it["pronto"] = false
+	_mostrar_estado(it)
+	# solavanco curto: o posto responde ao toque
+	var no: Node3D = it["no"]
+	var esc := construtor._esc(construtor.pecas[it["i"]])
+	var tw := create_tween()
+	tw.tween_property(no, "scale", esc * 1.04, 0.06)
+	tw.tween_property(no, "scale", esc, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return true
+
+
+## Porta de enrolar (escala 1 = fechada) ou líquido dos tubos (escala 1 = cheio).
+func _mover(it: Dictionary, escala: float, tempo: float, curva: Tween.TransitionType) -> void:
+	if it.has("tween"):
+		(it["tween"] as Tween).kill()
+	it["tween"] = create_tween()
+	(it["tween"] as Tween).tween_property(it["movel"], "scale:y", escala, tempo).set_trans(curva).set_ease(Tween.EASE_OUT)
 
 
 func _voltar(it: Dictionary) -> void:
 	it["pronto"] = true
-	var modelo: Node3D = it["modelo"]
+	it["t"] = 0.0
+	_mostrar_estado(it)
 	if it["tipo"] == "caixa_municao":
-		(it["balas"] as Node3D).visible = true
-		create_tween().tween_property(it["tampa"], "rotation:x", TAMPA_ABERTA, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		(it["recheio"] as Node3D).visible = true
+		_mover(it, ModeloPostos.PORTA_ABERTA, 0.5, Tween.TRANS_QUAD)
 	else:
-		modelo.visible = true
-		modelo.scale = Vector3.ONE * 0.001
-		create_tween().tween_property(modelo, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_mover(it, 1.0, 0.2, Tween.TRANS_QUAD)
 
 
 func _process(delta: float) -> void:
@@ -397,14 +437,18 @@ func _process(delta: float) -> void:
 			it["t"] -= delta
 			if it["t"] <= 0.0:
 				_voltar(it)
-		# brilhinho quando dá para pegar
-		var mat: ShaderMaterial = it["mat"]
-		mat.set_shader_parameter("flash", (0.05 + 0.05 * sin(_t * 3.2)) if it["pronto"] else 0.0)
+			else:
+				_mostrar_estado(it)
+				if it["tipo"] == "kit_medico" and it["t"] < VOLTA_MEDICO - 0.5:
+					# os tubos enchem aos poucos até o posto voltar
+					(it["movel"] as Node3D).scale.y = maxf(1.0 - it["t"] / VOLTA_MEDICO, 0.001)
+		(it["mat"] as ShaderMaterial).set_shader_parameter("energia",
+			(0.12 + 0.12 * sin(_t * 3.2)) if it["pronto"] else ENERGIA_VAZIO)
 	_t_luz -= delta
 	if _t_luz <= 0.0:
 		_t_luz = 2.0
 		for it in itens:
-			Zumbi.aplicar_luz(it["mat"], (it["no"] as Node3D).global_position + Vector3(0, 0.6, 0))
+			Zumbi.aplicar_luz(it["mat"], it["centro"] + (it["no"] as Node3D).global_basis.z * 0.4)
 	if _t_recado > 0.0:
 		_t_recado -= delta
 		if _t_recado <= 0.0 and is_instance_valid(_recado):
@@ -427,11 +471,9 @@ func _mais_perto() -> Dictionary:
 		for x: Dictionary in lista:
 			var c: Vector3 = x["centro"]
 			var dist := c.distance_to(olho)
-			# item no chão: conta a distância "de pé" (o olho fica 1,6 m acima)
+			# baú no chão: conta a distância "de pé" (o olho fica 1,6 m acima)
 			if x.has("bau"):
 				dist = Vector2(c.x - olho.x, c.z - olho.z).length() + maxf(absf(c.y - olho.y) - 1.6, 0.0) - 0.3
-			elif not x.has("arma"):
-				dist = Vector2(c.x - olho.x, c.z - olho.z).length() + maxf(absf(c.y - olho.y) - 1.6, 0.0)
 			if dist < melhor and (c - olho).normalized().dot(frente) > -0.1:
 				melhor = dist
 				achado = x
@@ -465,15 +507,15 @@ func texto_do_aviso(x: Dictionary) -> Array:
 		return ["Munição da %s: precisa de %d pts" % [arma["nome"], pm], false]
 	if x["tipo"] == "caixa_municao":
 		if not x["pronto"]:
-			return ["Caixa vazia: volta em %d s" % ceili(x["t"]), false]
+			return ["Posto repondo: volta em %d s" % ceili(x["t"]), false]
 		if not atirador.precisa_municao():
 			return ["Munição cheia", false]
 		return ["E: pegar munição", true]
 	if not x["pronto"]:
-		return ["Kit usado: volta em %d s" % ceili(x["t"]), false]
+		return ["Posto enchendo: volta em %d s" % ceili(x["t"]), false]
 	if horda == null or horda.vida_jogador >= horda.vida_max - 0.5:
 		return ["Vida cheia", false]
-	return ["E: usar kit médico  (+%d de vida)" % int(CURA), true]
+	return ["E: curar  (+%d de vida)" % int(CURA), true]
 
 
 func _atualizar_aviso() -> void:

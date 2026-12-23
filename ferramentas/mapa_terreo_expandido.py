@@ -353,7 +353,7 @@ add("armario_nichos", 33.45, 26.4, giro=270, sx=0.7, sy=0.8)
 # G · Apoio perto do NOC e do Galpão
 for z in (12.95, 13.95, 16.4):
     add("armario_alto_salao", 39.45, z, giro=270)
-add("caixa_municao", 38.7, 15.0, giro=270)
+add("caixa_municao", 39.86, 15.25, giro=270)
 add("carrinho_salao", 39.0, 26.2, giro=90)
 add("caixa_carrinho_salao", 38.95, 25.85, y=0.5, giro=90)
 add("caixa_carrinho_menta_salao", 39.0, 26.55, y=0.5, giro=90)
@@ -398,7 +398,7 @@ add("cabideiro_salao", 0.6, 31.35)
 for (planta, x, z, giro) in [("lirio_paz", 13.2, 12.8, 0), ("samambaia_refinada", 0.6, 12.8, 50), ("costela_adao", 3.0, 31.3, 100)]:
     add(planta, x, z, giro=giro, cor="B8E3F2")
 add("arma_parede", 0.12, 14.5, giro=90, rotulo="EscoPTa", preco=1500)
-add("kit_medico", 12.5, 30.8, giro=180)
+add("kit_medico", 12.0, 31.86, giro=180)
 for (x, z, g, destino) in [(2.6, 12.12, 0, "Copa"), (13.88, 25.0, 270, "Salão"), (2.6, 31.88, 180, "Pátio")]:
     add("placa_saida_salao", x, z, giro=g, rotulo=destino)
 for (x, z, g) in [(6.0, 12.12, 0), (13.88, 22.0, 270), (6.0, 31.88, 180)]:
@@ -483,7 +483,7 @@ add("video_wall_noc", 44.0, 0.15, giro=0)
 add("sofa_salao", 34.4, 0.6, giro=0, cor="9DBFA4")       # canto de descanso
 add("mesa_centro_salao", 34.4, 1.75)
 add("samambaia_refinada", 32.6, 0.6, giro=110, cor="E2CFF2")
-add("caixa_municao", 57.0, 11.4, giro=180)
+add("caixa_municao", 57.0, 11.88, giro=180)
 
 # ------------------------------------------------------------------ Galpão
 # Etapa 3 (concept 02-concept-galpao.png): corredor central marcado em amarelo do NOC (norte) até o
@@ -545,8 +545,8 @@ for k in range(8):                                       # vagas pintadas junto 
 for k, (x, z) in enumerate([(4.2, 35.2), (5.0, 36.2), (5.6, 37.3), (6.6, 38.1), (7.4, 39.2), (8.4, 39.9), (9.2, 41.0), (10.0, 41.6)]):
     add("pegada_gato", x, z, giro=(35 if k % 2 == 0 else 55), cor="8E6FB0")
 add("bau_gato", 10.5, 42.6, giro=180)
-add("kit_medico", 1.2, 48.0, giro=90)
-add("caixa_municao", 59.0, 44.0, giro=180)
+add("kit_medico", 0.12, 46.0, giro=90)
+add("caixa_municao", 63.88, 47.0, giro=270)
 # faixa de céu em volta das áreas abertas (Pátio, Arena e Retorno), 18 m para fora do muro
 CEU = [(-2.5, 74, 180, 0.96875), (28.5, 74, 180, 0.96875), (59.5, 74, 180, 0.96875), (90.5, 74, 180, 0.96875),
        (-18, 35, 90, 0.8125), (-18, 61, 90, 0.8125),
@@ -583,8 +583,8 @@ add("floreira_noc", 70.0, 38.6, giro=0)
 add("floreira_noc", 65.6, 28.5, giro=90)
 add("torre_antena", 80.0, 4.0, giro=15)                  # 38: fora da área, atrás do muro norte
 add("torre_antena", 97.0, 30.0, giro=-10)                # e atrás do muro leste
-add("caixa_municao", 66.0, 14.0, giro=90)
-add("kit_medico", 86.8, 38.6, giro=270)
+add("caixa_municao", 64.12, 15.0, giro=90)
+add("kit_medico", 85.05, 39.88, giro=180)
 
 # ------------------------------------------------------------------ Vestíbulo de Retorno
 # Etapa 3: hall menta "arrumado". Elevador 41 na parede sul (portas abrem quando ele chega),
@@ -596,7 +596,7 @@ objetivo(8, 80.5, 55.75, y=1.2)                          # 8: chamar o elevador 
 add("tapete_faixa_recepcao", 78.0, 50.4, sx=2.4, sz=7.0, cor="5FA88E")
 add("banco_espera_retorno", 70.0, 47.0, giro=90)
 add("banco_espera_retorno", 86.0, 47.0, giro=270)
-add("kit_medico", 65.0, 54.6, giro=90)
+add("kit_medico", 65.5, 55.86, giro=180)
 add("costela_adao", 65, 41, giro=0, cor="9ED9BF")
 add("samambaia_refinada", 87, 41, giro=75, cor="9ED9BF")
 add("lirio_paz", 75.2, 55.3, giro=160, cor="9ED9BF")
@@ -607,8 +607,8 @@ add("lirio_paz", 75.2, 55.3, giro=160, cor="9ED9BF")
 add("arma_parede", 49.0, 0.12, giro=0, rotulo="Katana Fibra", preco=1750)        # NOC
 add("arma_parede", 47.5, 32.12, giro=0, rotulo="Metralhaping", preco=2000)       # Pátio (fachada do Galpão)
 add("arma_parede", 64.12, 47.0, giro=90, rotulo="LutoGun", preco=1000)           # Retorno (defesa do elevador)
-add("caixa_municao", 62.8, 26.0, giro=270)                                        # Galpão (Encarregado)
-add("caixa_municao", 86.8, 53.0, giro=270)                                        # Retorno
+add("caixa_municao", 63.86, 25.0, giro=270)                                        # Galpão (Encarregado)
+add("caixa_municao", 87.86, 53.0, giro=270)                                        # Retorno
 
 # ------------------------------------------------------------------ placas de direção (etapa 5)
 # Placa (rótulo = para onde a porta leva) e luz âmbar/ciano em cada lado de cada porta que ainda
