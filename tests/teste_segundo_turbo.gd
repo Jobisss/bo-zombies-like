@@ -230,9 +230,14 @@ func _bater_fixo(z: Zumbi) -> float:
 
 func _mecanicas() -> void:
 	var g: Array = await _acertar("lutogun", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -5)], [1.0])
-	a._disparar()
+	# ela espalha bala de propósito: um tiro sozinho pode passar do lado
+	var tiros := 0
+	while tiros < 8 and is_instance_valid(g[0]) and not g[0].morto:
+		a._disparar()
+		tiros += 1
+		await _quadros(2)
 	await _quadros(50)
-	_confere(_feriu(g[1]) > 0.0, "LutoGun: a alma acerta outra criatura (%.0f)" % _feriu(g[1]))
+	_confere(_feriu(g[1]) > 0.0, "LutoGun: a alma acerta outra criatura (%.0f, em %d tiros)" % [_feriu(g[1]), tiros])
 
 	g = await _acertar("biatrix", [Vector3(0, 0.05, -6), Vector3(3.5, 0.05, -6)])
 	a._disparar()
@@ -312,14 +317,19 @@ func _mecanicas() -> void:
 	g = await _acertar("katana", [Vector3(0, 0.05, -1.7), Vector3(0.6, 0.05, -1.8)])
 	h.vida_jogador = 50.0
 	h._t_dano = 0.0
-	a._disparar()
+	var vampira := a._turbinada as ModeloKatanaTurbo
+	var vazia := vampira._medidor
+	a.golpe_katana(false)
 	await _quadros(30)
+	_confere(vampira._medidor > vazia, "Katana: o canal da lâmina enche com o combo (%.2f, era %.2f)" % [vampira._medidor, vazia])
+	_confere(root.find_children("*", "GotasSangue", true, false).size() == 1, "Katana: o sangue de quem foi cortado voa para a lâmina")
 	var golpe := h.vida_jogador - 50.0
 	h.vida_jogador = 50.0
 	h._t_dano = 0.0
 	a._cooldown = 0.0
 	a.especiais.usar()
 	await _quadros(50)
+	_confere(vampira._febre_agora > 0.5, "Katana: as asas abrem na Onda de Fibra")
 	var onda := h.vida_jogador - 50.0
 	_confere(golpe >= 3.0 and golpe <= 12.0 and onda > golpe, "Katana devolve vida: corte %.0f, onda %.0f" % [golpe, onda])
 

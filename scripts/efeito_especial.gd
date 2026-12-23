@@ -10,10 +10,12 @@ const ALTURA_VARREDURA := 0.45
 static var _anel: TorusMesh
 static var _caixa: BoxMesh
 static var _onda: ArrayMesh
+static var _morcego: ArrayMesh
 static var _esfera: SphereMesh
 static var _fonte: SystemFont
 var _moedas: Moedas
 var _espiritos: EspiritosLuto
+var _gotas: GotasSangue
 
 
 func _ready() -> void:
@@ -33,11 +35,12 @@ func _ready() -> void:
 		_esfera.radial_segments = 10
 		_esfera.rings = 5
 		_onda = _malha_onda()
+		_morcego = _malha_morcego()
 
 
 ## tipo: "suga" (anel que fecha em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
-## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" (de a até b em
-## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
+## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" e "morcego" (de a até b em
+## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "gotas" (voam de a até b), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	match tipo:
 		"anel":
@@ -45,7 +48,9 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 		"raio":
 			_mostrar_raio(a, b, valor, cor)
 		"onda":
-			_mostrar_onda(a, b, valor, cor)
+			_mostrar_onda(_onda, a, b, valor, cor)
+		"morcego":
+			_mostrar_onda(_morcego, a, b, valor, cor)
 		"varredura":
 			_mostrar_varredura(a, valor, cor)
 		"palavra":
@@ -55,6 +60,11 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 				_moedas = Moedas.new()
 				add_child(_moedas)
 			_moedas.soltar(a)
+		"gotas":
+			if not is_instance_valid(_gotas) or _gotas.is_queued_for_deletion():
+				_gotas = GotasSangue.new()
+				add_child(_gotas)
+			_gotas.soltar(a, b)
 		"espirito":  # texto = "número|nome|bate"
 			if not is_instance_valid(_espiritos) or _espiritos.is_queued_for_deletion():
 				_espiritos = EspiritosLuto.new()
@@ -120,11 +130,11 @@ func _mostrar_raio(de: Vector3, ate: Vector3, largura: float, cor: Color) -> voi
 		tw.tween_callback(mi.queue_free)
 
 
-func _mostrar_onda(de: Vector3, ate: Vector3, tempo: float, cor: Color) -> void:
+func _mostrar_onda(malha: Mesh, de: Vector3, ate: Vector3, tempo: float, cor: Color) -> void:
 	if de.distance_to(ate) < 0.1:
 		return
 	for k in 2:
-		var mi := _peca(_onda, TINTA if k == 0 else cor)
+		var mi := _peca(malha, TINTA if k == 0 else cor)
 		mi.global_transform = Transform3D(Basis.looking_at(ate - de, Vector3.UP), de)
 		mi.scale = Vector3.ONE * (1.1 if k == 0 else 1.0)
 		mi.sorting_offset = float(k)
@@ -261,4 +271,23 @@ static func _malha_onda() -> ArrayMesh:
 		var fora := Vector3(sin(ang) * 1.8, 0.0, -cos(ang) * 1.8 + 0.6)
 		st.add_vertex(fora)
 		st.add_vertex(fora + Vector3(0, 0, grossa + 0.02))
+	return st.commit()
+
+
+## Morcego deitado de asas abertas, 3,8 m de ponta a ponta, voando para a frente (-Z): a Onda de Fibra.
+static func _malha_morcego() -> ArrayMesh:
+	# metade direita: [x, z da frente, z de trás]; a beira de trás tem os gomos da asa
+	const ASA := [
+		[0.0, -0.62, 0.34], [0.12, -0.60, 0.30], [0.16, -0.92, 0.28], [0.30, -0.54, 0.22], [0.42, -0.46, 0.42],
+		[0.60, -0.56, 0.10], [0.80, -0.68, 0.04], [0.98, -0.72, 0.30], [1.18, -0.62, -0.02], [1.36, -0.50, -0.02],
+		[1.52, -0.36, 0.26], [1.68, -0.18, 0.12], [1.90, 0.22, 0.24],
+	]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in ASA.size() * 2 - 1:
+		var k := i - (ASA.size() - 1)
+		var q: Array = ASA[absi(k)]
+		var alto := 0.16 * absf(float(q[0])) * absf(float(q[0])) * 0.5  # pontas das asas para cima
+		st.add_vertex(Vector3(signf(k) * float(q[0]), alto, q[1]))
+		st.add_vertex(Vector3(signf(k) * float(q[0]), alto, q[2]))
 	return st.commit()

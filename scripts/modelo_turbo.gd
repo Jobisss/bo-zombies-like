@@ -14,6 +14,7 @@ render_mode blend_mix, cull_back, vertex_lighting, diffuse_lambert_wrap, specula
 uniform sampler2D gravura : filter_linear_mipmap;
 uniform sampler2D paleta : filter_nearest, repeat_disable;
 uniform float febre = 0.0;
+uniform float medidor = 0.0; // tanque que enche (canal da katana)
 varying vec3 p;
 varying vec4 tom; // tom, faixa do reflexo, brilho que varre, lustre da quina
 varying vec3 r;

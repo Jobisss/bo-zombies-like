@@ -14,7 +14,7 @@ const FICHAS := {
 	"biatrix": {"nome": "Buraco Verde", "desc": "abre um redemoinho que suga todos e explode", "espera": 35.0, "dano": 1.5, "cor": Color("#74FF38")},
 	"escopta": {"nome": "Tambor Sem Fim", "desc": "4 s sem gastar cartucho e cada tiro empurra", "espera": 28.0, "dano": 1.0, "cor": Color("#FF9A3C")},
 	"pingpong": {"nome": "Partida Relâmpago", "desc": "a bola quica em 14 criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
-	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#A9B0F2")},
+	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#FF6B7C")},
 	"grampeador": {"nome": "Tudo Grampeado", "desc": "prende todo mundo em volta", "espera": 25.0, "dano": 4.0, "cor": Color("#A6CCF4")},
 	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e deleta", "espera": 25.0, "dano": 8.0, "cor": Color("#C59BE8")},
 	"cafeteira": {"nome": "Bule Cheio", "desc": "6 copos de uma vez", "espera": 25.0, "dano": 1.5, "cor": Color("#DAB38A")},
@@ -409,6 +409,7 @@ func _onda_de_fibra(a: Dictionary) -> void:
 	atirador.mecanicas.comecar_onda()
 	atirador.golpe_nome = "esquerda_direita"
 	atirador._golpe_t = 0.0
+	atirador._febre_curta = 1.6
 	atirador._golpe_acertou = true
 	for i in PASSOS:
 		var p := de + dir * PASSO * (i + 1)
@@ -417,7 +418,7 @@ func _onda_de_fibra(a: Dictionary) -> void:
 		var ini := fim
 		fim = p
 		_depois(T * i, func() -> void: _cortar_trecho(a, ini, p, dir, cortados))
-	_fx("onda", de, fim, maxf(de.distance_to(fim) / PASSO * T, 0.1), cor)
+	_fx("morcego", de, fim, maxf(de.distance_to(fim) / PASSO * T, 0.1), cor)
 	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "SWISH!")
 	atirador._tocar("faca", 0.6)
 	atirador._tocar("latencia_piu", 0.7, -6.0)
@@ -439,6 +440,7 @@ func _cortar_trecho(a: Dictionary, de: Vector3, ate: Vector3, dir: Vector3, cort
 		return
 	_sangrar(alvos)
 	_bater(alvos, de, 1.0, "katana")
+	atirador.mecanicas._beber(alvos)
 	atirador.mecanicas.cortou_na_onda(alvos.size())
 
 

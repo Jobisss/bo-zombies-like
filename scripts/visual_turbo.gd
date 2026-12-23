@@ -20,7 +20,7 @@ const ROUPAS := {
 	"biatrix": {"base": Color(0.12, 0.08, 0.2, 0.55), "brilho": Color("#74FF38"), "padrao": VEIAS, "malha": "Carcaca"},
 	"escopta": {"base": Color(0.17, 0.11, 0.16, 0.6), "brilho": Color("#FF8A2B"), "padrao": CHAMAS, "malha": "EscoPTa"},
 	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},
-	"katana": {"base": Color(0.86, 0.09, 0.2, 0.72), "brilho": Color("#FFB3BD"), "padrao": VEIAS, "malha": "KatanaFibra"},
+	"katana": {"base": Color(0.86, 0.09, 0.2, 0.72), "brilho": Color("#FFB3BD"), "padrao": VEIAS, "malha": "KatanaFibra"},  # nível 2: MODELOS
 	"grampeador": {"base": Color(0.98, 0.78, 0.2, 0.45), "brilho": Color("#3A3340"), "padrao": LISTRAS, "malha": "Corpo"},
 	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "MouseBumerangue"},
 	"cafeteira": {"base": Color(0.4, 0.2, 0.12, 0.45), "brilho": Color("#FFD27A"), "padrao": BOLINHAS, "malha": "Papel"},
@@ -35,6 +35,7 @@ const MODELOS := {
 	"pistola": preload("res://scripts/modelo_pistola_ouro.gd"),
 	"smg": preload("res://scripts/modelo_metralhaping_turbo.gd"),
 	"lutogun": preload("res://scripts/modelo_lutogun_turbo.gd"),
+	"katana": preload("res://scripts/modelo_katana_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
@@ -135,7 +136,7 @@ static func vestir(raiz: Node3D, id: String, nivel: int) -> void:
 
 ## Estas não ganham pintura no 2º turbo: o modelo inteiro dá lugar a um feito só para ele.
 static func _trocar_modelo(raiz: Node3D, id: String, ligada: bool) -> bool:
-	var carcaca := raiz.find_child("Carcaca", true, false)
+	var carcaca := raiz.find_child(ROUPAS[id]["malha"] if ROUPAS[id]["malha"] != "" else "Carcaca", true, false)
 	if carcaca == null:
 		return false
 	var velho := carcaca.get_parent()
@@ -162,6 +163,7 @@ static func aquecer(na_camera: Node3D) -> void:
 	for id: String in MODELOS:
 		ponto.add_child(modelo_novo(id))
 	ponto.add_child(Moedas.amostra())
+	ponto.add_child(GotasSangue.amostra())
 	ponto.add_child(EfeitoEspecial.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
@@ -284,15 +286,6 @@ static func _pecas(id: String, p: Node3D, k: int) -> void:
 			var orbita := _girar(p, Vector3(0, 0.021, -0.21), Vector3.FORWARD, 7.0 if k == 0 else -7.0)
 			_mi(orbita, _bola(0.016), Vector3(0, 0.058, 0), Color("#FFF7E6"), true)
 			_mi(p, _aro(0.034, 0.008), Vector3(0, 0.021, -0.27), Color("#FFF7E6"), false, deitado)
-		"katana":  # guarda de coração vermelho, garras e fita
-			_mi(p, _bola(0.026), Vector3(0, 0.0, -0.012), Color("#FF3B55"), true)
-			for lado in [-1.0, 1.0]:
-				_mi(p, _tubo(0.014, 0.085, 6, 0.0), Vector3(lado * 0.040, 0.0, -0.040), Color("#E9C47E"), false, Vector3(-PI * 0.5, 0, -lado * 0.3))
-				_mi(p, _tubo(0.010, 0.06, 6, 0.0), Vector3(0, lado * 0.052, -0.03), Color("#E9C47E"), false, Vector3(-PI * 0.5 + lado * 0.3, 0, 0))
-			var fita := _girar(p, Vector3(0, 0, 0.262), Vector3.RIGHT, 0.0)
-			fita.balanco = 0.35
-			_mi(fita, _bloco(0.004, 0.13, 0.022), Vector3(0.008, -0.065, 0.0), Color("#E8465A"))
-			_mi(fita, _bloco(0.004, 0.10, 0.020), Vector3(-0.008, -0.05, 0.012), Color("#B8283E"))
 		"grampeador":  # segundo trilho de grampos, corrente e giroflex
 			for lado in [-1.0, 1.0]:
 				_mi(p, _bloco(0.014, 0.022, 0.25), Vector3(lado * 0.050, -0.012, -0.17), METAL)

@@ -206,7 +206,7 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 | BIATRIX | o tiro suga em volta e depois explode | Buraco Verde: redemoinho de 2,5 s e explosão |
 | EscoPTa | automática, tambor de 30 | Tambor Sem Fim: 4 s sem gastar, cada tiro empurra |
 | Ping & Pong | a bola quica para outra criatura (60%) | Partida Relâmpago |
-| Katana Fibra | 3 de vida por criatura cortada (até 12) | Onda de Fibra: 6 por criatura (até 40) |
+| Katana Fibra | vira uma katana vampira: um morceguinho na guarda e um canal que enche de sangue até o golpe forte (`scripts/modelo_katana_turbo.gd`); 3 de vida por criatura cortada (até 12), com as gotas voando para a lâmina (`scripts/gotas_sangue.gd`) | Onda de Fibra: um morcego cortante voa 16 m, 6 de vida por criatura (até 40) |
 | Grampeador | grampeados dividem 30% do dano; prende 4,5 s | Tudo Grampeado |
 | Mouse Bumerangue | selecionada sofre 40% a mais de tudo por 5 s | Selecionar Tudo |
 | Cafeteira | pisar na própria poça cura 5/s e dá +25% de velocidade | Bule Cheio |

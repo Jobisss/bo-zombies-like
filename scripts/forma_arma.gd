@@ -37,7 +37,9 @@ func tri(v: Array, n: Array, tipo: int, pontos: Array = [VAZIO, VAZIO, VAZIO],
 	var face: Vector3 = (v[1] - v[0]).cross(v[2] - v[0])
 	if face.length_squared() < 1e-16:
 		return
-	for k in ([0, 2, 1] if face.dot(n[0] + n[1] + n[2]) > 0.0 else [0, 1, 2]):
+	# peça espelhada por "mover" troca o lado da face
+	var frente := face.dot(n[0] + n[1] + n[2]) * mover.basis.determinant() > 0.0
+	for k in ([0, 2, 1] if frente else [0, 1, 2]):
 		vert(v[k], n[k], tipo, pontos[k], borda[k])
 
 
