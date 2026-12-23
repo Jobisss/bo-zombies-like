@@ -6,8 +6,12 @@ extends Node
 ##   - no_fantasma: na luta do Nó Fantasma;
 ##   - fuga: esperando o elevador e na vitória.
 ## Troca com fade (TROCA s) e baixa o volume durante as conversas. Todas tocam em laço.
+## DESLIGADA por enquanto (pedido do Jobiss, 2026-12-23): a lógica continua escolhendo a faixa,
+## mas nada toca. Para religar, troque LIGADA para true. Os .ogg seguem em dados/musicas.
 
 const PASTA := "res://dados/musicas"
+## Liga/desliga todas as músicas do jogo (térreo e endless). Efeitos sonoros não dependem disso.
+const LIGADA := false
 const TROCA := 2.0
 const VOLUME := -9.0
 const VOLUME_CONVERSA := -17.0
@@ -88,7 +92,7 @@ func _process(delta: float) -> void:
 func _trocar(nome: String) -> void:
 	var s := faixa(nome)
 	atual = nome if s != null else ""
-	if s == null:
+	if s == null or not LIGADA:
 		return
 	_vez = 1 - _vez
 	var p := _tocadores[_vez]
