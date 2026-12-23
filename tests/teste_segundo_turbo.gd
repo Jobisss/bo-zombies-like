@@ -268,9 +268,31 @@ func _mecanicas() -> void:
 	_confere(root.find_children("*", "BuracoNegro", true, false).is_empty() and total_g > no_meio and total_g < a.arma()["dano"] * 1.6, "BIATRIX: depois estoura e some (%.0f, arma %.0f)" % [total_g, a.arma()["dano"]])
 
 	g = await _acertar("pingpong", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -4)])
+	var dupla := a._turbinada as ModeloPingpongTurbo
+	_confere(dupla != null and a._pp[0] == dupla.pistolas[0] and a._pp[1] == dupla.pistolas[1], "Ping & Pong: as duas lançadoras estão nas mãos")
+	var mao := a.mao_da_vez()
 	a._disparar()
-	await _quadros(15)
+	_confere(dupla._batida[mao] == 1.0 and dupla._batida[1 - mao] == 0.0, "Ping & Pong: só a raquete da vez bate")
+	await _quadros(3)
+	var quique: BolaQuique = a._fx._quique
+	_confere(quique != null and quique.visible and _feriu(g[1]) == 0.0, "Ping & Pong: a bolinha está no ar")
+	await _quadros(24)
 	_confere(is_equal_approx(_feriu(g[1]), a.arma()["dano"] * 0.6), "Ping & Pong: a bola quica (%.0f)" % _feriu(g[1]))
+	dupla.pontuar(3)
+	_confere(dupla._placar[mao] == 3 and dupla._placar[1 - mao] == 0, "Ping & Pong: o ponto vai para o placar de quem atirou")
+	dupla.pontuar(8)
+	_confere(dupla._placar[mao] == 0 and dupla._pisca[mao] > 0.0, "Ping & Pong: no 11 o placar pisca e recomeça")
+	a.especiais.esperas.clear()
+	var antes_p := _feriu(g[0]) + _feriu(g[1])
+	a.especiais.usar()
+	await create_timer(1.2).timeout
+	_confere(dupla._mat.get_shader_parameter("medidor") >= 3.0 and dupla._febre_agora > 0.5, "Partida Relâmpago: as raquetes acendem e contam as batidas")
+	await create_timer(2.2).timeout
+	var total_p := _feriu(g[0]) + _feriu(g[1]) - antes_p
+	_confere(is_equal_approx(total_p, a.arma()["dano"] * 4.0 * 14.0), "Partida Relâmpago: 14 batidas (%.0f)" % total_p)
+	_confere(dupla._mat.get_shader_parameter("medidor") == float(dupla._placar[0]), "Partida Relâmpago: o placar volta no fim")
+	await create_timer(0.8).timeout
+	_confere(not quique.visible and not quique.is_processing(), "Ping & Pong: a bolinha some e para de gastar")
 
 	g = await _acertar("grampeador", [Vector3(0, 0.05, -3), Vector3(3, 0.05, -4), Vector3(-3, 0.05, -4)])
 	g[1].grampear(5.0)

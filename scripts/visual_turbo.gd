@@ -19,7 +19,7 @@ const ROUPAS := {
 	"lutogun": {"base": Color(0.16, 0.09, 0.27, 0.55), "brilho": Color("#C79BFF"), "padrao": VEIAS, "malha": ""},  # nível 2: MODELOS
 	"biatrix": {"base": Color(0.12, 0.08, 0.2, 0.55), "brilho": Color("#74FF38"), "padrao": VEIAS, "malha": "Carcaca"},  # nível 2: MODELOS
 	"escopta": {"base": Color(0.17, 0.11, 0.16, 0.6), "brilho": Color("#FF8A2B"), "padrao": CHAMAS, "malha": "EscoPTa"},  # nível 2: MODELOS
-	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},
+	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},  # nível 2: MODELOS
 	"katana": {"base": Color(0.86, 0.09, 0.2, 0.72), "brilho": Color("#FFB3BD"), "padrao": VEIAS, "malha": "KatanaFibra"},  # nível 2: MODELOS
 	"grampeador": {"base": Color(0.98, 0.78, 0.2, 0.45), "brilho": Color("#3A3340"), "padrao": LISTRAS, "malha": "Corpo"},
 	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "MouseBumerangue"},
@@ -38,6 +38,7 @@ const MODELOS := {
 	"katana": preload("res://scripts/modelo_katana_turbo.gd"),
 	"biatrix": preload("res://scripts/modelo_biatrix_turbo.gd"),
 	"escopta": preload("res://scripts/modelo_escopta_turbo.gd"),
+	"pingpong": preload("res://scripts/modelo_pingpong_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
@@ -126,14 +127,12 @@ static func vestir(raiz: Node3D, id: String, nivel: int) -> void:
 			mi.material_overlay = pintura
 	if nivel < Turbo.NIVEL_MAX:
 		return
-	var k := 0
 	for mi: MeshInstance3D in nos:
 		if String(mi.name) == roupa["malha"]:
 			var pecas := Node3D.new()
 			pecas.name = "RoupaTurbo"
 			mi.add_child(pecas)
-			_pecas(id, pecas, k)
-			k += 1
+			_pecas(id, pecas)
 
 
 ## Estas não ganham pintura no 2º turbo: o modelo inteiro dá lugar a um feito só para ele.
@@ -142,6 +141,17 @@ static func _trocar_modelo(raiz: Node3D, id: String, ligada: bool) -> bool:
 	if carcaca == null:
 		return false
 	var velho := carcaca.get_parent()
+	if id == "pingpong":  # são duas: o modelo novo entra ao lado delas e copia os lugares
+		var pong := velho.get_parent().get_node("Pong") as Node3D
+		carcaca.visible = not ligada
+		pong.get_node("Malha").visible = not ligada
+		if ligada:
+			var dupla := ModeloPingpongTurbo.new()
+			dupla.name = "RoupaTurbo"
+			dupla.pistolas[0].transform = (velho as Node3D).transform
+			dupla.pistolas[1].transform = pong.transform
+			velho.get_parent().add_child(dupla)
+		return ligada
 	for parte in velho.get_children():
 		if parte is GeometryInstance3D:
 			parte.visible = not ligada
@@ -171,6 +181,7 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(EfeitoEspecial.amostra())
 	ponto.add_child(BuracoNegro.amostra())
 	ponto.add_child(GritoEstrela.amostra())
+	ponto.add_child(BolaQuique.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
 	na_camera.add_child(ponto)
@@ -264,18 +275,11 @@ static func _girar(pai: Node3D, pos: Vector3, eixo: Vector3, vel: float) -> Giro
 	return g
 
 
-## Frente da arma = -Z, medidas no espaço da malha principal. k: 0 ou 1 (as duas da Ping & Pong).
-static func _pecas(id: String, p: Node3D, k: int) -> void:
+## Frente da arma = -Z, medidas no espaço da malha principal.
+static func _pecas(id: String, p: Node3D) -> void:
 	var deitado := Vector3(PI * 0.5, 0, 0)
 	var luz: Color = ROUPAS[id]["brilho"]
 	match id:
-		"pingpong":  # raquete na coronha e bolinha rodando no cano
-			var cor := Color("#EF5B4C") if k == 0 else Color("#4C7FEF")
-			_mi(p, _tubo(0.052, 0.012, 16), Vector3(0, 0.078, 0.02), cor, false, Vector3(0.25, 0, 0))
-			_mi(p, _tubo(0.044, 0.016, 16), Vector3(0, 0.078, 0.02), cor.lightened(0.25), false, Vector3(0.25, 0, 0))
-			var orbita := _girar(p, Vector3(0, 0.021, -0.21), Vector3.FORWARD, 7.0 if k == 0 else -7.0)
-			_mi(orbita, _bola(0.016), Vector3(0, 0.058, 0), Color("#FFF7E6"), true)
-			_mi(p, _aro(0.034, 0.008), Vector3(0, 0.021, -0.27), Color("#FFF7E6"), false, deitado)
 		"grampeador":  # segundo trilho de grampos, corrente e giroflex
 			for lado in [-1.0, 1.0]:
 				_mi(p, _bloco(0.014, 0.022, 0.25), Vector3(lado * 0.050, -0.012, -0.17), METAL)
