@@ -395,6 +395,7 @@ func _voltar_ao_jogo(com_vida: float) -> void:
 	_t_dano = -1.5  # um respiro sem levar outro golpe
 	jogador.sentado = false
 	jogador.lento = 0.0
+	_hud_gosma.limpar()
 	jogador.velocity = Vector3.ZERO
 	_travar(partida.menu_aberto)
 

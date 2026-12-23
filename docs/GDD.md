@@ -319,7 +319,7 @@ Todas são chibi, e a marca da infecção fictícia são só as perninhas gordin
 | Errante | desde a Onda 1 | lenta, arranca tábuas, ataca de perto | o básico, mira na cabeça |
 | Corredor | a partir da Onda 5 | rápido, menos vida | prioridade, usar o loop do mapa |
 | Pesado | a partir da Onda 8 | muito resistente, empurra outras criaturas, maior que as outras | explosivos e rifles com penetração |
-| Gotejador | a partir da Onda 10 | deixa poças que deixam o jogador lento por 3 s | manter distância, não correr por cima |
+| Gotejador | a partir da Onda 10 | mantém distância e joga bolas de gosma (18 de dano e 2,5 s lento; a cada 3 ataques, 3 bolas em leque); também deixa poças que deixam o jogador lento por 3 s | mudar de direção quando o círculo aparece no chão, usar cobertura, chegar perto dele |
 | Fabiano possuído (chefe) | Subsolo, fim do Ato 3 | chefe da missão principal, 3 fases | acertar a cura nele para libertá-lo, sem matá-lo |
 
 Regra de respeito: as criaturas não são piada sobre corpo. O humor vem do escritório, do Fabiano e do Bit, não da aparência dos infectados.
