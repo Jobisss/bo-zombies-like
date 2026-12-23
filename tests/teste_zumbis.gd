@@ -358,8 +358,8 @@ func _testar_cara(h: Horda) -> void:
 
 	var espiral := h.get_tree().root.find_child("EspiralMira", true, false) as EspiralMira
 	await _quadros(20)
-	_confere(espiral != null and not espiral.visible, "sem recarga não há espiral na mira")
+	_confere(espiral != null and not espiral.visible, "sem recarga não há círculo na mira")
 	at.municao[at.indice]["pente"] = 1
 	at.recarregar()
 	await _quadros(20)
-	_confere(espiral.visible and espiral._ultimo > 0.0, "recarregando, a espiral enche (%.0f%%)" % (espiral._ultimo * 100.0))
+	_confere(espiral.visible and espiral._ultimo > 0.0, "recarregando, o círculo enche (%.0f%%)" % (espiral._ultimo * 100.0))

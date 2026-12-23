@@ -22,7 +22,7 @@ O roteador amarelo abre a onda 6 na História e no Endless. A partir daí pode o
 
 No multiplayer, todos precisam da mesma versão do jogo (`Rede.VERSAO`). O teste local com três jogadores usa a porta 24688 em loopback, sem anunciar a sala.
 
-A espiral em volta da mira (`scripts/espiral_mira.gd`) mostra os apertos de E e também a recarga de qualquer arma.
+O círculo em volta da mira (`scripts/espiral_mira.gd`) mostra os apertos de E e também a recarga de qualquer arma.
 
 Testes: `tests/teste_zumbis.gd` e `tests/teste_multiplayer.gd`. Fotos: `tests/_foto_curto.gd`, `tests/_foto_curto_mapa.gd` e `tests/_foto_curto_cara.gd`.
 
