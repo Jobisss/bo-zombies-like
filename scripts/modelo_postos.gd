@@ -33,7 +33,7 @@ const FUNDO_TUBOS := Vector3(0, 0.96, 0.105)
 const TUBOS_X := [0.09, 0.25]
 const TUBO_ALTO := 0.58
 ## Texto do visor (PRONTO / segundos), embaixo do armário.
-const VISOR := Vector3(0, 0.735, 0.133)
+const VISOR := Vector3(0, 0.735, 0.219)
 ## Quanto a luz do letreiro bate no fundo do armário.
 const LUZ_DENTRO := Color(1, 0.16, 0)
 
@@ -194,15 +194,15 @@ static func _letreiro(st: SurfaceTool, larg: float, prof: float, cor: int, nome:
 	_rosto(st, Vector3(0, 1.785, prof + 0.001), Vector2(larg - 0.03, 0.2), nome)
 
 
-## Caixinha do visor, entre as duas lâmpadas.
+## Caixinha do visor, entre as duas lâmpadas. Sai um pouco além do armário, senão quem está em pé não lê.
 static func _visor(st: SurfaceTool, cor: int) -> void:
-	_cx(st, cor, Vector3(0, 0.735, 0.075), Vector3(0.44, 0.115, 0.1), 0.012)
-	_cx(st, GRAFITE, Vector3(0, 0.735, 0.123), Vector3(0.25, 0.08, 0.016))
+	_cx(st, cor, Vector3(0, 0.735, 0.117), Vector3(0.44, 0.115, 0.186), 0.012)
+	_cx(st, GRAFITE, Vector3(0, 0.735, 0.209), Vector3(0.25, 0.08, 0.016))
 
 
 static func _lampadas(st: SurfaceTool) -> void:
 	for sx: float in [-1.0, 1.0]:
-		ModeloItens.caixa(st, Vector3(sx * 0.168, 0.735, 0.13), Vector3(0.042, 0.042, 0.022), 0.008)
+		ModeloItens.caixa(st, Vector3(sx * 0.168, 0.735, 0.216), Vector3(0.042, 0.042, 0.022), 0.008)
 
 
 static func _lisa(i: int) -> Rect2:
