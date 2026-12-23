@@ -457,7 +457,7 @@ func _virou_chefe(id: int, nome: String, vida: float) -> void:
 		(z as ZumbiRemoto).virar_chefe(nome, vida)
 
 
-## O chefe (ou o Ramal) começou um golpe: cada PC mostra e confere se pegou no próprio jogador.
+## O chefe (ou o Ramal, ou o Gotejador) começou um golpe: cada PC mostra e confere se pegou no próprio jogador.
 func golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 	_golpe_chefe.rpc(id, golpe, v)
 
@@ -471,6 +471,8 @@ func _golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 		((z as Zumbi).get_node("Chefe") as ChefeSolto).comecar(golpe, v)
 	elif is_instance_valid(z) and (z as Zumbi).fone:
 		(z as Zumbi).fone.de_longe(golpe, v)
+	elif is_instance_valid(z) and (z as Zumbi).gosma:
+		(z as Zumbi).gosma.comecar(golpe, v)
 	elif is_instance_valid(z) and (z as Zumbi).conexao:
 		if golpe == "bote":
 			(z as Zumbi).conexao.armar_bote(v)

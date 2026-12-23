@@ -80,6 +80,7 @@ var _anuncio: Label
 var _hud_onda: HudOnda
 var _vinheta: TextureRect
 var _hud_vida: HudVida
+var _hud_gosma: HudGosma
 var _fonte := SystemFont.new()
 var _t_vigia := 0.0
 ## Quantas criaturas a rede de segurança já trouxe de volta (para os testes).
@@ -119,7 +120,7 @@ func desligar() -> void:
 	vivos.clear()
 	if is_instance_valid(jogador):
 		jogador.lento = 0.0
-	for n in [_txt_onda, _anuncio, _vinheta, _hud_vida, _hud_onda]:
+	for n in [_txt_onda, _anuncio, _vinheta, _hud_vida, _hud_onda, _hud_gosma]:
 		if is_instance_valid(n):
 			n.queue_free()
 
@@ -375,6 +376,7 @@ func _levantar() -> void:
 	vida_jogador = vida_max
 	jogador.travado = false
 	jogador.lento = 0.0
+	_hud_gosma.limpar()
 	jogador.velocity = Vector3.ZERO
 	jogador.global_position = construtor.posicao_inicio()
 	jogador.esquecer_seguro()
@@ -564,6 +566,12 @@ func soltar_poca(pos: Vector3, esc: float) -> void:
 	pocas.append({"pos": pos + Vector3(0, 0.025, 0), "t": VIDA_POCA, "esc": esc * randf_range(0.85, 1.2), "giro": randf() * TAU})
 
 
+## Uma bola de gosma me acertou: respinga na tela.
+func sujar_tela() -> void:
+	if is_instance_valid(_hud_gosma):
+		_hud_gosma.sujar()
+
+
 func _atualizar_pocas(delta: float) -> void:
 	var pe := jogador.global_position
 	var mm := _mm_pocas.multimesh
@@ -587,7 +595,7 @@ func _montar_pocas() -> void:
 	m.top_radius = RAIO_POCA
 	m.bottom_radius = RAIO_POCA
 	m.height = 0.012
-	m.radial_segments = 10
+	m.radial_segments = 20
 	m.rings = 1
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = ModeloZumbi.GOSMA
@@ -675,6 +683,9 @@ func _montar_hud(hud: CanvasLayer) -> void:
 	_vinheta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vinheta.visible = false
 	hud.add_child(_vinheta)
+	_hud_gosma = HudGosma.new()
+	_hud_gosma.name = "Gosma"
+	hud.add_child(_hud_gosma)
 	_hud_vida = HudVida.new()
 	_hud_vida.name = "Vida"
 	_hud_vida.horda = self
