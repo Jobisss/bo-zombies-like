@@ -1,10 +1,14 @@
 extends SceneTree
-## Fotos da Pistola RD de ouro em estúdio (não é teste):
-## xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s tests/_foto_pistola_ouro.gd -- <pasta>
+## Fotos das armas com modelo próprio no 2º turbo (não é teste). Sem "mao" = estúdio; com = no jogo.
+## xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s tests/_foto_turbinada.gd -- <pasta> <id> [mao]
+
+
+var id := ""
 
 
 func _initialize() -> void:
 	var saida: String = OS.get_cmdline_user_args()[0]
+	id = OS.get_cmdline_user_args()[1]
 	DirAccess.make_dir_recursive_absolute(saida)
 	if OS.get_cmdline_user_args().has("mao"):
 		_na_mao(saida)
@@ -12,7 +16,7 @@ func _initialize() -> void:
 		_estudio(saida)
 
 
-## Na mão, dentro do estande: parada, com a Febre do Ouro, no meio do tiro e mirando.
+## Na mão, dentro do estande: parada, com o especial (G), no meio do tiro e mirando.
 func _na_mao(saida: String) -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -27,25 +31,23 @@ func _na_mao(saida: String) -> void:
 	j.global_position = Vector3(0, 0.05, 2)
 	j.olhar_para(Vector3(0, 1.1, -6))
 	var at: Atirador = main.atirador
-	var i := at.indice_de("pistola")
+	var i := at.indice_de(id)
 	at.trocar_para(i)
 	for n in 2:
 		Turbo.subir(at.armas[i])
 	at.vestir_turbo()
 	await create_timer(0.8).timeout
 	await _salvar(saida, "mao")
-	at.especiais.modo_id = "pistola"
+	at.especiais.modo_id = id
 	at.especiais.modo_t = 5.0
 	await create_timer(0.6).timeout
-	await _salvar(saida, "mao_febre")
+	await _salvar(saida, "mao_g")
 	at.especiais.modo_t = 0.0
 	await create_timer(0.5).timeout
-	at._ouro.set_process(false)
-	at._ouro._ferrolho.position.z = ModeloPistolaOuro.CURSO
-	at._ouro._cao.rotation.x = ModeloPistolaOuro.GIRO_CAO
+	at._turbinada.set_process(false)
+	at._turbinada.posar_tiro(true)
 	await _salvar(saida, "mao_recuo")
-	at._ouro._ferrolho.position.z = 0.0
-	at._ouro._cao.rotation.x = 0.0
+	at._turbinada.posar_tiro(false)
 	at.set_process(false)
 	at.mira_t = 1.0
 	for k in 40:
@@ -57,7 +59,7 @@ func _na_mao(saida: String) -> void:
 func _salvar(saida: String, nome: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(saida.path_join("ouro_%s.png" % nome))
+	root.get_texture().get_image().save_png(saida.path_join("%s_%s.png" % [id, nome]))
 
 
 func _estudio(saida: String) -> void:
@@ -73,7 +75,7 @@ func _estudio(saida: String) -> void:
 	sol.rotation = Vector3(-0.8, 0.6, 0)
 	sol.light_energy = 0.45
 	root.add_child(sol)
-	var arma := ModeloPistolaOuro.new()
+	var arma := VisualTurbo.modelo_novo(id)
 	root.add_child(arma)
 	var cam := Camera3D.new()
 	cam.fov = 17.0
@@ -82,24 +84,28 @@ func _estudio(saida: String) -> void:
 	cam.current = true
 	cam.add_child(Contorno.new())
 	await process_frame
+	var caixa := AABB(arma.boca(), Vector3.ZERO)
+	for m: MeshInstance3D in arma.find_children("*", "MeshInstance3D", true, false):
+		caixa = caixa.merge(m.transform * m.get_aabb())
+	var meio := caixa.get_center()
+	var longe := maxf(caixa.size.z, caixa.size.y * 1.6) / 0.445  # a pistola é a medida das distâncias
 	var vistas := [
 		["esquerda", Vector3(-1.15, 0.08, -0.125), 0.0], ["direita", Vector3(1.15, 0.08, -0.125), 0.0],
 		["frente34", Vector3(-0.75, 0.25, -0.95), 0.0], ["tras34", Vector3(-0.72, 0.38, 0.78), 0.0],
-		["febre", Vector3(-1.05, 0.22, 0.25), 1.0], ["recuo", Vector3(-1.05, 0.22, 0.25), 0.0],
+		["g", Vector3(-1.05, 0.22, 0.25), 1.0], ["recuo", Vector3(-1.05, 0.22, 0.25), 0.0],
 	]
 	for v in vistas:
-		cam.position = v[1]
-		cam.look_at(Vector3(0, -0.045, -0.125))
+		cam.position = meio + (v[1] - Vector3(0, -0.045, -0.125)) * longe
+		cam.look_at(meio)
 		arma.febre = v[2]
-		arma._mat.set_shader_parameter("febre", v[2])
+		arma.acender(v[2])
 		if v[0] == "recuo":
 			arma.set_process(false)
-			arma._ferrolho.position.z = ModeloPistolaOuro.CURSO
-			arma._cao.rotation.x = ModeloPistolaOuro.GIRO_CAO
+			arma.posar_tiro(true)
 		for i in 4:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(saida.path_join("ouro_%s.png" % v[0]))
+		root.get_texture().get_image().save_png(saida.path_join("%s_%s.png" % [id, v[0]]))
 	var tri := 0
 	for m in arma.find_children("*", "MeshInstance3D", true, false):
 		tri += (m.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
