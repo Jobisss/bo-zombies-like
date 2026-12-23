@@ -87,6 +87,15 @@ func _dir_do_golpe() -> Vector3:
 	return global_basis.z * 2.0
 
 
+## Fica onde está agora até o dono saber que ela veio para cá.
+func parar_aqui() -> void:
+	_alvo_pos = global_position
+	_alvo_giro = rotation.y
+	_vel = Vector3.ZERO
+	_tonto_antes = _atordoado
+	_t_puxao = 0.25
+
+
 # ------------------------------------------------------------------ daqui para o dono
 func _mandar_golpes() -> void:
 	if partida == null or _avisou_morte:
@@ -124,6 +133,8 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if morto:
 		super(delta)
+		return
+	if conexao and conexao.cara.grudado():
 		return
 	if "_atordoado" in self:
 		set("_atordoado", maxf(0.0, float(get("_atordoado")) - delta))

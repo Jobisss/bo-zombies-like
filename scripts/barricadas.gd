@@ -607,7 +607,7 @@ func _conserto(delta: float) -> void:
 		_aviso.visible = not _perto.is_empty()
 		if _aviso.visible:
 			_aviso.text = "Criatura passando pela janela!" if bloqueada else "Segure E: consertar a janela (+%d por tábua)" % PONTOS_TABUA
-	if _perto.is_empty() or bloqueada or not Input.is_physical_key_pressed(KEY_E) or jogador.travado:
+	if _perto.is_empty() or bloqueada or not Input.is_physical_key_pressed(KEY_E) or jogador.travado or is_instance_valid(CurtoNaCara.meu):
 		_t_conserto = 0.0
 		return
 	_t_conserto += delta

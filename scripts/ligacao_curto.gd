@@ -9,6 +9,8 @@ extends Node3D
 ## Bote: perto do jogador ele se abaixa (aviso), pula onde a pessoa VAI estar e, ao cair, fica
 ## um instante parado (a melhor hora de acertar). Desvio: mudar de direção depois do aviso, ou uma
 ## parede no meio. Rede: o dono decide e move; cada PC confere só o próprio jogador.
+##
+## Às vezes, quando um golpe acerta, ele fica agarrado na cara da pessoa: CurtoNaCara.
 
 const ALCANCE := 5.5
 const CAUDA := 7
@@ -38,6 +40,7 @@ const Osso := ModeloZumbi.Osso
 var z: Zumbi
 var aliado: Zumbi
 var ligada := false
+var cara: CurtoNaCara
 var _fio: MeshInstance3D
 var _pulso: MeshInstance3D
 var _bolha: MeshInstance3D
@@ -67,6 +70,8 @@ static var _trama: Shader
 func _init(criatura: Zumbi) -> void:
 	z = criatura
 	name = "LigacaoCurto"
+	cara = CurtoNaCara.new(z)
+	add_child(cara)
 	_fio = _caixa(CIANO)
 	_pulso = _caixa(Color.WHITE)
 	_bolha = MeshInstance3D.new()
@@ -152,13 +157,14 @@ func _escolher() -> Zumbi:
 func _physics_process(delta: float) -> void:
 	if z.morto:
 		_t_morte += delta
-		_animar_morte()
+		tombar(_t_morte, T_TOMBO, false)
 		if visible:
 			_desenhar(delta)  # o escudo termina de estourar
 		return
 	if z.so_visual or not is_instance_valid(z.horda) or z.horda.pausada:
 		return
-	_passo_bote(delta)
+	if not cara.grudado():
+		_passo_bote(delta)
 	if not (z is ZumbiRemoto):
 		_rever -= delta
 		if _rever <= 0.0:
@@ -383,6 +389,8 @@ func _passo_bote(delta: float) -> void:
 				_tocar("mouse_arremesso", 0.8)
 		Bote.VOO:
 			_conferir_bote()
+			if cara.grudado():
+				return
 			var caiu := _t_bote > 0.15 and z.is_on_floor() if meu else _t_bote > BOTE_VOO
 			if caiu or _t_bote > 1.2:
 				bote = Bote.POUSO
@@ -463,6 +471,8 @@ func _conferir_bote() -> void:
 
 
 func animar(anda: float, s: float) -> void:
+	if cara.animar():
+		return
 	if no_bote():
 		_animar_bote()
 		return
@@ -513,10 +523,13 @@ func _animar_bote() -> void:
 			z._pose(CAUDA, Vector3.ZERO, Vector3(-.3 * k, .3 * sin(z._t * 14.0) * k, 0))
 
 
-## Morreu: vira de costas com um pulinho e esperneia cada vez menos até parar.
-func _animar_morte() -> void:
-	var k := _t_morte / T_TOMBO
+## Vira de costas com um pulinho e esperneia cada vez menos até parar (morreu) ou se levantar de novo
+## (foi arrancado da cara de alguém).
+func tombar(t: float, dura: float, levanta: bool) -> void:
+	var k := t / dura
 	var virado := smoothstep(0.0, 0.22, k)
+	if levanta:
+		virado *= 1.0 - smoothstep(0.82, 1.0, k)
 	var pulo := .22 * sin(PI * clampf(k / .22, 0.0, 1.0))
 	var chute := sin(z._t * 26.0) * virado * clampf(1.4 - k, 0.0, 1.0)
 	z._pose(Osso.RAIZ, Vector3(0, pulo + .10 * virado, 0), Vector3(0, 0, 2.7 * virado + .10 * chute))

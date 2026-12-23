@@ -192,6 +192,7 @@ func _testar_curto(h: Horda) -> void:
 	e.levar_dano(9999.0)
 	await _testar_bote(h)
 	await _testar_corrida(h)
+	await _testar_cara(h)
 
 
 
@@ -278,3 +279,87 @@ func _testar_corrida(h: Horda) -> void:
 	_confere(longe < 3.5, "e não se afasta do protegido (até %.1f m)" % longe)
 	c._morrer()
 	p._morrer()
+
+
+## Um Curto que agarra na cara do jogador assim que acerta.
+func _agarrar(h: Horda) -> Zumbi:
+	h.jogador.global_position = Vector3(0, .02, 3)
+	h.jogador.velocity = Vector3.ZERO
+	var c := h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3.ZERO)
+	c.global_position = Vector3(-1.5, .05, 3)
+	c._nascendo = 0.0
+	c._visual.position.y = 0.0
+	c.alvo = h.jogador
+	c.conexao._espera_bote = 99.0
+	c.conexao.cara.chance = 1.0
+	h.vida_jogador = 100.0
+	h._t_dano = 99.0
+	h.ferir_jogador(18.0, c)
+	await _quadros(5)
+	return c
+
+
+func _testar_cara(h: Horda) -> void:
+	var at := h.jogador.camera.get_node("Atirador") as Atirador
+	var c := await _agarrar(h)
+	var cara := c.conexao.cara
+	_confere(cara.grudado() and CurtoNaCara.meu == cara and c.global_position.distance_to(h.jogador.camera.global_position) < 0.9,
+		"golpe que agarra: o Curto fica na cara")
+	_confere(at.maos_ocupadas and h.jogador.lento > 0.0, "arma abaixada e passo lento")
+	h._t_dano = 99.0
+	h.ferir_jogador(10.0, null)
+	_confere(h.vida_jogador == 72.0, "os outros continuam machucando (%d)" % h.vida_jogador)
+	var outro := h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3(5, .05, 3))
+	outro.conexao.cara.chance = 1.0
+	outro.conexao.cara.acertou()
+	_confere(not outro.conexao.cara.grudado(), "um de cada vez")
+	outro._morrer()
+	for k in CurtoNaCara.VEZES - 1:
+		cara.apertar()
+	_confere(cara.grudado() and cara.progresso() > 0.8, "ainda preso no penúltimo E")
+	cara.apertar()
+	_confere(not cara.grudado() and CurtoNaCara.meu == null and not at.maos_ocupadas, "o último E arranca ele e devolve a arma")
+	await _quadros(50)
+	var longe := Vector2(c.global_position.x, c.global_position.z).distance_to(Vector2(h.jogador.global_position.x, h.jogador.global_position.z))
+	_confere(longe > 1.5 and c._atordoado > 0.0 and c.global_position.y < 0.3, "voa longe (%.1f m), cai no chão e fica tonto" % longe)
+	_confere(h.vida_jogador == 72.0, "quem se solta não leva a mordida")
+	await _quadros(80)
+	_confere(cara.fase == CurtoNaCara.Fase.NADA and c.global_basis.y.is_equal_approx(Vector3.UP) and c.collision_layer == Zumbi.CAMADA, "e volta ao normal")
+	c._morrer()
+
+	c = await _agarrar(h)
+	await _quadros(int(CurtoNaCara.TEMPO * 60) + 10)
+	_confere(not c.conexao.cara.grudado() and h.vida_jogador == 82.0 - CurtoNaCara.MORDIDA, "acabou o tempo: morde e sai (vida %d)" % h.vida_jogador)
+	_confere(not at.maos_ocupadas, "a arma volta")
+	c._morrer()
+
+	c = await _agarrar(h)
+	c.levar_dano(9999.0)
+	_confere(c.morto and CurtoNaCara.meu == null and not at.maos_ocupadas, "matou na cara: solta")
+	await _quadros(60)
+	_confere(c.global_position.y < 0.3, "e o corpo cai no chão")
+
+	c = await _agarrar(h)
+	h.vivos.erase(c)
+	c.free()
+	_confere(CurtoNaCara.meu == null and not at.maos_ocupadas, "sumiu do mapa: solta")
+
+	c = h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3(5, .05, 3))
+	var vezes := 0
+	for k in 4000:
+		c.conexao.cara._descanso = 0.0
+		c.conexao.cara.acertou()
+		if c.conexao.cara.grudado():
+			vezes += 1
+			c.conexao.cara._soltar(Vector3.FORWARD, false)
+			c.conexao.cara.fase = CurtoNaCara.Fase.NADA
+	_confere(vezes > 320 and vezes < 480, "agarra em 10%% dos golpes (%.1f%%)" % (vezes / 40.0))
+	c._morrer()
+
+	var espiral := h.get_tree().root.find_child("EspiralMira", true, false) as EspiralMira
+	await _quadros(20)
+	_confere(espiral != null and not espiral.visible, "sem recarga não há espiral na mira")
+	at.municao[at.indice]["pente"] = 1
+	at.recarregar()
+	await _quadros(20)
+	_confere(espiral.visible and espiral._ultimo > 0.0, "recarregando, a espiral enche (%.0f%%)" % (espiral._ultimo * 100.0))

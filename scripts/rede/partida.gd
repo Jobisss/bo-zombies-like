@@ -324,7 +324,7 @@ func _levantar(delta: float) -> void:
 	if r != levantando:
 		levantando = r
 		levantado = 0.0
-	if r == null or menu_aberto or not Input.is_physical_key_pressed(KEY_E):
+	if r == null or menu_aberto or is_instance_valid(CurtoNaCara.meu) or not Input.is_physical_key_pressed(KEY_E):
 		levantado = 0.0
 		return
 	levantado += delta / TEMPO_LEVANTAR
@@ -472,6 +472,8 @@ func _golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 	elif is_instance_valid(z) and (z as Zumbi).conexao:
 		if golpe == "bote":
 			(z as Zumbi).conexao.armar_bote(v)
+		elif golpe in ["cara", "solta"]:
+			(z as Zumbi).conexao.cara.de_longe(golpe, v)
 		else:
 			(z as Zumbi).conexao.de_longe(v)
 

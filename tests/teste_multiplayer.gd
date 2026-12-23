@@ -351,12 +351,35 @@ func _curto(p: Partida, h: HordaRede, a: int, b: int) -> void:
 	bravo.fixo = true
 	bravo.global_position = p.remotos[a].global_position + Vector3(0, .05, 2.6)
 	await esperar_la(a, "z.has(%d)" % int(bravo.get_meta("id_rede")), 3.0)
+	await la(a, "z[%d].conexao.cara.set('chance', 1.0)" % int(bravo.get_meta("id_rede")))
 	await create_timer(0.6).timeout
 	bravo.alvo = p.remotos[a]
 	bravo.conexao._espera_bote = 0.0
 	bravo.fixo = false
 	conferir("o bote do Curto pega o convidado", await esperar_la(a, "m.horda.vida_jogador < 100.0", 5.0))
-	bravo._morrer()
+	# e fica agarrado na cara dele: todos veem, ele se solta com E
+	var bi := int(bravo.get_meta("id_rede"))
+	var na_cara := bravo.conexao.cara
+	conferir("agarrou na cara do convidado, e o dono sabe", await esperar(func() -> bool: return na_cara.rosto == p.remotos[a], 3.0))
+	conferir("o outro convidado vê o Curto na cara dele", await esperar_la(b, "z[%d].conexao.cara.rosto == m.get_node('Jogador_%d')" % [bi, a], 2.0))
+	conferir("na altura do rosto", bravo.global_position.distance_to(p.remotos[a].global_position + Vector3(0, 1.2, 0)) < 0.8)
+	for k in CurtoNaCara.VEZES:
+		await la(a, "z[%d].conexao.cara.apertar()" % bi)
+	conferir("o convidado aperta E e se solta", await esperar(func() -> bool: return na_cara.rosto == null and bravo._atordoado > 0.0, 2.0))
+	conferir("para todos", await la(b, "z[%d].conexao.cara.grudado()" % bi) == false and await la(a, "m.atirador.maos_ocupadas") == false)
+	await segundos(0.8)
+	var la_no_a: Vector3 = await la(a, "z[%d].global_position" % bi)
+	conferir("e ele cai no mesmo lugar nos dois PCs", la_no_a.distance_to(bravo.global_position) < 0.6, [la_no_a, bravo.global_position])
+	# agarrado no dono: os convidados veem
+	h._t_dano = 99.0
+	h.vida_jogador = 100.0
+	na_cara._descanso = 0.0
+	na_cara.fase = CurtoNaCara.Fase.NADA
+	na_cara.chance = 1.0
+	h.levar(1.0, bravo)
+	conferir("agarrado no dono, o convidado vê", na_cara.grudado() and await esperar_la(b, "z[%d].conexao.cara.rosto == m.get_node('Jogador_1')" % bi, 2.0))
+	await la(a, "z[%d].levar_dano(9999.0)" % bi)
+	conferir("o amigo mata ele e o dono fica livre", await esperar(func() -> bool: return CurtoNaCara.meu == null and not p.main.atirador.maos_ocupadas, 2.0))
 	h.esperando_inicio = false
 
 

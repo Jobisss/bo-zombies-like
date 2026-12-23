@@ -770,6 +770,7 @@ func centro() -> Vector3:
 func _morrer() -> void:
 	morto = true
 	if conexao:
+		conexao.cara.morreu()
 		conexao.desligar(true)
 	if is_instance_valid(protetor):
 		protetor.desligar(false)
@@ -1023,6 +1024,8 @@ func _physics_process(delta: float) -> void:
 			velocity.z = 0.0
 			move_and_slide()
 		return
+	if conexao and conexao.cara.grudado():
+		return  # agarrado em alguém: CurtoNaCara põe ele no lugar
 	if _escalando >= 0.0:
 		_animar_escalada(delta)
 		return
