@@ -9,18 +9,19 @@ extends Chefes
 ##     seguidos com menos de meia vida). É o apoio da horda: com companhia fica para trás, põe escudo
 ##     e cura os outros (EscudoNo), e se multiplica (qual "copia_no": igual a ele, mas treme de vez em
 ##     quando, tem pouca vida, só solta raio fraco e some quando o verdadeiro cai).
+##   - Sargento Rebote (onda 25 em diante): escudo que devolve tiro, bumerangue e salto (SargentoRebote).
 ## Rede: quem escolhe o golpe é o PC do dono; o golpe roda igual em todos e cada PC confere só o
 ## próprio jogador. Assim o pulo vale na hora em que a pessoa pula, sem o atraso da conexão.
 ## Parede entre o golpe e o jogador protege.
 
-const TIPO := {"encarregado": ModeloZumbi.Tipo.PESADO, "no_fantasma": ModeloZumbi.Tipo.ERRANTE, "copia_no": ModeloZumbi.Tipo.ERRANTE}
-const NOME := {"encarregado": "ENCARREGADO", "no_fantasma": "NÓ FANTASMA", "copia_no": "NÓ FANTASMA"}
+const TIPO := {"encarregado": ModeloZumbi.Tipo.PESADO, "no_fantasma": ModeloZumbi.Tipo.ERRANTE, "copia_no": ModeloZumbi.Tipo.ERRANTE, "rebote": ModeloZumbi.Tipo.REBOTE}
+const NOME := {"encarregado": "ENCARREGADO", "no_fantasma": "NÓ FANTASMA", "copia_no": "NÓ FANTASMA", "rebote": "SARGENTO REBOTE"}
 ## Vida = tanto x a criatura comum da onda (o Pesado tem 2,2; na luta da história são mais de 40).
-const VIDA := {"encarregado": 9.0, "no_fantasma": 7.0, "copia_no": 0.6}
+const VIDA := {"encarregado": 9.0, "no_fantasma": 7.0, "copia_no": 0.6, "rebote": 8.0}
 const VIDA_POR_JOGADOR := 0.4
 ## Pontos que TODOS ganham quando ele cai (quem deu o último tiro ganha também os do abate).
 const PONTOS := 500
-const ESPERA := {"encarregado": 5.0, "no_fantasma": 2.2, "copia_no": 4.0}
+const ESPERA := {"encarregado": 5.0, "no_fantasma": 2.2, "copia_no": 4.0, "rebote": SargentoRebote.ESPERA}
 const ESCALA_NO_SOLTO := 1.1  # menor que o da Arena: passa nas portas
 const CORRE_MAX := 1.3
 const PISAO_PERTO := 4.0
@@ -85,6 +86,9 @@ func _ready() -> void:
 	_espera = float(ESPERA[qual]) * 0.6
 	if qual == "encarregado":
 		_vestir_encarregado()
+	elif qual == "rebote":
+		z.rebote = SargentoRebote.new(self)
+		add_child(z.rebote)
 	else:
 		_montar_no_fantasma(false)
 		_visual.scale = Vector3.ONE * ESCALA_NO_SOLTO
@@ -109,7 +113,7 @@ func _ready() -> void:
 		surgir()
 		return
 	horda._anunciar("%s apareceu!" % String(NOME[qual]).capitalize())
-	_som("pisada" if qual == "encarregado" else "glitch")
+	_som("glitch" if qual == "no_fantasma" else "pisada")
 
 
 func _som(nome: String) -> void:
@@ -129,6 +133,9 @@ func _process(delta: float) -> void:
 		if not _fim:
 			_fim = true
 			_acabar()
+		return
+	if z.rebote:
+		z.rebote.atualizar(delta)
 		return
 	if qual == "encarregado":
 		_atualizar_x2(horda.jogador)  # a bolsa vale para quem está atrás dele neste PC
@@ -257,6 +264,9 @@ func _mandar(nome: String, v := Vector3.ZERO) -> void:
 ## Começa o golpe (ou a parte dele que só o dono sabe quando vem: "corre", "preso", "tonto").
 func comecar(nome: String, v: Vector3) -> void:
 	if not is_instance_valid(z) or z.morto:
+		return
+	if z.rebote:
+		z.rebote.iniciar(nome, v)
 		return
 	_limpar()
 	golpe = nome

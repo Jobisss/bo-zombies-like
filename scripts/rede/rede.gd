@@ -15,7 +15,7 @@ signal comecou
 ## O dono criou a sala (já tem código) ou eu entrei nela.
 signal entrei
 
-const VERSAO := 11  # 3: o tipo RAMAL; 4: os golpes do telefone dele; 5: ele mira num ponto do chão; 6: o Curto e seu escudo; 7: o bote dele; 8: o escudo só cai com ele; 9: ele corre em zigue-zague e agarra na cara; 10: escudo, cura e cópias do Nó Fantasma; 11: as bolas do Gotejador.
+const VERSAO := 13  # 3: o tipo RAMAL; 4: os golpes do telefone dele; 5: ele mira num ponto do chão; 6: o Curto e seu escudo; 7: o bote dele; 8: o escudo só cai com ele; 9: ele corre em zigue-zague e agarra na cara; 10: escudo, cura e cópias do Nó Fantasma. 11: gosma do Gotejador; 13: Sargento Rebote (12: a mistura feita no PC).
 const MAX_JOGADORES := 4
 const PORTA := 24680
 const TAM_NOME := 14

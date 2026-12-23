@@ -553,7 +553,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				pos = jogador.global_position - jogador.global_basis.z * 5.0
 			else:
 				pos = n["pos"]
-			var t := _ciclo % ModeloZumbi.Tipo.size()
+			# O atalho percorre só infectados comuns, sem chefes exclusivos do Endless.
+			var t := _ciclo % (ModeloZumbi.Tipo.CURTO + 1)
 			_ciclo += 1
 			nascer(t, t == ModeloZumbi.Tipo.CORREDOR, pos)
 			_anunciar(ModeloZumbi.NOMES[t])

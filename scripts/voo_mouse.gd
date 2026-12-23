@@ -219,7 +219,7 @@ func _varrer_em_volta(ponto: Vector3, dir: Vector3) -> void:
 		if not is_instance_valid(alvo) or alvo.morto:
 			continue
 		var id := alvo.get_instance_id()
-		if _atingidos.has(id):
+		if _atingidos.has(id) or SargentoRebote.segura(alvo, ponto):
 			continue
 		_atingidos[id] = true
 		var c: Vector3 = alvo.centro() if alvo.has_method("centro") else alvo.global_position

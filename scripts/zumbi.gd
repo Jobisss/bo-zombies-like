@@ -33,6 +33,7 @@ const DADOS := {
 	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
 	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 2.7, "dano": 30.0, "passo": 5.0},
 	Tipo.RAMAL: {"vida": 1.0, "vel": 1.55, "dano": 24.0, "passo": 5.7},
+	Tipo.REBOTE: {"vida": 1.0, "vel": 1.8, "dano": 30.0, "passo": 5.6},
 	Tipo.CURTO: {"vida": 0.65, "vel": 3.8, "dano": 18.0, "passo": 17.0},
 }
 
@@ -104,6 +105,7 @@ var _ataque_acertou := false
 var _espera_ataque := 0.0
 ## Ramal: o telefone (fio mole e golpes próprios).
 var fone: FoneRamal
+var rebote: SargentoRebote
 var conexao: LigacaoCurto
 ## Gotejador: as bolas de gosma e o jeito de manter distância.
 var gosma: GosmaGotejador
@@ -157,6 +159,8 @@ uniform vec3 luz_amb = vec3(0.82);
 uniform vec3 luz_cor = vec3(0.32);
 uniform vec3 luz_dir = vec3(0.35, 0.85, 0.4);
 uniform float flash = 0.0;
+uniform bool furia_rebote = false;
+varying float altura_rebote;
 uniform float queimando = 0.0;
 uniform float pressao_carimbo = 0.0;
 uniform float sumir = 0.0;
@@ -170,6 +174,7 @@ varying float v_d;
 varying float v_cima;
 varying float v_recorte;
 void vertex() {
+	altura_rebote = VERTEX.y;
 	if (pressao_carimbo > 0.0) {
 		VERTEX.xz *= 1.0 + pressao_carimbo * 0.24;
 		VERTEX.y *= 1.0 + pressao_carimbo * 0.10;
@@ -201,6 +206,11 @@ void fragment() {
 		cor += vec3(0.13, 0.105, 0.16) * v_recorte;
 	}
 	cor = mix(cor, cor * vec3(0.8, 0.32, 0.27) + vec3(0.31, 0.045, 0.035), queimando * 0.68);
+	if (furia_rebote) {
+		float pisca = 0.5 + 0.5 * sin(TIME * 16.0);
+		cor += vec3(0.32, 0.015, 0.0) * v_recorte;
+		cor = mix(cor, vec3(1.0, 0.02 + pisca * 0.22, 0.025), smoothstep(1.92, 1.96, altura_rebote));
+	}
 	ALBEDO = mix(cor, vec3(1.0), flash);
 }
 """
@@ -515,6 +525,8 @@ func corpos_rids() -> Array[RID]:
 		l.append((_acertos[parte] as StaticBody3D).get_rid())
 	if fone:
 		l.append_array(fone.rids())
+	if rebote:
+		l.append(rebote.placa.get_rid())
 	return l
 
 
@@ -785,6 +797,8 @@ func centro() -> Vector3:
 
 
 func _morrer() -> void:
+	if rebote:
+		rebote.encerrar()
 	morto = true
 	if conexao:
 		conexao.cara.morreu()
@@ -946,6 +960,8 @@ func _animar(delta: float) -> void:
 				lev = lerpf(-0.75, 0.0, clampf((k - 0.5) / 0.3, 0.0, 1.0))
 			rx = lev - (0.12 if lado > 0 else 0.0)
 		_pose(ob, Vector3.ZERO, Vector3(rx - _flinch * 0.8, ry, 0))
+	if rebote:
+		rebote.pose()
 
 
 ## Rastejando (perdeu perna): corpo deitado de cara, braços puxando o chão, cabeça levantada
@@ -1038,6 +1054,9 @@ func fone_ativo() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if rebote and not morto and rebote.controla_movimento():
+		rebote.mover(delta)
+		return
 	if morto:
 		if not is_on_floor():
 			velocity.y -= GRAVIDADE * delta
