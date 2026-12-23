@@ -656,7 +656,7 @@ func _entrar_no_teste() -> void:
 	add_child(interativos)
 	interativos.preparar(construtor)  # fecha as portas antes de juntar as malhas
 	Progressao.esconder_marcadores(construtor)  # marcadores do Montador não vão para os lotes
-	Loja.esconder(construtor)  # caixa de munição e kit médico viram modelos próprios
+	Loja.esconder(construtor)  # postos de munição e de cura viram modelos próprios
 	Barricadas.esconder(construtor)  # as tábuas das janelas viram um MultiMesh próprio
 	Cenas.esconder(construtor)  # áreas e objetos de cena só existem no Montador
 	if not construtor.modo_cena:

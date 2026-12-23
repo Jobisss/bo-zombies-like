@@ -471,21 +471,34 @@ static func _montar() -> void:
 			_p(Vector3(0.03, 0.08, 0.03), Vector3(0.22, 1.22, 0.05), branco, {"forma": "cilindro", "giro": Vector3(90, 0, 0)}),
 		],
 	}
-	# no jogo estas duas viram os modelos de ModeloItens (loja.gd); aqui no Montador é o rascunho
+	# no jogo estes dois viram os modelos de ModeloPostos (loja.gd); aqui no Montador é o rascunho
 	_pecas["caixa_municao"] = {
-		"nome": "Caixa de munição", "cat": "Jogabilidade", "solido": true,
+		"nome": "Posto de munição (parede)", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": 0.0, "ancora": 1.3},
 		"partes": [
-			_p(Vector3(0.62, 0.27, 0.34), Vector3(0, 0.135, 0), Color("#86AE7F")),
-			_p(Vector3(0.64, 0.044, 0.36), Vector3(0, 0.292, 0), Color("#5F8259")),
-			_p(Vector3(0.3, 0.075, 0.01), Vector3(0, 0.12, 0.172), amarelo),
+			_p(Vector3(0.92, 0.86, 0.03), Vector3(0, 1.23, 0.015), Color("#3F6242")),
+			_p(Vector3(0.05, 0.86, 0.2), Vector3(-0.435, 1.23, 0.1), Color("#6E9A5E")),
+			_p(Vector3(0.05, 0.86, 0.2), Vector3(0.435, 1.23, 0.1), Color("#6E9A5E")),
+			_p(Vector3(0.82, 0.06, 0.2), Vector3(0, 0.83, 0.1), amarelo),
+			_p(Vector3(0.82, 0.02, 0.15), Vector3(0, 1.24, 0.1), Color("#A9B3B8")),
+			_p(Vector3(0.74, 0.13, 0.11), Vector3(0, 1.316, 0.1), Color("#B5713C")),
+			_p(Vector3(0.62, 0.17, 0.09), Vector3(0, 0.95, 0.1), Color("#E3B04B")),
+			_p(Vector3(0.98, 0.22, 0.215), Vector3(0, 1.78, 0.1075), Color("#3B3A48")),
+			_p(Vector3(0.7, 0.1, 0.01), Vector3(0, 1.78, 0.22), amarelo),
 		],
 	}
 	_pecas["kit_medico"] = {
-		"nome": "Kit médico", "cat": "Jogabilidade", "solido": true,
+		"nome": "Posto de cura (parede)", "cat": "Jogabilidade", "solido": false, "parede": {"fundo": 0.0, "ancora": 1.3},
 		"partes": [
-			_p(Vector3(0.46, 0.15, 0.32), Vector3(0, 0.075, 0), Color("#F4EEE6")),
-			_p(Vector3(0.17, 0.012, 0.055), Vector3(0, 0.155, 0), vermelho),
-			_p(Vector3(0.055, 0.012, 0.17), Vector3(0, 0.155, 0), vermelho),
+			_p(Vector3(0.8, 0.86, 0.03), Vector3(0, 1.23, 0.015), Color("#CFEDE6")),
+			_p(Vector3(0.05, 0.86, 0.19), Vector3(-0.375, 1.23, 0.095), Color("#F6ECD6")),
+			_p(Vector3(0.05, 0.86, 0.19), Vector3(0.375, 1.23, 0.095), Color("#F6ECD6")),
+			_p(Vector3(0.7, 0.06, 0.19), Vector3(0, 0.83, 0.095), Color("#F6ECD6")),
+			_p(Vector3(0.1, 0.6, 0.1), Vector3(0.09, 1.25, 0.1), Color("#FF7FA3"), {"forma": "cilindro"}),
+			_p(Vector3(0.1, 0.6, 0.1), Vector3(0.25, 1.25, 0.1), Color("#FF7FA3"), {"forma": "cilindro"}),
+			_p(Vector3(0.27, 0.25, 0.12), Vector3(-0.19, 0.985, 0.095), vermelho),
+			_p(Vector3(0.86, 0.22, 0.205), Vector3(0, 1.78, 0.1025), vermelho),
+			_p(Vector3(0.16, 0.05, 0.01), Vector3(0, 1.78, 0.21), branco),
+			_p(Vector3(0.05, 0.16, 0.01), Vector3(0, 1.78, 0.21), branco),
 		],
 	}
 	_pecas["bau_gato"] = {
