@@ -11,6 +11,14 @@ Feito para Godot **4.3 ou mais novo** com o renderizador **Compatibility** (Open
 
 Para abrir direto no Montador, como antes, abra `scenes/main.tscn` e aperte **F6** (rodar esta cena).
 
+## Curto
+
+O roteador amarelo abre a onda 6 na História e no Endless. A partir daí pode ocupar 8% das vagas comuns. Ele acompanha um aliado em até 5,5 m e dá preferência ao Pesado. Chefes e outros Curtos ficam de fora. Cada aliado recebe no máximo um escudo.
+
+Atire uma vez no cabo ciano ou no plugue com o aro para atordoar a dupla. Fechar uma porta no caminho também funciona. Se preferir atirar no escudo, a carga varia de 50 a 220 conforme a vida do Curto. O disparo que o esgota ainda é absorvido. O Curto espera quatro segundos para tentar outra ligação.
+
+No Endless, todos precisam da versão 6 do protocolo de rede. O teste local com três jogadores usa a porta 24688 em loopback, sem anunciar a sala.
+
 ## Ramal
 
 O telefonista de colete vermelho abre a onda 3 na História e no Endless. Da quarta em diante, tem 10% de chance por vaga comum. O fio do telefone é uma corda de verdade (`scripts/fone_ramal.gd`): balança, estica e cai no chão.

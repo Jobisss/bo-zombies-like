@@ -469,6 +469,8 @@ func _golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 		((z as Zumbi).get_node("Chefe") as ChefeSolto).comecar(golpe, v)
 	elif is_instance_valid(z) and (z as Zumbi).fone:
 		(z as Zumbi).fone.de_longe(golpe, v)
+	elif is_instance_valid(z) and golpe == "curto" and (z as Zumbi).conexao:
+		(z as Zumbi).conexao.de_longe(v)
 
 
 func morreu(id: int, membros: int) -> void:

@@ -112,6 +112,9 @@ func _initialize() -> void:
 	var sorteio := h._sortear_tipo()
 	_confere(sorteio[0] == ModeloZumbi.Tipo.RAMAL and not sorteio[1], "Ramal abre a onda 3")
 	# (os golpes do telefone ficam em tests/teste_ramal.gd)
+	h.onda = 6
+	_confere(h._sortear_tipo()[0] == ModeloZumbi.Tipo.CURTO, "Curto abre a onda 6")
+	await _testar_curto(h)
 
 	# ---- onda de verdade
 	h.ligada = true
@@ -138,4 +141,76 @@ func _initialize() -> void:
 
 	print("TESTE ZUMBIS: ", "PASSOU" if _erros == 0 else "%d FALHAS" % _erros)
 	quit(1 if _erros > 0 else 0)
+
+
+func _testar_curto(h: Horda) -> void:
+	var c := h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3.ZERO)
+	var p := h.nascer(ModeloZumbi.Tipo.PESADO, false, Vector3.ZERO)
+	var e := h.nascer(ModeloZumbi.Tipo.ERRANTE, false, Vector3.ZERO)
+	c.global_position = Vector3(-2, .05, 3)
+	p.global_position = Vector3(2, .05, 3)
+	e.global_position = Vector3(-2, .05, 4.5)
+	for um: Zumbi in [c, p, e]:
+		um._nascendo = 0.0
+		um._visual.position.y = 0.0
+		um.fixo = true
+	await _quadros(18)
+	var l := c.conexao
+	_confere(l.aliado == p and p.protetor == l and not e.protetor, "Curto prioriza só o Pesado")
+	var outro := h.nascer(ModeloZumbi.Tipo.CURTO, false, c.global_position)
+	outro._visual.position.y = 0.0
+	var chefe := Node.new()
+	chefe.name = "Chefe"
+	e.add_child(chefe)
+	_confere(outro.conexao._escolher() == null, "sem chefes ou escudos acumulados")
+	chefe.free()
+	outro._morrer()
+	var carga := l.carga
+	p.levar_dano_regioes({"perna_d": 40.0})
+	_confere(p.vida == p.vida_max and p.dano_membro.is_empty() and l.carga == carga - 40.0, "escudo absorve o tiro antes do membro")
+	var meio := l._origem().lerp(p.centro(), .5)
+	var q := PhysicsRayQueryParameters3D.create(meio + Vector3.BACK, meio + Vector3.FORWARD, Zumbi.CAMADA_ACERTO)
+	var r := c.get_world_3d().direct_space_state.intersect_ray(q)
+	var parte := Atirador.regiao_de(c, r.collider, r.position) if not r.is_empty() else ""
+	_confere(parte == "cabo", "a mira encontra o cabo")
+	c.levar_dano_regioes({parte: 1.0})
+	_confere(not p.protetor and c._atordoado > 0 and p._atordoado > 0 and c.vida == c.vida_max, "um tiro desconecta e atordoa os dois")
+	p.levar_dano(12.0)
+	_confere(p.vida == p.vida_max - 12.0, "após o corte o dano volta ao normal")
+	c._atordoado = 0.0
+	l._rever = 0.0
+	await _quadros(3)
+	_confere(p.protetor == l, "reativa escudo depois do intervalo")
+	p.global_position.z = -1
+	await _quadros(18)
+	_confere(not p.protetor and not l.aliado, "parede interrompe a conexão")
+	p.global_position.z = 3
+	c._atordoado = 0.0
+	l._rever = 0.0
+	await _quadros(3)
+	_confere(p.protetor == l, "reativou antes de fechar a porta")
+	var porta := StaticBody3D.new()
+	porta.collision_layer = Interativos.CAMADA_PORTA
+	var folha := CollisionShape3D.new()
+	var caixa := BoxShape3D.new()
+	caixa.size = Vector3(.1, 2, 1.5)
+	folha.shape = caixa
+	porta.add_child(folha)
+	h.add_child(porta)
+	porta.global_position = Vector3(0, 1, 3)
+	await _quadros(18)
+	_confere(not p.protetor and not l.aliado, "porta fechada entre os dois corta o cabo")
+	porta.free()
+	c._atordoado = 0.0
+	l._rever = 0.0
+	await _quadros(3)
+	p.levar_dano(500.0)
+	_confere(not p.protetor and not p.morto and l.carga == 0.0, "carga esgotada derruba o escudo")
+	c._atordoado = 0.0
+	l._rever = 0.0
+	await _quadros(3)
+	c.levar_dano(9999.0)
+	_confere(not p.protetor and not l.visible and l.cabo.collision_layer == 0, "morte do Curto libera o parceiro e o cabo")
+	p.levar_dano(9999.0)
+	e.levar_dano(9999.0)
 

@@ -71,6 +71,7 @@ func la(id: int, texto: String) -> Variant:
 
 func _rodar() -> void:
 	rede = Rede.pegar(self)
+	rede.porta_teste = 24688
 	espia = Espia.new()
 	espia.name = "Espia"
 	root.add_child(espia)
@@ -235,6 +236,7 @@ func _dono(pela_net: bool) -> void:
 		for conv in [a, b]:
 			conferir("convidado recebe o Ramal com telefone", await la(conv, "z.has(%d) and z[%d].fone_ativo()" % [ramal_id, ramal_id]) == true)
 		await _telefone(p, h, h.vivos[0], ramal_id, a, b)
+	await _curto(h, a, b)
 	for id_c in [a, b]:
 		await la(id_c, "m.horda.set('_t_dano', 99.0)")
 		p.ferir(id_c, 500.0, 0)
@@ -297,6 +299,37 @@ func _telefone(p: Partida, h: HordaRede, z: Zumbi, id: int, a: int, b: int) -> v
 	await la(a, "z[%d].soltar('braco_e', V)" % id)
 	conferir("braço que o convidado arranca solta para todos", await esperar(func() -> bool: return z.soltos.has("braco_e"), 2.0)
 		and not f.ocupado() and await esperar_la(b, "z[%d].soltos.has('braco_e')" % id, 2.0))
+	h.esperando_inicio = false
+
+
+func _curto(h: HordaRede, a: int, b: int) -> void:
+	h.faltam = 0
+	for zz: Zumbi in h.vivos.duplicate():
+		zz._morrer()
+	h.onda = 5
+	h._t_pausa = 0.0
+	var abriu := await esperar(func() -> bool: return h.onda == 6 and not h.vivos.is_empty(), 6.0)
+	conferir("Curto abre a onda 6 do Endless", abriu and h.vivos[0].tipo == ModeloZumbi.Tipo.CURTO)
+	if not abriu or not h.vivos[0].conexao:
+		return
+	h.esperando_inicio = true
+	var c := h.vivos[0]
+	var pesado := h.nascer(ModeloZumbi.Tipo.PESADO, false, Vector3(18, .02, 35))
+	for um: Zumbi in [c, pesado]:
+		um.set_physics_process(false)
+		um.na_janela = Vector3.INF
+		um.global_position = Vector3(18 if um == c else 20, .05, 35)
+	var ci := int(c.get_meta("id_rede"))
+	var pi := int(pesado.get_meta("id_rede"))
+	conferir("Curto protege o Pesado no dono", await esperar(func() -> bool: return pesado.protetor == c.conexao, 4.0))
+	for convidado in [a, b]:
+		conferir("Curto e escudo visíveis no convidado", await esperar_la(convidado, "z.has(%d) and z[%d].protetor != null" % [pi, pi], 3.0))
+	var carga := c.conexao.carga
+	await la(a, "z[%d].levar_dano(12.0)" % pi)
+	conferir("tiro do convidado desconta só do escudo", await esperar(func() -> bool: return c.conexao.carga == carga - 12.0, 2.0) and pesado.vida == pesado.vida_max)
+	await la(b, "z[%d].levar_dano_regioes({'cabo': 1.0})" % ci)
+	conferir("outro convidado corta o cabo para todos", await esperar(func() -> bool: return pesado.protetor == null, 2.0)
+		and await esperar_la(a, "z[%d].protetor == null" % pi, 2.0))
 	h.esperando_inicio = false
 
 

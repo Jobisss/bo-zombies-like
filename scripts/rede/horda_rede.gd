@@ -292,9 +292,19 @@ func golpe_de(quem: int, id: int, g: Dictionary) -> void:
 	var z: Zumbi = zumbis.get(id)
 	if not is_instance_valid(z) or z.morto:
 		return
+	if g.has("cabo") and z.conexao:
+		z.conexao.acertar_cabo()
+		return
+	if g.has("escudo_curto"):
+		if is_instance_valid(z.protetor):
+			z.protetor.absorver(maxf(float(g["escudo_curto"]), 0.0))
+		return
 	var r: JogadorRemoto = partida.remotos.get(quem)
 	var dir := (z.global_position - r.global_position).normalized() if r else z.global_basis.z
 	var dano := maxf(float(g.get("dano", 0.0)), 0.0)
+	if is_instance_valid(z.protetor) and (dano > 0.0 or g.has("morto") or g.has("membros")):
+		z.protetor.absorver(dano)
+		return
 	if dano > 0.0:
 		z.vida -= dano
 		z._flash = 0.07

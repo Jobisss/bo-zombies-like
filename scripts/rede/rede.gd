@@ -15,7 +15,7 @@ signal comecou
 ## O dono criou a sala (já tem código) ou eu entrei nela.
 signal entrei
 
-const VERSAO := 5  # 3: o tipo RAMAL; 4: os golpes do telefone dele; 5: ele mira num ponto do chão.
+const VERSAO := 6  # 3: o tipo RAMAL; 4: os golpes do telefone dele; 5: ele mira num ponto do chão; 6: o Curto e seu escudo.
 const MAX_JOGADORES := 4
 const PORTA := 24680
 const TAM_NOME := 14
@@ -51,6 +51,8 @@ var local := false
 var em_partida := false
 var partida: Partida
 var procura: ProcuraLocal
+## Testes locais usam outra porta e não anunciam a sala na rede do jogador.
+var porta_teste := 0
 var _meu_nome := ""
 var _par: MultiplayerPeer
 var _ligando := 0.0
@@ -133,7 +135,9 @@ func criar(nome: String, na_rede_local: bool) -> void:
 	local = na_rede_local
 	if local:
 		var enet := ENetMultiplayerPeer.new()
-		if enet.create_server(PORTA, MAX_JOGADORES - 1) != OK:
+		if porta_teste:
+			enet.set_bind_ip("127.0.0.1")
+		if enet.create_server(porta_teste if porta_teste else PORTA, MAX_JOGADORES - 1) != OK:
 			erro.emit(ERROS["porta"])
 			return
 		_usar(enet)
@@ -164,7 +168,7 @@ func entrar(nome: String, destino: String) -> void:
 	if ip != "":
 		local = true
 		var enet := ENetMultiplayerPeer.new()
-		if enet.create_client(ip, PORTA) != OK:
+		if enet.create_client(ip, porta_teste if porta_teste else PORTA) != OK:
 			erro.emit(ERROS["sem_resposta"])
 			return
 		_ligando = TEMPO_LIGAR
@@ -265,7 +269,7 @@ static func assinatura() -> String:
 # ------------------------------------------------------------------ a sala (o dono decide)
 func _sala_pronta() -> void:
 	jogadores = {1: _ficha(_meu_nome, PERSONAGENS[0])}
-	if local:
+	if local and not porta_teste:
 		procura.anunciar(codigo, _meu_nome)
 	entrei.emit()
 	_espalhar()
