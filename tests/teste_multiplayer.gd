@@ -283,7 +283,7 @@ func _telefone(p: Partida, h: HordaRede, z: Zumbi, id: int, a: int, b: int) -> v
 	await la(a, "m.horda.set('_t_dano', 99.0)")
 	await la(a, "m.horda.set('vida_jogador', 100.0)")
 	await la(b, "m.horda.set('_t_dano', 99.0)")
-	f._mandar("lanca", ((pe - z.global_position) * Vector3(1, 0, 1)).normalized())
+	f._mandar("lanca", pe)
 	conferir("fone do Ramal pega o convidado (e o dono sabe)", await esperar(func() -> bool: return f.fase == FoneRamal.Fase.PUXA, 4.0))
 	conferir("quem foi pego é o convidado certo", f._presa == p.remotos[a] and not f.minha_presa, f._presa)
 	conferir("o puxão traz ele para perto", await esperar(func() -> bool: return f.fase != FoneRamal.Fase.PUXA, 4.0)

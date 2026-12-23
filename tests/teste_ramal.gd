@@ -50,6 +50,22 @@ func _novo(dist: float, fisica := false) -> Zumbi:
 	return z
 
 
+## Lança em quem anda a "antes" e, "reage" segundos depois do aviso, passa a andar a "depois". Pegou?
+func _lance_em(antes: Vector3, depois: Vector3, reage: float) -> bool:
+	var z := await _novo(5.0)
+	var f := z.fone
+	await _ate(func() -> bool: return f.fase == F.GIRO, 1.0)
+	# começa atrás para estar na frente dele na hora do lançamento
+	j.global_position -= antes * FoneRamal.T_GIRO
+	var t := -1.0
+	while f.fase in [F.GIRO, F.LANCE]:
+		if f.fase == F.LANCE:
+			t = maxf(t, 0.0) + 1.0 / 60.0
+		j.global_position += (depois if t > reage else antes) / 60.0
+		await physics_frame
+	return f.fase == F.PUXA
+
+
 func _initialize() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -108,7 +124,7 @@ func _initialize() -> void:
 	z = await _novo(5.0)
 	f = z.fone
 	await _ate(func() -> bool: return f.fase == F.LANCE, 3.0)
-	j.global_position.x = 1.0
+	j.global_position.x = 1.6
 	_confere(await _ate(func() -> bool: return f.fase == F.CRAVADO, 1.5) and h.vida_jogador == 100.0, "sair da faixa evita o fone")
 	_confere(z.mult_dano == FoneRamal.MULT_ABERTO, "errou: leva x1,5")
 	var onde := z.global_position
@@ -116,6 +132,17 @@ func _initialize() -> void:
 	_confere(z.global_position.distance_to(onde) < 0.2, "e ele não anda nesse tempo")
 	await _ate(func() -> bool: return f.fase == F.SOLTO, 2.0)
 	_confere(z.mult_dano == 1.0, "depois volta ao normal")
+
+	# ---- quem anda reto é pego; quem reage ao aviso escapa
+	const ANDA := Jogador.VEL_ANDAR
+	const CORRE := Jogador.VEL_CORRER
+	for c: Array in [["andando de lado", Vector3(ANDA, 0, 0)], ["correndo de lado", Vector3(CORRE, 0, 0)],
+			["andando para trás", Vector3(0, 0, -ANDA)], ["andando na diagonal", Vector3(-3.2, 0, -3.2)]]:
+		_confere(await _lance_em(c[1], c[1], 0.0), "%s sem mudar, o fone pega" % c[0])
+	for c: Array in [["para", Vector3.ZERO], ["volta", Vector3(-ANDA, 0, 0)]]:
+		_confere(not await _lance_em(Vector3(ANDA, 0, 0), c[1], 0.2), "andava e %s 0,2 s depois do aviso: escapa" % c[0])
+	_confere(not await _lance_em(Vector3.ZERO, Vector3(ANDA, 0, 0), 0.15), "parado, sai andando no aviso: escapa")
+	_confere(await _lance_em(Vector3.ZERO, Vector3(0.8, 0, 0), 0.0), "um passinho de lado não salva: cai no raio de acerto")
 
 	# ---- agachar
 	z = await _novo(5.0)
@@ -132,7 +159,7 @@ func _initialize() -> void:
 	_confere(not f.linha_livre(j.global_position), "parede no caminho: não lança")
 	await _ate(func() -> bool: return f.fase == F.GIRO, 1.0)
 	_confere(f.fase == F.SOLTO, "e ele continua andando")
-	f.comecar("lanca", Vector3(0, 0, 1))
+	f.comecar("lanca", Vector3(0, 0, 8))
 	_confere(f._fim_lance.z < 3.0, "lançado contra a parede, o fone para nela")
 
 	# ---- pula-corda
@@ -147,6 +174,15 @@ func _initialize() -> void:
 	f = z.fone
 	await _ate(func() -> bool: return f.fase == F.VOLTA, 3.0)
 	_confere(is_equal_approx(h.vida_jogador, 76.0), "ficar no chão leva uma vez só (vida %.0f)" % h.vida_jogador)
+
+	for c: Array in [["andar para trás não salva", Jogador.VEL_ANDAR, true], ["correr salva", Jogador.VEL_CORRER, false]]:
+		z = await _novo(1.7)
+		f = z.fone
+		await _ate(func() -> bool: return f.fase == F.VARRE_AVISO, 1.0)
+		while f.fase in [F.VARRE_AVISO, F.VARRE]:
+			j.global_position.z -= float(c[1]) / 60.0
+			await physics_frame
+		_confere((h.vida_jogador < 100.0) == c[2], "no pula-corda, %s (vida %.0f)" % [c[0], h.vida_jogador])
 
 	# ---- tiro corta
 	z = await _novo(5.0)

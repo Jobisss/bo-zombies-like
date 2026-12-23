@@ -1057,8 +1057,10 @@ func _physics_process(delta: float) -> void:
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
 	vel *= ritmo
-	if fixo or _atordoado > 0.0 or ao_telefone:
+	if fixo or _atordoado > 0.0:
 		vel = 0.0
+	elif ao_telefone and vel > 0.0:
+		vel = fone.passo() * ritmo
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada
 	if dist < (1.2 * _esc if rastejando else 0.75) and acima < 0.4:

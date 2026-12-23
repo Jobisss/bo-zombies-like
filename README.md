@@ -15,8 +15,8 @@ Para abrir direto no Montador, como antes, abra `scenes/main.tscn` e aperte **F6
 
 O telefonista de colete vermelho abre a onda 3 na História e no Endless. Da quarta em diante, tem 10% de chance por vaga comum. O fio do telefone é uma corda de verdade (`scripts/fone_ramal.gd`): balança, estica e cai no chão.
 
-- **Ligação (de 2,8 a 7 m):** gira o fone em cima da cabeça, trava a mira (faixa no chão por 0,35 s) e lança. Pegou: tira 12 e puxa você até ele. Desvio: sair da faixa, agachar ou cobertura. Errou: o fone volta na cara dele, e nesse tempo ele leva x1,5.
-- **Pula-corda (até 2,2 m):** anel vermelho no chão e o fone gira rente ao piso. Tira 24. Desvio: pular. Quem foi puxado pega um em seguida.
+- **Ligação (de 2,8 a 7 m):** gira o fone em cima da cabeça, mira onde você vai estar se continuar andando (faixa e círculo no chão por 0,5 s) e lança. Pega quem está na faixa ou a até 1,4 m de onde o fone cai: tira 12 e puxa você até ele. Desvio: mudar de direção quando o aviso aparece, agachar ou cobertura. Errou: o fone volta na cara dele, e nesse tempo ele leva x1,5.
+- **Pula-corda (até 2,2 m):** anel vermelho no chão (3 m) e ele vem atrás de você com o fone girando rente ao piso. Tira 24. Desvio: pular ou correr; andar para trás não basta. Quem foi puxado pega um em seguida.
 - **Tiro no peito ou no fio** corta a preparação e solta quem está preso (um amigo também solta).
 - **Desmembra como os outros:** o fio e o fone contam como braço esquerdo; sem ele, só resta a patada.
 
