@@ -25,8 +25,8 @@ void vertex() {
 	float vivo = step(0.0, k) * step(k, 1.0);
 	float abre = 1.0 - pow(1.0 - clamp(k, 0.0, 1.0), 2.2);
 	float raio = INSTANCE_CUSTOM.x * (0.16 + 0.84 * abre);
-	// UV.y = 0 na borda de dentro, 1 na de fora; a de dentro alcança a de fora e a onda some
-	float grossa = COLOR.r * (1.0 - k * k);
+	// UV.y = 0 na borda de dentro, 1 na de fora; some ainda grossa: riscos finos sujam o alvo
+	float grossa = COLOR.r * (1.0 - 0.6 * k * k);
 	float g = COLOR.g * TAU + k * 0.9;
 	vec2 v = mat2(vec2(cos(g), sin(g)), vec2(-sin(g), cos(g))) * VERTEX.xy * raio * mix(1.0 - grossa, 1.0, UV.y);
 	vec3 x = MODEL_MATRIX[0].xyz;
@@ -129,19 +129,19 @@ func soltar(de: Vector3, pontos: PackedVector3Array, forte: bool) -> void:
 	var livre := maxf(de.distance_to(pontos[0]) - 0.15, 0.1)
 	var giro := randf() * 0.2
 	# clarão: estrela cheia, uma creme dentro de uma laranja
-	_onda(de, base, 0.0, 0.085, 0.42 if forte else 0.30, 0.10, 1.0, giro, 0.0)
-	_onda(de + rumo * 0.02, base, 0.0, 0.070, 0.27 if forte else 0.19, 0.12, 1.0, giro + 0.05, 1.0)
+	_onda(de, base, 0.0, 0.085, 0.25 if forte else 0.19, 0.10, 1.0, giro, 0.0)
+	_onda(de + rumo * 0.02, base, 0.0, 0.070, 0.16 if forte else 0.12, 0.12, 1.0, giro + 0.05, 1.0)
+	# ondas pequenas e perto do cano, para não tapar quem está na mira
 	if forte:
-		for k in 3:
-			_onda(de, base, 0.055 * k, 0.40, 3.4 - 0.5 * k, minf(7.5 - k * 0.8, livre), 0.17, giro + 0.1 * k, [0.0, 0.5, 1.0][k])
-	else:
 		for k in 2:
-			_onda(de, base, 0.050 * k, 0.24, 1.25 - 0.35 * k, minf(3.4 - k * 0.5, livre), 0.15, giro + 0.1 * k, 0.0 if k == 0 else 0.5)
+			_onda(de, base, 0.055 * k, 0.17, 0.95 - 0.25 * k, minf(3.2 - k * 0.5, livre), 0.17, giro + 0.1 * k, 0.0 if k == 0 else 0.5)
+	else:
+		_onda(de, base, 0.02, 0.12, 0.40, minf(1.5, livre), 0.17, giro, 0.0)
 	for p in pontos:
 		var longe := de.distance_to(p)
 		var voo := clampf(longe / VELOCIDADE, 0.03, 0.6)
 		_estrelas.multimesh.set_instance_transform(_estrela_i, Transform3D(Basis(Vector3(_t, voo, 0), Vector3.UP, p - de), de))
-		_estrelas.multimesh.set_instance_custom_data(_estrela_i, Color((0.12 if forte else 0.095) * clampf(0.7 + longe * 0.05, 0.7, 1.8), randf(), 0))
+		_estrelas.multimesh.set_instance_custom_data(_estrela_i, Color((0.10 if forte else 0.080) * clampf(0.7 + longe * 0.05, 0.7, 1.8), randf(), 0))
 		_estrela_i = (_estrela_i + 1) % ESTRELAS
 		_ate = maxf(_ate, _t + voo + ESTOURA)
 	_acordar(true)
