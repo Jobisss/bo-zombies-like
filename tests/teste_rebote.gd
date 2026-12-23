@@ -97,31 +97,47 @@ func _dono(_net: bool) -> void:
 	var costas := {}
 	p.main.atirador._raio(pe + Vector3(0, 1, 3), Vector3.FORWARD, 12.0, 20.0, 0, costas, false)
 	conferir("a placa não protege as costas", costas.has(s))
-	await _acabou(c, id, [a,b])
+	conferir("golpe de perto bate na placa pela frente", SargentoRebote.segura(s, origem) and not SargentoRebote.segura(s, pe + Vector3(0, 1, 3)))
+	await _pronto(c, id, [a, b])
+
+	# --- bumerangue
 	j.global_position = pe + Vector3.FORWARD * 6.0
-	h._t_dano = 1
-	h.vida_jogador = 100
-	c._mandar("bumerangue", j.global_position + Vector3.UP)
-	await segundos(1.0)
-	conferir("escudo solto, corpo vulnerável", s.rebote._soltou and s.rebote.placa.collision_layer == 0)
+	_curar(h)
+	c._mandar("mira", j.global_position)
+	await esperar(func() -> bool: return s.rebote.voo == "ida", 3.0)
+	conferir("escudo solto, corpo vulnerável", s.rebote.placa.collision_layer == 0)
 	var antes := s.vida
 	await la(b, "z[%d].levar_dano_regioes({'tronco': 30.0})" % id)
-	await segundos(.6)
+	conferir("bumerangue acerta na ida", await esperar(func() -> bool: return is_equal_approx(h.vida_jogador, 78.0), 2.0), h.vida_jogador)
+	await esperar(func() -> bool: return s.rebote.voo == "ar", 3.0)
 	conferir("o convidado acerta o tronco", s.vida < antes)
-	conferir("bumerangue acerta na ida", h.vida_jogador <= 78.1, h.vida_jogador)
-	await _acabou(c, id, [a,b])
-	conferir("recupera o escudo", not s.rebote._soltou)
-	# Sai da linha de ida e cruza a curva na volta.
-	var mira := pe + Vector3(0, 1.05, -9)
-	j.global_position = pe + Vector3(4, 0, -5)
-	h.vida_jogador = 100
-	h._t_dano = 1
-	c._mandar("bumerangue", mira)
-	var voltou := await esperar(func() -> bool: return s.rebote._retorno, 3.0)
-	conferir("desvia da ida sem dano", voltou and is_equal_approx(h.vida_jogador, 100))
-	j.global_position = pe + Vector3(1.15, 0, -5.5)
-	await _acabou(c, id, [a,b])
-	conferir("a curva de volta acerta uma vez", is_equal_approx(h.vida_jogador, 78.0), h.vida_jogador)
+	await _pronto(c, id, [a, b])
+	conferir("e de novo na volta", is_equal_approx(h.vida_jogador, 56.0), h.vida_jogador)
+	conferir("recupera o escudo", s.rebote.voo == "")
+
+	_curar(h)
+	c._mandar("mira", j.global_position)
+	await _pisca(func() -> void: j.agachado = c.golpe != "", c)
+	j.agachado = false
+	conferir("agachado passa por cima na ida e na volta", is_equal_approx(h.vida_jogador, 100.0), h.vida_jogador)
+	await _pronto(c, id, [a, b])
+
+	j.global_position = pe + Vector3(-3, 0, -7)
+	_curar(h)
+	c._mandar("mira", j.global_position)
+	await _pisca(func() -> void: _andar(j, Vector3(4.5, 0, 0)) if s.rebote.voo in ["", "ida"] else _andar(j, Vector3.ZERO), c, "volta")
+	conferir("pega quem anda reto", h.vida_jogador < 79.0, h.vida_jogador)
+	await _pronto(c, id, [a, b])
+
+	j.global_position = pe + Vector3(-3, 0, -7)
+	_curar(h)
+	c._mandar("mira", j.global_position)
+	await _pisca(func() -> void: _andar(j, Vector3(0.0 if s.rebote.voo == "ida" else (2.0 if c.golpe == "mira" else -2.0), 0, 0)), c, "volta")
+	conferir("mudar de direção desvia da ida", is_equal_approx(h.vida_jogador, 100.0), h.vida_jogador)
+	await _pisca(func() -> void: _andar(j, Vector3.ZERO), c)
+	conferir("e quem para ali leva a volta", is_equal_approx(h.vida_jogador, 78.0), h.vida_jogador)
+	await _pronto(c, id, [a, b])
+
 	var obstaculo := StaticBody3D.new()
 	var folha := CollisionShape3D.new()
 	var bloco := BoxShape3D.new()
@@ -133,28 +149,81 @@ func _dono(_net: bool) -> void:
 	obstaculo.global_position = pe + Vector3(0, 2, -3)
 	await segundos(.1)
 	conferir("porta interrompe o arco de salto", not s.rebote._pouso(pe + Vector3.FORWARD * 12.0).is_finite())
-	c._mandar("bumerangue", mira)
-	await esperar(func() -> bool: return s.rebote._retorno, 3.0)
-	conferir("bumerangue volta antes da porta", s.rebote._retorno and s.rebote._inicio.z > pe.z - 3.0)
-	await _acabou(c, id, [a,b])
+	j.global_position = pe + Vector3.FORWARD * 7.0
+	_curar(h)
+	c._mandar("mira", j.global_position)
+	await esperar(func() -> bool: return s.rebote.voo == "ar", 4.0)
+	conferir("bumerangue volta antes da porta", s.rebote.placa.global_position.z > pe.z - 3.0, s.rebote.placa.global_position)
+	await _pronto(c, id, [a, b])
+	conferir("e a porta protege", is_equal_approx(h.vida_jogador, 100.0), h.vida_jogador)
 	obstaculo.queue_free()
+
+	# --- guarda acompanha quem dá a volta andando
+	s.fixo = false
+	c._mandar("guarda", j.global_position)
+	await segundos(.8)
+	var giro := s.rotation.y
+	j.global_position = pe + Vector3(6, 0, 0)
+	await segundos(1.0)
+	var virou := absf(angle_difference(giro, s.rotation.y))
+	conferir("a guarda vira devagar e avança", virou > .6 and virou < 1.4 and s.global_position.distance_to(pe) > .5, [virou, s.global_position])
+	await _pronto(c, id, [a, b])
+	s.fixo = true
+	s.global_position = pe
+
+	# --- fúria e salto
 	s.vida = s.vida_max * .29
+	conferir("ruge ao entrar em fúria", await esperar(func() -> bool: return c.golpe == "furia", 2.0))
 	await segundos(.4)
 	conferir("fúria local e remota abaixo dos 30%", is_equal_approx(s.ritmo, 1.3) and await la(a, "z[%d].rebote.furia" % id) == true)
-	h.vida_jogador = 100
-	h._t_dano = 1
+	await _pronto(c, id, [a, b])
+	_curar(h)
+	_andar(j, Vector3.ZERO)
 	j.global_position = pe + Vector3.FORWARD * 12.0
 	s.alvo = j
 	c._espera = 0.0
-	var saltou := await esperar(func() -> bool: return c.golpe == "salto", 2.0)
-	conferir("mira o salto acima de 10m", saltou, c.golpe)
-	if saltou:
-		await segundos(1.4)
-		conferir("salto tem arco", s.global_position.y > pe.y + .3, s.global_position)
-		await segundos(.7)
-		conferir("pouso causa 32 de dano", is_equal_approx(h.vida_jogador, 68.0), [s.global_position, h.vida_jogador])
-		await _acabou(c, id, [a,b])
-		conferir("fúria encurta a espera", c._espera <= 3.5)
+	conferir("mira o salto acima de 10m", await esperar(func() -> bool: return c.golpe == "salto", 2.0), c.golpe)
+	await esperar(func() -> bool: return c.t_golpe > SargentoRebote.AVISO + .35, 3.0)
+	conferir("salto tem arco", s.global_position.y > pe.y + .3, s.global_position)
+	# entra na frente dele no meio do voo: antes isso cancelava o golpe
+	j.global_position = pe + Vector3.FORWARD * 9.0
+	await _pronto(c, id, [a, b])
+	conferir("pouso causa 32 de dano, mesmo com alguém no caminho", is_equal_approx(h.vida_jogador, 68.0), [s.global_position, h.vida_jogador])
+	conferir("fúria encurta a espera", SargentoRebote.ESPERA_FURIA < SargentoRebote.ESPERA)
+	for pulando in [false, true]:
+		s.global_position = pe
+		j.global_position = pe + Vector3(4.0, .6 if pulando else 0.0, -10.0)
+		_curar(h)
+		c._mandar("salto", pe + Vector3(0, .04, -10.0))
+		await _pronto(c, id, [a, b])
+		conferir("onda do pouso: %s" % ("quem pula escapa" if pulando else "14 em quem ficou no chão"),
+			is_equal_approx(h.vida_jogador, 100.0 if pulando else 86.0), h.vida_jogador)
 	s.levar_dano(1e9)
 	await segundos(.4)
-	conferir("morte limpa o escudo em todos os PCs", not s.rebote.visible and await la(a, "z.has(%d)" % id) == false)
+	conferir("morte larga o escudo em todos os PCs", s.rebote.placa.collision_layer == 0 and not s.rebote._faixa.visible and await la(a, "z.has(%d)" % id) == false)
+
+
+func _curar(h: HordaRede) -> void:
+	h.vida_jogador = 100
+	h._t_dano = 1
+
+
+func _andar(j: Jogador, vel: Vector3) -> void:
+	j.velocity = vel
+	j.global_position += vel * root.get_process_delta_time()
+
+
+## Roda "faz" a cada quadro até o golpe acabar (ou chegar em "ate").
+func _pisca(faz: Callable, c: ChefeSolto, ate := "") -> void:
+	var fim := Time.get_ticks_msec() + 12000
+	while c.golpe != ate and Time.get_ticks_msec() < fim:
+		faz.call()
+		await process_frame
+
+
+## Espera o golpe acabar em todos e não deixa ele escolher outro sozinho.
+func _pronto(c: ChefeSolto, id: int, ids: Array) -> void:
+	await esperar(func() -> bool: return c.golpe == "", 12.0)
+	c._espera = 999.0
+	await _acabou(c, id, ids)
+	c._espera = 999.0

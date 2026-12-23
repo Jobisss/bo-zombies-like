@@ -9,6 +9,7 @@ extends Chefes
 ##     seguidos com menos de meia vida). É o apoio da horda: com companhia fica para trás, põe escudo
 ##     e cura os outros (EscudoNo), e se multiplica (qual "copia_no": igual a ele, mas treme de vez em
 ##     quando, tem pouca vida, só solta raio fraco e some quando o verdadeiro cai).
+##   - Sargento Rebote (onda 25 em diante): escudo que devolve tiro, bumerangue e salto (SargentoRebote).
 ## Rede: quem escolhe o golpe é o PC do dono; o golpe roda igual em todos e cada PC confere só o
 ## próprio jogador. Assim o pulo vale na hora em que a pessoa pula, sem o atraso da conexão.
 ## Parede entre o golpe e o jogador protege.
@@ -20,7 +21,7 @@ const VIDA := {"encarregado": 9.0, "no_fantasma": 7.0, "copia_no": 0.6, "rebote"
 const VIDA_POR_JOGADOR := 0.4
 ## Pontos que TODOS ganham quando ele cai (quem deu o último tiro ganha também os do abate).
 const PONTOS := 500
-const ESPERA := {"encarregado": 5.0, "no_fantasma": 2.2, "copia_no": 4.0, "rebote": 5.0}
+const ESPERA := {"encarregado": 5.0, "no_fantasma": 2.2, "copia_no": 4.0, "rebote": SargentoRebote.ESPERA}
 const ESCALA_NO_SOLTO := 1.1  # menor que o da Arena: passa nas portas
 const CORRE_MAX := 1.3
 const PISAO_PERTO := 4.0

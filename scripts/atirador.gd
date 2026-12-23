@@ -2061,6 +2061,8 @@ func _acertar_teclado() -> void:
 		var plano := dif.slide(Vector3.UP)
 		if absf(dif.y) > 1.6 or plano.length_squared() > alcance * alcance or plano.dot(frente) < plano.length() * TECLADO_CONE:
 			continue
+		if SargentoRebote.segura(boneco, origem):
+			continue
 		var q := PhysicsRayQueryParameters3D.create(origem, centro + Vector3.UP * 0.34, MASCARA_GOLPE, excluir)
 		q.hit_from_inside = true
 		if not espaco.intersect_ray(q).is_empty():
@@ -2193,6 +2195,8 @@ func _acertar_katana(carregado: bool) -> void:
 				continue
 			if dp.length() > 0.6 and dp.normalized().dot(plano) < cos(deg_to_rad(105.0 if _golpe_forte else KATANA_ANGULO)):
 				continue
+			if SargentoRebote.segura(boneco, origem):
+				continue
 			# parede no meio? testa peito, cabeça e joelho: basta um livre
 			var livre := dp.length() < 1.2
 			if not livre:
@@ -2285,6 +2289,9 @@ func _alvo_mirado(origem: Vector3, frente: Vector3, alcance: float) -> Dictionar
 	var r := espaco.intersect_ray(q)
 	if not r.is_empty():
 		var col: Object = r["collider"]
+		if col and col.has_meta("rebote"):
+			(col.get_meta("rebote") as SargentoRebote)._bater(r["position"])
+			return {}
 		if col and col.has_meta("boneco"):
 			var boneco: Variant = col.get_meta("boneco")
 			var regiao := regiao_de(boneco, col, r["position"])

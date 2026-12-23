@@ -31,8 +31,8 @@ func _initialize() -> void:
 			c.golpe = "guarda"
 			c.t_golpe = 1
 		if i == 2:
-			c.golpe = "bumerangue"
-			c.t_golpe = .72
+			c.golpe = "mira"
+			c.t_golpe = .5
 			z.vida = z.vida_max * .2
 		z.rebote.atualizar(.01)
 		z._animar(0)
