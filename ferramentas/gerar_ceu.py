@@ -8,7 +8,7 @@ import os
 import random
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 SAIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dados", "ceu")
 SS = 2
@@ -166,48 +166,148 @@ def astros():
 
 
 # ------------------------------------------------------------------ nuvens
-def nuvem(f, cx, base, larg, alt, rng, tons, contorno, traco):
-    """Nuvem gorducha de HQ: bolas com contorno só por fora, sombra embaixo e luz em cima."""
-    n = max(4, int(larg / (alt * 0.42)))
-    bolas = []
-    for i in range(n):
-        t = (i + 0.5) / n
-        perfil = math.sin(math.pi * t) ** 0.7
-        r = alt * (0.20 + 0.27 * perfil) * rng.uniform(0.85, 1.15)
-        bolas.append((cx + (t - 0.5) * larg, base - r * 0.55 - perfil * alt * rng.uniform(0.20, 0.45), r))
-    for i in range(n // 2):  # segunda fileira, enche o meio
-        t = rng.uniform(0.25, 0.75)
-        r = alt * rng.uniform(0.22, 0.30)
-        bolas.append((cx + (t - 0.5) * larg, base - r * 0.7, r))
-    x0 = int(min(b[0] - b[2] for b in bolas) - traco * 3)
-    x1 = int(max(b[0] + b[2] for b in bolas) + traco * 3)
-    y0 = int(min(b[1] - b[2] for b in bolas) - traco * 3)
-    y1 = int(base + traco * 3)
-    w, h = x1 - x0, y1 - y0
+def ruido(rng, h, w, celula):
+    """Ruído liso de -1 a 1 (grade sorteada, aumentada com curva suave)."""
+    g = np.array([[rng.uniform(-1, 1) for _ in range(int(w / celula) + 3)] for _ in range(int(h / celula) + 3)], np.float32)
+    img = Image.fromarray(g).resize((int(g.shape[1] * celula), int(g.shape[0] * celula)), Image.BICUBIC)
+    return np.asarray(img)[:h, :w]
 
-    def mascara(cresce, dx=0.0, dy=0.0, escala=1.0):
-        m = Image.new("L", (w, h), 0)
-        d = ImageDraw.Draw(m)
-        for (x, y, r) in bolas:
-            q = r * escala + cresce
-            d.ellipse([x - x0 + dx - q, y - y0 + dy - q, x - x0 + dx + q, y - y0 + dy + q], fill=255)
-        m0, m1 = bolas[0], bolas[n - 1]
-        g = min(m0[2], m1[2]) * 0.9 * escala  # recheio entre as bolas da ponta: barriga lisa
-        d.rounded_rectangle([m0[0] - x0 + dx - cresce, base - y0 - 2 * g + dy - cresce, m1[0] - x0 + dx + cresce, base - y0 + dy + cresce],
-                            radius=g, fill=255)
-        d.rectangle([0, base - y0 + cresce, w, h], fill=0)  # barriga reta
-        return m
-    corpo = mascara(0)
-    pinta = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    pinta.paste(contorno + (255,), (0, 0), mascara(traco))
-    pinta.paste(tons[0] + (255,), (0, 0), corpo)
-    vazio = Image.new("L", (w, h), 0)
+
+def borra(a, r):
+    """Desfoque: três passadas de média (r em pontos)."""
+    r = max(1, int(r))
+    for eixo in (0, 1, 0, 1, 0, 1):
+        b = np.concatenate([np.repeat(np.take(a, [0], eixo), r + 1, eixo), a, np.repeat(np.take(a, [-1], eixo), r, eixo)], eixo)
+        c = np.cumsum(b, axis=eixo, dtype=np.float64)
+        n = a.shape[eixo]
+        a = ((np.take(c, range(2 * r + 1, 2 * r + 1 + n), eixo) - np.take(c, range(0, n), eixo)) / (2 * r + 1)).astype(np.float32)
+    return a
+
+
+def tufos(larg, alt, gomos, rng):
+    """Bolas (x, y, z, raio) de uma nuvem, com y para cima e a base em 0. gomos: as bolas grandes que
+    fazem a silhueta, [(x de 0 a 1 na largura, y e raio em alturas da nuvem)]. A beirada delas que fica
+    de fora ganha tufos menores, em leque, como couve-flor."""
+    bolas = [(x * larg, y * alt, rng.uniform(-0.10, 0.10) * alt, r * alt) for x, y, r in gomos]
+    # miolo: enche o vão entre os gomos e o chão
+    bolas += [(x, y * 0.35, -0.12 * alt, max(r * 0.8, y * 0.5)) for x, y, z, r in bolas if y > r * 0.6]
+    grandes = list(bolas)
+    for fator, passo in ((0.46, 38), (0.25, 27)):
+        novos = []
+        for (bx, by, bz, r) in grandes:
+            ang = rng.uniform(-20, 5)
+            while ang < 200:
+                a = math.radians(ang)
+                x, y = bx + math.cos(a) * r * 0.83, by + math.sin(a) * r * 0.83
+                q = r * fator * rng.uniform(0.75, 1.2)
+                dentro = any(math.hypot(x - ox, y - oy) < o_r * 0.80 for ox, oy, _, o_r in grandes if (ox, oy) != (bx, by))
+                if y > 0 and not dentro:
+                    novos.append((x, y, bz + rng.uniform(-0.05, 0.30) * r, q))
+                ang += passo * rng.uniform(0.7, 1.25)
+        bolas += novos
+        grandes += novos
+    return bolas
+
+
+def gomos_sorteados(larg, alt, rng, picos=((0.5, 1.0),)):
+    """Fileira de gomos para as nuvens pequenas: uma base baixa e contínua e um monte em cada pico
+    (posição na largura, altura), para nunca virar bolinhas soltas."""
+    e = alt / larg  # uma altura de nuvem, medida em larguras
+    lista = []
+    x = 0.16 * e
+    while x < 1 - 0.12 * e:
+        borda = min(1.0, min(x, 1 - x) / (0.9 * e))
+        lista.append((x, 0.10 + 0.10 * borda * rng.random(), 0.15 + 0.13 * borda * rng.uniform(0.7, 1.1)))
+        x += 0.24 * e
+    for (p, h) in picos:
+        lista.append((p, h * 0.60, h * 0.40))
+        lista.append((p - 0.42 * h * e, h * 0.36, h * rng.uniform(0.28, 0.36)))
+        lista.append((p + 0.46 * h * e, h * 0.30, h * rng.uniform(0.26, 0.36)))
+        lista.append((p + rng.choice((-1, 1)) * 0.85 * h * e, h * 0.16, h * 0.24))
+    return lista
+
+
+def nuvem(f, cx, base, larg, alt, gomos, tons, contorno, traco, rng, vira=1):
+    """Cumulus de HQ com volume: cada tufo é uma bola com luz própria, e a soma vira poucos tons
+    chapados de tinta. A barriga é reta, escura e se desfaz em fiapos."""
+    s = SS
+    bolas = tufos(larg, alt, gomos, rng)
+    folga = int(alt * 0.5 + 12 * s)
+    w, h = int(larg + 2 * folga), int(alt * 1.5 + 2 * 12 * s)
+    chao = h - int(alt * 0.22) - 12 * s
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    # a grade entortada tira a cara de compasso das bolas
+    c1, c2 = max(8.0, alt * 0.16), max(5.0, alt * 0.05)
+    px = xx - folga + ruido(rng, h, w, c1) * alt * 0.011 + ruido(rng, h, w, c2) * alt * 0.005
+    py = chao - yy + ruido(rng, h, w, c1) * alt * 0.011 + ruido(rng, h, w, c2) * alt * 0.005
+    fundo = np.full((h, w), -alt * 0.35, np.float32)
+    corpo = np.zeros((h, w), bool)
+    for (bx, by, bz, r) in bolas:
+        x0, x1 = max(0, int(bx - r * 1.4) + folga), min(w, int(bx + r * 1.4) + folga)
+        y0, y1 = max(0, int(chao - by - r * 1.4)), min(h, int(chao - by + r * 1.4))
+        if x1 <= x0 or y1 <= y0:
+            continue
+        dx, dy = px[y0:y1, x0:x1] - bx, py[y0:y1, x0:x1] - by
+        q = r * r - dx * dx - dy * dy
+        z = np.where(q > 0, bz + np.sqrt(np.maximum(q, 0)), -1e6)
+        fundo[y0:y1, x0:x1] = np.maximum(fundo[y0:y1, x0:x1], z)
+        corpo[y0:y1, x0:x1] |= q > 0
+    # barriga: corta reto, com ondas compridas
+    barra = ruido(rng, 1, w, alt * 0.45)[0] * alt * 0.035 + ruido(rng, 1, w, alt * 0.12)[0] * alt * 0.012
+    corpo &= py > barra[None, :]
+    # luz: o relevo alisado em três tamanhos dá gomos macios (sem alisar, vira pedra)
+    lx, ly, lz = -0.45 * vira, 0.80, 0.40
+    luz = np.zeros((h, w), np.float32)
+    for raio, peso in ((0.012, 0.42), (0.030, 0.38), (0.080, 0.20)):
+        z = borra(fundo, alt * raio)
+        gy, gx = np.gradient(z)
+        luz += peso * (-gx * lx + gy * ly + lz) / np.sqrt(gx * gx + gy * gy + 1)
+    alto = np.clip(py / alt, 0, 1)
+    lado = np.clip((px / larg - 0.5) * -vira, -0.5, 0.5)
+    # embaixo os gomos se apagam numa sombra só; em cima aparecem
+    v = 0.62 * luz * (0.50 + 0.50 * np.clip(alto * 2.4, 0, 1)) + 0.36 * alto ** 0.8 + 0.14 * lado + 0.13 + ruido(rng, h, w, c1 * 0.8) * 0.03
+    rgb = np.zeros((h, w, 3), np.float32)
+    rgb[:] = tons[0]
+    cortes = np.linspace(0.24, 0.84, len(tons) - 1)
     for k, c in enumerate(tons[1:]):
-        sobe = alt * (0.10 + 0.11 * k)
-        m = mascara(0, -sobe * 0.35, -sobe, 1.0 - 0.10 * k)
-        pinta.paste(c + (255,), (0, 0), Image.composite(m, vazio, corpo))
-    for o in f._voltas(x0, x1):
-        _colar(f.img, pinta, x0 + o, y0)
+        t = np.clip((v - cortes[k]) / 0.022 + 0.5, 0, 1)[..., None]  # beirada de pincel, quase dura
+        rgb = rgb * (1 - t) + np.array(c, np.float32) * t
+    img = Image.new("RGBA", (w, h), contorno + (0,))
+    masc = Image.fromarray((corpo * 255).astype(np.uint8))
+    if traco > 0:
+        k = int(round(traco)) * 2 + 1
+        gordo = np.asarray(masc.filter(ImageFilter.MaxFilter(k)).filter(ImageFilter.GaussianBlur(traco * 0.5)))
+        # o contorno some na barriga: ali quem manda é a sombra
+        pega = np.clip((py - alt * 0.01) / (alt * 0.10), 0.25, 1)
+        a = np.zeros((h, w, 4), np.uint8)
+        a[..., :3] = contorno
+        a[..., 3] = np.where(gordo > 100, 255 * pega, 0)
+        img = Image.fromarray(a, "RGBA")
+    img.paste(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB"), (0, 0), masc)
+    d = ImageDraw.Draw(img)
+    # fiapos soltos embaixo e dos lados
+    for _ in range(int(3 + larg / alt * 2.2)):
+        l = larg * rng.uniform(0.10, 0.34)
+        fx = folga + larg * rng.uniform(-0.04, 1.04)
+        fy = chao + alt * rng.uniform(-0.02, 0.13)
+        e = min(alt * rng.uniform(0.010, 0.026), rng.uniform(1.0, 2.0) * s)
+        fiapo(d, fx, fy, l, e, tons[rng.choice((0, 0, 1))], rng)
+    x0, y0 = int(cx - w / 2), int(base - chao)
+    for o in f._voltas(x0, x0 + w):
+        _colar(f.img, img, x0 + o, y0)
+
+
+def fiapo(d, x, y, l, e, c, rng):
+    """Risco de pincel: grosso no meio, fino nas pontas."""
+    n, fase, onda = 22, rng.uniform(0, 6), e * rng.uniform(0.3, 1.0)
+    cima, baixo = [], []
+    for k in range(n + 1):
+        t = k / n
+        py = y + math.sin(t * 3 + fase) * onda
+        g = e * math.sin(math.pi * t) ** 0.7
+        cima.append((x + (t - 0.5) * l, py - g))
+        baixo.append((x + (t - 0.5) * l, py + g * 0.7))
+    d.polygon(cima + baixo[::-1], fill=c + (255,))
 
 
 def _colar(img, p, x, y):
@@ -221,43 +321,63 @@ def nuvens_baixas():
     f = Faixa(2048, 384, cor("F6A9BE"))
     rng = random.Random(21)
     s = SS
-    # fileira do fundo: menor, mais baixa e lavada na cor do horizonte
-    for i in range(9):
-        nuvem(f, (i + rng.uniform(0.1, 0.9)) / 9 * f.w, rng.uniform(262, 330) * s, rng.uniform(110, 230) * s, rng.uniform(26, 44) * s, rng,
-              [cor("E592B4"), cor("F3A9B9"), cor("FCC2B8")], cor("C076A8"), 1.6 * s)
-    # fileira da frente: poucas e grandes
-    xs = [0.07, 0.27, 0.43, 0.66, 0.86]
-    for i, x in enumerate(xs):
-        g = [1.0, 0.62, 1.2, 0.8, 1.08][i]
-        nuvem(f, x * f.w, [214, 128, 236, 150, 222][i] * s, 300 * g * s, 112 * g * s, rng,
-              [cor("B57FC4"), cor("E294BE"), cor("F9B4BC"), cor("FFD9C0")], cor("5B3F7E"), 2.6 * s)
+    longe = [cor(c) for c in ("D98DB6", "E99DB6", "F5AEB6", "FCC3B6", "FFD6BC")]
+    meio = [cor(c) for c in ("A87ABF", "C987C0", "E899BC", "F8B2B8", "FFCDB8", "FFE4C6")]
+    perto = [cor(c) for c in ("8565B0", "A677C0", "CE8AC2", "EE9FBB", "FDBDB6", "FFD9BC", "FFF0D6")]
+    # 1) banco comprido perto do horizonte, quase da cor do céu, sem contorno
+    for i in range(8):
+        l, a = rng.uniform(190, 330) * s, rng.uniform(30, 52) * s
+        nuvem(f, (i + rng.uniform(0.25, 0.75)) / 8 * f.w, rng.uniform(318, 340) * s, l, a,
+              gomos_sorteados(l, a, rng, [(rng.uniform(0.18, 0.40), rng.uniform(0.6, 1.0)), (rng.uniform(0.55, 0.82), rng.uniform(0.45, 1.0))]), longe, longe[0], 0, rng)
+    # 2) médias, de formas bem diferentes
+    for (x, y, l, a, gomos) in (
+            (0.345, 256, 210, 62, [(0.14, 0.12, 0.22), (0.34, 0.46, 0.44), (0.56, 0.34, 0.36), (0.74, 0.22, 0.27), (0.89, 0.08, 0.18)]),
+            (0.560, 196, 130, 40, [(0.14, 0.10, 0.22), (0.27, 0.18, 0.30), (0.46, 0.42, 0.44), (0.66, 0.28, 0.36), (0.84, 0.10, 0.24)]),
+            (0.945, 246, 250, 66, [(0.10, 0.08, 0.20), (0.26, 0.24, 0.32), (0.46, 0.40, 0.40), (0.62, 0.54, 0.44), (0.79, 0.24, 0.32), (0.92, 0.06, 0.18)])):
+        nuvem(f, x * f.w, y * s, l * s, a * s, gomos, meio, cor("8A5FA6"), 1.1 * s, rng)
+    # 3) as grandes: uma torre que sobe em degraus e um banco largo com dois montes
+    for (x, y, l, a, gomos) in (
+            (0.150, 286, 410, 172, [(0.07, 0.05, 0.13), (0.17, 0.17, 0.20), (0.28, 0.38, 0.24), (0.35, 0.64, 0.25), (0.44, 0.81, 0.19),
+                                    (0.50, 0.52, 0.26), (0.62, 0.26, 0.26), (0.73, 0.36, 0.22), (0.84, 0.18, 0.19), (0.94, 0.05, 0.12)]),
+            (0.705, 280, 470, 128, [(0.06, 0.04, 0.15), (0.16, 0.18, 0.25), (0.28, 0.44, 0.34), (0.38, 0.66, 0.33), (0.50, 0.40, 0.35),
+                                    (0.62, 0.32, 0.31), (0.72, 0.44, 0.29), (0.83, 0.18, 0.26), (0.94, 0.04, 0.15)])):
+        nuvem(f, x * f.w, y * s, l * s, a * s, gomos, perto, cor("5E4186"), 1.4 * s, rng)
+    # 4) farrapos pequenos no alto
+    for (x, y, l, a) in ((0.030, 92, 100, 20), (0.075, 110, 56, 13), (0.300, 118, 120, 24), (0.470, 78, 80, 16), (0.520, 98, 140, 24),
+                         (0.820, 74, 112, 21), (0.870, 94, 62, 13)):
+        nuvem(f, x * f.w, y * s, l * s, a * s, gomos_sorteados(l, a, rng, [(rng.uniform(0.30, 0.70), 1.0)]), meio[1:], cor("A878BC"), 0.8 * s, rng)
+    # gira a faixa para o sol ficar num vão entre as nuvens quando o jogo abre
+    f.img = ImageChops.offset(f.img, int(-0.29 * f.w), 0)
     f.salvar("nuvens_baixas.png")
 
 
 def nuvens_altas():
-    """Riscos finos e compridos, como pincel seco."""
-    f = Faixa(2048, 384, cor("D9A6DC"))
-    rng = random.Random(8)
+    """Cirros: feixes de fios finos que saem juntos e se abrem na ponta, como pincel seco."""
+    f = Faixa(2048, 384, cor("E3B4DC"))
+    rng = random.Random(15)
     s = SS
-    for g in range(15):
-        cx, cy = rng.uniform(0, f.w), rng.uniform(40, 350) * s
-        c = mistura(cor("F2A9C8"), cor("A894E0"), 1.0 - cy / f.h)
-        for i in range(rng.randint(3, 6)):
-            l = rng.uniform(60, 250) * s
-            e = rng.uniform(3, 8.5) * s
-            x = cx + rng.uniform(-150, 150) * s
-            y = cy + (i - 2) * 11 * s + rng.uniform(-3, 3) * s
-            n = 24
-            fase, onda = rng.uniform(0, 6), rng.uniform(3, 9) * s
+    n = 9
+    for g in range(n):
+        x0, y0 = (g + rng.uniform(0.1, 0.9)) / n * f.w, rng.uniform(60, 330) * s
+        compr, abre = rng.uniform(340, 680) * s, rng.uniform(12, 30) * s
+        curva, sobe = rng.uniform(-22, 22) * s, rng.uniform(-34, 6) * s
+        c = mistura(cor("F7B9CC"), cor("BBA6EA"), 1.0 - y0 / f.h)
+        for i in range(rng.randint(20, 30)):
+            k = rng.uniform(-1, 1)
+            ini, fim = rng.uniform(0.0, 0.45), rng.uniform(0.55, 1.0)
+            g0 = rng.uniform(0.8, 3.4) * s * (1.25 - abs(k) * 0.6)
             cima, baixo = [], []
-            for k in range(n + 1):
-                t = k / n
-                px = x + (t - 0.5) * l
-                py = y + math.sin(t * 3.2 + fase) * onda
-                gr = e * math.sin(math.pi * t) ** 0.6 * (0.65 + 0.35 * math.sin(t * 17 + fase))
-                cima.append((px, py - gr * 0.5))
-                baixo.append((px, py + gr * 0.5))
-            f.poli(cima + baixo[::-1], mistura(c, (255, 225, 230), rng.uniform(0, 0.35)))
+            for q in range(29):
+                u = q / 28
+                t = ini + (fim - ini) * u
+                x = x0 + (t - 0.5) * compr
+                y = y0 + k * abre * (0.18 + 0.82 * t ** 1.6) + sobe * t * t + curva * math.sin(t * math.pi) + math.sin(t * 9 + i) * 1.2 * s
+                e = g0 * math.sin(math.pi * u) ** 0.8
+                cima.append((x, y - e))
+                baixo.append((x, y + e))
+            f.poli(cima + baixo[::-1], mistura(c, (255, 232, 232), rng.uniform(0.0, 0.5)))
+    # translúcido: o tom do céu aparece por baixo
+    f.img.putalpha(f.img.getchannel("A").point(lambda v: int(v * 0.5)))
     f.salvar("nuvens_altas.png")
 
 
