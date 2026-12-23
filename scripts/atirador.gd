@@ -208,6 +208,8 @@ var _maos: MaosArma
 var _nome_lutogun_i := 0
 var _visores_lutogun: Array[Label3D] = []
 var _energia_biatrix: EnergiaBiatrix
+## Pistola RD de ouro na mão (só com o 2º turbo).
+var _turbinada: ModeloTurbo
 var _cano: Marker3D
 var _flash: MeshInstance3D
 var _luz: OmniLight3D
@@ -306,6 +308,7 @@ func _ready() -> void:
 	_som_fibra.volume_db = -13.0
 	add_child(_som_fibra)
 	_montar_modelo()
+	VisualTurbo.aquecer(self)
 
 
 func _exit_tree() -> void:
@@ -754,6 +757,8 @@ func _disparar() -> void:
 	_flash.rotation.z = randf() * TAU
 	var esc := 0.7 + float(a["dano"]) * float(a["bagos"]) / 250.0
 	_flash.scale = Vector3.ONE * clampf(esc, 0.7, 2.2) * randf_range(0.85, 1.15)
+	if _turbinada:
+		_turbinada.disparar()
 	if biatrix:
 		_energia_biatrix.disparar()
 	elif grampeador:
@@ -1007,6 +1012,7 @@ func _montar_modelo() -> void:
 		_modelo.queue_free()
 	_visores_lutogun.clear()
 	_energia_biatrix = null
+	_turbinada = null
 	_dobradica = null
 	_barra_grampos = null
 	_mouse_mao = null
@@ -1134,6 +1140,12 @@ func _montar_modelo() -> void:
 	if _cano.get_parent():
 		_cano.get_parent().remove_child(_cano)
 	VisualTurbo.vestir(_modelo, id, Turbo.nivel(a))
+	_turbinada = _modelo.find_child("RoupaTurbo", true, false) as ModeloTurbo
+	if _turbinada:
+		pos_cano = _turbinada.boca()
+		if not _turbinada.visores().is_empty():
+			_visores_lutogun = _turbinada.visores().duplicate()
+			_atualizar_visores_lutogun()
 	_cano.position = pos_cano
 	_modelo.add_child(_cano)
 	_maos = MaosArma.new()
@@ -1147,6 +1159,16 @@ func _montar_modelo() -> void:
 		_almofada_carimbo.transform = _maos.montagem_almofada()
 	if _fibra:
 		_fibra.ajustar_punho(_maos.montagem_antebraco_direito())
+
+
+## "quantos" nomes diferentes, a começar pelo que está escrito na arma.
+func nomes_lutogun(quantos: int) -> Array[String]:
+	var nomes: Array[String] = []
+	for k in NOMES_LUTOGUN.size():
+		var nome: String = NOMES_LUTOGUN[(_nome_lutogun_i + k) % NOMES_LUTOGUN.size()]
+		if nome not in nomes:
+			nomes.append(nome)
+	return nomes.slice(0, quantos)
 
 
 func _atualizar_visores_lutogun() -> void:
@@ -1181,6 +1203,8 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	if id == "smg":
 		pos_quadril = POS_QUADRIL_METRALHAPING
 	var pos_mira := POS_MIRA_METRALHAPING if id == "smg" else POS_MIRA
+	if _turbinada:
+		_turbinada.febre = 1.0 if especiais.ativo(id) else 0.0
 	if id == "biatrix":
 		pos_quadril = POS_QUADRIL_BIATRIX
 		pos_mira = POS_MIRA_BIATRIX
@@ -1221,6 +1245,8 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		_maos.desloc_apoio = ModeloLatencia.APOIO.lerp(_latencia.cartao.position + ModeloLatencia.PEGA_SIM, pega_sim) \
 			- ModeloLatencia.APOIO
 		_modelo.visible = suave < 0.84
+	if _turbinada:
+		pos_mira.y -= _turbinada.desce_na_mira()
 	var pos := pos_quadril.lerp(pos_mira, suave) + bob + respira + sway
 	pos.z += _kick
 	pos.x += _kick * _kick_lado * 0.2

@@ -147,11 +147,10 @@ func _especiais() -> void:
 		var gastou: bool = a.especiais.esperas.has(id)
 		var maior := [0.0, 0.0]
 		var pente := a.pente()
-		if id == "lutogun":
-			lista[0].vida = 1.0
-			a._cooldown = 0.0
-			j.olhar_para(lista[0].centro())
-			a._disparar()
+		if id == "lutogun":  # ninguém atira: quem fere são os espíritos
+			var nomes: Array = a.nomes_lutogun(EspeciaisArmas.ESPIRITOS)
+			_confere(nomes.size() == EspeciaisArmas.ESPIRITOS and nomes.all(func(n: String) -> bool: return nomes.count(n) == 1),
+				"LutoGun: cada espírito tem um nome (%s)" % ", ".join(nomes))
 		elif id in ["smg", "escopta", "pistola"]:
 			a._cooldown = 0.0
 			j.olhar_para(lista[0].centro())
@@ -176,7 +175,7 @@ func _especiais() -> void:
 				feridos += 1
 		var dano: float = 100000.0 - (lista[1].vida if is_instance_valid(lista[1]) else 0.0)
 		var no_chefe: float = 100000.0 - chefe.vida
-		_confere(gastou and feridos >= (1 if id in ["smg", "escopta", "pistola"] else (2 if id == "lutogun" else 3)), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
+		_confere(gastou and feridos >= (1 if id in ["smg", "escopta", "pistola"] else 3), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
 		if id in ["grampeador", "latencia_zero", "chicote_rede"]:
 			_confere(maior[0] > 2.0 and maior[1] <= 0.6, "%s: segura a criatura e não segura o chefe (%.1f s)" % [id, maior[1]])
 		_tecla_g()
@@ -210,6 +209,14 @@ func _acertar(id: String, posicoes: Array, vidas: Array = []) -> Array:
 
 func _feriu(z: Variant) -> float:
 	return 100000.0 - z.vida if is_instance_valid(z) else 0.0
+
+
+func _moedas_no_ar() -> int:
+	var n := 0
+	for m: Moedas in root.find_children("*", "Moedas", true, false):
+		for t in m._resta:
+			n += int(t > 0.0)
+	return n
 
 
 ## Tiro de pistola certeiro no tronco, sem a dispersão (que ora pega a cabeça, ora o braço).
@@ -258,6 +265,18 @@ func _mecanicas() -> void:
 	var normal := _bater_fixo(g[1])
 	var marcada := _bater_fixo(g[0])
 	_confere(antes > 0.0 and normal > 0.0 and is_equal_approx(marcada, normal * 1.4), "Mouse: a selecionada sofre 40%% a mais da pistola (%.1f, normal %.1f)" % [marcada, normal])
+
+	_bater_fixo(g[1])
+	_confere(_moedas_no_ar() == 0, "Pistola RD: acertar sem matar não solta moeda")
+	for arma: String in VisualTurbo.MODELOS:
+		var novo := VisualTurbo.modelo_novo(arma)
+		_confere(ResourceLoader.exists("%s/%s.res" % [ModeloTurbo.PASTA, novo.name]), "%s: o modelo do 2º turbo já vem montado" % arma)
+		novo.free()
+	g[1].vida = 1.0
+	_bater_fixo(g[1])
+	_confere(g[1].morto and _moedas_no_ar() == Moedas.POR_MORTE, "Pistola RD de ouro: a morte solta %d moedinhas" % _moedas_no_ar())
+	await create_timer(Moedas.DURACAO + 0.4).timeout
+	_confere(_moedas_no_ar() == 0, "Pistola RD de ouro: as moedinhas somem")
 
 	g = await _acertar("chicote_rede", [Vector3(0, 0.05, -4), Vector3(2, 0.05, -5), Vector3(-2, 0.05, -5)])
 	a._disparar()

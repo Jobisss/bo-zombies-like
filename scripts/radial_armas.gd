@@ -167,17 +167,19 @@ func _process(delta: float) -> void:
 ## Cada arma é fotografada uma vez numa SubViewport própria (mundo separado, fundo transparente,
 ## câmera ortográfica de lado, cano para a direita); a foto fica guardada para as próximas vezes.
 func _icone(id: String) -> Texture2D:
-	if _icones.has(id):
-		return (_icones[id] as SubViewport).get_texture()
+	var trocou := VisualTurbo.MODELOS.has(id) and Turbo.no_maximo(atirador.armas[atirador.indice_de(id)])
+	var chave := id + "_turbo" if trocou else id
+	if _icones.has(chave):
+		return (_icones[chave] as SubViewport).get_texture()
 	var vp := SubViewport.new()
-	vp.name = "Icone_" + id
+	vp.name = "Icone_" + chave
 	vp.size = Vector2i(TAM_ICONE, TAM_ICONE)
 	vp.own_world_3d = true
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var raiz := Node3D.new()
 	vp.add_child(raiz)
-	var modelo := RadialArmas.modelo_da_arma(id)
+	var modelo: Node3D = VisualTurbo.modelo_novo(id) if trocou else RadialArmas.modelo_da_arma(id)
 	raiz.add_child(modelo)
 	var luz := DirectionalLight3D.new()
 	luz.rotation_degrees = Vector3(-35, 50, 0)
@@ -213,7 +215,7 @@ func _icone(id: String) -> Texture2D:
 	cam.near = 0.05
 	cam.far = 20.0
 	add_child(vp)
-	_icones[id] = vp
+	_icones[chave] = vp
 	return vp.get_texture()
 
 

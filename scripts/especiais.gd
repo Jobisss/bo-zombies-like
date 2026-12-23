@@ -10,7 +10,7 @@ const DANO_CHEFE := 0.5
 const FICHAS := {
 	"pistola": {"nome": "Febre do Ouro", "desc": "8 s com o dano x1,5", "espera": 25.0, "dano": 1.0, "cor": Color("#FFD35C")},
 	"smg": {"nome": "Flood de Ping", "desc": "3 s atirando mais rápido sem gastar bala", "espera": 35.0, "dano": 1.0, "cor": Color("#8DB8F2")},
-	"lutogun": {"nome": "Último Adeus", "desc": "por 7 s, cada morte solta 3 almas", "espera": 30.0, "dano": 1.0, "cor": Color("#CDBFE0")},
+	"lutogun": {"nome": "Último Adeus", "desc": "por 10 s, 6 espíritos caçam as criaturas em volta", "espera": 30.0, "dano": 2.0, "cor": Color("#CDBFE0")},
 	"biatrix": {"nome": "Buraco Verde", "desc": "abre um redemoinho que suga todos e explode", "espera": 35.0, "dano": 1.5, "cor": Color("#74FF38")},
 	"escopta": {"nome": "Tambor Sem Fim", "desc": "4 s sem gastar cartucho e cada tiro empurra", "espera": 28.0, "dano": 1.0, "cor": Color("#FF9A3C")},
 	"pingpong": {"nome": "Partida Relâmpago", "desc": "a bola quica em 14 criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
@@ -25,9 +25,13 @@ const FICHAS := {
 	"carimbo_demitido": {"nome": "Demissão em Massa", "desc": "demite até 12 de uma vez", "espera": 40.0, "dano": 1.0, "cor": Color("#E65761")},
 }
 ## Especiais que ligam um modo por alguns segundos.
-const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 7.0, "escopta": 4.0}
+const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0}
 const CONGELA := 4.5
 const TONTO_PUXAO := 2.5
+## Último Adeus: quantos espíritos, até onde (do jogador) caçam e a velocidade do voo.
+const ESPIRITOS := 6
+const ESPIRITO_ALCANCE := 16.0
+const ESPIRITO_VEL := 10.0
 
 var atirador: Atirador
 ## id -> segundos que faltam para usar de novo
@@ -37,6 +41,8 @@ var modo_id := ""
 var modo_t := 0.0
 ## Golpes marcados para daqui a pouco: [{t, f}]
 var _fila: Array = []
+## Quem cada espírito está indo pegar: número -> id da criatura (para se espalharem).
+var _presas := {}
 
 
 func tem(a: Dictionary) -> bool:
@@ -58,6 +64,7 @@ func carga(id: String) -> float:
 
 func limpar() -> void:
 	_fila.clear()
+	_presas.clear()
 	modo_id = ""
 	modo_t = 0.0
 
@@ -102,7 +109,7 @@ func usar() -> bool:
 	match id:
 		"pistola": _modo("pistola", "FEBRE DO OURO!", "pistola", 0.6)
 		"smg": _flood(a)
-		"lutogun": _modo("lutogun", "ADEUS!", "carimbo_tum", 0.6)
+		"lutogun": _ultimo_adeus(a)
 		"biatrix": _buraco(a)
 		"escopta": _tambor(a)
 		"pingpong": saiu = _partida(a)
@@ -234,6 +241,70 @@ func _flood(a: Dictionary) -> void:
 func _tambor(a: Dictionary) -> void:
 	atirador.municao[atirador.indice]["pente"] = int(a["pente"])
 	_modo("escopta", "TAMBOR SEM FIM!", "escopeta", 0.7)
+
+
+## Espíritos com os nomes da arma saem do caixão e caçam sozinhos, como o drone, até o tempo acabar.
+func _ultimo_adeus(a: Dictionary) -> void:
+	_modo("lutogun", "ADEUS!", "carimbo_tum", 0.6)
+	atirador._tocar("fantasma", 1.0)
+	_presas.clear()
+	var nomes := atirador.nomes_lutogun(ESPIRITOS)
+	for i in ESPIRITOS:
+		_depois(0.30 + 0.13 * i, func() -> void:
+			# do caixão para um leque na frente, e dali cada um escolhe o seu
+			var de := _olho() + _frente() * 0.75 + atirador.jogador.camera.global_basis * Vector3(0.22, -0.20, 0.0)
+			var lado := (i - (ESPIRITOS - 1) * 0.5) * 0.34
+			var ate := _olho() + _frente_plana().rotated(Vector3.UP, -lado) * 2.8 + Vector3.UP * (0.35 + 0.22 * (i % 2))
+			_fx("espirito", de, ate, 0.55, FICHAS["lutogun"]["cor"], "%d|%s|0" % [i, nomes[i]])
+			_depois(0.55, func() -> void: _espirito_cacar(a, i, nomes[i], ate)))
+
+
+func _espirito_cacar(a: Dictionary, i: int, nome: String, de: Vector3) -> void:
+	_presas.erase(i)
+	if not ativo("lutogun"):
+		return
+	var cor: Color = FICHAS["lutogun"]["cor"]
+	var alvo: Variant = _presa(de)
+	if alvo == null:
+		# ninguém por perto: roda em volta do jogador
+		var volta := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / ESPIRITOS + modo_t * 1.3) * 2.3
+		var ate := _olho() + volta + Vector3.UP * 0.3
+		_fx("espirito", de, ate, 0.7, cor, "%d|%s|0" % [i, nome])
+		_depois(0.7, func() -> void: _espirito_cacar(a, i, nome, ate))
+		return
+	_presas[i] = alvo.get_instance_id()
+	var ponto: Vector3 = alvo.centro() + Vector3.UP * 0.3
+	var tempo := clampf(de.distance_to(ponto) / ESPIRITO_VEL, 0.26, 1.2)
+	if alvo is CharacterBody3D:
+		ponto += alvo.velocity.slide(Vector3.UP).limit_length(4.0) * tempo  # onde a criatura vai estar
+	_fx("espirito", de, ponto, tempo, cor, "%d|%s|1" % [i, nome])
+	_depois(tempo, func() -> void:
+		if _vale(alvo) and alvo.centro().distance_to(ponto) < 2.0:
+			var alvos := {}
+			_somar(alvos, alvo, _dano(a, alvo), "tronco", de)
+			_empurrar(alvo, ponto - de, 2.5)
+			_bater(alvos, de, 0.0, "lutogun")
+			atirador._tocar("fantasma", randf_range(1.5, 1.9), -14.0)
+		_depois(EspiritosLuto.RECUO, func() -> void: _espirito_cacar(a, i, nome, EspiritosLuto.recuo(de, ponto))))
+
+
+## A criatura mais perto do espírito, de preferência uma que nenhum outro esteja indo pegar.
+## Parede não atrapalha: eles atravessam.
+func _presa(de: Vector3) -> Variant:
+	var dono := atirador.jogador.global_position
+	var melhor: Variant = null
+	var menor := INF
+	for b in get_tree().get_nodes_in_group("bonecos"):
+		if not _vale(b):
+			continue
+		var c: Vector3 = b.centro()
+		if absf(c.y - dono.y) > 4.0 or c.distance_to(dono) > ESPIRITO_ALCANCE:
+			continue
+		var d := c.distance_to(de) + 6.0 * _presas.values().count(b.get_instance_id())
+		if d < menor:
+			menor = d
+			melhor = b
+	return melhor
 
 
 ## Tambor Sem Fim: o chumbo joga para trás quem ele acerta.

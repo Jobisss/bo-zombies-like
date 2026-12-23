@@ -14,9 +14,9 @@ const METAL := Color("#5B5568")
 ## id: base (cor que cobre a pintura, alfa = quanto), brilho (cor do desenho), padrao, e a malha
 ## principal, onde as peças se encaixam.
 const ROUPAS := {
-	"pistola": {"base": Color(0.96, 0.69, 0.16, 0.94), "brilho": Color("#FFF3B8"), "padrao": OURO, "malha": "Carcaca"},
-	"smg": {"base": Color(0.09, 0.13, 0.32, 0.5), "brilho": Color("#5FE3FF"), "padrao": CIRCUITO, "malha": "Carcaca"},
-	"lutogun": {"base": Color(0.16, 0.09, 0.27, 0.55), "brilho": Color("#C79BFF"), "padrao": VEIAS, "malha": "Carcaca"},
+	"pistola": {"base": Color(0.96, 0.69, 0.16, 0.94), "brilho": Color("#FFF3B8"), "padrao": OURO, "malha": ""},  # nível 2: MODELOS
+	"smg": {"base": Color(0.09, 0.13, 0.32, 0.5), "brilho": Color("#5FE3FF"), "padrao": CIRCUITO, "malha": ""},  # nível 2: MODELOS
+	"lutogun": {"base": Color(0.16, 0.09, 0.27, 0.55), "brilho": Color("#C79BFF"), "padrao": VEIAS, "malha": ""},  # nível 2: MODELOS
 	"biatrix": {"base": Color(0.12, 0.08, 0.2, 0.55), "brilho": Color("#74FF38"), "padrao": VEIAS, "malha": "Carcaca"},
 	"escopta": {"base": Color(0.17, 0.11, 0.16, 0.6), "brilho": Color("#FF8A2B"), "padrao": CHAMAS, "malha": "EscoPTa"},
 	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},
@@ -30,8 +30,12 @@ const ROUPAS := {
 	"teclado_mecanico": {"base": Color(0.2, 0.14, 0.3, 0.62), "brilho": Color("#FF9A3C"), "padrao": RGB, "malha": "CarcacaETeclas"},
 	"carimbo_demitido": {"base": Color(0.28, 0.05, 0.12, 0.45), "brilho": Color("#FFD35C"), "padrao": BOLINHAS, "malha": "CaboEMatriz"},
 }
-## O painel do letreiro RD vira bronze para o nome continuar legível no ouro.
-const PAINEL_PISTOLA := {"base": Color(0.42, 0.2, 0.07, 0.95), "brilho": Color("#FFD35C"), "padrao": OURO}
+## Armas que no nível 2 trocam de modelo inteiro (em vez de pintura e peças).
+const MODELOS := {
+	"pistola": preload("res://scripts/modelo_pistola_ouro.gd"),
+	"smg": preload("res://scripts/modelo_metralhaping_turbo.gd"),
+	"lutogun": preload("res://scripts/modelo_lutogun_turbo.gd"),
+}
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
 	"RastroCorte", "Liquido", "CafeDaChaleira", "Bitonet", "BordaRGB", "Nucleo", "Halo", "PulsoDeLuz", "Lente",
@@ -98,6 +102,7 @@ void fragment() {
 
 static var _shader: Shader
 static var _pinturas := {}
+static var _aquecido := false
 
 
 ## Veste o modelo. Pode ser chamado de novo no mesmo modelo (troca a roupa).
@@ -105,6 +110,8 @@ static func vestir(raiz: Node3D, id: String, nivel: int) -> void:
 	for velho in raiz.find_children("RoupaTurbo", "", true, false):
 		velho.free()
 	if not ROUPAS.has(id):
+		return
+	if MODELOS.has(id) and _trocar_modelo(raiz, id, nivel >= Turbo.NIVEL_MAX):
 		return
 	var roupa: Dictionary = ROUPAS[id]
 	var pintura: ShaderMaterial = _pintura(id, nivel) if nivel > 0 else null
@@ -114,8 +121,6 @@ static func vestir(raiz: Node3D, id: String, nivel: int) -> void:
 	for mi: MeshInstance3D in nos:
 		if String(mi.name) not in FORA and not mi.find_parent("Maos"):
 			mi.material_overlay = pintura
-		elif id == "pistola" and String(mi.name) == "Painel":
-			mi.material_overlay = _pintura("painel_pistola", nivel) if nivel >= Turbo.NIVEL_MAX else null
 	if nivel < Turbo.NIVEL_MAX:
 		return
 	var k := 0
@@ -128,13 +133,58 @@ static func vestir(raiz: Node3D, id: String, nivel: int) -> void:
 			k += 1
 
 
+## Estas não ganham pintura no 2º turbo: o modelo inteiro dá lugar a um feito só para ele.
+static func _trocar_modelo(raiz: Node3D, id: String, ligada: bool) -> bool:
+	var carcaca := raiz.find_child("Carcaca", true, false)
+	if carcaca == null:
+		return false
+	var velho := carcaca.get_parent()
+	for parte in velho.get_children():
+		if parte is GeometryInstance3D:
+			parte.visible = not ligada
+	if ligada:
+		var novo := modelo_novo(id)
+		novo.name = "RoupaTurbo"
+		velho.add_child(novo)
+	return ligada
+
+
+## Desenha uma vez, num pontinho na frente da câmera, tudo que é novo do 2º turbo. A placa de vídeo
+## prepara as pinturas aqui, na entrada do jogo, e não no meio da luta (era um engasgo).
+static func aquecer(na_camera: Node3D) -> void:
+	if _aquecido:
+		return
+	_aquecido = true
+	var ponto := Node3D.new()
+	ponto.name = "AquecimentoTurbo"
+	ponto.position.z = -1.0
+	ponto.scale = Vector3.ONE * 0.002
+	for id: String in MODELOS:
+		ponto.add_child(modelo_novo(id))
+	ponto.add_child(Moedas.amostra())
+	ponto.add_child(EfeitoEspecial.amostra())
+	# o nome junta todas as letras que vão aparecer
+	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
+	na_camera.add_child(ponto)
+	for i in 4:
+		await na_camera.get_tree().process_frame
+		if not is_instance_valid(na_camera) or not na_camera.is_inside_tree():
+			return
+	ponto.queue_free()
+
+
+## O modelo próprio do 2º turbo, ou null se a arma ainda usa pintura e peças.
+static func modelo_novo(id: String) -> ModeloTurbo:
+	return MODELOS[id].new() if MODELOS.has(id) else null
+
+
 static func _pintura(id: String, nivel: int) -> ShaderMaterial:
 	var chave := "%s%d" % [id, nivel]
 	if not _pinturas.has(chave):
 		if _shader == null:
 			_shader = Shader.new()
 			_shader.code = SHADER
-		var roupa: Dictionary = ROUPAS.get(id, PAINEL_PISTOLA)
+		var roupa: Dictionary = ROUPAS[id]
 		var m := ShaderMaterial.new()
 		m.shader = _shader
 		m.set_shader_parameter("base", roupa["base"])
@@ -211,27 +261,6 @@ static func _pecas(id: String, p: Node3D, k: int) -> void:
 	var deitado := Vector3(PI * 0.5, 0, 0)
 	var luz: Color = ROUPAS[id]["brilho"]
 	match id:
-		"pistola":  # freio de boca, trilho com pedras e medalha de moeda pendurada
-			_mi(p, _tubo(0.030, 0.045, 8), Vector3(0, 0.008, -0.315), OURO_COR, false, deitado)
-			_mi(p, _aro(0.036, 0.009), Vector3(0, 0.008, -0.334), OURO_CLARO, false, deitado)
-			for i in 3:
-				_mi(p, _bola(0.0085), Vector3(0, 0.064, -0.17 + i * 0.045), Color("#E8465A"), true)
-			var moeda := _girar(p, Vector3(-0.055, -0.045, 0.045), Vector3.UP, 2.4)
-			_mi(moeda, _tubo(0.021, 0.006, 14), Vector3.ZERO, OURO_CLARO, false, deitado)
-			_mi(moeda, _bloco(0.006, 0.022, 0.010), Vector3.ZERO, Color("#A8701C"))
-		"smg":  # duas antenas de roteador e luz de sinal
-			for lado in [-1.0, 1.0]:
-				_mi(p, _tubo(0.0075, 0.17, 6), Vector3(lado * 0.047, 0.10, -0.03), TINTA, false, Vector3(0.35, 0, -lado * 0.22))
-				_mi(p, _bola(0.012), Vector3(lado * 0.066, 0.178, 0.0), luz, true)
-			_mi(p, _aro(0.036, 0.009), Vector3(0, -0.005, -0.375), luz, true, deitado)
-			_mi(p, _aro(0.036, 0.009), Vector3(0, -0.005, -0.345), Color("#2B3F8F"), false, deitado)
-		"lutogun":  # halo que gira em cima da lápide e duas asinhas
-			var halo := _girar(p, Vector3(0, 0.098, -0.015), Vector3(0.12, 1, 0), 1.6)
-			_mi(halo, _aro(0.052, 0.009), Vector3.ZERO, Color("#FFE9A8"), true)
-			for lado in [-1.0, 1.0]:
-				for i in 3:
-					_mi(p, _bloco(0.006, 0.02, 0.085 - i * 0.018), Vector3(lado * (0.047 + i * 0.006), 0.022 - i * 0.02, 0.075 + i * 0.006),
-						Color("#EFE4FF"), false, Vector3(0.45 - i * 0.12, lado * 0.42, 0))
 		"biatrix":  # três bobinas no cano, a do meio girando com bolinhas
 			for i in 3:
 				_mi(p, _aro(0.122, 0.018), Vector3(0, 0.025, -0.44 + i * 0.075), Color("#6B3FA8") if i != 1 else luz, i == 1, deitado)
