@@ -168,6 +168,7 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(Moedas.amostra())
 	ponto.add_child(GotasSangue.amostra())
 	ponto.add_child(EfeitoEspecial.amostra())
+	ponto.add_child(BuracoNegro.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
 	na_camera.add_child(ponto)

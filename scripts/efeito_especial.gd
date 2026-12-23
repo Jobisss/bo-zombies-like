@@ -38,7 +38,7 @@ func _ready() -> void:
 		_morcego = _malha_morcego()
 
 
-## tipo: "suga" (anel que fecha em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
+## tipo: "buraco" (BuracoNegro que voa de b e abre em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
 ## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" e "morcego" (de a até b em
 ## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "gotas" (voam de a até b), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
@@ -71,8 +71,9 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 				add_child(_espiritos)
 			var partes := texto.split("|")
 			_espiritos.trecho(clampi(int(partes[0]), 0, EspeciaisArmas.ESPIRITOS - 1), partes[1], a, b, valor, partes[2] == "1")
-		"suga":
-			_mostrar_suga(a, valor, cor)
+		"buraco":  # a = meio, b = cano, texto = "segundos aberto|chão em relação ao meio|tamanho da bola"
+			var p := texto.split("|")
+			add_child(BuracoNegro.new(b, a, minf(valor, 7.0), clampf(float(p[0]), 0.1, 4.0), float(p[1]), clampf(float(p[2]), 0.1, 1.5)))
 		"alma", "bola", "tecla":
 			_mostrar_voo(tipo, a, b, valor, cor, texto)
 
@@ -208,23 +209,6 @@ func _mostrar_palavra(ponto: Vector3, texto: String, cor: Color) -> void:
 	tw.tween_property(l, "modulate:a", 0.0, 0.2)
 	tw.parallel().tween_property(l, "outline_modulate:a", 0.0, 0.2)
 	tw.tween_callback(l.queue_free)
-
-
-## Anel que fecha no ponto, com riscos entrando.
-func _mostrar_suga(centro: Vector3, raio: float, cor: Color) -> void:
-	for k in 2:
-		var mi := _peca(_anel, TINTA if k == 0 else cor)
-		mi.global_position = centro + Vector3.UP * 0.03 * k
-		mi.scale = Vector3(raio, 2.5, raio)
-		var tw := mi.create_tween()
-		tw.tween_property(mi, "scale", Vector3(0.2, 2.5, 0.2), 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_callback(mi.queue_free)
-	var nucleo := _peca(_esfera, cor.darkened(0.65))
-	nucleo.global_position = centro + Vector3.UP * 0.3
-	nucleo.scale = Vector3.ONE * 0.1
-	var tn := nucleo.create_tween()
-	tn.tween_property(nucleo, "scale", Vector3.ONE * minf(raio * 0.12, 0.8), 0.34)
-	tn.tween_callback(nucleo.queue_free)
 
 
 ## Coisa pequena que voa de a até b em "tempo" s: alma (faz curva), bolinha ou tecla com letra.
