@@ -12,6 +12,7 @@ static var _caixa: BoxMesh
 static var _onda: ArrayMesh
 static var _esfera: SphereMesh
 var _fonte := SystemFont.new()
+var _moedas: Moedas
 
 
 func _ready() -> void:
@@ -36,7 +37,7 @@ func _ready() -> void:
 
 ## tipo: "suga" (anel que fecha em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
 ## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" (de a até b em
-## valor segundos), "varredura" (em volta de a, raio valor) ou "palavra" (texto em cima de a).
+## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	match tipo:
 		"anel":
@@ -49,6 +50,11 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 			_mostrar_varredura(a, valor, cor)
 		"palavra":
 			_mostrar_palavra(a, texto, cor)
+		"moedas":
+			if not is_instance_valid(_moedas) or _moedas.is_queued_for_deletion():
+				_moedas = Moedas.new()
+				add_child(_moedas)
+			_moedas.soltar(a)
 		"suga":
 			_mostrar_suga(a, valor, cor)
 		"alma", "bola", "tecla":

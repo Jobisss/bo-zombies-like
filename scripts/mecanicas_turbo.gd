@@ -85,6 +85,12 @@ func antes(id: String, alvos: Dictionary) -> void:
 func depois(id: String, alvos: Dictionary, mortes: Array) -> void:
 	if alvos.is_empty() or not _tem(id):
 		return
+	if id == "pistola":
+		for p in mortes:
+			_fx("moedas", p, p, 0.0, Color.WHITE)
+		if not mortes.is_empty():
+			atirador._tocar("moedas", randf_range(0.95, 1.08), -5.0)
+		return
 	if id == "lutogun":
 		var no_adeus := atirador.especiais.ativo("lutogun")
 		if not extra or no_adeus:

@@ -212,6 +212,14 @@ func _feriu(z: Variant) -> float:
 	return 100000.0 - z.vida if is_instance_valid(z) else 0.0
 
 
+func _moedas_no_ar() -> int:
+	var n := 0
+	for m: Moedas in root.find_children("*", "Moedas", true, false):
+		for t in m._resta:
+			n += int(t > 0.0)
+	return n
+
+
 ## Tiro de pistola certeiro no tronco, sem a dispersão (que ora pega a cabeça, ora o braço).
 func _bater_fixo(z: Zumbi) -> float:
 	var antes := z.vida
@@ -258,6 +266,14 @@ func _mecanicas() -> void:
 	var normal := _bater_fixo(g[1])
 	var marcada := _bater_fixo(g[0])
 	_confere(antes > 0.0 and normal > 0.0 and is_equal_approx(marcada, normal * 1.4), "Mouse: a selecionada sofre 40%% a mais da pistola (%.1f, normal %.1f)" % [marcada, normal])
+
+	_bater_fixo(g[1])
+	_confere(_moedas_no_ar() == 0, "Pistola RD: acertar sem matar não solta moeda")
+	g[1].vida = 1.0
+	_bater_fixo(g[1])
+	_confere(g[1].morto and _moedas_no_ar() == Moedas.POR_MORTE, "Pistola RD de ouro: a morte solta %d moedinhas" % _moedas_no_ar())
+	await create_timer(Moedas.DURACAO + 0.4).timeout
+	_confere(_moedas_no_ar() == 0, "Pistola RD de ouro: as moedinhas somem")
 
 	g = await _acertar("chicote_rede", [Vector3(0, 0.05, -4), Vector3(2, 0.05, -5), Vector3(-2, 0.05, -5)])
 	a._disparar()
