@@ -124,7 +124,7 @@ func _initialize() -> void:
 	z = await _novo(5.0)
 	f = z.fone
 	await _ate(func() -> bool: return f.fase == F.LANCE, 3.0)
-	j.global_position.x = 1.6
+	j.global_position.x = 2.3
 	_confere(await _ate(func() -> bool: return f.fase == F.CRAVADO, 1.5) and h.vida_jogador == 100.0, "sair da faixa evita o fone")
 	_confere(z.mult_dano == FoneRamal.MULT_ABERTO, "errou: leva x1,5")
 	var onde := z.global_position
@@ -139,10 +139,10 @@ func _initialize() -> void:
 	for c: Array in [["andando de lado", Vector3(ANDA, 0, 0)], ["correndo de lado", Vector3(CORRE, 0, 0)],
 			["andando para trás", Vector3(0, 0, -ANDA)], ["andando na diagonal", Vector3(-3.2, 0, -3.2)]]:
 		_confere(await _lance_em(c[1], c[1], 0.0), "%s sem mudar, o fone pega" % c[0])
-	for c: Array in [["para", Vector3.ZERO], ["volta", Vector3(-ANDA, 0, 0)]]:
-		_confere(not await _lance_em(Vector3(ANDA, 0, 0), c[1], 0.2), "andava e %s 0,2 s depois do aviso: escapa" % c[0])
-	_confere(not await _lance_em(Vector3.ZERO, Vector3(ANDA, 0, 0), 0.15), "parado, sai andando no aviso: escapa")
-	_confere(await _lance_em(Vector3.ZERO, Vector3(0.8, 0, 0), 0.0), "um passinho de lado não salva: cai no raio de acerto")
+	_confere(await _lance_em(Vector3(ANDA, 0, 0), Vector3.ZERO, 0.2), "andava e só para 0,2 s depois do aviso: ainda pega")
+	_confere(not await _lance_em(Vector3(ANDA, 0, 0), Vector3(-ANDA, 0, 0), 0.25), "andava e volta 0,25 s depois do aviso: escapa")
+	_confere(not await _lance_em(Vector3.ZERO, Vector3(CORRE, 0, 0), 0.2), "parado, sai correndo 0,2 s depois do aviso: escapa")
+	_confere(await _lance_em(Vector3.ZERO, Vector3(2.0, 0, 0), 0.0), "um passo de lado não salva: cai no raio de acerto")
 
 	# ---- agachar
 	z = await _novo(5.0)
