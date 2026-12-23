@@ -210,6 +210,8 @@ var _visores_lutogun: Array[Label3D] = []
 var _energia_biatrix: EnergiaBiatrix
 ## Pistola RD de ouro na mão (só com o 2º turbo).
 var _turbinada: ModeloTurbo
+## Segundos que o modelo do 2º turbo fica aceso num especial que acontece de uma vez (Onda de Fibra).
+var _febre_curta := 0.0
 var _cano: Marker3D
 var _flash: MeshInstance3D
 var _luz: OmniLight3D
@@ -1013,6 +1015,7 @@ func _montar_modelo() -> void:
 	_visores_lutogun.clear()
 	_energia_biatrix = null
 	_turbinada = null
+	_febre_curta = 0.0
 	_dobradica = null
 	_barra_grampos = null
 	_mouse_mao = null
@@ -1143,6 +1146,9 @@ func _montar_modelo() -> void:
 	_turbinada = _modelo.find_child("RoupaTurbo", true, false) as ModeloTurbo
 	if _turbinada:
 		pos_cano = _turbinada.boca()
+		if _turbinada is ModeloKatanaTurbo:
+			_turbinada.sujar_com(_mat_sangue_katana)
+			pos_cano = _pivo_katana.transform * pos_cano
 		if not _turbinada.visores().is_empty():
 			_visores_lutogun = _turbinada.visores().duplicate()
 			_atualizar_visores_lutogun()
@@ -1204,7 +1210,8 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		pos_quadril = POS_QUADRIL_METRALHAPING
 	var pos_mira := POS_MIRA_METRALHAPING if id == "smg" else POS_MIRA
 	if _turbinada:
-		_turbinada.febre = 1.0 if especiais.ativo(id) else 0.0
+		_febre_curta = maxf(_febre_curta - dt, 0.0)
+		_turbinada.febre = 1.0 if especiais.ativo(id) or _febre_curta > 0.0 else 0.0
 	if id == "biatrix":
 		pos_quadril = POS_QUADRIL_BIATRIX
 		pos_mira = POS_MIRA_BIATRIX
@@ -2106,6 +2113,8 @@ func golpe_katana(carregado: bool, imediato := false) -> void:
 	_golpe_carregado = carregado
 	_avisar("golpe", [golpe_nome, dur])
 	_golpe_acertou = false
+	if _turbinada:
+		_turbinada.disparar()
 	_tocar("faca", 0.75 if carregado else randf_range(1.0, 1.12))
 	if imediato:
 		_acertar_katana(carregado)
@@ -2198,6 +2207,8 @@ func katana_dash() -> void:
 	golpe_nome = "esquerda_direita"
 	_avisar("golpe", [golpe_nome, KATANA_DASH_TEMPO + 0.12])
 	_golpe_t = 0.0
+	if _turbinada:
+		_turbinada.disparar()
 	_golpe_acertou = true  # o dano vem do caminho (_cortar_no_caminho), não do cone
 	_golpe_forte = false
 	_cooldown = KATANA_DASH_TEMPO + 0.15
@@ -2272,6 +2283,8 @@ func _animar_katana(dt: float) -> Array:
 	sujeira_katana = maxf(sujeira_katana - dt * 0.07, 0.0)  # limpa sozinha em ~10 s
 	if is_instance_valid(_mat_sangue_katana):
 		_mat_sangue_katana.set_shader_parameter("sujeira", sujeira_katana)
+	if _turbinada is ModeloKatanaTurbo:
+		_turbinada.medir(1.0 if _golpe_forte and _golpe_t >= 0.0 else float(combo_katana) / (KATANA_COMBO - 1))
 	if _golpe_t >= 0.0:
 		var dur: float = GolpesKatana.DURACAO[golpe_nome]
 		return GolpesKatana.pose(golpe_nome, _golpe_t / dur, parado, GIRO_KATANA)
@@ -2309,7 +2322,8 @@ func _atualizar_rastro(dt: float) -> void:
 	var gg := _golpe_t / float(GolpesKatana.DURACAO.get(golpe_nome, 0.34)) if _golpe_t >= 0.0 else -1.0
 	if gg > 0.22 and gg < 0.72:  # só a parte que corta (sem a preparação nem a volta)
 		var t := _modelo.transform * _pivo_katana.transform
-		_rastro_pts.append([t * Vector3(0, 0.01, -0.2), t * ModeloKatana.PONTA, 0.0])
+		var ponta := _turbinada.boca() if _turbinada else ModeloKatana.PONTA
+		_rastro_pts.append([t * Vector3(0, 0.01, -0.2), t * ponta, 0.0])
 		if _rastro_pts.size() > 24:
 			_rastro_pts.pop_front()
 	# a fita fica no espaço da câmera: desfaz o transform do modelo
@@ -2321,6 +2335,9 @@ func _atualizar_rastro(dt: float) -> void:
 	var carregado := golpe_nome == "cima_baixo" or (jogador != null and jogador.em_dash())
 	var cor_ponta := Color("#7FE3B6") if not carregado else Color("#F4E4C1")
 	var cor_base := Color("#A9B0F2")
+	if _turbinada:
+		cor_ponta = Color("#FF4A60") if not carregado else Color("#FFD0C8")
+		cor_base = Color("#B0163A")
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for p in _rastro_pts:
 		var a := clampf(1.0 - float(p[2]) / rastro_vida, 0.0, 1.0)

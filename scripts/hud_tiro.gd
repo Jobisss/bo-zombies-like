@@ -15,6 +15,7 @@ const ICONES_TURBO := {
 	"pistola": preload("res://dados/hud/pistola_ouro.png"),
 	"smg": preload("res://dados/hud/metralhaping_turbo.png"),
 	"lutogun": preload("res://dados/hud/lutogun_turbo.png"),
+	"katana": preload("res://dados/hud/katana_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -279,6 +280,7 @@ const TEMAS_TURBO := {
 	"pistola": {"fundo": Color("#F7C948"), "titulo": "RD", "fita": "balas", "giro": -0.05},
 	"smg": {"fundo": Color("#5B9BFF"), "titulo": "METRA", "fita": "risquinhos", "giro": 0.04},
 	"lutogun": {"fundo": Color("#B48BF0"), "titulo": "LUTO", "fita": "risquinhos", "giro": -0.04},
+	"katana": {"fundo": Color("#FF7F8E"), "titulo": "MORDE", "fita": "carga", "giro": 0.05},
 }
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},
@@ -319,7 +321,7 @@ func _atualizar_pop(delta: float) -> void:
 
 ## Katana: adesivo violeta com a gota de sangue (some conforme a lâmina se limpa) e a fita de carga.
 func _desenhar_katana(arma: Dictionary) -> void:
-	var tema: Dictionary = TEMAS["katana"]
+	var tema: Dictionary = _do_turbo(arma, TEMAS_TURBO, TEMAS["katana"])
 	var base := (size - Vector2(MARGEM, MARGEM)).round()
 	var k := atirador.progresso_carga()
 	var fundo: Color = tema["fundo"]

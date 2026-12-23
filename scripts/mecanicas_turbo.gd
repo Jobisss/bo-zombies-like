@@ -102,7 +102,9 @@ func depois(id: String, alvos: Dictionary, mortes: Array) -> void:
 	if extra:
 		return
 	match id:
-		"katana": _roubar_vida(minf(VIDA_POR_CORTE * alvos.size(), VIDA_MAX_CORTE))
+		"katana":
+			_beber(alvos)
+			_roubar_vida(minf(VIDA_POR_CORTE * alvos.size(), VIDA_MAX_CORTE))
 		"pingpong": _quicar(alvos)
 		"grampeador": _elo(alvos)
 		"chicote_rede": _dividir_cabo(alvos)
@@ -206,6 +208,16 @@ func _roubar_vida(qtd: float) -> void:
 		var cam := atirador.jogador.camera
 		atirador._fx_especial("palavra", cam.global_position - cam.global_basis.z * 2.6 + cam.global_basis * Vector3(-0.9, -0.55, 0),
 			Vector3.ZERO, 1.0, Color("#FF8FA0"), "+%d" % roundi(ganhou))
+
+
+## O sangue de quem foi cortado voa para a lâmina e o coração do cabo pulsa. Só visual.
+func _beber(alvos: Dictionary) -> void:
+	var cam := atirador.jogador.camera
+	var lamina := cam.global_position + cam.global_basis * Vector3(0.12, -0.12, -0.75)
+	for b in alvos:
+		_fx("gotas", alvos[b]["ponto"], lamina, 0.0, _cor("katana"))
+	if atirador._turbinada is ModeloKatanaTurbo:
+		atirador._turbinada.beber()
 
 
 func comecar_onda() -> void:

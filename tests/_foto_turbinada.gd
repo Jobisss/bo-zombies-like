@@ -38,8 +38,10 @@ func _na_mao(saida: String) -> void:
 	at.vestir_turbo()
 	await create_timer(0.8).timeout
 	await _salvar(saida, "mao")
-	at.especiais.modo_id = id
-	at.especiais.modo_t = 5.0
+	if EspeciaisArmas.DURACAO.has(id):
+		at.especiais.modo_id = id
+		at.especiais.modo_t = 5.0
+	at._febre_curta = 0.7
 	await create_timer(0.6).timeout
 	await _salvar(saida, "mao_g")
 	at.especiais.modo_t = 0.0
