@@ -74,7 +74,7 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 			_espiritos.trecho(clampi(int(partes[0]), 0, EspeciaisArmas.ESPIRITOS - 1), partes[1], a, b, valor, partes[2] == "1")
 		"buraco":  # a = meio, b = cano, texto = "segundos aberto|chão em relação ao meio|tamanho da bola"
 			var p := texto.split("|")
-			add_child(BuracoNegro.new(b, a, minf(valor, 7.0), clampf(float(p[0]), 0.1, 4.0), float(p[1]), clampf(float(p[2]), 0.1, 1.5)))
+			add_child(BuracoNegro.new(b, a, minf(valor, 7.0), clampf(float(p[0]), 0.1, 8.0), float(p[1]), clampf(float(p[2]), 0.1, 1.5)))
 		"grito":  # tiro da EscoPTa turbinada de um amigo: b = onde a mira bateu, valor 2 = Tambor Sem Fim
 			var pontos := PackedVector3Array([b])
 			var base := Basis.looking_at(b - a, Vector3.UP if absf((b - a).normalized().y) < 0.98 else Vector3.RIGHT) if a.distance_to(b) > 0.1 else Basis.IDENTITY

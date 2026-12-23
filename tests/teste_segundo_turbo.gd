@@ -259,6 +259,13 @@ func _mecanicas() -> void:
 	a.especiais.usar()
 	await _quadros(25)
 	_confere(canhao._febre_agora > 0.5 and canhao._nucleo.visible, "BIATRIX: a câmara dispara no Buraco Verde")
+	var antes_g := _feriu(g[0])
+	await create_timer(4.6).timeout
+	var no_meio := _feriu(g[0]) - antes_g
+	_confere(root.find_children("*", "BuracoNegro", true, false).size() == 1 and no_meio < a.arma()["dano"], "BIATRIX: o Buraco Verde segue aberto aos 5 s, ferindo pouco (%.0f)" % no_meio)
+	await create_timer(2.4).timeout
+	var total_g := _feriu(g[0]) - antes_g
+	_confere(root.find_children("*", "BuracoNegro", true, false).is_empty() and total_g > no_meio and total_g < a.arma()["dano"] * 1.6, "BIATRIX: depois estoura e some (%.0f, arma %.0f)" % [total_g, a.arma()["dano"]])
 
 	g = await _acertar("pingpong", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -4)])
 	a._disparar()

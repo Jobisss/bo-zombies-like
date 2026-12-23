@@ -210,7 +210,7 @@ func _posar() -> void:
 	var abre := clampf(aberto / ABRE, 0.0, 1.0)
 	var cresce := 1.0 + 1.9 * pow(abre - 1.0, 3.0) + 0.9 * pow(abre - 1.0, 2.0) if aberto > 0.0 else 0.0
 	var fecha := 1.0 - pow(clampf(1.0 + fim / FECHA, 0.0, 1.0), 2.0)
-	var pulsa := 1.0 + 0.05 * sin(_t * 23.0) + 0.10 * clampf(aberto / _dura, 0.0, 1.0)
+	var pulsa := 1.0 + 0.05 * sin(_t * 23.0) + 0.10 * clampf(_dura / 2.0, 1.0, 3.0) * clampf(aberto / _dura, 0.0, 1.0)  # o que dura mais cresce mais
 	var vivo := fim < 0.0
 	var bola := _tam * maxf(lerpf(0.34, 1.0, cresce) * fecha * pulsa, 0.02)
 	_bola.visible = vivo
