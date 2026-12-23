@@ -71,4 +71,22 @@ func _rodar() -> void:
 	ce.comecar("preso", Vector3.ZERO)
 	await create_timer(0.4).timeout
 	await _foto("4_preso")
+	cn._t_copias = 9999.0
+	for k in 2:  # dois na frente, para ver o escudo de perto
+		h.vivos[k].global_position = praca + Vector3(-0.9 + k * 1.1, 0, 1.6 - k)
+	cn.comecar("apoio", Vector3.ZERO)
+	await create_timer(0.75).timeout
+	await _foto("5_apoio_cabo")
+	await create_timer(1.0).timeout
+	await _foto("6_escudos")
+	h.vivos[0].levar_dano(1e5)
+	await create_timer(0.08).timeout
+	await _foto("6b_quebra")
+	ce.comecar("", Vector3.ZERO)
+	en._morrer()
+	cn.comecar("copias", Vector3.ZERO)
+	await create_timer(1.5).timeout
+	for c in cn.copias:
+		c.fixo = true
+	await _foto("7_copias")
 	quit()
