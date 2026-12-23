@@ -409,6 +409,7 @@ func _travar(sim: bool) -> void:
 
 func _morrer_de_vez() -> void:
 	estado = Estado.MORTO
+	morreu_de_vez.emit()
 	jogador.sentado = false
 	jogador._forma.disabled = true
 	jogador.set_physics_process(false)

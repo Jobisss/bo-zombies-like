@@ -2,7 +2,7 @@ class_name Perks
 extends Node
 ## Vantagens (perks) compradas nos Roteadores da Bitonet e na Máquina de Café, e o
 ## Retransmissor (Pack-a-Punch) que turbina a arma da mão, em 2 níveis (Turbo). Precisam de energia quando o mapa
-## tem missão (o gerador do NOC liga). Quem cai perde as vantagens, como no CoD Zombies.
+## tem missão (o gerador do NOC liga). Quem morre perde as vantagens; cair e ser levantado não.
 ## O rótulo da peça diz qual é a vantagem; o preço vem da peça (ou o padrão daqui).
 ## Pagar começa a instalação (InstalarPerk: o item sai da máquina e o jogador o usa); a vantagem só
 ## vale no meio do gesto. O letreiro das máquinas é o LetreiroPerk, o cartão e os ícones o HudPerks.
@@ -98,7 +98,8 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, 
 		_letreiros[i] = letreiro
 	if postos.is_empty():
 		return
-	horda.caiu.connect(perder_tudo)
+	horda.caiu.connect(_desistir_da_compra)
+	horda.morreu_de_vez.connect(perder_tudo)
 	_aviso = Label.new()
 	_aviso.name = "AvisoPerk"
 	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -220,7 +221,7 @@ func _process(_delta: float) -> void:
 		return
 	_atualizar_luzes()
 	if instalando and jogador.travado:
-		instalando.terminar_ja()  # começou uma conversa no meio (cair já passou por perder_tudo)
+		instalando.terminar_ja()  # começou uma conversa no meio (cair já passou por _desistir_da_compra)
 	_perto = {}
 	var melhor := DIST_USAR
 	for p in postos:
@@ -350,9 +351,15 @@ func ganhar(nome: String) -> void:
 		s.tocar("perk")
 
 
-func perder_tudo() -> void:
-	if _parar_instalacao():  # caiu antes de usar o item: os pontos voltam
+## Caiu antes de usar o item: os pontos voltam. As vantagens que já valem ficam.
+func _desistir_da_compra() -> void:
+	if _parar_instalacao():
 		progressao.dar_pontos(int(_posto_instalando["preco"]))
+
+
+## O jogador morreu ou o mapa fechou.
+func perder_tudo() -> void:
+	_desistir_da_compra()
 	for nome in tem:
 		_aplicar(nome, false)
 	if is_instance_valid(_hud):

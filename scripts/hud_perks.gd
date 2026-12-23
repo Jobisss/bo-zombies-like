@@ -40,7 +40,7 @@ func revelar(nome: String) -> void:
 	queue_redraw()
 
 
-## O jogador caiu: os adesivos descolam.
+## O jogador morreu: os adesivos descolam.
 func descolar(nomes: Array) -> void:
 	_revela = ""
 	_colando.clear()
