@@ -465,7 +465,9 @@ func golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 	var z: Variant = horda.zumbis.get(id) if is_instance_valid(horda) else null
-	if is_instance_valid(z) and (z as Zumbi).has_node("Chefe"):
+	if is_instance_valid(z) and golpe in ["escudo_no", "cura_no"]:
+		EscudoNo.de_longe(z, golpe, v)
+	elif is_instance_valid(z) and (z as Zumbi).has_node("Chefe"):
 		((z as Zumbi).get_node("Chefe") as ChefeSolto).comecar(golpe, v)
 	elif is_instance_valid(z) and (z as Zumbi).fone:
 		(z as Zumbi).fone.de_longe(golpe, v)

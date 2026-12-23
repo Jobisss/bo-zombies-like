@@ -206,13 +206,18 @@ func _dono(pela_net: bool) -> void:
 	for zz: Zumbi in h.vivos.duplicate():
 		zz.levar_dano(99999.0)
 	h.esperando_inicio = true
+	await la(b, "m.perks.ganhar('Fibra Blindada')")
+	await la(b, "m.perks.ganhar('Banda Larga')")
 	await la(b, "m.horda.set('_t_dano', 99.0)")
 	p.ferir(b, 500.0, 0)
 	await segundos(0.4)
 	conferir("convidado cai e todos veem", p.remotos[b].caido() and await la(b, "m.horda.estado") == HordaRede.Estado.CAIDO)
 	conferir("criaturas não perseguem quem caiu", not p.remotos[b] in h.jogadores_vivos())
+	conferir("quem cai continua com as vantagens", await la(b, "m.perks.tem.size()") == 2)
 	p._levantou.rpc_id(b)
 	await segundos(0.4)
+	conferir("levantado, elas ainda valem", await la(b, "m.perks.tem.size()") == 2
+		and is_equal_approx(float(await la(b, "m.horda.vida_max")), Perks.VIDA_FIBRA) and is_equal_approx(float(await la(b, "m.jogador.bonus_vel")), 1.15))
 	conferir("levantado com pouca vida", p.remotos[b].vivo() and absf(float(await la(b, "m.horda.vida_jogador")) - 50.0) < 11.0)
 	await la(b, "m.horda.set('_t_dano', 99.0)")
 	p.ferir(b, 500.0, 0)
@@ -223,6 +228,8 @@ func _dono(pela_net: bool) -> void:
 		and await la(b, "m.horda.fantasma != null") == true
 		and minf(p.remotos[b].global_position.distance_to(m.jogador.global_position),
 			p.remotos[b].global_position.distance_to(p.remotos[a].global_position)) < 3.0)
+	conferir("quem morre perde as vantagens", await la(b, "m.perks.tem.size()") == 0
+		and is_equal_approx(float(await la(b, "m.horda.vida_max")), Horda.VIDA_JOGADOR) and is_equal_approx(float(await la(b, "m.jogador.bonus_vel")), 1.0))
 	conferir("sem ajuda: fica assistindo", p.remotos[b].estado == HordaRede.Estado.MORTO and await la(b, "m.horda.assistido() != null") == true)
 	h.esperando_inicio = false
 	h._t_pausa = 0.1

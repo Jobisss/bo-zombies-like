@@ -50,7 +50,7 @@ Até **4 jogadores** no térreo novo (`terreo_expandido`), sem história: ondas 
 - **Criar a sala:** escreva seu nome e escolha *Pela internet* (dá um código para passar aos amigos; precisa do servidor de salas, ver `servidor/README.md`) ou *Na rede local* (PCs na mesma rede; a sala aparece sozinha na lista dos outros).
 - **Entrar:** escreva o código, ou clique na sala da lista. Na rede local também vale o IP do dono.
 - **Personagens:** Bia, João, Coronel, Gustavo, Salgadinho, Gabi, Renatinho e Fabiano, um de cada por sala. Todos ficam prontos e o dono começa. Depois que começa ninguém mais entra.
-- **Vida:** quem zera a vida cai e tem 30 s para um amigo levantar (**segurar E** perto dele por 3 s). Se ninguém chega, assiste até a próxima onda. Todos no chão = fim de jogo, com placar.
+- **Vida:** quem zera a vida cai e tem 30 s para um amigo levantar (**segurar E** perto dele por 3 s). Se ninguém chega, assiste até a próxima onda. Todos no chão = fim de jogo, com placar. As vantagens só se perdem quando ninguém levanta a tempo; cair e ser levantado não tira nada.
 - **De cada um:** pontos, armas, munição, vantagens e a própria abertura da Caixa da Bitonet. **De todos:** portas (quem paga abre para o grupo), tábuas das janelas, lugar da caixa e criaturas.
 - Cada jogador a mais aumenta a onda em 90%, a vida das criaturas em 10% e o máximo de criaturas vivas ao mesmo tempo em 5 (24 sozinho, 39 em quatro). A roda de armas não deixa o tempo lento e o Esc não pausa. As teclas de teste (H, Z, N, P, F1, F2) ficam desligadas.
 

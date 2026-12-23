@@ -55,7 +55,7 @@ func _initialize() -> void:
 	Engine.time_scale = 0.02  # o render em software é lento: o jogo quase para e _passar avança os golpes
 	var olho := Vector3(76.0, 1.7, 17.2)
 	var meio := Vector3(76.0, 1.3, 27.0)
-	for g in ["pulso", "raio", "cabos", "pacotes", "trava"]:
+	for g in ["pulso", "raio", "cabos", "pacotes", "apoio", "copias", "trava"]:
 		ce.mostrar_rosto("golpe_" + g)
 		await _foto("rosto_" + g, Vector3(76, 2.4, 23.2), Vector3(76, 2.2, 27))
 	ce.mostrar_rosto("bravo")
@@ -70,6 +70,12 @@ func _initialize() -> void:
 	for k in 6: await process_frame
 	for p in l.pacotes: p.global_position += p.dir * 3.0
 	await _foto("2_fase2_cabos_pacotes", olho, meio)
+	l.limpar_golpes()
+	l.soltar_golpe("copias")
+	Engine.time_scale = 1.0
+	for k in 25: await process_frame
+	Engine.time_scale = 0.02
+	await _foto("2b_copias", olho + Vector3(0, 0, -3), meio)
 	z_fase(l, ce, 3)
 	l.soltar_golpe("cabos")
 	_passar(l, 1.9)

@@ -320,6 +320,10 @@ func golpe_de(quem: int, id: int, g: Dictionary) -> void:
 		return
 	var r: JogadorRemoto = partida.remotos.get(quem)
 	var dir := (z.global_position - r.global_position).normalized() if r else z.global_basis.z
+	if g.has("escudo_no"):
+		if z.escudo_no:
+			z.escudo_no.absorver(maxf(float(g["escudo_no"]), 0.0))
+		return
 	var dano := maxf(float(g.get("dano", 0.0)), 0.0)
 	# morto lá = morreu antes de o escudo chegar naquele PC: vale a morte (senão sobraria um invisível)
 	if is_instance_valid(z.protetor) and not g.has("morto") and (dano > 0.0 or g.has("membros")):
@@ -404,6 +408,7 @@ func _travar(sim: bool) -> void:
 
 func _morrer_de_vez() -> void:
 	estado = Estado.MORTO
+	morreu_de_vez.emit()
 	jogador.sentado = false
 	jogador._forma.disabled = true
 	jogador.set_physics_process(false)

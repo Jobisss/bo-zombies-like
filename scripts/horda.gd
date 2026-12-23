@@ -12,8 +12,10 @@ extends Node3D
 ## Teclas no teste: H liga/desliga as ondas, Z faz nascer uma criatura de cada tipo (em ciclo).
 
 signal onda_mudou(n: int)
-## O jogador caiu (perde os perks).
+## O jogador caiu. No multiplayer um amigo ainda pode levantar.
 signal caiu
+## Morreu mesmo (perde as vantagens). Sozinho ninguém levanta: cair já é morrer.
+signal morreu_de_vez
 
 const MAX_VIVOS := 24
 ## Rede de segurança: criatura que fica PARADA_MAX s sem sair de 1,5 m do lugar, ou SEM_AVANCO s
@@ -358,6 +360,7 @@ func _cair() -> void:
 	vida_jogador = 0.0
 	_caido = TEMPO_CAIDO
 	caiu.emit()
+	morreu_de_vez.emit()
 	jogador.travado = true
 	_anunciar("Você caiu!")
 

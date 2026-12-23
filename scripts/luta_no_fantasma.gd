@@ -10,6 +10,10 @@ extends Node
 ##     tempos a Pong trava o Nó por TRAVA segundos (dano x2).
 ##   Final: com 1% da vida a Pong segura o Nó. Chegar no pedestal e apertar E (QTE) puxa ela para fora;
 ##     demorou ou errou, ele se solta com FINAL_VOLTA da vida.
+##   23/12, pedido do Jobiss (golpes mais rápidos e largos, apoio e cópias): "apoio" cura e põe escudo
+##     nos ajudantes (EscudoNo); "copias" (fases 2 e 3) tira o Nó do pedestal e põe 2 iguais a ele na
+##     Arena. A falsa treme de vez em quando e, ao cair, solta um pacote; ferir o verdadeiro
+##     COPIAS_DANO da vida acaba com o truque e dá uma folga.
 ## O monitor mostra o desenho do próximo golpe antes de cada um (previa).
 ## A vida não passa do fim da fase num tiro só: toda fase é jogada, mesmo com arma muito forte.
 ## Custo: 1 desenho para os 4 cabos, 1 por anel (até 2), 2 por raio (até 3), 1 por pacote (até 3).
@@ -18,35 +22,45 @@ const Pacote = preload("res://scripts/pacote_no.gd")
 
 const JANELA := 12.0
 const RUGIDO := 2.0
-const PREVIA := [1.0, 0.9, 0.7]
+const PREVIA := [0.8, 0.65, 0.5]
 ## Descanso depois de cada golpe, por fase.
-const DESCANSO := [2.4, 1.7, 1.1]
+const DESCANSO := [1.7, 1.2, 0.75]
 const GOLPES := [
-	["pulso", "raio", "pulso", "pacotes"],
-	["cabos", "pacotes", "pulso", "raio", "pacotes"],
-	["pulso", "raio", "cabos", "pacotes", "pulso", "trava"],
+	["pulso", "raio", "apoio", "pulso", "pacotes"],
+	["cabos", "pacotes", "copias", "pulso", "raio", "apoio", "pacotes"],
+	["pulso", "raio", "copias", "cabos", "pacotes", "apoio", "pulso", "trava"],
 ]
 const PULSO_TEMPO := 1.7
-const PULSO_RAIO := 13.0
+const PULSO_RAIO := 16.0
 const PULSO_DANO := 22.0
 const PULSO_AVISO := 0.5  # anel piscando no pedestal antes de correr
 const PULSO_SEGUNDO := 0.65  # intervalo do pulso duplo da fase 3
 const CABOS := 4
 const CABO_DE := 1.7
-const CABO_ATE := 11.5
+const CABO_ATE := 13.0
 const CABO_AVISO := 1.3
 const CABO_TEMPO := 9.0
-const CABO_GIRO := [0.0, 0.42, 0.58]  # rad/s
+const CABO_GIRO := [0.0, 0.5, 0.66]  # rad/s
 const CABO_DANO := 18.0
-const RAIO_AVISO := 1.0
-const RAIO_LARGO := 1.5
+const RAIO_AVISO := 0.9
+const RAIO_LARGO := 2.1
 const RAIO_DANO := 26.0
-const RAIO_ENTRE := 0.55
-const RAIOS := [1, 2, 3]
-const PACOTES := [1, 2, 3]
+const RAIO_ENTRE := 0.45
+const RAIOS := [2, 3, 4]
+const PACOTES := [2, 3, 3]
 const PACOTE_DANO := 16.0
 const PACOTE_CURA := 10.0
 const TRAVA := 3.0
+const APOIO_QUANTOS := 4
+const APOIO_ALCANCE := 40.0  # a Arena toda
+const COPIAS := 2
+const COPIAS_TEMPO := 9.0
+const COPIAS_DANO := 0.06
+const COPIAS_RAIO := 1.9  # segundos entre os raios enquanto elas estão soltas
+const COPIAS_FOLGA := 2.2
+## Vida da cópia = tanto x a criatura comum da onda.
+const COPIA_VIDA := 0.6
+const LUGARES_COPIA := [Vector3(71, 0, 22), Vector3(81, 0, 22), Vector3(71, 0, 32), Vector3(81, 0, 32), Vector3(76, 0, 20), Vector3(76, 0, 34)]
 const AJUDANTES := 2
 const AJUDANTES_MAX := 4
 const FINAL_TEMPO := 14.0
@@ -75,6 +89,7 @@ var feitos: Dictionary = {}
 var janela := 0.0  # segundos que faltam para o escudo voltar (fase 1)
 var ajudantes: Array[Zumbi] = []
 var pacotes: Array = []
+var copias: Array[Zumbi] = []
 var final_pronto := false  # a Pong está segurando: dá para apertar E
 
 var _i := 0
@@ -91,6 +106,10 @@ var _cabos_lado := 1.0
 var _lado_antes: Array[float] = []  # de que lado de cada cabo o jogador estava
 var _rotulo: Label3D
 var _t_choque := 0.0
+var _t_apoio := -1.0  # falta para o apoio valer (espera os ajudantes saírem do chão)
+var _deve_copias := false  # quis se multiplicar com cabo ou anel no chão: fica para depois
+var _vida_copias := 0.0
+var _t_raio_copias := 0.0
 
 
 func _init(chefe: Chefes) -> void:
@@ -131,6 +150,7 @@ func atualizar(delta: float) -> void:
 	_mover_raios(delta)
 	_mover_cabos(delta)
 	_escudo(delta)
+	_esperar_apoio(delta)
 	if ch.golpe in ["rugido", "final", "puxando"]:
 		_parado(delta)
 		return
@@ -139,6 +159,9 @@ func atualizar(delta: float) -> void:
 			_mudar_fase(ch.fase_luta + 1)
 		else:
 			_comecar_final()
+		return
+	if ch.golpe == "copias":
+		_luta_das_copias(delta)
 		return
 	_choque(delta)
 	match ch.golpe:
@@ -170,11 +193,17 @@ func atualizar(delta: float) -> void:
 
 
 func _sortear() -> String:
+	if _deve_copias and _chao_livre():
+		_deve_copias = false
+		return "copias"
 	var lista: Array = GOLPES[ch.fase_luta - 1]
 	for k in lista.size():
 		var g: String = lista[_i % lista.size()]
 		_i += 1
 		if g == "cabos" and _cabos_t >= 0.0:
+			continue
+		if g == "copias" and not _chao_livre():
+			_deve_copias = true
 			continue
 		return g
 	return "pulso"
@@ -195,6 +224,10 @@ func soltar_golpe(nome: String) -> void:
 		"pacotes":
 			for k in PACOTES[ch.fase_luta - 1]:
 				_soltar_pacote(k)
+		"apoio":
+			_apoiar()
+		"copias":
+			_soltar_copias()
 		"trava":
 			_travar()
 
@@ -505,7 +538,7 @@ func _apagar_raio(r: Dictionary) -> void:
 
 
 # ------------------------------------------------------------------ pacotes (atire neles)
-func _soltar_pacote(k: int) -> void:
+func _soltar_pacote(k: int, de := Vector3.INF) -> void:
 	var j := ch._jogador()
 	if j == null:
 		return
@@ -514,7 +547,10 @@ func _soltar_pacote(k: int) -> void:
 	horda.add_child(p)
 	var lado := z.global_basis.x * (float(k) - 0.5 * float(int(PACOTES[ch.fase_luta - 1]) - 1)) * 1.3
 	p.global_position = z.global_position + Vector3.UP * 2.2 + lado
-	p.dir = ((j.global_position - z.global_position) * Vector3(1, 0, 1) + lado * 2.0).normalized()
+	if de != Vector3.INF:  # saiu de uma cópia
+		lado = Vector3.ZERO
+		p.global_position = de + Vector3.UP * 1.4
+	p.dir = ((j.global_position - (z.global_position if de == Vector3.INF else de)) * Vector3(1, 0, 1) + lado * 2.0).normalized()
 	pacotes.append(p)
 	p.derrubado.connect(func() -> void:
 		pacotes.erase(p)
@@ -524,6 +560,91 @@ func _soltar_pacote(k: int) -> void:
 		if acertou and is_instance_valid(z) and not z.morto:
 			horda.ferir_jogador(PACOTE_DANO, z))
 	ch._som("ping_tiro")
+
+
+# ------------------------------------------------------------------ apoio (cura e escudo nos ajudantes)
+func _apoiar() -> void:
+	if ajudantes.is_empty():
+		_chamar_ajudantes()
+		_t_apoio = 1.2
+	else:
+		_t_apoio = 0.01
+
+
+func _esperar_apoio(delta: float) -> void:
+	if _t_apoio <= 0.0:
+		return
+	_t_apoio -= delta
+	if _t_apoio <= 0.0 and EscudoNo.apoiar(z, APOIO_QUANTOS, Horda.vida_onda(maxi(horda.onda, 1)), APOIO_ALCANCE) > 0:
+		ch._som("gerador_liga")
+
+
+# ------------------------------------------------------------------ cópias (ache o verdadeiro)
+func _chao_livre() -> bool:
+	return _cabos_t < 0.0 and _aneis.all(func(a: Dictionary) -> bool: return is_inf(a["t"]))
+
+
+func _soltar_copias() -> void:
+	var j := ch._jogador()
+	var lugares: Array = LUGARES_COPIA.filter(func(p: Vector3) -> bool:
+		return j == null or Vector2(p.x - j.global_position.x, p.z - j.global_position.z).length() > 4.0)
+	lugares.shuffle()
+	ch.golpe = "copias"
+	ch.t_golpe = COPIAS_TEMPO
+	_vida_copias = z.vida
+	_t_raio_copias = 1.0
+	_por_no_lugar(z, (lugares[0] as Vector3) + Vector3.UP * (_chao + 0.05))
+	ch.surgir()
+	for k in COPIAS:
+		var c := horda.nascer(ModeloZumbi.Tipo.ERRANTE, false, lugares[k + 1], 0.0)
+		c.vida_max = Horda.vida_onda(maxi(horda.onda, 1)) * COPIA_VIDA
+		c.vida = c.vida_max
+		c._nascendo = 0.3
+		Chefes.vestir(c, "copia_no", horda)
+		_por_no_lugar(c, (lugares[k + 1] as Vector3) + Vector3.UP * (_chao + 0.05))
+		var placa := z.get_node_or_null("Placa")
+		if placa:
+			c.add_child(placa.duplicate())
+		copias.append(c)
+	ch._som("glitch")
+	horda._anunciar("Ele se multiplicou! Ache o verdadeiro")
+
+
+func _por_no_lugar(quem: Zumbi, p: Vector3) -> void:
+	quem.global_position = p
+	quem.velocity = Vector3.ZERO
+
+
+func _luta_das_copias(delta: float) -> void:
+	for c in copias.duplicate():
+		if is_instance_valid(c) and not c.morto:
+			continue
+		copias.erase(c)
+		if is_instance_valid(c):
+			_soltar_pacote(0, c.global_position)  # atirou no errado
+	_t_raio_copias -= delta
+	if _t_raio_copias <= 0.0:
+		_t_raio_copias = COPIAS_RAIO
+		_marcar_raio(0.0)
+	ch.t_golpe -= delta
+	var achou := z.vida < _vida_copias - z.vida_max * COPIAS_DANO
+	if achou or ch.t_golpe <= 0.0:
+		_recolher_copias()
+		ch.golpe = ""
+		ch._espera = COPIAS_FOLGA if achou else 0.6
+		if achou:
+			ch._som("ding")
+			horda._anunciar("Achou o verdadeiro!")
+
+
+## Some com as cópias e põe o Nó de volta no pedestal.
+func _recolher_copias() -> void:
+	for c in copias:
+		ch._tirar_ajudante(c)
+	copias.clear()
+	if ch.golpe == "copias" and is_instance_valid(z) and z.is_inside_tree() and not z.morto:
+		_por_no_lugar(z, Missao.CHEFES["no_fantasma"]["pos"])
+		ch.surgir()
 
 
 # ------------------------------------------------------------------ a Pong trava o Nó (dano x2)
@@ -637,6 +758,11 @@ func _vigiar_ajudantes() -> void:
 
 # ------------------------------------------------------------------ limpeza
 func limpar_golpes() -> void:
+	_recolher_copias()
+	if ch.golpe == "copias":
+		ch.golpe = ""
+	_deve_copias = false
+	_t_apoio = -1.0
 	for a in _aneis:
 		a["t"] = INF
 		if is_instance_valid(a["no"]):
