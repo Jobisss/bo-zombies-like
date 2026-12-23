@@ -11,12 +11,25 @@ Feito para Godot **4.3 ou mais novo** com o renderizador **Compatibility** (Open
 
 Para abrir direto no Montador, como antes, abra `scenes/main.tscn` e aperte **F6** (rodar esta cena).
 
+## Curto
+
+O roteador amarelo abre a onda 6 na História e no Endless. A partir daí pode ocupar 8% das vagas comuns. Ele acompanha um aliado em até 5,5 m e dá preferência ao Pesado. Chefes e outros Curtos ficam de fora. Cada aliado recebe no máximo um escudo.
+
+Atire uma vez no cabo ciano ou no plugue com o aro para atordoar a dupla. Fechar uma porta no caminho também funciona. Se preferir atirar no escudo, a carga varia de 50 a 220 conforme a vida do Curto. O disparo que o esgota ainda é absorvido. O Curto espera quatro segundos para tentar outra ligação.
+
+- **Bote (de 1,5 a 4 m):** ele se abaixa tremendo por 0,45 s e pula onde você vai estar se continuar andando. Tira 18. Desvio: mudar de direção quando ele pula, ou uma parede no meio. Depois de cair, fica 0,7 s parado.
+- **Perdeu o escudo:** a bolha estoura em hexágonos, o Curto vira de costas esperneando por 1,2 s, levanta e dá o bote na hora, de até 6 m.
+
+No Endless, todos precisam da versão 7 do protocolo de rede. O teste local com três jogadores usa a porta 24688 em loopback, sem anunciar a sala.
+
+Testes: `tests/teste_zumbis.gd` e `tests/teste_multiplayer.gd`. Fotos: `tests/_foto_curto.gd` e `tests/_foto_curto_mapa.gd`.
+
 ## Ramal
 
 O telefonista de colete vermelho abre a onda 3 na História e no Endless. Da quarta em diante, tem 10% de chance por vaga comum. O fio do telefone é uma corda de verdade (`scripts/fone_ramal.gd`): balança, estica e cai no chão.
 
-- **Ligação (de 2,8 a 7 m):** gira o fone em cima da cabeça, trava a mira (faixa no chão por 0,35 s) e lança. Pegou: tira 12 e puxa você até ele. Desvio: sair da faixa, agachar ou cobertura. Errou: o fone volta na cara dele, e nesse tempo ele leva x1,5.
-- **Pula-corda (até 2,2 m):** anel vermelho no chão e o fone gira rente ao piso. Tira 24. Desvio: pular. Quem foi puxado pega um em seguida.
+- **Ligação (de 2,8 a 7 m):** gira o fone em cima da cabeça, mira onde você vai estar se continuar andando (faixa e círculo no chão por 0,5 s) e lança. Pega quem está na faixa ou a até 1,4 m de onde o fone cai: tira 12 e puxa você até ele. Desvio: mudar de direção quando o aviso aparece, agachar ou cobertura. Errou: o fone volta na cara dele, e nesse tempo ele leva x1,5.
+- **Pula-corda (até 2,2 m):** anel vermelho no chão (3 m) e ele vem atrás de você com o fone girando rente ao piso. Tira 24. Desvio: pular ou correr; andar para trás não basta. Quem foi puxado pega um em seguida.
 - **Tiro no peito ou no fio** corta a preparação e solta quem está preso (um amigo também solta).
 - **Desmembra como os outros:** o fio e o fone contam como braço esquerdo; sem ele, só resta a patada.
 

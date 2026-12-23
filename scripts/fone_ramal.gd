@@ -2,10 +2,11 @@ class_name FoneRamal
 extends Node3D
 ## O braço de telefone do Ramal: o fio é uma corda de verdade (balança, estica, cai no chão) e o fone
 ## é o peso na ponta. Aqui ficam também os dois golpes dele:
-##   - Ligação (de longe): gira o fone em cima da cabeça, trava a mira (faixa no chão) e lança em
-##     linha reta. Pegou: puxa a pessoa até ele. Errou: o fone fica no chão, ele puxa o fio de volta
-##     e leva o fone na cara (leva x1,5 enquanto isso). Desvio: sair da faixa, agachar ou cobertura.
-##   - Pula-corda (de perto): roda com o fone rente ao chão. Desvio: pular.
+##   - Ligação (de longe): gira o fone em cima da cabeça, mira onde a pessoa VAI estar (faixa e
+##     círculo no chão) e lança. Pegou: puxa a pessoa até ele. Errou: o fone fica no chão, ele puxa
+##     o fio de volta e leva o fone na cara (leva x1,5 enquanto isso). Andar reto não salva.
+##     Desvio: mudar de direção quando o aviso aparece, agachar ou cobertura.
+##   - Pula-corda (de perto): vem para cima rodando o fone rente ao chão. Desvio: pular ou correr.
 ## Tiro no peito ou no fio interrompe a preparação e solta quem está preso (um amigo também solta).
 ## Rede: quem escolhe o golpe é o PC do dono; o golpe roda igual em todos e cada PC confere só o
 ## próprio jogador (como no ChefeSolto). Sem malha nova: o fio são ossos a mais no mesmo modelo.
@@ -18,25 +19,28 @@ const GRAVIDADE := 14.0
 
 const LANCE_DE := 2.8
 const LANCE_ATE := 7.0
-const LANCE_FIO := 8.0  # até onde o fio estica
+const LANCE_FIO := 10.5  # até onde o fio estica: alcança quem recua andando
 const LANCE_VEL := 17.0
 const LANCE_ALTURA := 1.3  # agachado (1,05 m) passa por baixo
-const LANCE_LARGO := 0.5
+const LANCE_LARGO := 0.7  # meia largura da faixa
+const LANCE_RAIO := 1.4  # raio de acerto em volta de onde o fone cai
+const MIRA_VEL_MAX := 7.5  # mais rápido que isto (vantagem de velocidade) ele não acompanha
 const LANCE_DANO := 12.0
 const ESPERA_LANCE := 4.5
 ## Entre um lançamento e outro, contando todos os Ramais (nunca dois puxões seguidos).
 const ESPERA_ENTRE := 2.5
 const T_GIRO := 0.9
-const T_TRAVA := 0.35
+const T_TRAVA := 0.5
 const T_CRAVADO := 1.1
 const T_VOLTA := 0.28
 const T_TONTO := 1.2
 const PUXA_VEL := 6.5
 const PUXA_PERTO := 1.7
-const PUXA_MAX := 1.5
+const PUXA_MAX := 1.8
 
 const VARRE_PERTO := 2.2
-const VARRE_RAIO := 2.5
+const VARRE_RAIO := 3.0
+const VARRE_PASSO := 4.2  # vem atrás enquanto roda: andar para trás não basta
 const VARRE_ALTURA := 0.35  # pulando, o fio passa por baixo
 const VARRE_DANO := 24.0
 const ESPERA_VARRE := 2.6
@@ -61,6 +65,8 @@ var cortado := false
 var minha_presa := false
 var _presa: Node3D
 var _dir := Vector3.FORWARD
+var _alvo_vel := Vector3.ZERO  # para onde e a que velocidade o alvo está indo
+var _alvo_antes := Vector3.INF
 var _origem := Vector3.ZERO
 var _fim_lance := Vector3.ZERO
 var _bateu := false  # já conferiu o golpe no meu jogador
@@ -82,6 +88,7 @@ var _corpo_fone: StaticBody3D
 var _corpo_fio: StaticBody3D
 var _forma_fio: BoxShape3D
 var _faixa: MeshInstance3D
+var _circulo: MeshInstance3D
 var _anel: MeshInstance3D
 var _som: AudioStreamPlayer3D
 
@@ -148,6 +155,11 @@ func olhar() -> Vector3:
 	return Vector3.ZERO
 
 
+## Velocidade dele durante o golpe (só o pula-corda anda).
+func passo() -> float:
+	return VARRE_PASSO if fase in [Fase.VARRE_AVISO, Fase.VARRE] else 0.0
+
+
 func _ate_alvo() -> Vector3:
 	if not is_instance_valid(z.alvo):
 		return Vector3.ZERO
@@ -191,9 +203,10 @@ func _golpes(delta: float) -> void:
 			if _dono():
 				_escolher()
 		Fase.GIRO:
-			if _dono() and t >= T_GIRO:
-				var d := _ate_alvo()
-				_mandar("lanca", d.normalized() if d.length() > 0.1 else -z.global_basis.z)
+			if _dono():
+				_seguir_alvo(delta)
+				if t >= T_GIRO:
+					_mandar("lanca", _mira())
 		Fase.LANCE:
 			_voar(delta)
 		Fase.PUXA:
@@ -242,6 +255,29 @@ func _escolher() -> void:
 		if agora >= _livre_em and linha_livre(z.alvo.global_position):
 			_livre_em = agora + ESPERA_ENTRE
 			_mandar("giro", Vector3.ZERO)
+
+
+## Mede o andar do alvo pela posição: vale igual para o jogador daqui e para o amigo de outro PC.
+func _seguir_alvo(delta: float) -> void:
+	if not is_instance_valid(z.alvo) or delta <= 0.0:
+		return
+	var p := z.alvo.global_position * Vector3(1, 0, 1)
+	if _alvo_antes.is_finite():
+		_alvo_vel = _alvo_vel.lerp((p - _alvo_antes) / delta, 1.0 - exp(-8.0 * delta))
+	_alvo_antes = p
+
+
+## Onde o alvo vai estar quando o fone chegar, se continuar como está.
+func _mira() -> Vector3:
+	var de := z.global_position
+	var d := _ate_alvo()
+	var v := _alvo_vel.limit_length(MIRA_VEL_MAX)
+	var ate := d
+	for k in 3:
+		ate = d + v * (T_TRAVA + maxf(ate.length() - 0.5, 0.0) / LANCE_VEL)
+	if ate.length() < 1.0:
+		ate = (ate if ate.length() > 0.1 else -z.global_basis.z).normalized()
+	return de + ate.limit_length(LANCE_FIO)
 
 
 ## Nenhuma parede entre ele e o ponto, na altura em que o fone voa.
@@ -321,6 +357,7 @@ func _entrar(f: Fase) -> void:
 	z.mult_dano = MULT_ABERTO if f in [Fase.CRAVADO, Fase.TONTO] else 1.0
 	if is_instance_valid(_faixa):
 		_faixa.visible = f == Fase.LANCE
+		_circulo.visible = f == Fase.LANCE
 	if is_instance_valid(_anel):
 		_anel.visible = f in [Fase.VARRE_AVISO, Fase.VARRE]
 	if f != Fase.VARRE:
@@ -342,15 +379,20 @@ func comecar(nome: String, v: Vector3) -> void:
 		"giro":
 			_entrar(Fase.GIRO)
 			_corta = 0.0
+			_alvo_vel = Vector3.ZERO
+			_alvo_antes = Vector3.INF
 			_espera_lance = ESPERA_LANCE
 			_tocar("ramal")
 		"lanca":
+			# v = o ponto do chão onde o fone cai
 			_entrar(Fase.LANCE)
-			_dir = v
+			var reto := (v - z.global_position) * Vector3(1, 0, 1)
+			_dir = reto.normalized() if reto.length() > 0.1 else -z.global_basis.z
 			_bateu = false
-			_origem = z.global_position + Vector3.UP * LANCE_ALTURA + v * 0.5
-			var r := _raio(_origem, _origem + v * (LANCE_FIO - 0.5))
-			_fim_lance = _origem + v * (LANCE_FIO - 0.5) if r.is_empty() else (r["position"] as Vector3) - v * 0.15
+			_origem = z.global_position + Vector3.UP * LANCE_ALTURA + _dir * 0.5
+			var fim := _origem + _dir * maxf(reto.length() - 0.5, 0.3)
+			var r := _raio(_origem, fim)
+			_fim_lance = fim if r.is_empty() else (r["position"] as Vector3) - _dir * 0.15
 			_mostrar_faixa()
 		"pegou":
 			_entrar(Fase.PUXA)
@@ -401,7 +443,11 @@ func _voar(delta: float) -> void:
 		var pe := j.global_position
 		var perto := Geometry3D.get_closest_point_to_segment(Vector3(pe.x, a.y, pe.z), a, b)
 		var alto := Jogador.ALT_AGACHADO if j.agachado else Jogador.ALT_EM_PE
-		if Vector2(perto.x - pe.x, perto.z - pe.z).length() < LANCE_LARGO and a.y > pe.y - 0.1 and a.y < pe.y + alto + 0.05:
+		var pegou := Vector2(perto.x - pe.x, perto.z - pe.z).length() < LANCE_LARGO
+		if not pegou and _voo() >= ate and Vector2(b.x - pe.x, b.z - pe.z).length() < LANCE_RAIO:
+			# o raio em volta de onde caiu não atravessa parede
+			pegou = _raio(b, Vector3(pe.x, b.y, pe.z)).is_empty()
+		if pegou and a.y > pe.y - 0.1 and a.y < pe.y + alto + 0.05:
 			_bateu = true
 			if not j.invulneravel():
 				_ferir(LANCE_DANO)
@@ -515,25 +561,34 @@ func _aviso(nome: String, malha: Mesh) -> MeshInstance3D:
 func _mostrar_faixa() -> void:
 	if _faixa == null:
 		_faixa = _aviso("Faixa", BoxMesh.new())
+		(_faixa.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_circulo = _aviso("Circulo", _malha_anel(LANCE_RAIO))
 	var comp := _origem.distance_to(_fim_lance)
-	(_faixa.mesh as BoxMesh).size = Vector3(0.16, 0.02, comp)
+	(_faixa.mesh as BoxMesh).size = Vector3(LANCE_LARGO * 2.0, 0.02, comp)
 	var meio := (_origem + _fim_lance) * 0.5
 	_faixa.global_transform = Transform3D(Basis.looking_at(_dir), Vector3(meio.x, z.global_position.y + 0.05, meio.z))
 	_faixa.visible = true
+	_circulo.global_position = Vector3(_fim_lance.x, z.global_position.y + 0.07, _fim_lance.z)
+	_circulo.visible = true
 
 
 func _cor_faixa(c: Color) -> void:
-	(_faixa.material_override as StandardMaterial3D).albedo_color = c
+	(_faixa.material_override as StandardMaterial3D).albedo_color = Color(c, 0.4)
+	(_circulo.material_override as StandardMaterial3D).albedo_color = c
+
+
+func _malha_anel(raio: float) -> TorusMesh:
+	var m := TorusMesh.new()
+	m.inner_radius = raio - 0.1
+	m.outer_radius = raio
+	m.rings = 40
+	m.ring_segments = 4
+	return m
 
 
 func _mostrar_anel(c: Color) -> void:
 	if _anel == null:
-		var m := TorusMesh.new()
-		m.inner_radius = VARRE_RAIO - 0.1
-		m.outer_radius = VARRE_RAIO
-		m.rings = 40
-		m.ring_segments = 4
-		_anel = _aviso("Anel", m)
+		_anel = _aviso("Anel", _malha_anel(VARRE_RAIO))
 	_anel.visible = true
 	_anel.global_position = z.global_position + Vector3.UP * 0.06
 	(_anel.material_override as StandardMaterial3D).albedo_color = c

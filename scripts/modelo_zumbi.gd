@@ -11,9 +11,9 @@ extends RefCounted
 ## 1 draw call por criatura, ~1.200 triângulos. A malha tem pesos de esqueleto (1 osso por vértice)
 ## para a animação procedural do Zumbi. Frente = -Z, pé no y = 0.
 
-enum Tipo { ERRANTE, CORREDOR, PESADO, GOTEJADOR, RAMAL }
+enum Tipo { ERRANTE, CORREDOR, PESADO, GOTEJADOR, RAMAL, CURTO }
 
-const NOMES := ["Errante", "Corredor", "Pesado", "Gotejador", "Ramal"]
+const NOMES := ["Errante", "Corredor", "Pesado", "Gotejador", "Ramal", "Curto"]
 
 enum Osso { RAIZ, TRONCO, CABECA, BRACO_E, BRACO_D, PERNA_E, PERNA_D }
 const NOMES_OSSOS := ["raiz", "tronco", "cabeca", "braco_e", "braco_d", "perna_e", "perna_d"]
@@ -29,9 +29,9 @@ const FIO_ATE := Vector3(-0.02, 0.965, -0.68)
 const PELE := Color("#B7DCA0")
 const CABELO := Color("#C9A2D8")
 const CEREBRO := Color("#F2A3A6")
-const CAMISAS := [Color("#F3E5CF"), Color("#B8A4D5"), Color("#706E78"), Color("#789381"), Color("#D93A49")]
-const CALCAS := [Color("#D7B26B"), Color("#5F527F"), Color("#756356"), Color("#586D64"), Color("#533049")]
-const CALCADOS := [Color("#79554B"), Color("#E5D9DA"), Color("#504B51"), Color("#454D47"), Color("#944B39")]
+const CAMISAS := [Color("#F3E5CF"), Color("#B8A4D5"), Color("#706E78"), Color("#789381"), Color("#D93A49"), Color("#FFB531")]
+const CALCAS := [Color("#D7B26B"), Color("#5F527F"), Color("#756356"), Color("#586D64"), Color("#533049"), Color("#333683")]
+const CALCADOS := [Color("#79554B"), Color("#E5D9DA"), Color("#504B51"), Color("#454D47"), Color("#944B39"), Color("#FFF0DB")]
 const GRAVATA := Color("#527FBD")
 const SANGUE := Color("#E5484D")
 const OLHO := Color("#3A2E33")
@@ -72,6 +72,10 @@ static func parametros(tipo: int) -> Dictionary:
 			p["bravo"] = true
 		Tipo.GOTEJADOR:
 			p["gosma"] = true
+		Tipo.CURTO:
+			p["escala"] = 0.54
+			p["corpo"] = Vector3(0.41, 0.22, 0.35)
+			p["cabeca"] = 0.22
 	return p
 
 
@@ -708,7 +712,7 @@ static func _base_olhando(dir: Vector3) -> Basis:
 ## ~3.000 triângulos com textura de 512, cada vértice preso a um dos 7 ossos do jogo (a mesma
 ## animação, caixas de acerto e desmembramento dos modelos de código). Sem o arquivo, fica o antigo.
 const PASTA_MODELOS := "res://dados/zumbis"
-const ARQUIVOS := ["errante", "corredor", "pesado", "gotejador", "ramal"]
+const ARQUIVOS := ["errante", "corredor", "pesado", "gotejador", "ramal", "curto"]
 static var _modelos: Dictionary = {}
 static var _esqueletos: Dictionary = {}
 static var _texturas: Dictionary = {}
@@ -822,6 +826,8 @@ static func _ossos_modelo(tipo: int) -> Array:
 		for k in NOS_FIO:
 			lista.append(["fio%d" % k, -1, FIO_DE.lerp(FIO_ATE, k / (NOS_FIO - 1.0))])
 		lista.append(["fone", -1, FIO_ATE])
+	if tipo == Tipo.CURTO:
+		lista.append(["cauda", Osso.TRONCO, _junta(tipo, "cauda") - tronco])
 	return lista
 
 

@@ -3,7 +3,7 @@ extends Node3D
 ## Ondas de criaturas da Estase no modo de teste (regras do documento de game design):
 ##   onda 1 = 6 criaturas com 100 de vida; depois 6 + 3 × onda, +40 de vida por onda (vida_onda);
 ##   no máximo 24 vivas ao mesmo tempo; da onda 5 em diante metade dos Errantes corre;
-##   Ramal na onda 3, Corredor a partir da 5, Pesado a partir da 8, Gotejador a partir da 10.
+##   Ramal na onda 3, Corredor na 5, Curto na 6, Pesado na 8 e Gotejador na 10.
 ## As criaturas nascem nos "Pontos de nascimento" das áreas já liberadas (Progressao), de
 ## preferência fora da vista do jogador, e andam pela malha de navegação feita aqui (refeita
 ## quando uma área abre). Patada tira vida do jogador; a vida volta sozinha (até 60) depois de 4 s;
@@ -72,6 +72,7 @@ var _sombras: MultiMeshInstance3D
 var _mm_pocas: MultiMeshInstance3D
 var _ciclo := 0
 var _ramal_apresentado := false
+var _curto_apresentado := false
 var _txt_onda: Label
 var _anuncio: Label
 var _hud_onda: HudOnda
@@ -224,9 +225,14 @@ func _sortear_tipo() -> Array:
 	if onda == 3 and not _ramal_apresentado:
 		_ramal_apresentado = true
 		return [ModeloZumbi.Tipo.RAMAL, false]
+	if onda == 6 and not _curto_apresentado:
+		_curto_apresentado = true
+		return [ModeloZumbi.Tipo.CURTO, false]
 	var r := randf()
 	if onda >= 4 and r >= 0.90:
 		return [ModeloZumbi.Tipo.RAMAL, false]
+	if onda >= 6 and r >= 0.82:
+		return [ModeloZumbi.Tipo.CURTO, false]
 	if onda >= 10 and r < 0.12:
 		return [ModeloZumbi.Tipo.GOTEJADOR, false]
 	if onda >= 8 and r < 0.24:

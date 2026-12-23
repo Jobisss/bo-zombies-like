@@ -1,6 +1,6 @@
 class_name Zumbi
 extends CharacterBody3D
-## Criatura da Estase (Errante, Corredor, Pesado, Gotejador, Ramal). Modelo em modelo_zumbi.gd.
+## Criatura da Estase (Errante, Corredor, Pesado, Gotejador, Ramal e Curto). Modelo em modelo_zumbi.gd.
 ## Nasce saindo do chão, persegue o jogador pela malha de navegação (Horda faz a malha),
 ## anda balançando nas perninhas gordinhas com os braços para a frente, dá patada de perto
 ## e cai para trás quando morre (depois afunda no chão e some).
@@ -33,6 +33,7 @@ const DADOS := {
 	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
 	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 1.45, "dano": 30.0, "passo": 5.0},
 	Tipo.RAMAL: {"vida": 1.0, "vel": 1.55, "dano": 24.0, "passo": 5.7},
+	Tipo.CURTO: {"vida": 0.65, "vel": 2.3, "dano": 18.0, "passo": 11.0},
 }
 
 ## Luz assada (o Zumbi pega a luz do lugar onde está, como a mão do jogador).
@@ -103,6 +104,8 @@ var _ataque_acertou := false
 var _espera_ataque := 0.0
 ## Ramal: o telefone (fio mole e golpes próprios).
 var fone: FoneRamal
+var conexao: LigacaoCurto
+var protetor: LigacaoCurto
 var _t_luz := 0.0
 var _t_rota := 0.0
 var _vel_atual := 0.0
@@ -314,6 +317,10 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 	if tipo == Tipo.RAMAL and ModeloZumbi.tem_modelo(tipo):
 		fone = FoneRamal.new(self)
 		add_child(fone)
+	if tipo == Tipo.CURTO:
+		inteiro = true
+		conexao = LigacaoCurto.new(self)
+		add_child(conexao)
 
 
 func _anexo(osso: int) -> BoneAttachment3D:
@@ -403,6 +410,9 @@ func levar_dano(valor: float) -> bool:
 		return false
 	if escudo:
 		_flash = 0.04  # pisca, mas o escudo segura
+		return false
+	if is_instance_valid(protetor):
+		protetor.absorver(valor)
 		return false
 	vida -= valor * mult_dano
 	if vida_minima > 0.0 and vida < vida_minima:
@@ -494,6 +504,8 @@ func corpos_rids() -> Array[RID]:
 		l.append((_acertos[parte] as StaticBody3D).get_rid())
 	if fone:
 		l.append_array(fone.rids())
+	if conexao:
+		l.append(conexao.cabo.get_rid())
 	return l
 
 
@@ -583,11 +595,21 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 	if escudo:
 		_flash = 0.04
 		return false
+	if conexao and regioes.has("cabo"):
+		conexao.acertar_cabo()
+	if is_instance_valid(protetor):
+		var impacto := 0.0
+		for parte in regioes:
+			impacto += float(regioes[parte])
+		protetor.absorver(impacto)
+		return false
 	var dano_vida := 0.0
 	var arrancar: Array[String] = []
 	if cor_corte.a > 0.0 and tipo == Tipo.CORREDOR:
 		bonus_membro *= 2.0  # corte do laser no Corredor: membro sai bem mais fácil
 	for r in regioes:
+		if r == "cabo":
+			continue
 		var d: float = regioes[r]
 		if MEMBROS.has(r) and not soltos.has(r):
 			dano_membro[r] = float(dano_membro.get(r, 0.0)) + d * bonus_membro
@@ -604,7 +626,7 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 			empurrao += plano.normalized() * 1.6
 	if fone:
 		fone.levou(regioes)
-	var matou := levar_dano(dano_vida)
+	var matou := dano_vida > 0.0 and levar_dano(dano_vida)
 	for r in arrancar:
 		soltar(r, dir, cor_corte)
 	# a cabeça só sai quando o tiro na cabeça mata
@@ -755,9 +777,13 @@ func centro() -> Vector3:
 
 
 func _morrer() -> void:
+	morto = true
+	if conexao:
+		conexao.desligar(true)
+	if is_instance_valid(protetor):
+		protetor.desligar(false)
 	_puxador_chicote = null
 	_puxao_chicote_t = 0.0
-	morto = true
 	vida = 0.0
 	_ataque = -1.0
 	velocity = Vector3.ZERO
@@ -862,6 +888,9 @@ func _animar(delta: float) -> void:
 	_fase += delta * ritmo * maxf(anda, 0.15)
 	var s := sin(_fase)
 	var c2 := cos(_fase * 2.0)
+	if conexao:
+		conexao.animar(anda, s)
+		return
 	var balanco := 0.16 if tipo != Tipo.PESADO else 0.2
 	if corre:
 		balanco = 0.06
@@ -1009,6 +1038,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVIDADE * delta
 	else:
 		velocity.y = 0.0
+	if conexao and conexao.impulso > 0.0:
+		velocity.y = conexao.impulso  # sai do chão no bote
+		conexao.impulso = 0.0
 	if _mover_puxao_chicote(delta):
 		return
 	if na_janela != Vector3.INF and _nascendo <= 0.0:
@@ -1018,6 +1050,7 @@ func _physics_process(delta: float) -> void:
 	var acima := 0.0  # quanto o jogador está mais alto (em cima de mesa, balcão...)
 	var dist := INF
 	var ao_telefone := fone != null and fone.ocupado()
+	var no_bote := conexao != null and conexao.no_bote()
 	_atordoado = maxf(0.0, _atordoado - delta)
 	if _nascendo <= 0.0 and is_instance_valid(alvo) and _atordoado <= 0.0:
 		var alvo_p := alvo.global_position
@@ -1029,10 +1062,12 @@ func _physics_process(delta: float) -> void:
 			dir = Vector3(plano.x, 0, plano.y).normalized()  # pertinho: vai direto
 		else:
 			dir = _rumo(alvo_p, delta)
+		if conexao and dist > 1.6:
+			dir = conexao.acompanhar(dir, alvo_p)
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
 		var alcance := ALCANCE_PATADA + (0.5 * _esc if rastejando else 0.0)  # deitado, a cabeça fica lá na frente
-		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone:
+		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone and not no_bote:
 			_ataque = 0.0
 			_ataque_acertou = false
 		if _ataque >= 0.0:
@@ -1057,8 +1092,10 @@ func _physics_process(delta: float) -> void:
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
 	vel *= ritmo
-	if fixo or _atordoado > 0.0 or ao_telefone:
+	if fixo or _atordoado > 0.0 or no_bote:
 		vel = 0.0
+	elif ao_telefone and vel > 0.0:
+		vel = fone.passo() * ritmo
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada
 	if dist < (1.2 * _esc if rastejando else 0.75) and acima < 0.4:
@@ -1098,7 +1135,10 @@ func _physics_process(delta: float) -> void:
 		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
 	if ao_telefone:
 		olhar = fone.olhar()
-	if vel_forcada != Vector3.INF and vel_forcada.length() > 0.1:
+	if no_bote:
+		olhar = conexao.dir_bote
+		_preso = 0.0
+	if vel_forcada != Vector3.INF and vel_forcada.length() > 0.1 and not no_bote:
 		olhar = vel_forcada
 	if olhar.length() > 0.05:
 		var ang := atan2(-olhar.x, -olhar.z)

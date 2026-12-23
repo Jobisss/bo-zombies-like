@@ -112,6 +112,9 @@ func _initialize() -> void:
 	var sorteio := h._sortear_tipo()
 	_confere(sorteio[0] == ModeloZumbi.Tipo.RAMAL and not sorteio[1], "Ramal abre a onda 3")
 	# (os golpes do telefone ficam em tests/teste_ramal.gd)
+	h.onda = 6
+	_confere(h._sortear_tipo()[0] == ModeloZumbi.Tipo.CURTO, "Curto abre a onda 6")
+	await _testar_curto(h)
 
 	# ---- onda de verdade
 	h.ligada = true
@@ -139,3 +142,144 @@ func _initialize() -> void:
 	print("TESTE ZUMBIS: ", "PASSOU" if _erros == 0 else "%d FALHAS" % _erros)
 	quit(1 if _erros > 0 else 0)
 
+
+func _testar_curto(h: Horda) -> void:
+	var c := h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3.ZERO)
+	var p := h.nascer(ModeloZumbi.Tipo.PESADO, false, Vector3.ZERO)
+	var e := h.nascer(ModeloZumbi.Tipo.ERRANTE, false, Vector3.ZERO)
+	c.global_position = Vector3(-2, .05, 3)
+	p.global_position = Vector3(2, .05, 3)
+	e.global_position = Vector3(-2, .05, 4.5)
+	for um: Zumbi in [c, p, e]:
+		um._nascendo = 0.0
+		um._visual.position.y = 0.0
+		um.fixo = true
+	await _quadros(18)
+	var l := c.conexao
+	_confere(l.aliado == p and p.protetor == l and not e.protetor, "Curto prioriza só o Pesado")
+	var outro := h.nascer(ModeloZumbi.Tipo.CURTO, false, c.global_position)
+	outro._visual.position.y = 0.0
+	var chefe := Node.new()
+	chefe.name = "Chefe"
+	e.add_child(chefe)
+	_confere(outro.conexao._escolher() == null, "sem chefes ou escudos acumulados")
+	chefe.free()
+	outro._morrer()
+	var carga := l.carga
+	p.levar_dano_regioes({"perna_d": 40.0})
+	_confere(p.vida == p.vida_max and p.dano_membro.is_empty() and l.carga == carga - 40.0, "escudo absorve o tiro antes do membro")
+	var meio := l._origem().lerp(p.centro(), .5)
+	var q := PhysicsRayQueryParameters3D.create(meio + Vector3.BACK, meio + Vector3.FORWARD, Zumbi.CAMADA_ACERTO)
+	var r := c.get_world_3d().direct_space_state.intersect_ray(q)
+	var parte := Atirador.regiao_de(c, r.collider, r.position) if not r.is_empty() else ""
+	_confere(parte == "cabo", "a mira encontra o cabo")
+	c.levar_dano_regioes({parte: 1.0})
+	_confere(not p.protetor and c._atordoado > 0 and p._atordoado > 0 and c.vida == c.vida_max, "um tiro desconecta e atordoa os dois")
+	p.levar_dano(12.0)
+	_confere(p.vida == p.vida_max - 12.0, "após o corte o dano volta ao normal")
+	c._atordoado = 0.0
+	l._rever = 0.0
+	await _quadros(3)
+	_confere(p.protetor == l, "reativa escudo depois do intervalo")
+	p.global_position.z = -1
+	await _quadros(18)
+	_confere(not p.protetor and not l.aliado, "parede interrompe a conexão")
+	p.global_position.z = 3
+	c._atordoado = 0.0
+	l._rever = 0.0
+	await _quadros(3)
+	_confere(p.protetor == l, "reativou antes de fechar a porta")
+	var porta := StaticBody3D.new()
+	porta.collision_layer = Interativos.CAMADA_PORTA
+	var folha := CollisionShape3D.new()
+	var caixa := BoxShape3D.new()
+	caixa.size = Vector3(.1, 2, 1.5)
+	folha.shape = caixa
+	porta.add_child(folha)
+	h.add_child(porta)
+	porta.global_position = Vector3(0, 1, 3)
+	await _quadros(18)
+	_confere(not p.protetor and not l.aliado, "porta fechada entre os dois corta o cabo")
+	porta.free()
+	c._atordoado = 0.0
+	l._rever = 0.0
+	await _quadros(3)
+	p.levar_dano(500.0)
+	_confere(not p.protetor and not p.morto and l.carga == 0.0, "carga esgotada derruba o escudo")
+	c._atordoado = 0.0
+	l._rever = 0.0
+	await _quadros(3)
+	c.levar_dano(9999.0)
+	_confere(not p.protetor and l.cabo.collision_layer == 0, "morte do Curto libera o parceiro e o cabo")
+	_confere(l._bolha.visible, "o escudo estoura quando o Curto morre")
+	await _quadros(30)
+	_confere(not l.visible, "e some depois de estourar")
+	p.levar_dano(9999.0)
+	e.levar_dano(9999.0)
+	await _testar_bote(h)
+
+
+
+## Um Curto novo dá um bote com o jogador se mexendo a "vel" m/s. mudar: troca de direção no pulo.
+func _um_bote(h: Horda, de: Vector3, vel: Vector3, mudar := false) -> Dictionary:
+	var j: Jogador = h.jogador
+	j.global_position = Vector3(0, .02, 3)
+	var c := h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3.ZERO)
+	c.global_position = de
+	c._nascendo = 0.0
+	c._visual.position.y = 0.0
+	c.alvo = j
+	c.conexao._espera_bote = 0.0
+	h.vida_jogador = 100.0
+	h._t_dano = 99.0
+	var r := {"aviso": false, "alto": 0.0, "acertou": false, "andou": 0.0}
+	for k in 110:
+		var v := vel
+		if mudar and c.conexao.bote >= LigacaoCurto.Bote.VOO:
+			v = vel * -1.0 if vel != Vector3.ZERO else Vector3(4.5, 0, 0)
+		j.global_position += v / 60.0
+		if c.conexao.bote == LigacaoCurto.Bote.AVISO:
+			r["aviso"] = true
+		if c.conexao.bote == LigacaoCurto.Bote.VOO:
+			r["alto"] = maxf(r["alto"], c.global_position.y - de.y)
+		if h.vida_jogador < 100.0:
+			r["acertou"] = true
+			break
+		if c.conexao.bote == LigacaoCurto.Bote.POUSO:
+			break
+		await physics_frame
+	r["andou"] = Vector2(c.global_position.x - de.x, c.global_position.z - de.z).length()
+	c._morrer()
+	return r
+
+
+func _testar_bote(h: Horda) -> void:
+	var de := Vector3(-3, .05, 3)
+	var r: Dictionary = await _um_bote(h, de, Vector3.ZERO)
+	_confere(r["aviso"] and r["alto"] > 0.4 and r["acertou"], "bote: avisa, sai do chão e pega quem fica parado %s" % r)
+	r = await _um_bote(h, de, Vector3(0, 0, -2.2))
+	_confere(r["acertou"], "bote pega quem segue andando reto %s" % r)
+	r = await _um_bote(h, de, Vector3.ZERO, true)
+	_confere(not r["acertou"] and r["andou"] > 1.0, "sair do lugar depois do aviso salva %s" % r)
+	r = await _um_bote(h, Vector3(-5.2, .05, 3), Vector3.ZERO)
+	_confere(not r["aviso"] or r["andou"] > 1.0, "de longe ele chega perto antes de pular %s" % r)
+	# perdeu o escudo: tomba e pula na hora, de mais longe
+	h.jogador.global_position = Vector3(2, .02, 3)
+	var c := h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3.ZERO)
+	var p := h.nascer(ModeloZumbi.Tipo.PESADO, false, Vector3.ZERO)
+	for um: Zumbi in [c, p]:
+		um._nascendo = 0.0
+		um._visual.position.y = 0.0
+		um.alvo = h.jogador
+		um.global_position = Vector3(-3, .05, 3 if um == c else 1)
+	p.fixo = true
+	c.conexao._espera_bote = 99.0
+	await _quadros(18)
+	c.levar_dano_regioes({"cabo": 1.0})
+	_confere(c.conexao._tombo > 1.0 and c.conexao._bolha.visible and not c.conexao.no_bote(), "sem escudo: o Curto tomba e a bolha estoura")
+	await _quadros(66)
+	_confere(not c.conexao.no_bote(), "tombado ele não ataca")
+	await _quadros(12)
+	_confere(c.conexao.no_bote(), "levantou, dá o bote na hora")
+	c._morrer()
+	p._morrer()
