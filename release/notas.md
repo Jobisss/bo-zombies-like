@@ -16,7 +16,8 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - Pistola RD de ouro: 500 pontos por morte, com moedinhas saltando.
 - Metralhaping mais fraca e com visual novo: a arma vira o próprio Ping.
 - LutoGun com pente de 64 e, no segundo turbo, um caixão que solta espíritos caçadores (tecla **G**).
-- Katana que devolve vida e EscoPTa automática com 30 balas, as duas no segundo turbo.
+- Katana vampira no segundo turbo: um morceguinho na guarda e a lâmina que bebe o sangue e devolve vida.
+- EscoPTa automática com 30 balas no segundo turbo.
 
 **Multiplayer**
 - Mais monstros a cada amigo na sala, com um pouco mais de vida.
