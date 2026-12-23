@@ -157,7 +157,9 @@ func _especiais() -> void:
 			j.olhar_para(lista[0].centro())
 			a._disparar()
 			if id == "pistola":
-				_confere(is_equal_approx(100000.0 - lista[0].vida, a.arma()["dano"] * 2.0 * 1.5), "Febre do Ouro: dano x1,5 (%.1f)" % (100000.0 - lista[0].vida))
+				var com_febre := _bater_fixo(lista[1])
+				a.especiais.modo_t = 0.0
+				_confere(is_equal_approx(com_febre, _bater_fixo(lista[1]) * 1.5), "Febre do Ouro: dano x1,5 (%.1f)" % com_febre)
 			else:
 				_confere(a.pente() == pente, "%s: o especial não gasta bala" % id)
 			if id == "escopta":
@@ -210,6 +212,15 @@ func _feriu(z: Variant) -> float:
 	return 100000.0 - z.vida if is_instance_valid(z) else 0.0
 
 
+## Tiro de pistola certeiro no tronco, sem a dispersão (que ora pega a cabeça, ora o braço).
+func _bater_fixo(z: Zumbi) -> float:
+	var antes := z.vida
+	var alvos := {}
+	Atirador._somar_alvo(alvos, z, "tronco", a.arma()["dano"], z.centro(), Vector3.FORWARD)
+	a._aplicar_alvos(alvos, j.camera.global_position, 0.0, "pistola")
+	return antes - z.vida
+
+
 func _mecanicas() -> void:
 	var g: Array = await _acertar("lutogun", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -5)], [1.0])
 	a._disparar()
@@ -234,7 +245,7 @@ func _mecanicas() -> void:
 	await _quadros(15)
 	_confere(_feriu(g[1]) > 0.0 and _feriu(g[2]) == 0.0, "Grampeador: o dano passa só para quem está preso (%.1f)" % _feriu(g[1]))
 
-	g = await _acertar("mouse_bumerangue", [Vector3(0, 0.05, -4)])
+	g = await _acertar("mouse_bumerangue", [Vector3(0, 0.05, -4), Vector3(5, 0.05, 3)])
 	a._disparar()
 	for k in 90:
 		await physics_frame
@@ -244,10 +255,9 @@ func _mecanicas() -> void:
 	a.trocar_para(a.indice_de("pistola"))
 	await _quadros(45)
 	var antes := _feriu(g[0])
-	a._cooldown = 0.0
-	j.olhar_para(g[0].centro())
-	a._disparar()
-	_confere(antes > 0.0 and is_equal_approx(snappedf(_feriu(g[0]) - antes, 0.1), a.arma()["dano"] * 2.0 * 1.4), "Mouse: a selecionada sofre mais da pistola (%.1f)" % (_feriu(g[0]) - antes))
+	var normal := _bater_fixo(g[1])
+	var marcada := _bater_fixo(g[0])
+	_confere(antes > 0.0 and normal > 0.0 and is_equal_approx(marcada, normal * 1.4), "Mouse: a selecionada sofre 40%% a mais da pistola (%.1f, normal %.1f)" % [marcada, normal])
 
 	g = await _acertar("chicote_rede", [Vector3(0, 0.05, -4), Vector3(2, 0.05, -5), Vector3(-2, 0.05, -5)])
 	a._disparar()
