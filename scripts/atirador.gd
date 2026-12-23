@@ -846,6 +846,13 @@ func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.
 	var id: String = arma()["id"] if id_arma.is_empty() else id_arma
 	var matou_cabeca := false
 	var mortes: Array = []
+	for boneco in alvos.keys():
+		# protegido pelo Curto: a bolha segura, sem pontos nem número (senão renderia pontos sem fim)
+		if boneco is Zumbi and is_instance_valid(boneco.protetor):
+			boneco.protetor.absorver()
+			_poeira(alvos[boneco]["ponto"], -alvos[boneco]["dir"], Color("#3EF6FF"), 8)
+			_tocar("chicote_plugue", 1.7, -7.0)
+			alvos.erase(boneco)
 	mecanicas.antes(id, alvos)
 	for boneco in alvos:
 		var info: Dictionary = alvos[boneco]
@@ -2530,6 +2537,8 @@ func _proxima_particula() -> CPUParticles3D:
 
 ## Sangue reativo: usa a direção do tiro (origem -> ponto). Ver scripts/sangue.gd.
 func _sangue(origem: Vector3, ponto: Vector3, forca: float, cabeca: bool, morte: bool, boneco: Variant) -> void:
+	if boneco is Zumbi and is_instance_valid(boneco.protetor):
+		return  # o escudo do Curto segurou
 	_avisar("sangue", [origem, ponto, forca, cabeca, morte, boneco])
 	if is_instance_valid(sangue):
 		sangue.acerto(origem, ponto, maxf(forca, 1.0), cabeca, morte, boneco.corpos_rids())

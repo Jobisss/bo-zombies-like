@@ -330,15 +330,18 @@ func _curto(p: Partida, h: HordaRede, a: int, b: int) -> void:
 	conferir("Curto protege o Pesado no dono", await esperar(func() -> bool: return pesado.protetor == c.conexao, 4.0))
 	for convidado in [a, b]:
 		conferir("Curto e escudo visíveis no convidado", await esperar_la(convidado, "z.has(%d) and z[%d].protetor != null" % [pi, pi], 3.0))
-	var carga := c.conexao.carga
-	await la(a, "z[%d].levar_dano(12.0)" % pi)
-	conferir("tiro do convidado desconta só do escudo", await esperar(func() -> bool: return c.conexao.carga == carga - 12.0, 2.0) and pesado.vida == pesado.vida_max)
-	await la(b, "z[%d].levar_dano_regioes({'cabo': 1.0})" % ci)
-	conferir("outro convidado corta o cabo para todos", await esperar(func() -> bool: return pesado.protetor == null, 2.0)
+	await la(a, "z[%d].levar_dano(5000.0)" % pi)
+	await create_timer(0.3).timeout
+	conferir("tiro do convidado não passa pelo escudo", pesado.vida == pesado.vida_max and pesado.protetor == c.conexao)
+	await la(b, "z[%d].levar_dano(5000.0)" % ci)
+	conferir("convidado mata o Curto e o escudo cai para todos", await esperar(func() -> bool: return pesado.protetor == null, 2.0)
 		and await esperar_la(a, "z[%d].protetor == null" % pi, 2.0))
-	c.conexao._ligar(pesado, 80.0)  # só no dono: o convidado ainda não soube do escudo
+	c = h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3(18, .02, 35))
+	c.set_physics_process(false)
+	c.conexao._ligar(pesado)  # só no dono: o convidado ainda não soube do escudo
 	h.golpe_de(a, pi, {"morto": true})
 	conferir("quem morreu no convidado antes do escudo chegar morre no dono", pesado.morto and not c.conexao.aliado)
+	c._morrer()
 	# bote num convidado: quem confere o golpe é o PC dele
 	await la(a, "m.horda.set('_t_dano', 99.0)")
 	await la(a, "m.horda.set('vida_jogador', 100.0)")

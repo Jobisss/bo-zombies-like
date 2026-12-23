@@ -165,58 +165,33 @@ func _testar_curto(h: Horda) -> void:
 	_confere(outro.conexao._escolher() == null, "sem chefes ou escudos acumulados")
 	chefe.free()
 	outro._morrer()
-	var carga := l.carga
-	p.levar_dano_regioes({"perna_d": 40.0})
-	_confere(p.vida == p.vida_max and p.dano_membro.is_empty() and l.carga == carga - 40.0, "escudo absorve o tiro antes do membro")
+	p.levar_dano_regioes({"perna_d": 5000.0})
+	p.levar_dano(5000.0)
+	_confere(p.vida == p.vida_max and p.dano_membro.is_empty() and p.protetor == l, "escudo segura qualquer dano e não acaba")
 	var meio := l._origem().lerp(p.centro(), .5)
-	var q := PhysicsRayQueryParameters3D.create(meio + Vector3.BACK, meio + Vector3.FORWARD, Zumbi.CAMADA_ACERTO)
-	var r := c.get_world_3d().direct_space_state.intersect_ray(q)
-	var parte := Atirador.regiao_de(c, r.collider, r.position) if not r.is_empty() else ""
-	_confere(parte == "cabo", "a mira encontra o cabo")
-	c.levar_dano_regioes({parte: 1.0})
-	_confere(not p.protetor and c._atordoado > 0 and p._atordoado > 0 and c.vida == c.vida_max, "um tiro desconecta e atordoa os dois")
-	p.levar_dano(12.0)
-	_confere(p.vida == p.vida_max - 12.0, "após o corte o dano volta ao normal")
-	c._atordoado = 0.0
-	l._rever = 0.0
-	await _quadros(3)
-	_confere(p.protetor == l, "reativa escudo depois do intervalo")
+	var q := PhysicsRayQueryParameters3D.create(meio + Vector3.BACK * .6, meio + Vector3.FORWARD * .6, Zumbi.CAMADA_ACERTO)
+	_confere(c.get_world_3d().direct_space_state.intersect_ray(q).is_empty(), "tiro no cabo passa direto")
+	# pelo caminho das armas: sem dano e sem pontos
+	var main: Node = h.jogador.get_tree().root.get_node("Main") if root.has_node("Main") else root.get_child(root.get_child_count() - 1)
+	var at: Atirador = main.atirador
+	var pontos: int = main.progressao.pontos
+	at._aplicar_alvos({p: {"dano": 50.0, "cabeca": false, "ponto": p.centro(), "forca": 1.0, "regioes": {"tronco": 50.0}, "dir": Vector3.FORWARD}}, Vector3.ZERO)
+	_confere(p.vida == p.vida_max and main.progressao.pontos == pontos, "acertar o escudo não dá pontos")
 	p.global_position.z = -1
 	await _quadros(18)
-	_confere(not p.protetor and not l.aliado, "parede interrompe a conexão")
+	_confere(p.protetor == l, "parede entre os dois não derruba o escudo")
 	p.global_position.z = 3
-	c._atordoado = 0.0
-	l._rever = 0.0
-	await _quadros(3)
-	_confere(p.protetor == l, "reativou antes de fechar a porta")
-	var porta := StaticBody3D.new()
-	porta.collision_layer = Interativos.CAMADA_PORTA
-	var folha := CollisionShape3D.new()
-	var caixa := BoxShape3D.new()
-	caixa.size = Vector3(.1, 2, 1.5)
-	folha.shape = caixa
-	porta.add_child(folha)
-	h.add_child(porta)
-	porta.global_position = Vector3(0, 1, 3)
-	await _quadros(18)
-	_confere(not p.protetor and not l.aliado, "porta fechada entre os dois corta o cabo")
-	porta.free()
-	c._atordoado = 0.0
-	l._rever = 0.0
-	await _quadros(3)
-	p.levar_dano(500.0)
-	_confere(not p.protetor and not p.morto and l.carga == 0.0, "carga esgotada derruba o escudo")
-	c._atordoado = 0.0
-	l._rever = 0.0
-	await _quadros(3)
 	c.levar_dano(9999.0)
-	_confere(not p.protetor and l.cabo.collision_layer == 0, "morte do Curto libera o parceiro e o cabo")
+	_confere(c.morto and not p.protetor and p._atordoado > 0.0, "matar o Curto derruba o escudo e deixa o protegido tonto")
 	_confere(l._bolha.visible, "o escudo estoura quando o Curto morre")
 	await _quadros(30)
 	_confere(not l.visible, "e some depois de estourar")
+	p.levar_dano(12.0)
+	_confere(p.vida == p.vida_max - 12.0, "sem o Curto o dano volta ao normal")
 	p.levar_dano(9999.0)
 	e.levar_dano(9999.0)
 	await _testar_bote(h)
+	await _testar_corrida(h)
 
 
 
@@ -263,23 +238,43 @@ func _testar_bote(h: Horda) -> void:
 	_confere(not r["acertou"] and r["andou"] > 1.0, "sair do lugar depois do aviso salva %s" % r)
 	r = await _um_bote(h, Vector3(-5.2, .05, 3), Vector3.ZERO)
 	_confere(not r["aviso"] or r["andou"] > 1.0, "de longe ele chega perto antes de pular %s" % r)
-	# perdeu o escudo: tomba e pula na hora, de mais longe
-	h.jogador.global_position = Vector3(2, .02, 3)
+
+
+## Quanto o Curto se desvia da linha reta até o jogador, sozinho e ligado.
+func _testar_corrida(h: Horda) -> void:
+	h.jogador.global_position = Vector3(6, .02, 3)
+	h._t_dano = 0.0
 	var c := h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3.ZERO)
-	var p := h.nascer(ModeloZumbi.Tipo.PESADO, false, Vector3.ZERO)
-	for um: Zumbi in [c, p]:
-		um._nascendo = 0.0
-		um._visual.position.y = 0.0
-		um.alvo = h.jogador
-		um.global_position = Vector3(-3, .05, 3 if um == c else 1)
-	p.fixo = true
+	c.global_position = Vector3(-6, .05, 3)
+	c._nascendo = 0.0
+	c._visual.position.y = 0.0
+	c.alvo = h.jogador
 	c.conexao._espera_bote = 99.0
-	await _quadros(18)
-	c.levar_dano_regioes({"cabo": 1.0})
-	_confere(c.conexao._tombo > 1.0 and c.conexao._bolha.visible and not c.conexao.no_bote(), "sem escudo: o Curto tomba e a bolha estoura")
-	await _quadros(66)
-	_confere(not c.conexao.no_bote(), "tombado ele não ataca")
-	await _quadros(12)
-	_confere(c.conexao.no_bote(), "levantou, dá o bote na hora")
+	var lados := Vector2(INF, -INF)
+	var t := 0
+	while t < 600 and c.global_position.distance_to(h.jogador.global_position) > 2.0:
+		await physics_frame
+		t += 1
+		lados = Vector2(minf(lados.x, c.global_position.z), maxf(lados.y, c.global_position.z))
+	_confere(t < 420, "sozinho, chega rápido no jogador (%.1f s para 10 m)" % (t / 60.0))
+	_confere(lados.y - lados.x > 0.8, "e vem em zigue-zague (%.1f m de lado a lado)" % (lados.y - lados.x))
+	c.global_position = Vector3(-3, .05, 3)
+	var p := h.nascer(ModeloZumbi.Tipo.PESADO, false, Vector3.ZERO)
+	p.global_position = Vector3(-2, .05, 3)
+	p._nascendo = 0.0
+	p._visual.position.y = 0.0
+	p.fixo = true
+	c.conexao._rever = 0.0
+	var andou := 0.0
+	var antes := c.global_position
+	var longe := 0.0
+	for k in 300:
+		await physics_frame
+		andou += antes.distance_to(c.global_position)
+		antes = c.global_position
+		if k > 40:
+			longe = maxf(longe, c.global_position.distance_to(p.global_position))
+	_confere(p.protetor == c.conexao and andou > 8.0, "ligado, não para quieto (%.1f m em 5 s)" % andou)
+	_confere(longe < 3.5, "e não se afasta do protegido (até %.1f m)" % longe)
 	c._morrer()
 	p._morrer()

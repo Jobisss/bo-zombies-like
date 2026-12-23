@@ -33,7 +33,7 @@ const DADOS := {
 	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
 	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 1.45, "dano": 30.0, "passo": 5.0},
 	Tipo.RAMAL: {"vida": 1.0, "vel": 1.55, "dano": 24.0, "passo": 5.7},
-	Tipo.CURTO: {"vida": 0.65, "vel": 2.3, "dano": 18.0, "passo": 11.0},
+	Tipo.CURTO: {"vida": 0.65, "vel": 3.8, "dano": 18.0, "passo": 17.0},
 }
 
 ## Luz assada (o Zumbi pega a luz do lugar onde está, como a mão do jogador).
@@ -412,7 +412,7 @@ func levar_dano(valor: float) -> bool:
 		_flash = 0.04  # pisca, mas o escudo segura
 		return false
 	if is_instance_valid(protetor):
-		protetor.absorver(valor)
+		protetor.absorver()
 		return false
 	vida -= valor * mult_dano
 	if vida_minima > 0.0 and vida < vida_minima:
@@ -504,8 +504,6 @@ func corpos_rids() -> Array[RID]:
 		l.append((_acertos[parte] as StaticBody3D).get_rid())
 	if fone:
 		l.append_array(fone.rids())
-	if conexao:
-		l.append(conexao.cabo.get_rid())
 	return l
 
 
@@ -595,21 +593,14 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 	if escudo:
 		_flash = 0.04
 		return false
-	if conexao and regioes.has("cabo"):
-		conexao.acertar_cabo()
 	if is_instance_valid(protetor):
-		var impacto := 0.0
-		for parte in regioes:
-			impacto += float(regioes[parte])
-		protetor.absorver(impacto)
+		protetor.absorver()
 		return false
 	var dano_vida := 0.0
 	var arrancar: Array[String] = []
 	if cor_corte.a > 0.0 and tipo == Tipo.CORREDOR:
 		bonus_membro *= 2.0  # corte do laser no Corredor: membro sai bem mais fácil
 	for r in regioes:
-		if r == "cabo":
-			continue
 		var d: float = regioes[r]
 		if MEMBROS.has(r) and not soltos.has(r):
 			dano_membro[r] = float(dano_membro.get(r, 0.0)) + d * bonus_membro
@@ -626,7 +617,7 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 			empurrao += plano.normalized() * 1.6
 	if fone:
 		fone.levou(regioes)
-	var matou := dano_vida > 0.0 and levar_dano(dano_vida)
+	var matou := levar_dano(dano_vida)
 	for r in arrancar:
 		soltar(r, dir, cor_corte)
 	# a cabeça só sai quando o tiro na cabeça mata
@@ -808,7 +799,9 @@ func _morrer() -> void:
 		horda.criatura_morreu(self)
 	# cai para trás (pivô no pé), fica um pouco e afunda no chão; rastejando, só deita de cara
 	var tw := create_tween()
-	if rastejando:
+	if conexao:
+		tw.tween_interval(LigacaoCurto.T_TOMBO)  # vira de costas esperneando (LigacaoCurto)
+	elif rastejando:
 		tw.tween_property(_visual, "rotation:x", -PI * 0.49, 0.3)
 		tw.parallel().tween_property(_visual, "position:y", 0.12 * _esc, 0.3)
 	else:
@@ -1058,12 +1051,12 @@ func _physics_process(delta: float) -> void:
 		dist = plano.length()
 		acima = alvo_p.y - global_position.y
 		var mesmo_andar := absf(alvo_p.y - global_position.y) < 1.3
-		if dist < 1.6 and mesmo_andar:
+		if conexao and (conexao.ligada or dist >= 1.6 or not mesmo_andar):
+			dir = conexao.rumo(alvo_p, delta)
+		elif dist < 1.6 and mesmo_andar:
 			dir = Vector3(plano.x, 0, plano.y).normalized()  # pertinho: vai direto
 		else:
 			dir = _rumo(alvo_p, delta)
-		if conexao and dist > 1.6:
-			dir = conexao.acompanhar(dir, alvo_p)
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
 		var alcance := ALCANCE_PATADA + (0.5 * _esc if rastejando else 0.0)  # deitado, a cabeça fica lá na frente
@@ -1131,7 +1124,7 @@ func _physics_process(delta: float) -> void:
 			_tentar_escalar(dir, acima)
 	# vira para onde anda (ou para o jogador quando ataca)
 	var olhar := dir
-	if dist < 2.0 and is_instance_valid(alvo):
+	if dist < (8.0 if conexao else 2.0) and is_instance_valid(alvo):  # o Curto corre de lado, encarando
 		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
 	if ao_telefone:
 		olhar = fone.olhar()
