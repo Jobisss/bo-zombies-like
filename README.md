@@ -17,7 +17,10 @@ O roteador amarelo abre a onda 6 na História e no Endless. A partir daí pode o
 
 Atire uma vez no cabo ciano ou no plugue com o aro para atordoar a dupla. Fechar uma porta no caminho também funciona. Se preferir atirar no escudo, a carga varia de 50 a 220 conforme a vida do Curto. O disparo que o esgota ainda é absorvido. O Curto espera quatro segundos para tentar outra ligação.
 
-No Endless, todos precisam da versão 6 do protocolo de rede. O teste local com três jogadores usa a porta 24688 em loopback, sem anunciar a sala.
+- **Bote (de 1,5 a 4 m):** ele se abaixa tremendo por 0,45 s e pula onde você vai estar se continuar andando. Tira 18. Desvio: mudar de direção quando ele pula, ou uma parede no meio. Depois de cair, fica 0,7 s parado.
+- **Perdeu o escudo:** a bolha estoura em hexágonos, o Curto vira de costas esperneando por 1,2 s, levanta e dá o bote na hora, de até 6 m.
+
+No Endless, todos precisam da versão 7 do protocolo de rede. O teste local com três jogadores usa a porta 24688 em loopback, sem anunciar a sala.
 
 Testes: `tests/teste_zumbis.gd` e `tests/teste_multiplayer.gd`. Fotos: `tests/_foto_curto.gd` e `tests/_foto_curto_mapa.gd`.
 

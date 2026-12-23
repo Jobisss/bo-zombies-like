@@ -33,7 +33,7 @@ TIPOS = {
     "pesado": ("zumbi-bruto.glb", 1.85),
     "gotejador": ("zombie girl 3d model.glb", 1.58),
     "ramal": ("ramal-godot.glb", 1.82),
-    "curto": ("curto-godot.glb", 1.08),
+    "curto": ("curto-godot.glb", 0.86),
 }
 TRIANGULOS = 3000
 TEXTURA = 512

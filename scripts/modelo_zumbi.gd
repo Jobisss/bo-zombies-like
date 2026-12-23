@@ -73,7 +73,7 @@ static func parametros(tipo: int) -> Dictionary:
 		Tipo.GOTEJADOR:
 			p["gosma"] = true
 		Tipo.CURTO:
-			p["escala"] = 0.68
+			p["escala"] = 0.54
 			p["corpo"] = Vector3(0.41, 0.22, 0.35)
 			p["cabeca"] = 0.22
 	return p

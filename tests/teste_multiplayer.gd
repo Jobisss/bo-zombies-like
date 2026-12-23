@@ -236,7 +236,7 @@ func _dono(pela_net: bool) -> void:
 		for conv in [a, b]:
 			conferir("convidado recebe o Ramal com telefone", await la(conv, "z.has(%d) and z[%d].fone_ativo()" % [ramal_id, ramal_id]) == true)
 		await _telefone(p, h, h.vivos[0], ramal_id, a, b)
-	await _curto(h, a, b)
+	await _curto(p, h, a, b)
 	for id_c in [a, b]:
 		await la(id_c, "m.horda.set('_t_dano', 99.0)")
 		p.ferir(id_c, 500.0, 0)
@@ -302,7 +302,7 @@ func _telefone(p: Partida, h: HordaRede, z: Zumbi, id: int, a: int, b: int) -> v
 	h.esperando_inicio = false
 
 
-func _curto(h: HordaRede, a: int, b: int) -> void:
+func _curto(p: Partida, h: HordaRede, a: int, b: int) -> void:
 	h.faltam = 0
 	for zz: Zumbi in h.vivos.duplicate():
 		zz._morrer()
@@ -333,6 +333,21 @@ func _curto(h: HordaRede, a: int, b: int) -> void:
 	c.conexao._ligar(pesado, 80.0)  # só no dono: o convidado ainda não soube do escudo
 	h.golpe_de(a, pi, {"morto": true})
 	conferir("quem morreu no convidado antes do escudo chegar morre no dono", pesado.morto and not c.conexao.aliado)
+	# bote num convidado: quem confere o golpe é o PC dele
+	await la(a, "m.horda.set('_t_dano', 99.0)")
+	await la(a, "m.horda.set('vida_jogador', 100.0)")
+	var bravo := h.nascer(ModeloZumbi.Tipo.CURTO, false, Vector3(18, .02, 35))
+	bravo.na_janela = Vector3.INF
+	bravo._nascendo = 0.0
+	bravo.fixo = true
+	bravo.global_position = p.remotos[a].global_position + Vector3(0, .05, 2.6)
+	await esperar_la(a, "z.has(%d)" % int(bravo.get_meta("id_rede")), 3.0)
+	await create_timer(0.6).timeout
+	bravo.alvo = p.remotos[a]
+	bravo.conexao._espera_bote = 0.0
+	bravo.fixo = false
+	conferir("o bote do Curto pega o convidado", await esperar_la(a, "m.horda.vida_jogador < 100.0", 5.0))
+	bravo._morrer()
 	h.esperando_inicio = false
 
 

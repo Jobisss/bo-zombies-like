@@ -780,7 +780,6 @@ func _morrer() -> void:
 	morto = true
 	if conexao:
 		conexao.desligar(true)
-		conexao.hide()
 	if is_instance_valid(protetor):
 		protetor.desligar(false)
 	_puxador_chicote = null
@@ -1039,6 +1038,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVIDADE * delta
 	else:
 		velocity.y = 0.0
+	if conexao and conexao.impulso > 0.0:
+		velocity.y = conexao.impulso  # sai do chão no bote
+		conexao.impulso = 0.0
 	if _mover_puxao_chicote(delta):
 		return
 	if na_janela != Vector3.INF and _nascendo <= 0.0:
@@ -1048,6 +1050,7 @@ func _physics_process(delta: float) -> void:
 	var acima := 0.0  # quanto o jogador está mais alto (em cima de mesa, balcão...)
 	var dist := INF
 	var ao_telefone := fone != null and fone.ocupado()
+	var no_bote := conexao != null and conexao.no_bote()
 	_atordoado = maxf(0.0, _atordoado - delta)
 	if _nascendo <= 0.0 and is_instance_valid(alvo) and _atordoado <= 0.0:
 		var alvo_p := alvo.global_position
@@ -1064,7 +1067,7 @@ func _physics_process(delta: float) -> void:
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
 		var alcance := ALCANCE_PATADA + (0.5 * _esc if rastejando else 0.0)  # deitado, a cabeça fica lá na frente
-		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone:
+		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone and not no_bote:
 			_ataque = 0.0
 			_ataque_acertou = false
 		if _ataque >= 0.0:
@@ -1089,7 +1092,7 @@ func _physics_process(delta: float) -> void:
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
 	vel *= ritmo
-	if fixo or _atordoado > 0.0:
+	if fixo or _atordoado > 0.0 or no_bote:
 		vel = 0.0
 	elif ao_telefone and vel > 0.0:
 		vel = fone.passo() * ritmo
@@ -1132,7 +1135,10 @@ func _physics_process(delta: float) -> void:
 		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
 	if ao_telefone:
 		olhar = fone.olhar()
-	if vel_forcada != Vector3.INF and vel_forcada.length() > 0.1:
+	if no_bote:
+		olhar = conexao.dir_bote
+		_preso = 0.0
+	if vel_forcada != Vector3.INF and vel_forcada.length() > 0.1 and not no_bote:
 		olhar = vel_forcada
 	if olhar.length() > 0.05:
 		var ang := atan2(-olhar.x, -olhar.z)
