@@ -24,7 +24,7 @@ const MELHORIAS := {
 	"lutogun": [["atira mais rápido", {"rpm": 1.15}, {}], ["quem morre vira alma e caça outra criatura", {}, {}]],
 	"biatrix": [["explosão maior", {"explosao": 1.25}, {}], ["o tiro abre um buraco negro que puxa todos e estoura", {}, {}]],
 	"escopta": [["+2 bagos por tiro", {}, {"bagos": 2}], ["vira automática, com tambor de 30 cartuchos", {}, {},
-		{"modo": "auto", "rpm": 270, "pente": 30, "reserva": 180, "por_cartucho": false, "recarga": 2.6,
+		{"modo": "auto", "som": "grito_tiro", "rpm": 270, "pente": 30, "reserva": 180, "por_cartucho": false, "recarga": 2.6,
 		"recuo_v": 1.7, "recuo_h": 0.8, "recuperacao": 10, "chute": 0.05, "tremor": 0.22}]],
 	"pingpong": [["a bola atravessa 1 criatura", {}, {"penetracao": 1}], ["a bola quica para outra criatura", {}, {}]],
 	"katana": [["o dash volta mais rápido", {"efeito": 1.4}, {}], ["cada corte devolve vida para você", {}, {}]],

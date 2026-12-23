@@ -18,7 +18,7 @@ const ROUPAS := {
 	"smg": {"base": Color(0.09, 0.13, 0.32, 0.5), "brilho": Color("#5FE3FF"), "padrao": CIRCUITO, "malha": ""},  # nível 2: MODELOS
 	"lutogun": {"base": Color(0.16, 0.09, 0.27, 0.55), "brilho": Color("#C79BFF"), "padrao": VEIAS, "malha": ""},  # nível 2: MODELOS
 	"biatrix": {"base": Color(0.12, 0.08, 0.2, 0.55), "brilho": Color("#74FF38"), "padrao": VEIAS, "malha": "Carcaca"},  # nível 2: MODELOS
-	"escopta": {"base": Color(0.17, 0.11, 0.16, 0.6), "brilho": Color("#FF8A2B"), "padrao": CHAMAS, "malha": "EscoPTa"},
+	"escopta": {"base": Color(0.17, 0.11, 0.16, 0.6), "brilho": Color("#FF8A2B"), "padrao": CHAMAS, "malha": "EscoPTa"},  # nível 2: MODELOS
 	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},
 	"katana": {"base": Color(0.86, 0.09, 0.2, 0.72), "brilho": Color("#FFB3BD"), "padrao": VEIAS, "malha": "KatanaFibra"},  # nível 2: MODELOS
 	"grampeador": {"base": Color(0.98, 0.78, 0.2, 0.45), "brilho": Color("#3A3340"), "padrao": LISTRAS, "malha": "Corpo"},
@@ -37,6 +37,7 @@ const MODELOS := {
 	"lutogun": preload("res://scripts/modelo_lutogun_turbo.gd"),
 	"katana": preload("res://scripts/modelo_katana_turbo.gd"),
 	"biatrix": preload("res://scripts/modelo_biatrix_turbo.gd"),
+	"escopta": preload("res://scripts/modelo_escopta_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
@@ -169,6 +170,7 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(GotasSangue.amostra())
 	ponto.add_child(EfeitoEspecial.amostra())
 	ponto.add_child(BuracoNegro.amostra())
+	ponto.add_child(GritoEstrela.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
 	na_camera.add_child(ponto)
@@ -267,15 +269,6 @@ static func _pecas(id: String, p: Node3D, k: int) -> void:
 	var deitado := Vector3(PI * 0.5, 0, 0)
 	var luz: Color = ROUPAS[id]["brilho"]
 	match id:
-		"escopta":  # tambor de 30, camisa furada no cano e boca larga
-			_mi(p, _tubo(0.074, 0.07, 16), Vector3(0, -0.098, -0.135), Color("#4A4152"), false, deitado)
-			_mi(p, _tubo(0.052, 0.078, 16), Vector3(0, -0.098, -0.135), Color("#FF9A3C"), false, deitado)
-			for i in 6:
-				var ang := TAU * i / 6.0
-				_mi(p, _tubo(0.011, 0.084, 8), Vector3(cos(ang) * 0.034, -0.098 + sin(ang) * 0.034, -0.135), Color("#F3DB9D"), false, deitado)
-			_mi(p, _tubo(0.031, 0.085, 10, 0.024), Vector3(0, 0.022, -0.655), Color("#4A4152"), false, deitado)
-			for i in 4:
-				_mi(p, _bloco(0.052, 0.010, 0.022), Vector3(0, 0.032, -0.22 - i * 0.05), luz, true)
 		"pingpong":  # raquete na coronha e bolinha rodando no cano
 			var cor := Color("#EF5B4C") if k == 0 else Color("#4C7FEF")
 			_mi(p, _tubo(0.052, 0.012, 16), Vector3(0, 0.078, 0.02), cor, false, Vector3(0.25, 0, 0))

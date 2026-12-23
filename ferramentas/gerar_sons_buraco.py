@@ -1,5 +1,5 @@
 """Faz os sons do buraco negro da BIATRIX (dados/sons/buraco_*.wav).
-abre = a bola sai e suga por 1 s; longo = o Buraco Verde, 2,9 s; estoura = silêncio curto e pancada grave.
+abre = a bola sai e suga por 1 s; longo = o Buraco Verde, 6,2 s; estoura = silêncio curto e pancada grave.
 Uso: python3 ferramentas/gerar_sons_buraco.py
 """
 from pathlib import Path
@@ -71,7 +71,7 @@ def estouro():
 
 
 salvar("buraco_abre", sucao(0.95, True), 0.75)
-salvar("buraco_longo", sucao(2.65, True), 0.80)
+salvar("buraco_longo", sucao(6.15, True), 0.80)
 salvar("buraco_estoura", estouro(), 0.92)
 for a in sorted(SAIDA.glob("buraco_*.wav")):
     print(a.name, a.stat().st_size)

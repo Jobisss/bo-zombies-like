@@ -11,7 +11,7 @@ const FICHAS := {
 	"pistola": {"nome": "Febre do Ouro", "desc": "8 s com o dano x1,5", "espera": 25.0, "dano": 1.0, "cor": Color("#FFD35C")},
 	"smg": {"nome": "Flood de Ping", "desc": "3 s atirando mais rápido sem gastar bala", "espera": 35.0, "dano": 1.0, "cor": Color("#8DB8F2")},
 	"lutogun": {"nome": "Último Adeus", "desc": "por 10 s, 6 espíritos caçam as criaturas em volta", "espera": 30.0, "dano": 2.0, "cor": Color("#CDBFE0")},
-	"biatrix": {"nome": "Buraco Verde", "desc": "abre um redemoinho que suga todos e explode", "espera": 35.0, "dano": 1.5, "cor": Color("#74FF38")},
+	"biatrix": {"nome": "Buraco Verde", "desc": "abre um buraco negro que suga todos por 6 s e explode", "espera": 35.0, "dano": 0.9, "cor": Color("#74FF38")},
 	"escopta": {"nome": "Tambor Sem Fim", "desc": "4 s sem gastar cartucho e cada tiro empurra", "espera": 28.0, "dano": 1.0, "cor": Color("#FF9A3C")},
 	"pingpong": {"nome": "Partida Relâmpago", "desc": "a bola quica em 14 criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
 	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#FF6B7C")},
@@ -240,7 +240,7 @@ func _flood(a: Dictionary) -> void:
 
 func _tambor(a: Dictionary) -> void:
 	atirador.municao[atirador.indice]["pente"] = int(a["pente"])
-	_modo("escopta", "TAMBOR SEM FIM!", "escopeta", 0.7)
+	_modo("escopta", "TAMBOR SEM FIM!", "grito_liga", 1.0)
 
 
 ## Espíritos com os nomes da arma saem do caixão e caçam sozinhos, como o drone, até o tempo acabar.
@@ -330,9 +330,12 @@ func _explodir(ponto: Vector3, raio: float, dano: float, cor: Color, id: String)
 	_bater(alvos, ponto, 1.0, id)
 
 
-## Buraco negro onde a mira bate (até 9 m): suga por 2,4 s ferindo um pouco e explode no fim.
+## Buraco negro onde a mira bate (até 9 m): suga por 6 s ferindo bem pouco e explode no fim.
+## É mais espetáculo que força: dura bastante e dá pouco dano.
 func _buraco(a: Dictionary) -> void:
 	const RAIO := 7.0
+	const DURA := 6.0
+	const PASSO := 0.3
 	var olho := _olho()
 	var fim := olho + _frente() * 9.0
 	var q := PhysicsRayQueryParameters3D.create(olho, fim, Atirador.MASCARA_TIRO, [atirador.jogador.get_rid()])
@@ -346,20 +349,20 @@ func _buraco(a: Dictionary) -> void:
 		centro = r["position"] + Vector3.UP * 0.7
 	var cor: Color = FICHAS["biatrix"]["cor"]
 	_fx("palavra", olho + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "BURACO VERDE!")
-	atirador._febre_curta = 2.5
+	atirador._febre_curta = DURA
 	if atirador._turbinada:
 		atirador._turbinada.disparar()
 	atirador._tocar("buraco_longo")
-	var voo := atirador.mecanicas.abrir_buraco(centro, RAIO, 2.5, 0.72)
-	for i in 8:
-		_depois(voo + 0.3 * i, func() -> void:
-			atirador._trauma = minf(atirador._trauma + 0.10, 0.5)
+	var voo := atirador.mecanicas.abrir_buraco(centro, RAIO, DURA, 0.72)
+	for i in roundi(DURA / PASSO):
+		_depois(voo + PASSO * i, func() -> void:
+			atirador._trauma = minf(atirador._trauma + 0.07, 0.5)
 			atirador.mecanicas.puxar(centro, RAIO, 8.0, 0.7)
 			var alvos := {}
 			for z in atirador.mecanicas.perto(centro, 2.6, 24):
-				_somar(alvos, z, _dano(a, z) * 0.06, "tronco", centro)
+				_somar(alvos, z, _dano(a, z) * 0.02, "tronco", centro)
 			_bater(alvos, centro, 0.0, "biatrix"))
-	_depois(voo + 2.5, func() -> void:
+	_depois(voo + DURA, func() -> void:
 		atirador._tocar("buraco_estoura", 0.85, 2.0)
 		_explodir(centro, 5.0, float(a["dano"]) * float(FICHAS["biatrix"]["dano"]), cor, "biatrix"))
 

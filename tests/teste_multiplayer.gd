@@ -250,6 +250,7 @@ func _dono(pela_net: bool) -> void:
 			conferir("convidado recebe o Ramal com telefone", await la(conv, "z.has(%d) and z[%d].fone_ativo()" % [ramal_id, ramal_id]) == true)
 		await _telefone(p, h, h.vivos[0], ramal_id, a, b)
 	await _curto(p, h, a, b)
+	await _gosma(p, h, a, b)
 	for id_c in [a, b]:
 		await la(id_c, "m.horda.set('_t_dano', 99.0)")
 		p.ferir(id_c, 500.0, 0)
@@ -312,6 +313,33 @@ func _telefone(p: Partida, h: HordaRede, z: Zumbi, id: int, a: int, b: int) -> v
 	await la(a, "z[%d].soltar('braco_e', V)" % id)
 	conferir("braço que o convidado arranca solta para todos", await esperar(func() -> bool: return z.soltos.has("braco_e"), 2.0)
 		and not f.ocupado() and await esperar_la(b, "z[%d].soltos.has('braco_e')" % id, 2.0))
+	h.esperando_inicio = false
+
+
+## O Gotejador do dono joga uma bola em um convidado: só ele leva, e a bola aparece para o outro.
+func _gosma(p: Partida, h: HordaRede, a: int, b: int) -> void:
+	h.esperando_inicio = true
+	var pe: Vector3 = p.remotos[a].global_position
+	var z := h.nascer(ModeloZumbi.Tipo.GOTEJADOR, false, pe + Vector3(0, 0, 3))
+	var id: int = z.get_meta("id_rede")
+	z._nascendo = 0.0
+	z.set_physics_process(false)
+	z.gosma._espera = 99.0
+	for k in 16:
+		z.global_position = pe + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16.0) * 4.5
+		await segundos(0.1)
+		if z.gosma.linha_livre(pe) and z.na_janela == Vector3.INF:
+			break
+	z.alvo = p.remotos[a]
+	await segundos(0.8)
+	for quem in [a, b]:
+		await la(quem, "m.horda.set('_t_dano', 99.0)")
+		await la(quem, "m.horda.set('vida_jogador', 100.0)")
+	await la(a, "m.jogador.set('lento', 0.0)")
+	z.gosma._mandar("bola", pe)
+	conferir("bola do Gotejador aparece para o amigo", await esperar_la(b, "z[%d].gosma.bolas.size() > 0" % id, 2.0))
+	conferir("e acerta o convidado certo", await esperar_la(a, "m.horda.vida_jogador < 95.0", 3.0)
+		and await la(a, "m.jogador.lento > 0.0") == true)
 	h.esperando_inicio = false
 
 

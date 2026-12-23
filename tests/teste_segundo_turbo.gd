@@ -259,6 +259,13 @@ func _mecanicas() -> void:
 	a.especiais.usar()
 	await _quadros(25)
 	_confere(canhao._febre_agora > 0.5 and canhao._nucleo.visible, "BIATRIX: a câmara dispara no Buraco Verde")
+	var antes_g := _feriu(g[0])
+	await create_timer(4.6).timeout
+	var no_meio := _feriu(g[0]) - antes_g
+	_confere(root.find_children("*", "BuracoNegro", true, false).size() == 1 and no_meio < a.arma()["dano"], "BIATRIX: o Buraco Verde segue aberto aos 5 s, ferindo pouco (%.0f)" % no_meio)
+	await create_timer(2.4).timeout
+	var total_g := _feriu(g[0]) - antes_g
+	_confere(root.find_children("*", "BuracoNegro", true, false).is_empty() and total_g > no_meio and total_g < a.arma()["dano"] * 1.6, "BIATRIX: depois estoura e some (%.0f, arma %.0f)" % [total_g, a.arma()["dano"]])
 
 	g = await _acertar("pingpong", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -4)])
 	a._disparar()
@@ -383,6 +390,22 @@ func _mecanicas() -> void:
 	a.recarregar()
 	await _quadros(200)
 	_confere(a.pente() == 30, "EscoPTa: troca o tambor inteiro de uma vez (%d)" % a.pente())
+	# megafone: o tambor gira um dente por tiro, a corneta estica e o grito some sozinho
+	var mega := a._turbinada as ModeloEscoptaTurbo
+	_confere(mega != null, "EscoPTa: modelo próprio na mão")
+	await _quadros(30)
+	var dente := mega._dente
+	var em_pe := mega._corneta.scale.x
+	a._disparar()
+	var abriu := 0.0
+	for i in 12:
+		await _quadros(1)
+		abriu = maxf(abriu, mega._corneta.scale.x)
+	_confere(is_equal_approx(mega._dente - dente, 0.2) and abriu > em_pe + 0.05, "EscoPTa: tambor anda um dente (%.2f) e a corneta abre (%.2f)" % [mega._dente - dente, abriu])
+	var grito: GritoEstrela = a._fx._grito
+	_confere(grito != null and grito.visible, "EscoPTa: o tiro solta o grito em estrela")
+	await create_timer(1.3).timeout
+	_confere(not grito.visible and not grito.is_processing(), "EscoPTa: o grito some e para de gastar")
 
 
 func _limite() -> void:

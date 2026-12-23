@@ -133,7 +133,9 @@ func _initialize() -> void:
 	l.soltar_golpe("apoio")
 	await _esperar(0.1)
 	_checar(aj.vida > ferida and aj.vida <= aj.vida_max and aj.escudo_no.ligado(), "o apoio seguinte cura o ferido e protege de novo")
-	await _esperar(EscudoNo.TEMPO + 0.5)
+	for k in ceili((EscudoNo.TEMPO + 0.5) * 60.0):
+		h.vida_jogador = 100.0  # os ajudantes batem: cair aqui acabaria a luta
+		await physics_frame
 	_checar(not aj.escudo_no.ligado(), "o escudo acaba com o tempo")
 	for a in l.ajudantes:
 		ce._tirar_ajudante(a)

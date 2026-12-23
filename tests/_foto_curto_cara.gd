@@ -1,5 +1,5 @@
 extends SceneTree
-## O Curto agarra na cara do jogador, sai com E, e depois a arma recarrega com a espiral (não é teste):
+## O Curto agarra na cara do jogador, sai com E, e depois a arma recarrega com o círculo (não é teste):
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 -s tests/_foto_curto_cara.gd -- <pasta> [filme]
 ## Sem "filme" salva alguns momentos; com "filme", todos os quadros (depois: ffmpeg -framerate 30).
 

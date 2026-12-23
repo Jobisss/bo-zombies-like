@@ -31,8 +31,9 @@ const DADOS := {
 	Tipo.ERRANTE: {"vida": 1.0, "vel": 1.35, "dano": 34.0, "passo": 5.2},
 	Tipo.CORREDOR: {"vida": 0.42, "vel": 3.2, "dano": 25.0, "passo": 10.5},  # 18/12: -30% vida, mais lento
 	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
-	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 1.45, "dano": 30.0, "passo": 5.0},
+	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 2.7, "dano": 30.0, "passo": 5.0},
 	Tipo.RAMAL: {"vida": 1.0, "vel": 1.55, "dano": 24.0, "passo": 5.7},
+	Tipo.REBOTE: {"vida": 1.0, "vel": 1.8, "dano": 30.0, "passo": 5.6},
 	Tipo.CURTO: {"vida": 0.65, "vel": 3.8, "dano": 18.0, "passo": 17.0},
 }
 
@@ -104,7 +105,10 @@ var _ataque_acertou := false
 var _espera_ataque := 0.0
 ## Ramal: o telefone (fio mole e golpes próprios).
 var fone: FoneRamal
+var rebote: SargentoRebote
 var conexao: LigacaoCurto
+## Gotejador: as bolas de gosma e o jeito de manter distância.
+var gosma: GosmaGotejador
 var protetor: LigacaoCurto
 ## Escudo que o Nó Fantasma mandou (null = nunca recebeu).
 var escudo_no: EscudoNo
@@ -155,6 +159,8 @@ uniform vec3 luz_amb = vec3(0.82);
 uniform vec3 luz_cor = vec3(0.32);
 uniform vec3 luz_dir = vec3(0.35, 0.85, 0.4);
 uniform float flash = 0.0;
+uniform bool furia_rebote = false;
+varying float altura_rebote;
 uniform float queimando = 0.0;
 uniform float pressao_carimbo = 0.0;
 uniform float sumir = 0.0;
@@ -168,6 +174,7 @@ varying float v_d;
 varying float v_cima;
 varying float v_recorte;
 void vertex() {
+	altura_rebote = VERTEX.y;
 	if (pressao_carimbo > 0.0) {
 		VERTEX.xz *= 1.0 + pressao_carimbo * 0.24;
 		VERTEX.y *= 1.0 + pressao_carimbo * 0.10;
@@ -199,6 +206,11 @@ void fragment() {
 		cor += vec3(0.13, 0.105, 0.16) * v_recorte;
 	}
 	cor = mix(cor, cor * vec3(0.8, 0.32, 0.27) + vec3(0.31, 0.045, 0.035), queimando * 0.68);
+	if (furia_rebote) {
+		float pisca = 0.5 + 0.5 * sin(TIME * 16.0);
+		cor += vec3(0.32, 0.015, 0.0) * v_recorte;
+		cor = mix(cor, vec3(1.0, 0.02 + pisca * 0.22, 0.025), smoothstep(1.92, 1.96, altura_rebote));
+	}
 	ALBEDO = mix(cor, vec3(1.0), flash);
 }
 """
@@ -323,6 +335,9 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 		inteiro = true
 		conexao = LigacaoCurto.new(self)
 		add_child(conexao)
+	if tipo == Tipo.GOTEJADOR:
+		gosma = GosmaGotejador.new(self)
+		add_child(gosma)
 
 
 func _anexo(osso: int) -> BoneAttachment3D:
@@ -383,6 +398,8 @@ func velocidade() -> float:
 	var v := float(DADOS[tipo]["vel"])
 	if tipo == Tipo.ERRANTE and correndo:
 		v = 2.9  # abaixo do Corredor (3,2)
+	if gosma and has_node("Chefe"):
+		v = GosmaGotejador.VEL_CHEFE
 	if rastejando:
 		return clampf(v * 0.35, 0.55, 1.0)  # se arrastando no chão, até o Corredor fica lento
 	return v
@@ -508,6 +525,8 @@ func corpos_rids() -> Array[RID]:
 		l.append((_acertos[parte] as StaticBody3D).get_rid())
 	if fone:
 		l.append_array(fone.rids())
+	if rebote:
+		l.append(rebote.placa.get_rid())
 	return l
 
 
@@ -778,6 +797,8 @@ func centro() -> Vector3:
 
 
 func _morrer() -> void:
+	if rebote:
+		rebote.encerrar()
 	morto = true
 	if conexao:
 		conexao.cara.morreu()
@@ -908,6 +929,8 @@ func _animar(delta: float) -> void:
 	# pé grampeado: puxa o pé preso, balançando para a frente e para trás
 	var puxa := sin(_t * 9.0) * 0.22 if grampeado > 0.0 else 0.0
 	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch + puxa, 0, -s * balanco * 0.55 * anda))
+	if gosma and gosma.atacando():
+		_pose(Osso.TRONCO, Vector3.ZERO, Vector3(gosma.tronco() + _flinch, 0, 0))
 	# cabeça mole
 	var mole := sin(_t * 1.3 + _fase * 0.25) * 0.12
 	_pose(Osso.CABECA, Vector3.ZERO, Vector3(-0.08 * anda + _flinch * 0.6 + c2 * 0.03 + (0.25 if corre else 0.0), mole * 0.5, mole + s * 0.05))
@@ -927,6 +950,8 @@ func _animar(delta: float) -> void:
 			rx = -0.12 + sin(_t * 2.1 + lado) * 0.1 + c2 * 0.05
 		if _escalando >= 0.0:
 			rx = 1.25  # mãos apoiadas lá em cima
+		elif gosma and gosma.atacando():
+			rx = gosma.braco()
 		elif _ataque >= 0.0:
 			# patada: levanta (0 a 0,3 s) e desce com tudo (0,3 a 0,5 s)
 			var k := _ataque
@@ -935,6 +960,8 @@ func _animar(delta: float) -> void:
 				lev = lerpf(-0.75, 0.0, clampf((k - 0.5) / 0.3, 0.0, 1.0))
 			rx = lev - (0.12 if lado > 0 else 0.0)
 		_pose(ob, Vector3.ZERO, Vector3(rx - _flinch * 0.8, ry, 0))
+	if rebote:
+		rebote.pose()
 
 
 ## Rastejando (perdeu perna): corpo deitado de cara, braços puxando o chão, cabeça levantada
@@ -1027,6 +1054,9 @@ func fone_ativo() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if rebote and not morto and rebote.controla_movimento():
+		rebote.mover(delta)
+		return
 	if morto:
 		if not is_on_floor():
 			velocity.y -= GRAVIDADE * delta
@@ -1057,6 +1087,8 @@ func _physics_process(delta: float) -> void:
 	var dist := INF
 	var ao_telefone := fone != null and fone.ocupado()
 	var no_bote := conexao != null and conexao.no_bote()
+	var jogando := gosma != null and gosma.atacando()
+	var de_longe := Vector3.ZERO  # Gotejador mantendo distância
 	_atordoado = maxf(0.0, _atordoado - delta)
 	if _nascendo <= 0.0 and is_instance_valid(alvo) and _atordoado <= 0.0:
 		var alvo_p := alvo.global_position
@@ -1070,10 +1102,14 @@ func _physics_process(delta: float) -> void:
 			dir = Vector3(plano.x, 0, plano.y).normalized()  # pertinho: vai direto
 		else:
 			dir = _rumo(alvo_p, delta)
+			if gosma:
+				de_longe = gosma.rumo(dist, delta)
+				if de_longe != Vector3.ZERO:
+					dir = de_longe.normalized()
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
 		var alcance := ALCANCE_PATADA + (0.5 * _esc if rastejando else 0.0)  # deitado, a cabeça fica lá na frente
-		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone and not no_bote:
+		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone and not no_bote and not jogando:
 			_ataque = 0.0
 			_ataque_acertou = false
 		if _ataque >= 0.0:
@@ -1098,8 +1134,10 @@ func _physics_process(delta: float) -> void:
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
 	vel *= ritmo
-	if fixo or _atordoado > 0.0 or no_bote:
+	if fixo or _atordoado > 0.0 or no_bote or jogando:
 		vel = 0.0
+	elif de_longe != Vector3.ZERO:
+		vel *= de_longe.length()
 	elif ao_telefone and vel > 0.0:
 		vel = fone.passo() * ritmo
 	if _ataque >= 0.0:
@@ -1139,6 +1177,8 @@ func _physics_process(delta: float) -> void:
 	var olhar := dir
 	if dist < (8.0 if conexao else 2.0) and is_instance_valid(alvo):  # o Curto corre de lado, encarando
 		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
+	if jogando or de_longe != Vector3.ZERO:
+		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1) if is_instance_valid(alvo) else dir
 	if ao_telefone:
 		olhar = fone.olhar()
 	if no_bote:

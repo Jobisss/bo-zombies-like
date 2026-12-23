@@ -22,7 +22,7 @@ O roteador amarelo abre a onda 6 na História e no Endless. A partir daí pode o
 
 No multiplayer, todos precisam da mesma versão do jogo (`Rede.VERSAO`). O teste local com três jogadores usa a porta 24688 em loopback, sem anunciar a sala.
 
-A espiral em volta da mira (`scripts/espiral_mira.gd`) mostra os apertos de E e também a recarga de qualquer arma.
+O círculo em volta da mira (`scripts/espiral_mira.gd`) mostra os apertos de E e também a recarga de qualquer arma.
 
 Testes: `tests/teste_zumbis.gd` e `tests/teste_multiplayer.gd`. Fotos: `tests/_foto_curto.gd`, `tests/_foto_curto_mapa.gd` e `tests/_foto_curto_cara.gd`.
 
@@ -42,6 +42,17 @@ Testes: `tests/teste_ramal.gd`, `tests/teste_desmembrar.gd` e `tests/teste_multi
 O `export_presets.cfg` já tem o Windows pronto: no Godot, **Projeto > Exportar > Windows > Exportar projeto** (na primeira vez ele baixa os modelos de exportação). Sai um `OndaFinal.exe` sozinho, com mapas e falas dentro. Pelo terminal: `godot --headless --path . --export-release Windows OndaFinal.exe`.
 
 Quem joga junto precisa da mesma versão: mudou mapa, arma ou rede, publique outra.
+
+## Sargento Rebote
+
+Chefe só do Endless, da onda 25 em diante. Divide as vagas de chefe com o Nó Fantasma e o Encarregado, sem mudar o tamanho da horda. Código e números em `scripts/sargento_rebote.gd` (constantes no topo).
+
+- **Escudo**: bate duas vezes na placa, levanta e avança virando devagar para você. Tiro na placa volta para onde você vai estar (até 20 de dano a cada 0,4 s). Katana, Teclado e Mouse também batem nela pela frente. Corra em volta e acerte as costas.
+- **Bumerangue** (2,5 a 12 m): a faixa âmbar no chão mostra o caminho e trava 0,35 s antes. Ele mira onde você vai estar, para girando na ponta, mostra a curva e volta. 22 de dano em cada trecho. Mude de direção ou agache. Sem o escudo, o corpo fica aberto.
+- **Salto** (alvo a mais de 10 m): o círculo vermelho enche até a hora do impacto (32 de dano, raio 2,2 m). Depois corre uma onda até 5,5 m (14 de dano): pule. Grampear o pé antes de ele sair do chão cancela o salto.
+- **Fúria** (30% da vida): ruge parado por 1,1 s, corre 30% mais e o intervalo entre golpes cai de 4 para 2,4 s.
+
+Teste: `tests/teste_rebote.gd` (3 cópias do jogo). Fotos: `tests/_foto_rebote.gd` (poses) e `tests/_foto_rebote_mapa.gd` (cada golpe no térreo).
 
 ## Multiplayer Endless
 

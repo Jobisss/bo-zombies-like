@@ -33,6 +33,7 @@ TIPOS = {
     "pesado": ("zumbi-bruto.glb", 1.85),
     "gotejador": ("zombie girl 3d model.glb", 1.58),
     "ramal": ("ramal-godot.glb", 1.82),
+    "rebote": ("rebote-godot.glb", 2.05),
     "curto": ("curto-godot.glb", 0.86),
 }
 TRIANGULOS = 3000
@@ -167,6 +168,23 @@ def converter(nome: str, arquivo: Path, altura: float):
     for c in range(juntas.shape[1]):
         np.add.at(soma, (np.arange(len(pos)), grupos[juntas[:, c]]), pesos[:, c])
     osso = soma.argmax(1)
+    if nome == "rebote":
+        # No rig automático o coldre, a fivela e parte do rádio seguem as coxas.
+        # A farda fica no tronco, as botas dobram a partir da base do cinto.
+        x, y, z = pos.T
+        osso[(y > .60) & np.isin(osso, [0, 5, 6])] = 1
+        osso[(y <= .60) & (x > .075)] = 5
+        osso[(y <= .60) & (x < -.075)] = 6
+        # Mantém a forma das mangas ao virar os braços da T-pose para a frente.
+        for lado, sinal, grupo in (("Left", 1, 3), ("Right", -1, 4)):
+            k = nomes.index(next(n for n in nomes if n.endswith(lado + "Arm")))
+            dist = sinal * x
+            peso = np.clip((dist - .45) / .15, 0., 1.)
+            peso[(y < .92) | (y > 1.39) | (osso == 2)] = 0.
+            braco = peso > 0
+            fim = (ph[braco] @ mats[k].T)[:, :3]
+            posado[braco] = pos[braco] + peso[braco, None] * (fim - pos[braco])
+            osso[peso > .5] = grupo
 
     # vira para -Z, pé no chão, altura do tipo
     def ajustar(v):

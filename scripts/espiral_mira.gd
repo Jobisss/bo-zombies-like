@@ -1,7 +1,8 @@
 class_name EspiralMira
 extends Control
-## Espiral de "carregando" em volta da mira: enche enquanto a arma recarrega e, com o Curto na cara
-## (CurtoNaCara), enche a cada E apertado. Fica dentro do HudTiro e lê o Atirador dele.
+## Círculo de "carregando" em volta da mira: enche enquanto a arma recarrega e, com o Curto na cara
+## (CurtoNaCara), a cada E apertado. Já foi uma espiral (daí o nome); o Jobiss pediu um círculo comum.
+## Fica dentro do HudTiro e lê o Atirador dele.
 
 const FUNDO := Color("#211C2B")
 const MARFIM := Color("#FFF0CF")
@@ -9,12 +10,9 @@ const AZUL := Color("#8DC9F2")
 const VERDE := Color("#9BE08A")
 const AMARELO := Color("#F7D154")
 const VERMELHO := Color("#FF5A6A")
-const CIANO := Color("#3EF6FF")
-const PONTOS := 56
 const T_PRONTO := 0.16
 
 var _fonte := SystemFont.new()
-var _t := 0.0
 var _pronto := 0.0
 var _recarregava := false
 var _ultimo := 0.0
@@ -29,7 +27,6 @@ func _init() -> void:
 
 
 func _process(delta: float) -> void:
-	_t += delta
 	_pronto = maxf(_pronto - delta, 0.0)
 	var a := _atirador()
 	var recarrega := a != null and a.recarregando
@@ -57,33 +54,23 @@ func _draw() -> void:
 	if is_instance_valid(CurtoNaCara.meu):
 		_na_cara(c, CurtoNaCara.meu)
 	elif _recarregava:
-		espiral(c, Vector2(13, 30), 1.75, _t * 3.0, _ultimo, 4.5, AZUL)
+		circulo(c, 24.0, _ultimo, 5.0, AZUL)
 	elif _pronto > 0.0:
 		var k := _pronto / T_PRONTO
-		espiral(c, Vector2(13, 30 + 6.0 * (1.0 - k)), 1.75, _t * 3.0, 1.0, 4.5, Color(VERDE, k))
+		circulo(c, 24.0, 1.0, 5.0, Color(VERDE, k))
 
 
-## De dentro para fora, "voltas" voltas; o caminho todo aparece apagado e a parte cheia, na cor.
-func espiral(c: Vector2, raios: Vector2, voltas: float, giro: float, cheio: float, grossura: float, cor: Color) -> void:
-	var todos := PackedVector2Array()
-	for i in PONTOS:
-		var k := i / (PONTOS - 1.0)
-		todos.append(c + Vector2.from_angle(giro + TAU * voltas * k) * lerpf(raios.x, raios.y, k))
-	draw_polyline(todos, Color(FUNDO, 0.75 * cor.a), grossura + 3.0, true)
-	draw_polyline(todos, Color(MARFIM, 0.22 * cor.a), grossura * 0.6, true)
-	var n := clampi(ceili(cheio * PONTOS), 0, PONTOS)
-	if n >= 2:
-		draw_polyline(todos.slice(0, n), cor, grossura, true)
-		draw_circle(todos[n - 1], grossura * 0.95, cor.lightened(0.35))
+## Aro escuro inteiro e, por cima, a parte cheia: começa em cima e anda no sentido do relógio.
+func circulo(c: Vector2, raio: float, cheio: float, grossura: float, cor: Color) -> void:
+	draw_arc(c, raio, 0, TAU, 48, Color(FUNDO, 0.75 * cor.a), grossura + 3.0, true)
+	if cheio > 0.0:
+		draw_arc(c, raio, -PI * 0.5, -PI * 0.5 + TAU * minf(cheio, 1.0), 48, cor, grossura, true)
 
 
-## O anel de fora é o tempo que resta, como no agarrão do Encarregado.
+## O círculo enche com os apertos; a cor avisa o tempo que resta.
 func _na_cara(c: Vector2, cara: CurtoNaCara) -> void:
 	var resta := cara.resta()
-	draw_arc(c, 92.0, 0, TAU, 64, Color(FUNDO, 0.9), 11.0, true)
-	var cor_tempo := VERDE if resta > 0.5 else (AMARELO if resta > 0.25 else VERMELHO)
-	draw_arc(c, 92.0, -PI * 0.5, -PI * 0.5 + TAU * resta, 64, cor_tempo, 6.0, true)
-	espiral(c, Vector2(38, 78), 1.75, _t * 1.6, cara.progresso(), 9.0, CIANO)
+	circulo(c, 62.0, cara.progresso(), 10.0, VERDE if resta > 0.5 else (AMARELO if resta > 0.25 else VERMELHO))
 	var meio := 25.0 * (1.0 + 0.2 * cara._puxada)
 	var caixa := StyleBoxFlat.new()
 	caixa.bg_color = MARFIM
@@ -92,7 +79,7 @@ func _na_cara(c: Vector2, cara: CurtoNaCara) -> void:
 	caixa.set_corner_radius_all(9)
 	draw_style_box(caixa, Rect2(c - Vector2(meio, meio), Vector2(meio, meio) * 2.0))
 	_texto(c + Vector2(0, meio * 0.5), "E", int(meio * 1.4), FUNDO, false)
-	_texto(c + Vector2(0, 132), "APERTE E PARA ARRANCAR!", 24, MARFIM, true)
+	_texto(c + Vector2(0, 104), "APERTE E PARA ARRANCAR!", 24, MARFIM, true)
 
 
 func _texto(p: Vector2, t: String, tam: int, cor: Color, borda: bool) -> void:

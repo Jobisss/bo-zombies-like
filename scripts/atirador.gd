@@ -711,9 +711,12 @@ func _disparar() -> void:
 	var disp := deg_to_rad(dispersao())
 	var alvos: Dictionary = {}
 	var primeiro_ponto: Variant = null
+	var primeiro_refletido := false
 	var bagos := 1 if latencia else maxi(int(a["bagos"]), 1)
 	var penetra := clampi(int(a["penetracao"]), 0, 4) if latencia else int(a["penetracao"])
 	var gira := randf() * TAU
+	var grito: bool = a["id"] == "escopta" and Turbo.no_maximo(a)
+	var batidas := PackedVector3Array()
 	for b in bagos:
 		# Escopeta: cada bago cai num anel do cone (o 1º perto da mira), para o tiro abrir igual sempre
 		var ang := sqrt((b + randf()) / bagos) * disp
@@ -723,7 +726,10 @@ func _disparar() -> void:
 			biatrix or latencia, 4.0 if latencia else 2.0, 1.0 if latencia else 0.5)
 		if primeiro_ponto == null:
 			primeiro_ponto = ponto
-		if grampeador:
+			primeiro_refletido = _raio_refletido
+		if grito:
+			batidas.append(ponto)
+		elif grampeador:
 			_soltar_grampo(_cano.global_position, ponto)
 		elif latencia:
 			var boca := _cano.global_position
@@ -733,7 +739,7 @@ func _disparar() -> void:
 		elif b == 0 and (biatrix or _tiro_n % 3 == 1 or bagos > 1):
 			_traco(_cano.global_position, ponto, biatrix)
 
-	if float(a["explosao"]) > 0.0 and primeiro_ponto != null:
+	if float(a["explosao"]) > 0.0 and primeiro_ponto != null and not primeiro_refletido:
 		var cor_impacto := COR_BIATRIX if biatrix else Color("#F7E7A1")
 		if biatrix and Turbo.no_maximo(a):
 			mecanicas.implodir(primeiro_ponto, float(a["explosao"]), float(a["dano"]))
@@ -741,6 +747,8 @@ func _disparar() -> void:
 			_explodir(primeiro_ponto, float(a["explosao"]), float(a["dano"]), alvos, cor_impacto)
 	if a["id"] == "escopta" and especiais.ativo("escopta"):
 		especiais.empurrar_chumbo(alvos)
+	if grito:
+		_gritar(_cano.global_position, batidas, especiais.ativo("escopta"))
 
 	# aplica o dano somado por boneco (escopeta soma os bagos num número só, por região)
 	var matou_cabeca := _aplicar_alvos(alvos, origem, float(a.get("membro", 1.0)))
@@ -784,10 +792,16 @@ func _disparar() -> void:
 	_tocar(String(a["som"]), randf_range(0.95, 1.05))
 
 
+## O último raio bateu no escudo do Sargento Rebote (e voltou).
+var _raio_refletido := false
+
+
 ## Lança um raio. Devolve o ponto final. Acertos em bonecos vão para "alvos".
 func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: int,
 		alvos: Dictionary, com_efeito: bool, parar_no_alvo := false,
 		bonus_cabeca := 2.0, retencao := 0.5) -> Vector3:
+	var atirou_de := origem
+	_raio_refletido = false
 	var espaco := get_world_3d().direct_space_state
 	var excluir: Array[RID] = [jogador.get_rid()]
 	var fim := origem + dir * alcance
@@ -797,6 +811,12 @@ func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: 
 		if r.is_empty():
 			return fim
 		var col: Object = r["collider"]
+		if col and col.has_meta("rebote"):
+			_raio_refletido = true
+			(col.get_meta("rebote") as SargentoRebote).refletir(r["position"], atirou_de, dano)
+			if com_efeito:
+				_poeira(r["position"], r["normal"], Color("#77FFFF"), 6)
+			return r["position"]
 		if col and col.has_meta("boneco"):
 			var boneco: Variant = col.get_meta("boneco")
 			var regiao := regiao_de(boneco, col, r["position"])
@@ -1758,6 +1778,10 @@ func _apontar_fibra(tempo_dano: float) -> void:
 		return
 	var col: Object = hit["collider"]
 	_poeira(fim, hit["normal"], ModeloFibraLaser.CORTE, 4)
+	if col.has_meta("rebote"):
+		(col.get_meta("rebote") as SargentoRebote).refletir(fim, origem, float(a["dano"]) * tempo_dano)
+		_fibra_alvo = 0
+		return
 	var alvo: Node3D = col.get_meta("boneco", null) if col.has_meta("boneco") else null
 	if not is_instance_valid(alvo) or alvo.morto or (alvo is Boneco and not Boneco.ativos):
 		_fibra_alvo = 0
@@ -2043,6 +2067,8 @@ func _acertar_teclado() -> void:
 		var plano := dif.slide(Vector3.UP)
 		if absf(dif.y) > 1.6 or plano.length_squared() > alcance * alcance or plano.dot(frente) < plano.length() * TECLADO_CONE:
 			continue
+		if SargentoRebote.segura(boneco, origem):
+			continue
 		var q := PhysicsRayQueryParameters3D.create(origem, centro + Vector3.UP * 0.34, MASCARA_GOLPE, excluir)
 		q.hit_from_inside = true
 		if not espaco.intersect_ray(q).is_empty():
@@ -2175,6 +2201,8 @@ func _acertar_katana(carregado: bool) -> void:
 				continue
 			if dp.length() > 0.6 and dp.normalized().dot(plano) < cos(deg_to_rad(105.0 if _golpe_forte else KATANA_ANGULO)):
 				continue
+			if SargentoRebote.segura(boneco, origem):
+				continue
 			# parede no meio? testa peito, cabeça e joelho: basta um livre
 			var livre := dp.length() < 1.2
 			if not livre:
@@ -2267,6 +2295,9 @@ func _alvo_mirado(origem: Vector3, frente: Vector3, alcance: float) -> Dictionar
 	var r := espaco.intersect_ray(q)
 	if not r.is_empty():
 		var col: Object = r["collider"]
+		if col and col.has_meta("rebote"):
+			(col.get_meta("rebote") as SargentoRebote)._bater(r["position"])
+			return {}
 		if col and col.has_meta("boneco"):
 			var boneco: Variant = col.get_meta("boneco")
 			var regiao := regiao_de(boneco, col, r["position"])
@@ -2380,14 +2411,18 @@ func _efeito(id: String) -> float:
 	return 1.0 if i < 0 else float(armas[i].get("efeito", 1.0))
 
 
+func _criar_fx() -> void:
+	_fx = EfeitoEspecial.new()
+	_fx.name = "EfeitoEspecial"
+	_efeitos.add_child(_fx)
+
+
 ## Desenho dos ataques especiais (EfeitoEspecial.mostrar). Só visual: roda igual no PC dos amigos.
 func _fx_especial(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
 		return
 	if _fx == null:
-		_fx = EfeitoEspecial.new()
-		_fx.name = "EfeitoEspecial"
-		_efeitos.add_child(_fx)
+		_criar_fx()
 	_fx.mostrar(tipo, a, b, valor, cor, texto)
 
 
@@ -2584,6 +2619,16 @@ func _colocar_marca(ponto: Vector3, normal: Vector3, tam: float, mat: Material) 
 func _marca(ponto: Vector3, normal: Vector3) -> void:
 	_avisar("marca", [ponto, normal])
 	_colocar_marca(ponto, normal, 0.07, _mat_marca)
+
+
+## Tiro da EscoPTa turbinada: aqui cada estrelinha vai onde o chumbo bateu; o amigo recebe só a mira.
+func _gritar(de: Vector3, batidas: PackedVector3Array, forte: bool) -> void:
+	_avisar("_fx_especial", ["grito", de, batidas[0], 2.0 if forte else 1.0, COR_CLARAO, ""])
+	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
+		return
+	if _fx == null:
+		_criar_fx()
+	_fx.gritar(de, batidas, forte)
 
 
 func _traco(de: Vector3, ate: Vector3, biatrix := false, latencia := false) -> void:

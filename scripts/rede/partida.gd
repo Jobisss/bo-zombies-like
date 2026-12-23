@@ -417,7 +417,11 @@ func _mandar_criaturas() -> void:
 		b[o + 10] = clampi(roundi(z.velocity.z * 10.0) + 128, 0, 255)
 		b[o + 11] = (1 if z._ataque >= 0.0 else 0) | (2 if z._escalando >= 0.0 else 0)
 		b[o + 12] = ZumbiRemoto.mascara_soltos(z)
-		b.encode_u16(o + 13, clampi(ceili(z.vida), 0, 65535))
+		# Em ondas altas a vida dos chefes passa de 65535: vai como fração (senão a fúria do Sargento começava antes nos convidados).
+		var vida := z.vida
+		if z.vida_max > 65535.0:
+			vida = 65535.0 * z.vida / z.vida_max
+		b.encode_u16(o + 13, clampi(ceili(vida), 0, 65535))
 		o += TAM_CRIATURA
 	_criaturas.rpc(b)
 
@@ -430,9 +434,12 @@ func _criaturas(b: PackedByteArray) -> void:
 	for o in range(2, b.size() - TAM_CRIATURA + 1, TAM_CRIATURA):
 		var z := horda.zumbis.get(b.decode_u16(o)) as ZumbiRemoto
 		if z:
+			var vida := float(b.decode_u16(o + 13))
+			if z.vida_max > 65535.0:
+				vida *= z.vida_max / 65535.0
 			z.receber(Vector3(b.decode_s16(o + 2), b.decode_s16(o + 4), b.decode_s16(o + 6)) * 0.01,
 				b[o + 8] / 255.0 * TAU, Vector3(b[o + 9] - 128, 0, b[o + 10] - 128) * 0.1,
-				float(b.decode_u16(o + 13)), b[o + 11], b[o + 12])
+				vida, b[o + 11], b[o + 12])
 
 
 func nasceu(id: int, z: Zumbi, corre: bool) -> void:
@@ -457,7 +464,7 @@ func _virou_chefe(id: int, nome: String, vida: float) -> void:
 		(z as ZumbiRemoto).virar_chefe(nome, vida)
 
 
-## O chefe (ou o Ramal) começou um golpe: cada PC mostra e confere se pegou no próprio jogador.
+## O chefe (ou o Ramal, ou o Gotejador) começou um golpe: cada PC mostra e confere se pegou no próprio jogador.
 func golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 	_golpe_chefe.rpc(id, golpe, v)
 
@@ -471,6 +478,8 @@ func _golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 		((z as Zumbi).get_node("Chefe") as ChefeSolto).comecar(golpe, v)
 	elif is_instance_valid(z) and (z as Zumbi).fone:
 		(z as Zumbi).fone.de_longe(golpe, v)
+	elif is_instance_valid(z) and (z as Zumbi).gosma:
+		(z as Zumbi).gosma.comecar(golpe, v)
 	elif is_instance_valid(z) and (z as Zumbi).conexao:
 		if golpe == "bote":
 			(z as Zumbi).conexao.armar_bote(v)

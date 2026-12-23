@@ -3,7 +3,7 @@ extends Node
 ## Às vezes (CHANCE), quando um golpe do Curto acerta, ele fica agarrado na cara da pessoa: tampa a
 ## visão, abaixa a arma e deixa andar só devagar. Apertar E várias vezes (VEZES) arranca ele, que
 ## voa longe e fica de costas, tonto. Se o tempo acabar, ele morde e pula fora sozinho. Um amigo
-## também pode atirar nele. A espiral da mira (EspiralMira) mostra quanto falta.
+## também pode atirar nele. O círculo da mira (EspiralMira) mostra quanto falta.
 ##
 ## Rede: quem decide é o PC da pessoa agarrada (é lá que o golpe acerta e o E é apertado). Ele conta
 ## ao dono, que espalha; cada PC cola o Curto na cabeça daquela pessoa.
