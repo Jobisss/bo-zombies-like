@@ -13,16 +13,18 @@ Para abrir direto no Montador, como antes, abra `scenes/main.tscn` e aperte **F6
 
 ## Curto
 
-O roteador amarelo abre a onda 6 na História e no Endless. A partir daí pode ocupar 8% das vagas comuns. Ele acompanha um aliado em até 5,5 m e dá preferência ao Pesado. Chefes e outros Curtos ficam de fora. Cada aliado recebe no máximo um escudo.
+O roteador amarelo abre a onda 6 na História e no Endless. A partir daí pode ocupar 8% das vagas comuns. Ele liga um cabo num aliado a até 5,5 m, de preferência o Pesado. Chefes e outros Curtos ficam de fora, e cada aliado recebe no máximo um escudo.
 
-Atire uma vez no cabo ciano ou no plugue com o aro para atordoar a dupla. Fechar uma porta no caminho também funciona. Se preferir atirar no escudo, a carga varia de 50 a 220 conforme a vida do Curto. O disparo que o esgota ainda é absorvido. O Curto espera quatro segundos para tentar outra ligação.
+- **Escudo:** enquanto o Curto vive, o protegido não leva dano nenhum, e acertar a bolha não dá pontos. Tiro no cabo, porta e parede não desligam. Matou o Curto: a bolha estoura e o protegido fica tonto por 0,95 s.
+- **Corrida (3,8 m/s):** nunca anda reto. Sozinho vem em zigue-zague; ligado, corre de um lado para o outro em volta do protegido.
+- **Bote (de 1,5 a 4 m):** ele se abaixa tremendo por 0,45 s e pula onde você vai estar se continuar andando. Tira 18. Desvio: mudar de direção quando ele pula, ou uma parede no meio. Depois de cair, fica 0,7 s parado: é a melhor hora de acertar.
+- **Na cara:** 10% dos golpes que acertam (bote ou patada) deixam ele agarrado no rosto. A arma abaixa e o passo fica lento, mas os outros continuam batendo. Apertar **E** 10 vezes em 3,5 s arranca ele, que voa e fica 1,6 s de costas. Se o tempo acabar, ele morde (25) e pula fora. Um amigo pode atirar nele. Código: `scripts/curto_na_cara.gd`.
 
-- **Bote (de 1,5 a 4 m):** ele se abaixa tremendo por 0,45 s e pula onde você vai estar se continuar andando. Tira 18. Desvio: mudar de direção quando ele pula, ou uma parede no meio. Depois de cair, fica 0,7 s parado.
-- **Perdeu o escudo:** a bolha estoura em hexágonos, o Curto vira de costas esperneando por 1,2 s, levanta e dá o bote na hora, de até 6 m.
+No multiplayer, todos precisam da mesma versão do jogo (`Rede.VERSAO`). O teste local com três jogadores usa a porta 24688 em loopback, sem anunciar a sala.
 
-No Endless, todos precisam da versão 7 do protocolo de rede. O teste local com três jogadores usa a porta 24688 em loopback, sem anunciar a sala.
+A espiral em volta da mira (`scripts/espiral_mira.gd`) mostra os apertos de E e também a recarga de qualquer arma.
 
-Testes: `tests/teste_zumbis.gd` e `tests/teste_multiplayer.gd`. Fotos: `tests/_foto_curto.gd` e `tests/_foto_curto_mapa.gd`.
+Testes: `tests/teste_zumbis.gd` e `tests/teste_multiplayer.gd`. Fotos: `tests/_foto_curto.gd`, `tests/_foto_curto_mapa.gd` e `tests/_foto_curto_cara.gd`.
 
 ## Ramal
 

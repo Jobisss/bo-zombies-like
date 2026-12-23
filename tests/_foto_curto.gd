@@ -30,7 +30,7 @@ func _initialize() -> void:
 		material.albedo_color = Color("#15182f")
 		sombra.material_override = material
 		um.add_child(sombra)
-	c.conexao._ligar(p, 80.0)
+	c.conexao._ligar(p)
 	for i in 25:
 		await process_frame
 		c.conexao._desenhar(0.0)
