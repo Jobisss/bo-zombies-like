@@ -167,7 +167,7 @@ func _mandar_estado() -> void:
 	b.encode_half(16, v.x)
 	b.encode_half(18, v.z)
 	var no_ar := horda.estado == HordaRede.Estado.VIVO and not jogador.is_on_floor()
-	b[20] = horda.estado | (4 if jogador.agachado else 0) | (8 if no_ar else 0) | (16 if at.recarregando else 0)
+	b[20] = horda.estado | (4 if jogador.agachado else 0) | (8 if no_ar else 0) | (16 if at.recarregando else 0) | Turbo.nivel(at.arma()) << 5
 	b[21] = clampi(at.indice, 0, 255)
 	b[22] = clampi(ceili(horda.vida_jogador / horda.vida_max * 255.0), 0, 255)
 	b.encode_u32(23, main.progressao.pontos)
@@ -184,7 +184,7 @@ func _estado(b: PackedByteArray) -> void:
 		"pos": Vector3(b.decode_float(0), b.decode_float(4), b.decode_float(8)),
 		"giro": b.decode_half(12), "mira": b.decode_half(14),
 		"vel": Vector3(b.decode_half(16), 0, b.decode_half(18)),
-		"estado": b[20] & 3, "agachado": b[20] & 4 != 0, "no_ar": b[20] & 8 != 0, "recarregando": b[20] & 16 != 0,
+		"estado": b[20] & 3, "agachado": b[20] & 4 != 0, "no_ar": b[20] & 8 != 0, "recarregando": b[20] & 16 != 0, "turbo": b[20] >> 5 & 3,
 		"arma": b[21], "vida": b[22] / 255.0, "pontos": b.decode_u32(23), "abates": b.decode_u32(27)})
 
 

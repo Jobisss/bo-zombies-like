@@ -718,6 +718,7 @@ func _entrar_no_teste() -> void:
 	horda.caiu.connect(atirador.cancelar_drone)
 	horda.caiu.connect(atirador.limpar_carimbos)
 	horda.caiu.connect(atirador.especiais.limpar)
+	atirador.horda = horda
 	barricadas = partida.novas_barricadas() if partida else Barricadas.new()
 	barricadas.name = "Barricadas"
 	add_child(barricadas)

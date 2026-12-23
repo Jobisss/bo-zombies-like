@@ -77,6 +77,7 @@ func _initialize() -> void:
 	await _turbos()
 	await _loja()
 	await _especiais()
+	await _mecanicas()
 	await _limite()
 	await _cone()
 	for som in a._sons:
@@ -97,14 +98,9 @@ func _turbos() -> void:
 		_confere(Turbo.MELHORIAS.has(id) and EspeciaisArmas.FICHAS.has(id), "%s tem melhoria própria e especial" % id)
 		Turbo.subir(b)
 		var um := b.duplicate()
-		_confere(is_equal_approx(b["dano"], arma["dano"] * 2.0) and not a.especiais.tem(b), "%s: 1º turbo dobra o dano, sem especial" % id)
-		_confere(Turbo.subir(b) and is_equal_approx(b["dano"], arma["dano"] * 4.0) and a.especiais.tem(b)
-			and b["nome"] == arma["nome"] + " Turbo 2" and not Turbo.subir(b), "%s: 2º dobra de novo e para por aí" % id)
-		var muda := false
-		for k in b:
-			if k not in ["dano", "dano_carregado", "nome", "turbo", "turbinada", "sem_turbo", "pente", "reserva"] and b[k] != um[k]:
-				muda = true
-		_confere(muda, "%s: o 2º turbo muda mais que o dano" % id)
+		_confere(is_equal_approx(b["dano"], arma["dano"] * Turbo.vezes_dano(id, 0)) and not a.especiais.tem(b), "%s: 1º turbo aumenta o dano, sem especial" % id)
+		_confere(Turbo.subir(b) and is_equal_approx(b["dano"], um["dano"] * Turbo.vezes_dano(id, 1)) and a.especiais.tem(b)
+			and b["nome"] == arma["nome"] + " Turbo 2" and not Turbo.subir(b), "%s: 2º multiplica por %s e para por aí" % [id, Turbo.vezes_dano(id, 1)])
 	var g: Dictionary = a.armas[a.indice_de("grampeador")].duplicate()
 	var tempos := [g["prende"]]
 	for i in 2:
@@ -118,7 +114,7 @@ func _loja() -> void:
 	a.trocar_para(a.indice_de("pistola"))
 	_confere(pk._preco_de({"tipo": "pap", "preco": 5000}) == 5000, "1º turbo custa o preço da máquina")
 	pk.turbinar()
-	_confere(pk._preco_de({"tipo": "pap", "preco": 5000}) == 20000 and pk._preco_de({"tipo": "cafe", "preco": 2500}) == 2500, "2º turbo custa 20000; o resto não muda")
+	_confere(pk._preco_de({"tipo": "pap", "preco": 5000}) == 25000 and pk._preco_de({"tipo": "cafe", "preco": 2500}) == 2500, "2º turbo custa 25000; o resto não muda")
 	pk.turbinar()
 	_confere(not pk.turbinar(), "não passa do 2º")
 
@@ -130,10 +126,10 @@ func _especiais() -> void:
 			pass
 		a.municao[i] = {"pente": int(a.armas[i]["pente"]), "reserva": int(a.armas[i]["reserva"])}
 	# sem ninguém: os que precisam de alvo não gastam a espera
-	a.trocar_para(a.indice_de("pistola"))
+	a.trocar_para(a.indice_de("pingpong"))
 	await _quadros(40)
 	_tecla_g()
-	_confere(not a.especiais.esperas.has("pistola"), "sem alvo, a espera não é gasta")
+	_confere(not a.especiais.esperas.has("pingpong"), "sem alvo, a espera não é gasta")
 	for i in a.armas.size():
 		var id: String = a.armas[i]["id"]
 		await _limpar()
@@ -144,6 +140,8 @@ func _especiais() -> void:
 		var no := Node.new()
 		no.name = "Chefe"
 		chefe.add_child(no)
+		if id == "biatrix":
+			j.olhar_para(lista[1].centro())  # o redemoinho abre onde a mira bate
 		await _quadros(3)
 		_tecla_g()
 		var gastou: bool = a.especiais.esperas.has(id)
@@ -154,11 +152,16 @@ func _especiais() -> void:
 			a._cooldown = 0.0
 			j.olhar_para(lista[0].centro())
 			a._disparar()
-		elif id == "smg":
+		elif id in ["smg", "escopta", "pistola"]:
 			a._cooldown = 0.0
 			j.olhar_para(lista[0].centro())
 			a._disparar()
-			_confere(a.pente() == pente, "Flood não gasta bala")
+			if id == "pistola":
+				_confere(is_equal_approx(100000.0 - lista[0].vida, a.arma()["dano"] * 2.0 * 1.5), "Febre do Ouro: dano x1,5 (%.1f)" % (100000.0 - lista[0].vida))
+			else:
+				_confere(a.pente() == pente, "%s: o especial não gasta bala" % id)
+			if id == "escopta":
+				_confere(lista[0].empurrao.length() > 3.0 and chefe.empurrao.length() < 0.1, "Tambor Sem Fim empurra a criatura, não o chefe")
 		for q in 160:
 			for z in [lista[1], chefe]:
 				var k := int(z == chefe)
@@ -171,7 +174,7 @@ func _especiais() -> void:
 				feridos += 1
 		var dano: float = 100000.0 - (lista[1].vida if is_instance_valid(lista[1]) else 0.0)
 		var no_chefe: float = 100000.0 - chefe.vida
-		_confere(gastou and feridos >= (1 if id == "smg" else 3), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
+		_confere(gastou and feridos >= (1 if id in ["smg", "escopta", "pistola"] else (2 if id == "lutogun" else 3)), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
 		if id in ["grampeador", "latencia_zero", "chicote_rede"]:
 			_confere(maior[0] > 2.0 and maior[1] <= 0.6, "%s: segura a criatura e não segura o chefe (%.1f s)" % [id, maior[1]])
 		_tecla_g()
@@ -183,6 +186,137 @@ func _especiais() -> void:
 	a.especiais.usar()
 	h.caiu.emit()
 	_confere(not a.especiais.ativo("lutogun"), "cair encerra o especial")
+
+
+## Atira na criatura com a arma do 2º turbo e devolve o que sobrou de vida de cada uma, em dano.
+func _acertar(id: String, posicoes: Array, vidas: Array = []) -> Array:
+	await _limpar()
+	a.especiais.esperas.clear()
+	a.trocar_para(a.indice_de(id))
+	await _quadros(45)
+	var lista := []
+	for k in posicoes.size():
+		lista.append(_zumbi(posicoes[k], vidas[k] if k < vidas.size() else 100000.0))
+	await _quadros(3)
+	j.olhar_para(lista[0].centro() + Vector3.UP * 0.1)
+	a._cooldown = 0.0
+	a.bloom = 0.0
+	a.recarregando = false
+	a.municao[a.indice]["pente"] = maxi(a.pente(), 1)
+	return lista
+
+
+func _feriu(z: Variant) -> float:
+	return 100000.0 - z.vida if is_instance_valid(z) else 0.0
+
+
+func _mecanicas() -> void:
+	var g: Array = await _acertar("lutogun", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -5)], [1.0])
+	a._disparar()
+	await _quadros(50)
+	_confere(_feriu(g[1]) > 0.0, "LutoGun: a alma acerta outra criatura (%.0f)" % _feriu(g[1]))
+
+	g = await _acertar("biatrix", [Vector3(0, 0.05, -6), Vector3(3.5, 0.05, -6)])
+	a._disparar()
+	await _quadros(2)
+	var puxou: float = -g[1].empurrao.x
+	await _quadros(40)
+	_confere(puxou > 2.0 and _feriu(g[0]) > 400.0, "BIATRIX: suga (%.1f) e explode depois (%.0f)" % [puxou, _feriu(g[0])])
+
+	g = await _acertar("pingpong", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -4)])
+	a._disparar()
+	await _quadros(15)
+	_confere(is_equal_approx(_feriu(g[1]), a.arma()["dano"] * 0.6), "Ping & Pong: a bola quica (%.0f)" % _feriu(g[1]))
+
+	g = await _acertar("grampeador", [Vector3(0, 0.05, -3), Vector3(3, 0.05, -4), Vector3(-3, 0.05, -4)])
+	g[1].grampear(5.0)
+	a._disparar()
+	await _quadros(15)
+	_confere(_feriu(g[1]) > 0.0 and _feriu(g[2]) == 0.0, "Grampeador: o dano passa só para quem está preso (%.1f)" % _feriu(g[1]))
+
+	g = await _acertar("mouse_bumerangue", [Vector3(0, 0.05, -4)])
+	a._disparar()
+	for k in 90:
+		await physics_frame
+		if _feriu(g[0]) > 0.0:
+			break
+	await _quadros(60)
+	a.trocar_para(a.indice_de("pistola"))
+	await _quadros(45)
+	var antes := _feriu(g[0])
+	a._cooldown = 0.0
+	j.olhar_para(g[0].centro())
+	a._disparar()
+	_confere(antes > 0.0 and is_equal_approx(snappedf(_feriu(g[0]) - antes, 0.1), a.arma()["dano"] * 2.0 * 1.4), "Mouse: a selecionada sofre mais da pistola (%.1f)" % (_feriu(g[0]) - antes))
+
+	g = await _acertar("chicote_rede", [Vector3(0, 0.05, -4), Vector3(2, 0.05, -5), Vector3(-2, 0.05, -5)])
+	a._disparar()
+	await _quadros(60)
+	_confere(_feriu(g[1]) > 0.0 and _feriu(g[2]) > 0.0, "Chicote: o cabo pega 3 (%.0f, %.0f)" % [_feriu(g[1]), _feriu(g[2])])
+
+	g = await _acertar("latencia_zero", [Vector3(0, 0.05, -4)])
+	a._disparar()
+	await _quadros(35)
+	antes = _feriu(g[0])
+	await _quadros(60)
+	_confere(antes > 0.0 and _feriu(g[0]) > antes * 1.5, "Latência Zero: o eco acerta de novo (%.0f, depois %.0f)" % [antes, _feriu(g[0])])
+
+	g = await _acertar("fibra_laser", [Vector3(0, 0.05, -4), Vector3(2, 0.05, -5), Vector3(-2, 0.05, -5)])
+	for k in 20:  # o botão do mouse não prende sem janela: aponta o feixe direto
+		a._apontar_fibra(0.05)
+		await _quadros(1)
+	a._parar_fibra()
+	_confere(_feriu(g[1]) > 0.0 and _feriu(g[2]) > 0.0 and _feriu(g[1]) < _feriu(g[0]), "Fibra Laser: o feixe se divide (%.0f, %.0f, %.0f)" % [_feriu(g[0]), _feriu(g[1]), _feriu(g[2])])
+
+	g = await _acertar("teclado_mecanico", [Vector3(0, 0.05, -1.6), Vector3(1, 0.05, -8)])
+	a._disparar()
+	await _quadros(70)
+	_confere(_feriu(g[1]) > 0.0, "Teclado: a tecla voa até quem está longe (%.0f)" % _feriu(g[1]))
+
+	g = await _acertar("carimbo_demitido", [Vector3(0, 0.05, -1.6), Vector3(2.5, 0.05, -2.2)])
+	a._disparar()
+	await _quadros(300)
+	var alvo_dano := _feriu(g[1])
+	_confere(alvo_dano > a.arma()["dano"] * 1.2, "Carimbo: quem sobra da explosão também é demitido (%.0f)" % alvo_dano)
+
+	h.vida_jogador = 50.0
+	g = await _acertar("katana", [Vector3(0, 0.05, -1.7), Vector3(0.6, 0.05, -1.8)])
+	h.vida_jogador = 50.0
+	h._t_dano = 0.0
+	a._disparar()
+	await _quadros(30)
+	var golpe := h.vida_jogador - 50.0
+	h.vida_jogador = 50.0
+	h._t_dano = 0.0
+	a._cooldown = 0.0
+	a.especiais.usar()
+	await _quadros(50)
+	var onda := h.vida_jogador - 50.0
+	_confere(golpe >= 3.0 and golpe <= 12.0 and onda > golpe, "Katana devolve vida: corte %.0f, onda %.0f" % [golpe, onda])
+
+	g = await _acertar("cafeteira", [Vector3(0, 0.05, -9)])
+	h.vida_jogador = 50.0
+	h._t_dano = 0.0
+	a._efeito_cafe._deixar_poca(a.get_world_3d().direct_space_state, Vector3(0, 0.2, 0), 5.0)
+	await _quadros(70)
+	_confere(h.vida_jogador >= 54.0 and a.mecanicas.vel > 1.2, "Cafeteira: a poça cura (%.0f) e acelera" % (h.vida_jogador - 50.0))
+	h.vida_jogador = 1e9
+
+	g = await _acertar("pistola", [Vector3(0, 0.05, -4)], [1.0])
+	var pontos: int = main.progressao.pontos
+	a._disparar()
+	await _quadros(5)
+	_confere(main.progressao.pontos - pontos == 500, "Pistola dourada: 500 pontos por morte (%d)" % (main.progressao.pontos - pontos))
+
+	var esc: Dictionary = a.armas[a.indice_de("escopta")]
+	_confere(esc["modo"] == "auto" and esc["rpm"] >= 200 and esc["pente"] == 30 and esc["dano"] < esc["sem_turbo"]["dano"] * 2.0, "EscoPTa: automática, 30 no tambor")
+	await _limpar()
+	a.trocar_para(a.indice_de("escopta"))
+	await _quadros(45)
+	a.municao[a.indice] = {"pente": 0, "reserva": 100}
+	a.recarregar()
+	await _quadros(200)
+	_confere(a.pente() == 30, "EscoPTa: troca o tambor inteiro de uma vez (%d)" % a.pente())
 
 
 func _limite() -> void:

@@ -146,6 +146,9 @@ var sobrevivencia := false
 ## Última arma na mão que não é a pistola: é ela que sai quando a 6ª chega com a pistola na mão.
 var _anterior := -1
 var especiais: EspeciaisArmas
+var mecanicas: MecanicasTurbo
+## Quem cuida da vida do jogador (main.gd preenche): a katana e o café do 2º turbo curam.
+var horda: Horda
 var _fx: EfeitoEspecial
 
 var mira_t := 0.0
@@ -286,6 +289,10 @@ func _ready() -> void:
 	especiais.name = "Especiais"
 	especiais.atirador = self
 	add_child(especiais)
+	mecanicas = MecanicasTurbo.new()
+	mecanicas.name = "Mecanicas"
+	mecanicas.atirador = self
+	add_child(mecanicas)
 	_cano = Marker3D.new()
 	_criar_flash()
 	_cano.add_child(_flash)
@@ -381,6 +388,7 @@ func comecar_sobrevivencia() -> void:
 	tem_drone = false
 	cancelar_drone()
 	especiais.reiniciar()
+	mecanicas.limpar()
 	_anterior = -1
 	municao_infinita = false  # o painel F2 liga a reserva infinita; aqui só a pistola é infinita
 	var p := maxi(indice_de("pistola"), 0)
@@ -628,7 +636,7 @@ func _process(delta: float) -> void:
 	mira_t = move_toward(mira_t, 1.0 if mirar and not recarregando else 0.0, delta / TEMPO_MIRA)
 	var suave := mira_t * mira_t * (3.0 - 2.0 * mira_t)
 	jogador.camera.fov = lerpf(FOV_NORMAL, FOV_LATENCIA if a["id"] == ID_LATENCIA else FOV_MIRA, suave)
-	jogador.mult_vel = lerpf(1.0, 0.6, mira_t) * (1.0 + TECLADO_BONUS_POR_ABATE * bonus_teclado())
+	jogador.mult_vel = lerpf(1.0, 0.6, mira_t) * (1.0 + TECLADO_BONUS_POR_ABATE * bonus_teclado()) * mecanicas.vel
 
 	# recuo volta sozinho
 	jogador.recuo = jogador.recuo.lerp(Vector2.ZERO, 1.0 - exp(-float(a["recuperacao"]) * delta))
@@ -677,8 +685,8 @@ func _disparar() -> void:
 		_cano.position = _pp[mao].position + ModeloPingPong.BOCA
 		_pp_kick[mao] = 1.0
 	if especiais.ativo("smg") and a["id"] == "smg":
-		_cooldown *= 0.5  # Flood de Ping: atira em dobro e não gasta bala
-	else:
+		_cooldown *= 0.7  # Flood de Ping: atira mais rápido e não gasta bala
+	elif not (especiais.ativo("escopta") and a["id"] == "escopta"):
 		municao[indice]["pente"] -= 1
 	_tiro_n += 1
 
@@ -712,7 +720,12 @@ func _disparar() -> void:
 
 	if float(a["explosao"]) > 0.0 and primeiro_ponto != null:
 		var cor_impacto := COR_BIATRIX if biatrix else Color("#F7E7A1")
-		_explodir(primeiro_ponto, float(a["explosao"]), float(a["dano"]), alvos, cor_impacto)
+		if biatrix and Turbo.no_maximo(a):
+			mecanicas.implodir(primeiro_ponto, float(a["explosao"]), float(a["dano"]))
+		else:
+			_explodir(primeiro_ponto, float(a["explosao"]), float(a["dano"]), alvos, cor_impacto)
+	if a["id"] == "escopta" and especiais.ativo("escopta"):
+		especiais.empurrar_chumbo(alvos)
 
 	# aplica o dano somado por boneco (escopeta soma os bagos num número só, por região)
 	var matou_cabeca := _aplicar_alvos(alvos, origem, float(a.get("membro", 1.0)))
@@ -825,6 +838,8 @@ static func _somar_alvo(alvos: Dictionary, boneco: Variant, regiao: String, d: f
 func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.0, id_arma: String = "") -> bool:
 	var id: String = arma()["id"] if id_arma.is_empty() else id_arma
 	var matou_cabeca := false
+	var mortes: Array = []
+	mecanicas.antes(id, alvos)
 	for boneco in alvos:
 		var info: Dictionary = alvos[boneco]
 		var dano: float = info["dano"]
@@ -850,10 +865,10 @@ func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.
 			_numero_dano(info["ponto"], int(dano), info["cabeca"], matou)
 		if matou:
 			abates += 1
+			mortes.append(info["ponto"])
 			if id == "lutogun":
 				_nome_lutogun_i = (_nome_lutogun_i + 1) % NOMES_LUTOGUN.size()
 				_atualizar_visores_lutogun()
-				especiais.abateu(id, info["ponto"])
 			_sangue(origem, info["ponto"], info["forca"], info["cabeca"], true, boneco)
 			_tocar("morte", 1.12 if info["cabeca"] else 1.0)
 			acertou.emit("morte", int(dano))
@@ -863,6 +878,7 @@ func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.
 			if id != ID_LASER:
 				_tocar("cabeca" if info["cabeca"] else "acerto", 1.0, -4.0)
 			acertou.emit("cabeca" if info["cabeca"] else "corpo", int(dano))
+	mecanicas.depois(id, alvos, mortes)
 	return matou_cabeca
 
 
@@ -967,6 +983,12 @@ func _hitstop(dur: float) -> void:
 
 
 # ------------------------------------------------------------ arma na mão
+## Troca a roupa da arma que já está na mão (acabou de subir de turbo).
+func vestir_turbo() -> void:
+	if _modelo:
+		_montar_modelo()
+
+
 func _montar_modelo() -> void:
 	if _chicote:
 		_chicote.cancelar()
@@ -1111,6 +1133,7 @@ func _montar_modelo() -> void:
 			_caixa(Vector3(0.06, 0.08, 0.3), Vector3(0, 0, -0.08), cor)
 	if _cano.get_parent():
 		_cano.get_parent().remove_child(_cano)
+	VisualTurbo.vestir(_modelo, id, Turbo.nivel(a))
 	_cano.position = pos_cano
 	_modelo.add_child(_cano)
 	_maos = MaosArma.new()
@@ -1768,13 +1791,13 @@ func _acertar_carimbo() -> void:
 
 
 ## Carimba a criatura: ela infla e estoura depois de CARIMBO_ATRASO (+ atraso) s.
-func demitir(alvo: Node3D, pos: Vector3, normal: Vector3, regiao: String, dano: float, raio: float, atraso := 0.0) -> bool:
+func demitir(alvo: Node3D, pos: Vector3, normal: Vector3, regiao: String, dano: float, raio: float, atraso := 0.0, contagia := true) -> bool:
 	var z := alvo as Zumbi
 	if z == null or z.morto or z.so_visual or z.escudo or z._nascendo > 0.6 or _demitidos.has(z):
 		return false
 	z.marcar_demitido(pos, normal, regiao)
 	_avisar("demitido", [z, pos - z.global_position, normal, regiao])
-	_demitidos[z] = {"t": CARIMBO_ATRASO + atraso, "dano": dano, "raio": raio}
+	_demitidos[z] = {"t": CARIMBO_ATRASO + atraso, "dano": dano, "raio": raio, "contagia": contagia}
 	return true
 
 
@@ -1788,7 +1811,7 @@ func _atualizar_carimbos(delta: float) -> void:
 		info["t"] -= delta
 		if info["t"] <= 0.000001:
 			_demitidos.erase(z)
-			_estourar_carimbo(z, info["raio"], info["dano"])
+			_estourar_carimbo(z, info["raio"], info["dano"], info["contagia"])
 		else:
 			z.inflar_demitido(maxf(1.0 - info["t"] / CARIMBO_ATRASO, 0.0))
 
@@ -1801,7 +1824,7 @@ func limpar_carimbos() -> void:
 	_carimbo_golpe = -1.0
 
 
-func _estourar_carimbo(z: Zumbi, raio: float, dano: float) -> void:
+func _estourar_carimbo(z: Zumbi, raio: float, dano: float, contagia := false) -> void:
 	var ponto := z.centro()
 	var origem := ponto + Vector3.DOWN * 0.3
 	var alvos := {}
@@ -1813,6 +1836,8 @@ func _estourar_carimbo(z: Zumbi, raio: float, dano: float) -> void:
 		_sangue(origem, ponto, 2.0, false, true, z)
 	_somar_explosao(ponto, raio, dano, alvos, MASCARA_GOLPE)
 	_aplicar_alvos(alvos, origem, 0.0, ID_CARIMBO)
+	if contagia:
+		mecanicas.contagiar(alvos, dano, raio)
 	z.limpar_demitido(true)
 	_avisar("demitido_pof", [z])
 	_confete(ponto)
@@ -1943,6 +1968,7 @@ func _processar_teclado(delta: float) -> void:
 
 func _acertar_teclado() -> void:
 	_teclado.soltar_teclas()
+	mecanicas.soltar_teclas()
 	var cam := jogador.camera
 	var origem := cam.global_position
 	var frente := -jogador.global_basis.z.slide(Vector3.UP).normalized()

@@ -569,7 +569,7 @@ func _desenhar_especial() -> void:
 	var ligado := esp.ativo(id)
 	var cheio := esp.carga(id)
 	if ligado:
-		cheio = esp.modo_t / (EspeciaisArmas.T_FLOOD if id == "smg" else EspeciaisArmas.T_ADEUS)
+		cheio = esp.modo_t / float(EspeciaisArmas.DURACAO[id])
 	var pronto := cheio >= 1.0 and not ligado
 	var nome: String = f["nome"]
 	var larg := _largura_texto(nome, 15) + 52.0

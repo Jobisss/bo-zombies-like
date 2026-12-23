@@ -135,8 +135,8 @@ func _initialize() -> void:
 	main.progressao.pontos = Turbo.PRECO_2 - 1
 	_checar(not pk.usar(pap), "o 2º turbo custa %d" % Turbo.PRECO_2)
 	main.progressao.pontos = Turbo.PRECO_2
-	_checar(pk.usar(pap) and main.progressao.pontos == 0 and is_equal_approx(float(at.arma()["dano"]), dano_antes * 4.0)
-		and at.especiais.tem(at.arma()), "2º turbo dobra o dano de novo e libera o especial")
+	_checar(pk.usar(pap) and main.progressao.pontos == 0 and is_equal_approx(float(at.arma()["dano"]), dano_antes * 3.0)
+		and at.especiais.tem(at.arma()), "2º turbo dá mais x1,5 e libera o especial")
 	main.progressao.pontos = 90000
 	_checar(not pk.usar(pap), "não passa do 2º turbo")
 	h.ligada = true
