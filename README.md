@@ -50,7 +50,7 @@ Até **4 jogadores** no térreo novo (`terreo_expandido`), sem história: ondas 
 - **Personagens:** Bia, João, Coronel, Gustavo, Salgadinho, Gabi, Renatinho e Fabiano, um de cada por sala. Todos ficam prontos e o dono começa. Depois que começa ninguém mais entra.
 - **Vida:** quem zera a vida cai e tem 30 s para um amigo levantar (**segurar E** perto dele por 3 s). Se ninguém chega, assiste até a próxima onda. Todos no chão = fim de jogo, com placar.
 - **De cada um:** pontos, armas, munição, vantagens e a própria abertura da Caixa da Bitonet. **De todos:** portas (quem paga abre para o grupo), tábuas das janelas, lugar da caixa e criaturas.
-- A onda cresce 60% por jogador a mais. A roda de armas não deixa o tempo lento e o Esc não pausa. As teclas de teste (H, Z, N, P, F1, F2) ficam desligadas.
+- Cada jogador a mais aumenta a onda em 90%, a vida das criaturas em 10% e o máximo de criaturas vivas ao mesmo tempo em 5 (24 sozinho, 39 em quatro). A roda de armas não deixa o tempo lento e o Esc não pausa. As teclas de teste (H, Z, N, P, F1, F2) ficam desligadas.
 
 Portas usadas na rede local: UDP 24680 (jogo) e 24681 (achar salas). Se o Windows perguntar, libere o Godot em redes privadas.
 
