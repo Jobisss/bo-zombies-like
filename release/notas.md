@@ -18,7 +18,7 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - LutoGun com pente de 64 e, no segundo turbo, um caixão que solta espíritos caçadores (tecla **G**).
 - Katana vampira no segundo turbo: um morceguinho na guarda e a lâmina que bebe o sangue e devolve vida.
 - BIATRIX no segundo turbo: um canhão que lança um buraco negro, puxa todo mundo em caracol e estoura (e um bem maior na tecla **G**).
-- EscoPTa automática com 30 balas no segundo turbo.
+- EscoPTa no segundo turbo: automática, com 30 balas num tambor em estrela e um megafone no cano que atira aos gritos.
 
 **Multiplayer**
 - Mais monstros a cada amigo na sala, com um pouco mais de vida.

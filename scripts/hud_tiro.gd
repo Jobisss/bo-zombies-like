@@ -17,6 +17,7 @@ const ICONES_TURBO := {
 	"lutogun": preload("res://dados/hud/lutogun_turbo.png"),
 	"katana": preload("res://dados/hud/katana_turbo.png"),
 	"biatrix": preload("res://dados/hud/biatrix_turbo.png"),
+	"escopta": preload("res://dados/hud/escopta_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -283,6 +284,7 @@ const TEMAS_TURBO := {
 	"lutogun": {"fundo": Color("#B48BF0"), "titulo": "LUTO", "fita": "risquinhos", "giro": -0.04},
 	"katana": {"fundo": Color("#FF7F8E"), "titulo": "MORDE", "fita": "carga", "giro": 0.05},
 	"biatrix": {"fundo": Color("#B79BFF"), "titulo": "SUGA", "fita": "bateria", "giro": 0.05},
+	"escopta": {"fundo": Color("#FF6A5A"), "titulo": "GRITA", "fita": "cartuchos", "giro": -0.06},
 }
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},

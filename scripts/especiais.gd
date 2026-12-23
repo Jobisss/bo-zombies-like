@@ -240,7 +240,7 @@ func _flood(a: Dictionary) -> void:
 
 func _tambor(a: Dictionary) -> void:
 	atirador.municao[atirador.indice]["pente"] = int(a["pente"])
-	_modo("escopta", "TAMBOR SEM FIM!", "escopeta", 0.7)
+	_modo("escopta", "TAMBOR SEM FIM!", "grito_liga", 1.0)
 
 
 ## Espíritos com os nomes da arma saem do caixão e caçam sozinhos, como o drone, até o tempo acabar.

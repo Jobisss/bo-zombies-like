@@ -16,6 +16,7 @@ static var _fonte: SystemFont
 var _moedas: Moedas
 var _espiritos: EspiritosLuto
 var _gotas: GotasSangue
+var _grito: GritoEstrela
 
 
 func _ready() -> void:
@@ -40,7 +41,7 @@ func _ready() -> void:
 
 ## tipo: "buraco" (BuracoNegro que voa de b e abre em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
 ## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" e "morcego" (de a até b em
-## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "gotas" (voam de a até b), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
+## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	match tipo:
 		"anel":
@@ -74,8 +75,22 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 		"buraco":  # a = meio, b = cano, texto = "segundos aberto|chão em relação ao meio|tamanho da bola"
 			var p := texto.split("|")
 			add_child(BuracoNegro.new(b, a, minf(valor, 7.0), clampf(float(p[0]), 0.1, 4.0), float(p[1]), clampf(float(p[2]), 0.1, 1.5)))
+		"grito":  # tiro da EscoPTa turbinada de um amigo: b = onde a mira bateu, valor 2 = Tambor Sem Fim
+			var pontos := PackedVector3Array([b])
+			var base := Basis.looking_at(b - a, Vector3.UP if absf((b - a).normalized().y) < 0.98 else Vector3.RIGHT) if a.distance_to(b) > 0.1 else Basis.IDENTITY
+			for i in 5:
+				var longe := a.distance_to(b)
+				pontos.append(b + base * Vector3(randf_range(-0.07, 0.07), randf_range(-0.07, 0.07), 0) * longe)
+			gritar(a, pontos, valor > 1.5)
 		"alma", "bola", "tecla":
 			_mostrar_voo(tipo, a, b, valor, cor, texto)
+
+
+func gritar(de: Vector3, pontos: PackedVector3Array, forte: bool) -> void:
+	if not is_instance_valid(_grito) or _grito.is_queued_for_deletion():
+		_grito = GritoEstrela.new()
+		add_child(_grito)
+	_grito.soltar(de, pontos, forte)
 
 
 func limpar() -> void:

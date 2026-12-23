@@ -383,6 +383,22 @@ func _mecanicas() -> void:
 	a.recarregar()
 	await _quadros(200)
 	_confere(a.pente() == 30, "EscoPTa: troca o tambor inteiro de uma vez (%d)" % a.pente())
+	# megafone: o tambor gira um dente por tiro, a corneta estica e o grito some sozinho
+	var mega := a._turbinada as ModeloEscoptaTurbo
+	_confere(mega != null, "EscoPTa: modelo próprio na mão")
+	await _quadros(30)
+	var dente := mega._dente
+	var em_pe := mega._corneta.scale.x
+	a._disparar()
+	var abriu := 0.0
+	for i in 12:
+		await _quadros(1)
+		abriu = maxf(abriu, mega._corneta.scale.x)
+	_confere(is_equal_approx(mega._dente - dente, 0.2) and abriu > em_pe + 0.05, "EscoPTa: tambor anda um dente (%.2f) e a corneta abre (%.2f)" % [mega._dente - dente, abriu])
+	var grito: GritoEstrela = a._fx._grito
+	_confere(grito != null and grito.visible, "EscoPTa: o tiro solta o grito em estrela")
+	await create_timer(1.3).timeout
+	_confere(not grito.visible and not grito.is_processing(), "EscoPTa: o grito some e para de gastar")
 
 
 func _limite() -> void:
