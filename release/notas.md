@@ -1,25 +1,28 @@
 Para **Windows 64 bits**. Em desenvolvimento.
 
-> **Todos da sala precisam atualizar.** Quem está na v0.1.0 não entra em sala da @VERSAO@.
+> **Todos da sala precisam atualizar.** Quem está em uma versão anterior não entra em sala da @VERSAO@.
 
 ## Como jogar
 1. Baixe **OndaFinal-@VERSAO@-windows.zip** aqui embaixo, extraia e abra `OndaFinal.exe`. Não precisa instalar nada.
 2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e **Executar assim mesmo**. O jogo ainda não tem assinatura digital.
 
 ## Novidades
-**Multiplayer**
-- Os efeitos de todas as armas e o drone agora aparecem para os amigos.
-- Quem fica assistindo vira um fantasma, em vez de um corpo caído.
-- O personagem de cada amigo aparece no cartão dele, e os textos do canto direito se reorganizam.
-- Os chefes aparecem no meio da horda conforme as rodadas passam.
+**Monstros**
+- **Ramal**, o telefonista: aparece a partir da onda 3, lança o telefone para puxar você e gira o fio no chão (pule!).
+- **Curto**, o roteador de quatro patas: aparece a partir da onda 6, protege outro monstro com um escudo e pula em quem chega perto. Atire no cabo para cortar a proteção.
 
 **Armas**
-- Segundo turbo por 20.000 pontos: dobra o dano de novo e libera um ataque especial (tecla **G**), diferente para cada arma.
-- Máximo de 5 armas, contando a pistola.
-- O drone virou upgrade e não ocupa mais lugar de arma.
-- A EscoPTa abre mais o tiro.
+- O segundo turbo agora multiplica o dano por 1,5, custa 25.000 pontos e muda o jeito de cada arma funcionar.
+- Pistola RD de ouro: 500 pontos por morte, com moedinhas saltando.
+- Metralhaping mais fraca e com visual novo: a arma vira o próprio Ping.
+- LutoGun com pente de 64 e, no segundo turbo, um caixão que solta espíritos caçadores (tecla **G**).
+- Katana que devolve vida e EscoPTa automática com 30 balas, as duas no segundo turbo.
+
+**Multiplayer**
+- Mais monstros a cada amigo na sala, com um pouco mais de vida.
 
 **Mundo**
-- Os zumbis sobem mais rápido e alcançam lugares mais altos.
+- Munição e cura agora ficam em postos presos na parede.
+- As músicas estão desligadas por enquanto.
 
 Teclas no `LEIA-ME.txt` dentro do ZIP.
