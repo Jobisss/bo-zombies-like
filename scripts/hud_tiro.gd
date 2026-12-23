@@ -404,10 +404,13 @@ func _fita(centro: Vector2, largura: float, giro: float, fundo: Color, tipo: Str
 				draw_rect(Rect2(Vector2(x - w * 0.5, -4), Vector2(w, 10)), LATAO if tem else vazio)
 				draw_circle(Vector2(x, -4), w * 0.5, Color("#C98B52") if tem else vazio)
 		"risquinhos":
-			var passo := util / total
-			for i in total:
+			# pente muito grande: cada risquinho vale mais de uma bala, senão vira uma barra só
+			var vale := ceili(total / 32.0)
+			var riscos := ceili(float(total) / vale)
+			var passo := util / riscos
+			for i in riscos:
 				var x := x0 + passo * (i + 0.5)
-				var tem := i < int(cheio)
+				var tem := i * vale < int(cheio)
 				draw_line(Vector2(x, -5), Vector2(x, 5), escuro if tem else vazio, maxf(passo * 0.55, 1.5))
 		"cartuchos":
 			var passo := util / total

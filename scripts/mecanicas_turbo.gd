@@ -92,11 +92,9 @@ func depois(id: String, alvos: Dictionary, mortes: Array) -> void:
 			atirador._tocar("moedas", randf_range(0.95, 1.08), -5.0)
 		return
 	if id == "lutogun":
-		var no_adeus := atirador.especiais.ativo("lutogun")
-		if not extra or no_adeus:
+		if not extra:
 			for p in mortes:
-				for i in (3 if no_adeus else 1):
-					_soltar_alma(p, i)
+				_soltar_alma(p)
 		return
 	if id == "mouse_bumerangue":
 		_marcar(alvos)
@@ -158,13 +156,13 @@ func aplicar_extra(alvos: Dictionary, de: Vector3, membro: float, id: String) ->
 
 # ------------------------------------------------------------------ uma por arma
 ## LutoGun: a alma de quem morreu voa até a criatura mais perto.
-func _soltar_alma(ponto: Vector3, i: int) -> void:
+func _soltar_alma(ponto: Vector3) -> void:
 	if _almas >= 14:
 		return
-	var lista := perto(ponto, ALMA_ALCANCE, i + 1)
+	var lista := perto(ponto, ALMA_ALCANCE, 1)
 	if lista.is_empty():
 		return
-	var alvo: Variant = lista[i % lista.size()]
+	var alvo: Variant = lista[0]
 	var destino: Vector3 = alvo.centro() + Vector3.UP * 0.2
 	var tempo := clampf(ponto.distance_to(destino) / 14.0, 0.18, 0.6)
 	_almas += 1

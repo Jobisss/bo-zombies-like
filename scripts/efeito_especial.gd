@@ -11,15 +11,15 @@ static var _anel: TorusMesh
 static var _caixa: BoxMesh
 static var _onda: ArrayMesh
 static var _esfera: SphereMesh
-var _fonte := SystemFont.new()
+static var _fonte: SystemFont
 var _moedas: Moedas
+var _espiritos: EspiritosLuto
 
 
 func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
-	_fonte.font_weight = 800
+	fonte()
 	if _anel == null:
 		_anel = TorusMesh.new()
 		_anel.inner_radius = 0.94
@@ -37,7 +37,7 @@ func _ready() -> void:
 
 ## tipo: "suga" (anel que fecha em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
 ## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" (de a até b em
-## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a) ou "palavra" (texto em cima de a).
+## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	match tipo:
 		"anel":
@@ -55,6 +55,12 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 				_moedas = Moedas.new()
 				add_child(_moedas)
 			_moedas.soltar(a)
+		"espirito":  # texto = "número|nome|bate"
+			if not is_instance_valid(_espiritos) or _espiritos.is_queued_for_deletion():
+				_espiritos = EspiritosLuto.new()
+				add_child(_espiritos)
+			var partes := texto.split("|")
+			_espiritos.trecho(clampi(int(partes[0]), 0, EspeciaisArmas.ESPIRITOS - 1), partes[1], a, b, valor, partes[2] == "1")
 		"suga":
 			_mostrar_suga(a, valor, cor)
 		"alma", "bola", "tecla":
@@ -146,10 +152,29 @@ func _mostrar_varredura(centro: Vector3, raio: float, cor: Color) -> void:
 	tw.tween_callback(piv.queue_free)
 
 
-func _mostrar_palavra(ponto: Vector3, texto: String, cor: Color) -> void:
+## Uma palavra e uma peça paradas, para a placa de vídeo já conhecer as duas pinturas (VisualTurbo.aquecer).
+static func amostra() -> Node3D:
+	var no := Node3D.new()
+	no.add_child(_rotulo("ADEUS!", Color.WHITE, fonte()))
+	var mi := MeshInstance3D.new()
+	mi.mesh = BoxMesh.new()
+	mi.material_override = _material(Color.WHITE)
+	no.add_child(mi)
+	return no
+
+
+static func fonte() -> SystemFont:
+	if _fonte == null:
+		_fonte = SystemFont.new()
+		_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
+		_fonte.font_weight = 800
+	return _fonte
+
+
+static func _rotulo(texto: String, cor: Color, letra: Font) -> Label3D:
 	var l := Label3D.new()
 	l.text = texto
-	l.font = _fonte
+	l.font = letra
 	l.font_size = 72
 	l.outline_size = 22
 	l.pixel_size = 0.0042
@@ -159,6 +184,11 @@ func _mostrar_palavra(ponto: Vector3, texto: String, cor: Color) -> void:
 	l.no_depth_test = true
 	l.render_priority = 12
 	l.outline_render_priority = 11
+	return l
+
+
+func _mostrar_palavra(ponto: Vector3, texto: String, cor: Color) -> void:
+	var l := _rotulo(texto, cor, _fonte)
 	add_child(l)
 	l.global_position = ponto
 	l.scale = Vector3.ONE * 0.3

@@ -162,6 +162,9 @@ static func aquecer(na_camera: Node3D) -> void:
 	for id: String in MODELOS:
 		ponto.add_child(modelo_novo(id))
 	ponto.add_child(Moedas.amostra())
+	ponto.add_child(EfeitoEspecial.amostra())
+	# o nome junta todas as letras que vão aparecer
+	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
 	na_camera.add_child(ponto)
 	for i in 4:
 		await na_camera.get_tree().process_frame

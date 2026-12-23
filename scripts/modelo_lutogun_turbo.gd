@@ -188,26 +188,18 @@ static func _corpo() -> ArrayMesh:
 	# colarinho por onde o fantasma sai
 	f.torno(-0.003, [[-0.222, 0.0300], [-0.2400, 0.0320], [-0.2445, 0.0300], [-0.2445, 0.0220]], ROSA, 14)
 	f.torno(-0.003, [[-0.2445, 0.0220], [-0.2400, 0.0200], [-0.2400, 0.0]], ESCURO, 14)
-	# telha onde a mão esquerda segura
+	# tubo de munição deitado embaixo do cano, como o da PP-Bizon, com costelas de osso
+	f.torno(-0.071, [[-0.070, 0.0], [-0.070, 0.0210], [-0.075, 0.0270], [-0.250, 0.0270], [-0.2560, 0.0215], [-0.2560, 0.0]], ESCURO, 12)
+	f.torno(-0.071, [[-0.2555, 0.0165], [-0.2600, 0.0140], [-0.2600, 0.0]], ROSA, 10)
+	for z in [-0.236, -0.190, -0.144, -0.098]:
+		f.torno(-0.071, [[z + 0.0065, 0.0265], [z + 0.0045, 0.0312], [z - 0.0045, 0.0312], [z - 0.0065, 0.0265]], OSSO, 12)
+	# suportes que prendem o tubo no caixão
 	f.macio([
-		Vector3(-0.226, -0.036, 0.0), Vector3(-0.212, -0.074, 0.012), Vector3(-0.134, -0.074, 0.012), Vector3(-0.118, -0.044, 0.0),
-	], 0.0, 0.026, 0.009, ESCURO)
+		Vector3(-0.110, -0.040, 0.0), Vector3(-0.110, -0.074, 0.0), Vector3(-0.058, -0.074, 0.006), Vector3(-0.058, -0.045, 0.0),
+	], 0.0, 0.0170, 0.004, ESCURO, "", 1)
 	f.macio([
-		Vector3(-0.222, -0.050, 0.003), Vector3(-0.218, -0.060, 0.003), Vector3(-0.129, -0.060, 0.003), Vector3(-0.124, -0.050, 0.003),
-	], 0.0, 0.0285, 0.0035, ROSA, "", 1)
-	# pente curvo com costelas de osso
-	f.macio([
-		Vector3(-0.112, -0.046, 0.0), Vector3(-0.060, -0.052, 0.0), Vector3(-0.071, -0.102, 0.06), Vector3(-0.092, -0.150, 0.06),
-		Vector3(-0.128, -0.206, 0.007), Vector3(-0.166, -0.186, 0.007), Vector3(-0.136, -0.136, 0.06), Vector3(-0.119, -0.092, 0.06),
-	], 0.0, 0.0195, 0.008, ESCURO)
-	for q: Array in [[Vector2(-0.0945, -0.096), 0.26, 0.030], [Vector2(-0.107, -0.130), 0.42, 0.030], [Vector2(-0.126, -0.164), 0.54, 0.029]]:
-		var c: Vector2 = q[0]
-		var d := Vector2(cos(q[1]), -sin(q[1])) * float(q[2])
-		var n := Vector2(sin(q[1]), cos(q[1])) * 0.0052
-		f.macio([
-			Vector3(c.x - d.x - n.x, c.y - d.y - n.y, 0.003), Vector3(c.x - d.x + n.x, c.y - d.y + n.y, 0.003),
-			Vector3(c.x + d.x + n.x, c.y + d.y + n.y, 0.003), Vector3(c.x + d.x - n.x, c.y + d.y - n.y, 0.003),
-		], 0.0, 0.0235, 0.004, OSSO, "", 1)
+		Vector3(-0.226, -0.030, 0.0), Vector3(-0.220, -0.056, 0.0), Vector3(-0.200, -0.056, 0.0), Vector3(-0.194, -0.030, 0.0),
+	], 0.0, 0.0150, 0.004, ESCURO, "", 1)
 	# guarda-mato e gatilho
 	f.tubo([Vector2(-0.050, -0.054), Vector2(-0.053, -0.078), Vector2(-0.042, -0.096), Vector2(-0.018, -0.102),
 		Vector2(0.010, -0.098), Vector2(0.030, -0.084)], 0.0095, 0.0058, OSSO)

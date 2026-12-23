@@ -147,11 +147,10 @@ func _especiais() -> void:
 		var gastou: bool = a.especiais.esperas.has(id)
 		var maior := [0.0, 0.0]
 		var pente := a.pente()
-		if id == "lutogun":
-			lista[0].vida = 1.0
-			a._cooldown = 0.0
-			j.olhar_para(lista[0].centro())
-			a._disparar()
+		if id == "lutogun":  # ninguém atira: quem fere são os espíritos
+			var nomes: Array = a.nomes_lutogun(EspeciaisArmas.ESPIRITOS)
+			_confere(nomes.size() == EspeciaisArmas.ESPIRITOS and nomes.all(func(n: String) -> bool: return nomes.count(n) == 1),
+				"LutoGun: cada espírito tem um nome (%s)" % ", ".join(nomes))
 		elif id in ["smg", "escopta", "pistola"]:
 			a._cooldown = 0.0
 			j.olhar_para(lista[0].centro())
@@ -176,7 +175,7 @@ func _especiais() -> void:
 				feridos += 1
 		var dano: float = 100000.0 - (lista[1].vida if is_instance_valid(lista[1]) else 0.0)
 		var no_chefe: float = 100000.0 - chefe.vida
-		_confere(gastou and feridos >= (1 if id in ["smg", "escopta", "pistola"] else (2 if id == "lutogun" else 3)), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
+		_confere(gastou and feridos >= (1 if id in ["smg", "escopta", "pistola"] else 3), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
 		if id in ["grampeador", "latencia_zero", "chicote_rede"]:
 			_confere(maior[0] > 2.0 and maior[1] <= 0.6, "%s: segura a criatura e não segura o chefe (%.1f s)" % [id, maior[1]])
 		_tecla_g()

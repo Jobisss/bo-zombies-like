@@ -1161,6 +1161,16 @@ func _montar_modelo() -> void:
 		_fibra.ajustar_punho(_maos.montagem_antebraco_direito())
 
 
+## "quantos" nomes diferentes, a começar pelo que está escrito na arma.
+func nomes_lutogun(quantos: int) -> Array[String]:
+	var nomes: Array[String] = []
+	for k in NOMES_LUTOGUN.size():
+		var nome: String = NOMES_LUTOGUN[(_nome_lutogun_i + k) % NOMES_LUTOGUN.size()]
+		if nome not in nomes:
+			nomes.append(nome)
+	return nomes.slice(0, quantos)
+
+
 func _atualizar_visores_lutogun() -> void:
 	for visor in _visores_lutogun:
 		visor.text = NOMES_LUTOGUN[_nome_lutogun_i]
