@@ -10,6 +10,12 @@ const AZUL := Color("#8DC9F2")
 const VERDE := Color("#B4E88F")
 const TAMANHO_ICONE := Vector2(70, 27)
 const SEM_MUNICAO := Color("#FF8E97")
+## Armas que trocam de modelo no 2º turbo trocam também o ícone e o adesivo (TEMAS_TURBO).
+const ICONES_TURBO := {
+	"pistola": preload("res://dados/hud/pistola_ouro.png"),
+	"smg": preload("res://dados/hud/metralhaping_turbo.png"),
+	"lutogun": preload("res://dados/hud/lutogun_turbo.png"),
+}
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
 	"smg": preload("res://dados/hud/smg.png"),
@@ -269,6 +275,11 @@ func _desenhar_pingpong(arma: Dictionary) -> void:
 
 ## Adesivo de cada arma (mesma ideia das Ping & Pong, adaptada a cada uma): cor da arma,
 ## apelido, e uma fita embaixo que mostra o pente do jeito da arma.
+const TEMAS_TURBO := {
+	"pistola": {"fundo": Color("#F7C948"), "titulo": "RD", "fita": "balas", "giro": -0.05},
+	"smg": {"fundo": Color("#5B9BFF"), "titulo": "METRA", "fita": "risquinhos", "giro": 0.04},
+	"lutogun": {"fundo": Color("#B48BF0"), "titulo": "LUTO", "fita": "risquinhos", "giro": -0.04},
+}
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},
 	"smg": {"fundo": Color("#8DB8F2"), "titulo": "METRA", "fita": "risquinhos", "giro": 0.04},
@@ -356,9 +367,14 @@ func _nome_e_icone(arma: Dictionary, base: Vector2, altura: float) -> void:
 	var nome: String = arma["nome"]
 	var pos_nome := base - Vector2(_largura_texto(nome, 15), altura)
 	_texto(nome, pos_nome, 15)
-	var icone: Texture2D = ICONES.get(arma["id"])
+	var icone: Texture2D = _do_turbo(arma, ICONES_TURBO, ICONES.get(arma["id"]))
 	if icone:
 		draw_texture_rect(icone, Rect2(pos_nome - Vector2(TAMANHO_ICONE.x + 8, 20), TAMANHO_ICONE), false)
+
+
+## O valor da tabela do 2º turbo, se a arma chegou nele e tem um; senão o normal.
+func _do_turbo(arma: Dictionary, tabela: Dictionary, normal: Variant) -> Variant:
+	return tabela[arma["id"]] if tabela.has(arma["id"]) and Turbo.no_maximo(arma) else normal
 
 
 ## Fita de detalhe embaixo do adesivo, no jeito de cada arma.
@@ -388,10 +404,13 @@ func _fita(centro: Vector2, largura: float, giro: float, fundo: Color, tipo: Str
 				draw_rect(Rect2(Vector2(x - w * 0.5, -4), Vector2(w, 10)), LATAO if tem else vazio)
 				draw_circle(Vector2(x, -4), w * 0.5, Color("#C98B52") if tem else vazio)
 		"risquinhos":
-			var passo := util / total
-			for i in total:
+			# pente muito grande: cada risquinho vale mais de uma bala, senão vira uma barra só
+			var vale := ceili(total / 32.0)
+			var riscos := ceili(float(total) / vale)
+			var passo := util / riscos
+			for i in riscos:
 				var x := x0 + passo * (i + 0.5)
-				var tem := i < int(cheio)
+				var tem := i * vale < int(cheio)
 				draw_line(Vector2(x, -5), Vector2(x, 5), escuro if tem else vazio, maxf(passo * 0.55, 1.5))
 		"cartuchos":
 			var passo := util / total
@@ -482,7 +501,7 @@ func _desenhar_arma() -> void:
 	if arma["id"] == Atirador.ID_MOUSE:
 		_desenhar_mouse(arma)
 		return
-	var tema: Dictionary = TEMAS.get(arma["id"], TEMA_PADRAO)
+	var tema: Dictionary = _do_turbo(arma, TEMAS_TURBO, TEMAS.get(arma["id"], TEMA_PADRAO))
 	var capacidade := maxi(1, int(arma["pente"]))
 	var pente := atirador.pente()
 	var tipo := _tipo_reserva(arma)
@@ -569,7 +588,7 @@ func _desenhar_especial() -> void:
 	var ligado := esp.ativo(id)
 	var cheio := esp.carga(id)
 	if ligado:
-		cheio = esp.modo_t / (EspeciaisArmas.T_FLOOD if id == "smg" else EspeciaisArmas.T_ADEUS)
+		cheio = esp.modo_t / float(EspeciaisArmas.DURACAO[id])
 	var pronto := cheio >= 1.0 and not ligado
 	var nome: String = f["nome"]
 	var larg := _largura_texto(nome, 15) + 52.0

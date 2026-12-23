@@ -54,6 +54,11 @@ func _initialize() -> void:
 	m.contagem = 99.0
 	await _esperar(0.7)
 	_checar(m.musica.atual == "fuga", "esperando o elevador: fuga (%s)" % m.musica.atual)
+	if not MusicaTerreo.LIGADA:
+		var tocando := false
+		for p in m.musica._tocadores:
+			tocando = tocando or p.playing
+		_checar(not tocando, "músicas desligadas: nenhum tocador de música tocando")
 	m.fase = ""
 	m.contagem = -1.0
 	h.ligada = false

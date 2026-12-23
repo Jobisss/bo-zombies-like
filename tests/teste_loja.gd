@@ -1,6 +1,6 @@
 extends SceneTree
-## Teste da sobrevivência: só pistola no começo, compra de arma na parede, caixa de munição,
-## kit médico, barra de vida, vida das ondas e preços das portas.
+## Teste da sobrevivência: só pistola no começo, compra de arma na parede, posto de munição,
+## posto de cura, barra de vida, vida das ondas e preços das portas.
 ## godot --headless --path . -s tests/teste_loja.gd
 var falhas := 0
 
@@ -38,7 +38,7 @@ func _initialize() -> void:
 	ok(loja.postos.size() == 6, "6 pontos de compra na parede (%d)" % loja.postos.size())
 	var caixas := loja.itens.filter(func(i: Dictionary) -> bool: return i["tipo"] == "caixa_municao")
 	var kits := loja.itens.filter(func(i: Dictionary) -> bool: return i["tipo"] == "kit_medico")
-	ok(caixas.size() >= 4 and kits.size() >= 3, "caixas de munição (%d) e kits médicos (%d)" % [caixas.size(), kits.size()])
+	ok(caixas.size() >= 4 and kits.size() >= 3, "postos de munição (%d) e de cura (%d)" % [caixas.size(), kits.size()])
 	ok(Loja.arma_do_rotulo(at.armas, "escopeta") == at.indice_de("escopta"), "rótulo 'escopeta' acha a EscoPTa")
 
 	# comprar a LutoGun
@@ -60,14 +60,17 @@ func _initialize() -> void:
 	at.municao[k]["pente"] = 3
 	ok(at.precisa_municao(), "precisa de munição")
 	var caixa: Dictionary = caixas[0]
-	ok(loja.usar(caixa), "pegou munição na caixa")
+	ok(loja.usar(caixa), "pegou munição no posto")
 	ok(at.municao[k]["reserva"] == int(at.armas[k]["reserva"]), "reserva cheia de novo")
-	ok(not caixa["pronto"] and is_equal_approx(caixa["t"], 45.0), "caixa fechou e volta em 45 s")
+	ok(not caixa["pronto"] and is_equal_approx(caixa["t"], 45.0), "posto fechou e volta em 45 s")
+	ok(caixa["visor"].text == "45 s" and not caixa["recheio"].visible, "visor conta os segundos e o armário fica vazio")
+	await create_timer(0.6).timeout
+	ok(is_equal_approx(caixa["movel"].scale.y, 1.0), "porta de enrolar desceu")
 	at.municao[k]["reserva"] = 0
-	ok(not loja.usar(caixa), "caixa vazia não dá munição")
+	ok(not loja.usar(caixa), "posto fechado não dá munição")
 	caixa["t"] = 0.01
 	for f in 5: await process_frame
-	ok(caixa["pronto"], "caixa voltou cheia")
+	ok(caixa["pronto"] and caixa["visor"].text == "PRONTO" and caixa["recheio"].visible, "posto voltou cheio")
 	ok(loja.usar(caixa), "e dá munição de novo")
 
 	# munição na parede: metade do preço
@@ -84,13 +87,17 @@ func _initialize() -> void:
 	ok(h.vida_jogador > 30.0 and h.vida_jogador <= Horda.REGEN_ATE + 0.01, "vida volta sozinha até no máximo 60 (%.1f)" % h.vida_jogador)
 	var kit: Dictionary = kits[0]
 	var v0 := h.vida_jogador
-	ok(loja.usar(kit), "usou o kit médico")
-	ok(h.vida_jogador > v0 + 30.0, "kit curou (%.0f -> %.0f)" % [v0, h.vida_jogador])
-	ok(not loja.usar(kit), "kit usado não cura de novo")
+	ok(loja.usar(kit), "usou o posto de cura")
+	ok(h.vida_jogador > v0 + 30.0, "posto curou (%.0f -> %.0f)" % [v0, h.vida_jogador])
+	ok(not loja.usar(kit), "posto usado não cura de novo")
+	await create_timer(0.6).timeout  # primeiro esvazia
+	kit["t"] = Loja.VOLTA_MEDICO * 0.5
+	for f in 3: await process_frame
+	ok(absf(kit["movel"].scale.y - 0.5) < 0.03, "tubos enchem aos poucos (%.2f)" % kit["movel"].scale.y)
 	h.vida_jogador = 100.0
 	kit["t"] = 0.01
 	for f in 5: await process_frame
-	ok(kit["pronto"] and not loja.usar(kit), "kit voltou e com vida cheia não é gasto")
+	ok(kit["pronto"] and not loja.usar(kit), "posto voltou e com vida cheia não é gasto")
 
 	# ondas e preços
 	ok(is_equal_approx(Horda.vida_onda(1), 100.0) and is_equal_approx(Horda.vida_onda(8), 240.0), "vida da onda 1 = 100, onda 8 = 240")
@@ -114,6 +121,6 @@ func _initialize() -> void:
 			esperadas += 1
 			if main.construtor._nos[i].visible:
 				visiveis += 1
-	ok(esperadas > 0 and visiveis == esperadas, "caixas e kits voltam a aparecer no Montador (%d de %d)" % [visiveis, esperadas])
+	ok(esperadas > 0 and visiveis == esperadas, "os postos voltam a aparecer no Montador (%d de %d)" % [visiveis, esperadas])
 	print("TESTE LOJA: ", "PASSOU" if falhas == 0 else "FALHOU (%d)" % falhas)
 	quit(1 if falhas > 0 else 0)

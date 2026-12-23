@@ -62,8 +62,12 @@ func _initialize() -> void:
 		if id == ids[0]:
 			root.get_texture().get_image().save_png(args[0].path_join("parado_%s.png" % id))
 		at.especiais.usar()
-		if id == "lutogun":
-			at.especiais.abateu("lutogun", Vector3(0.2, 1.0, -3.8))
+		if id in ["lutogun", "pistola", "mouse_bumerangue", "teclado_mecanico"]:  # mostra a mecânica do 2º turbo
+			if id == "lutogun":
+				h.vivos[1].vida = 1.0
+				j.olhar_para(h.vivos[1].centro())
+			at._cooldown = 0.0
+			at._disparar()
 		for k in 2:
 			await create_timer(0.18 if k == 0 else 0.35).timeout
 			root.get_texture().get_image().save_png(args[0].path_join("%s_%d.png" % [id, k]))

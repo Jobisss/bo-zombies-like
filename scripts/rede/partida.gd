@@ -167,7 +167,7 @@ func _mandar_estado() -> void:
 	b.encode_half(16, v.x)
 	b.encode_half(18, v.z)
 	var no_ar := horda.estado == HordaRede.Estado.VIVO and not jogador.is_on_floor()
-	b[20] = horda.estado | (4 if jogador.agachado else 0) | (8 if no_ar else 0) | (16 if at.recarregando else 0)
+	b[20] = horda.estado | (4 if jogador.agachado else 0) | (8 if no_ar else 0) | (16 if at.recarregando else 0) | Turbo.nivel(at.arma()) << 5
 	b[21] = clampi(at.indice, 0, 255)
 	b[22] = clampi(ceili(horda.vida_jogador / horda.vida_max * 255.0), 0, 255)
 	b.encode_u32(23, main.progressao.pontos)
@@ -184,7 +184,7 @@ func _estado(b: PackedByteArray) -> void:
 		"pos": Vector3(b.decode_float(0), b.decode_float(4), b.decode_float(8)),
 		"giro": b.decode_half(12), "mira": b.decode_half(14),
 		"vel": Vector3(b.decode_half(16), 0, b.decode_half(18)),
-		"estado": b[20] & 3, "agachado": b[20] & 4 != 0, "no_ar": b[20] & 8 != 0, "recarregando": b[20] & 16 != 0,
+		"estado": b[20] & 3, "agachado": b[20] & 4 != 0, "no_ar": b[20] & 8 != 0, "recarregando": b[20] & 16 != 0, "turbo": b[20] >> 5 & 3,
 		"arma": b[21], "vida": b[22] / 255.0, "pontos": b.decode_u32(23), "abates": b.decode_u32(27)})
 
 
@@ -457,7 +457,7 @@ func _virou_chefe(id: int, nome: String, vida: float) -> void:
 		(z as ZumbiRemoto).virar_chefe(nome, vida)
 
 
-## O chefe começou um golpe: cada PC mostra e confere se pegou no próprio jogador.
+## O chefe (ou o Ramal) começou um golpe: cada PC mostra e confere se pegou no próprio jogador.
 func golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 	_golpe_chefe.rpc(id, golpe, v)
 
@@ -467,6 +467,13 @@ func _golpe_chefe(id: int, golpe: String, v: Vector3) -> void:
 	var z: Variant = horda.zumbis.get(id) if is_instance_valid(horda) else null
 	if is_instance_valid(z) and (z as Zumbi).has_node("Chefe"):
 		((z as Zumbi).get_node("Chefe") as ChefeSolto).comecar(golpe, v)
+	elif is_instance_valid(z) and (z as Zumbi).fone:
+		(z as Zumbi).fone.de_longe(golpe, v)
+	elif is_instance_valid(z) and (z as Zumbi).conexao:
+		if golpe == "bote":
+			(z as Zumbi).conexao.armar_bote(v)
+		else:
+			(z as Zumbi).conexao.de_longe(v)
 
 
 func morreu(id: int, membros: int) -> void:

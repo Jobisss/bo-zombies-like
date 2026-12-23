@@ -256,7 +256,7 @@ func _process(_delta: float) -> void:
 			var segundo := Turbo.nivel(a) == 1
 			txt = "%s%s em %s" % ["E: " if progressao.pontos >= preco else "", "2º turbo" if segundo else "turbo", a["sem_turbo"]["nome"] if segundo else a["nome"]]
 			txt += "  (%d pts)" % preco if progressao.pontos >= preco else ": precisa de %d pts" % preco
-			txt += "\ndano em dobro  •  %s" % Turbo.texto_do_proximo(a)
+			txt += "\n%s  •  %s" % [Turbo.texto_do_dano(a), Turbo.texto_do_proximo(a)]
 			if segundo:
 				var f := atirador.especiais.ficha(a["id"])
 				txt += "\nEspecial (G): %s  •  %s" % [f["nome"], f["desc"]]
@@ -389,6 +389,7 @@ func turbinar() -> bool:
 		som.tocar("retransmissor")
 	atirador.recarregando = false
 	atirador.municao[i] = {"pente": int(a["pente"]), "reserva": int(a["reserva"])}
+	atirador.vestir_turbo()
 	atirador.arma_trocada.emit()
 	if Turbo.no_maximo(a):
 		horda._anunciar("Aperte G: %s!" % atirador.especiais.ficha(a["id"])["nome"])

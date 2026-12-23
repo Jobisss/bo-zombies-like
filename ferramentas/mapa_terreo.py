@@ -249,11 +249,11 @@ for (cx, cz) in [(22.5, 18.5), (31.5, 18.5), (22.5, 25.5), (31.5, 25.5)]:
         add("monitor_refinado", mx, cz + 0.45, y=0.75, giro=0, cor="665175")
         add("cadeira_refinada", mx, cz - 1.35, giro=0, cor="A088AD")
         add("cadeira_refinada", mx, cz + 1.35, giro=180, cor="A088AD")
-for (x, z) in [(15, 13), (39, 13), (15, 31), (39, 31)]:
+for (x, z) in [(15, 13), (39.55, 13.3), (15, 31), (39, 31)]:
     add("samambaia_refinada", x, z, cor="EDABC2")
 add("spawn_jogador", 21, 29.5, giro=0)
 add("arma_parede", 17.5, 12 + 0.12, giro=0, rotulo="LutoGun", preco=1000)
-add("caixa_municao", 38.6, 13.0, giro=180)
+add("caixa_municao", 38.75, 12.14, giro=0)
 
 # Recepção: balcão duplo no meio (loop), sofás encostados
 add("balcao", 7, 21.2, sx=2.6, giro=0, cor="A4D6C4")
@@ -265,7 +265,7 @@ add("mesa_vidro", 4, 14.0 + 1.6, giro=0)
 add("samambaia_refinada", 13, 13, cor="B8E3F2")
 add("samambaia_refinada", 13, 31, cor="B8E3F2")
 add("arma_parede", 0.12, 14.5, giro=90, rotulo="EscoPTa", preco=1500)
-add("kit_medico", 12.5, 30.8, giro=180)
+add("kit_medico", 12.0, 31.86, giro=180)
 
 # Copa: pia na parede norte, mesas no meio, máquina de café
 add("armario_pia_copa", 3.5, 0.45, giro=0)
@@ -298,7 +298,7 @@ for z in (3.4, 8.2):
 add("video_wall_noc", 45.5, 12 - 0.15, giro=180)
 add("gerador", 48.5, 10.8, giro=180)
 add("interfone", 50.3, 12 - 0.12, giro=180)
-add("caixa_municao", 62.6, 11.2, giro=270)
+add("caixa_municao", 63.88, 10.45, giro=270)
 
 # Galpão: duas pilhas de paletes e tábuas (dois loops), bancadas nas paredes
 for i in range(4):
@@ -330,8 +330,8 @@ add("laje", 52, 22, y=ALT_GALPAO + 0.2, sx=12, sz=10, textura="ct_piso_madeira",
 add("caminhonete_madeira", 27, 38.5, giro=90)
 add("carro_hatch", 41.5, 38.5, giro=90)
 add("bau_gato", 10.5, 42.6, giro=180)
-add("kit_medico", 62.4, 33.0, giro=270)
-add("caixa_municao", 1.6, 33.0, giro=90)
+add("kit_medico", 61.15, 32.12, giro=0)
+add("caixa_municao", 1.6, 32.12, giro=0)
 
 mapa = {"versao": 2, "ambientacao": "ps1_pastel", "pecas": pecas}
 saida = os.path.join(os.path.dirname(__file__), "..", "mapas", "referencia_terreo.json")

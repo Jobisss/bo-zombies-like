@@ -100,28 +100,28 @@ func _capturar_modelos() -> void:
 		await _modelo("criatura_" + NOMES_ZUMBIS[tipo] + "_frente", NOMES_ZUMBIS[tipo] + " · frente",
 			"Criaturas", frente, Vector3(2, 1.35, -3))
 
-	for aberto: bool in [true, false]:
-		var caixa := Node3D.new()
-		_item(caixa, "municao_corpo")
-		var tampa := _item(caixa, "municao_tampa")
-		tampa.position = ModeloItens.DOBRADICA
-		if aberto:
-			tampa.rotation.x = Loja.TAMPA_ABERTA
-			_item(caixa, "municao_balas")
-		var estado := "aberta" if aberto else "fechada"
-		await _modelo("item_municao_" + estado, "Caixa de munição " + estado, "Itens", caixa)
-	var medico := Node3D.new()
-	_item(medico, "medico")
-	await _modelo("item_medico", "Kit médico em jogo", "Itens", medico)
+	for vazio: bool in [false, true]:
+		var estado := "vazio" if vazio else "pronto"
+		var municao := Node3D.new()
+		_item(municao, "municao_corpo", true)
+		var porta := _item(municao, "municao_porta", true)
+		porta.position = ModeloPostos.TOPO_PORTA
+		if not vazio:
+			porta.scale.y = ModeloPostos.PORTA_ABERTA
+			_item(municao, "municao_recheio", true)
+		await _modelo("posto_municao_" + estado, "Posto de munição " + estado, "Itens", municao)
+		var cura := Node3D.new()
+		_item(cura, "cura_corpo", false)
+		if not vazio:
+			_item(cura, "cura_liquido", false).position = ModeloPostos.FUNDO_TUBOS
+		await _modelo("posto_cura_" + estado, "Posto de cura " + estado, "Itens", cura)
 	_visor.free()
 
 
-func _item(pai: Node3D, id: String) -> MeshInstance3D:
+func _item(pai: Node3D, id: String, de_municao: bool) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = ModeloItens.malha(id)
-	var mat := ShaderMaterial.new()
-	mat.shader = Zumbi.shader()
-	mi.material_override = mat
+	mi.mesh = ModeloPostos.malha(id)
+	mi.material_override = ModeloPostos.material(de_municao)
 	pai.add_child(mi)
 	return mi
 

@@ -1,4 +1,4 @@
-"""Converte os modelos dos infectados (GLB com esqueleto Mixamo, feitos no Tripo) para o formato
+"""Converte os infectados (GLB com esqueleto Mixamo ou quadrúpede do Tripo) para o formato
 leve do jogo: dados/zumbis/<tipo>.bin + <tipo>.png + esqueletos.json.
 
 O que faz com cada modelo:
@@ -6,10 +6,11 @@ O que faz com cada modelo:
   no ombro (pele do ombro segue pelos pesos do Mixamo);
 - vira para -Z (frente do jogo), põe o pé no chão e dá a altura do tipo;
 - reduz para ~3.000 triângulos mantendo a textura (quadric com UV) e a textura para 512;
-- cada vértice fica preso a UM dos 7 ossos do jogo (raiz, tronco, cabeça, braços, pernas),
+- cada vértice fica preso a um osso do jogo (raiz, tronco, cabeça, braços, pernas ou cauda),
   que é o que a animação, as caixas de acerto e o desmembramento usam (ModeloZumbi).
 
 Uso: python3 ferramentas/converter_zumbis.py <pasta com os .glb>
+Para atualizar só um infectado: python3 ferramentas/converter_zumbis.py <pasta> ramal
 Formato do .bin (little endian): u32 n_vert, u32 n_idx, float32 pos[n*3], float32 normal[n*3],
 float32 uv[n*2], u8 osso[n], u32 idx[n_idx].
 """
@@ -31,6 +32,8 @@ TIPOS = {
     "corredor": ("zombie fast.glb", 1.42),
     "pesado": ("zumbi-bruto.glb", 1.85),
     "gotejador": ("zombie girl 3d model.glb", 1.58),
+    "ramal": ("ramal-godot.glb", 1.82),
+    "curto": ("curto-godot.glb", 0.86),
 }
 TRIANGULOS = 3000
 TEXTURA = 512
@@ -91,7 +94,8 @@ def ler_glb(caminho: Path):
     pele = j["skins"][0]
     ibm = acessor(pele["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
     nomes = [j["nodes"][k].get("name", "") for k in pele["joints"]]
-    img = j["images"][0]
+    pbr = j["materials"][p["material"]]["pbrMetallicRoughness"]
+    img = j["images"][j["textures"][pbr["baseColorTexture"]["index"]]["source"]]
     bv = j["bufferViews"][img["bufferView"]]
     tex = Image.open(io.BytesIO(dados[bv.get("byteOffset", 0):bv.get("byteOffset", 0) + bv["byteLength"]])).convert("RGB")
     return pos, uv, juntas, pesos, idx, ibm, nomes, tex
@@ -109,6 +113,27 @@ def girar(eixo, graus):
 
 def converter(nome: str, arquivo: Path, altura: float):
     pos, uv, juntas, pesos, idx, ibm, nomes, tex = ler_glb(arquivo)
+    if nome == "curto":
+        # O rig quadrúpede veio de frente para +X. Head é a cauda, não o rosto.
+        assert nomes[28] == "bone_28" and nomes[36].endswith("Head_7")
+        v = pos[:, [2, 1, 0]] * [1, 1, -1]
+        v[:, 1] -= v[:, 1].min()
+        escala = altura / v[:, 1].max()
+        x, y, z = v.T
+        j = juntas[np.arange(len(pos)), pesos.argmax(1)]
+        osso = np.ones(len(v), dtype=int)
+        osso[(z < -0.09) & (abs(x - 0.02) < 0.16) & (y > 0.30)] = 2
+        osso[(j >= 6) & (j <= 9)] = 3
+        osso[(j >= 17) & (j <= 21)] = 4
+        osso[(j >= 2) & (j <= 5)] = 5
+        osso[(j >= 23) & (j <= 27)] = 6
+        osso[j >= 28] = 7
+        pontos = {"Hips": (0, .32, .06), "Spine": (0, .37, .055), "Neck": (.02, .275, -.13),
+                  "LeftArm": (-.15, .30, -.045), "RightArm": (.16, .30, -.045),
+                  "LeftUpLeg": (-.27, .33, .10), "RightUpLeg": (.27, .33, .10),
+                  "cauda": (-.20, .48, .16)}
+        return salvar(nome, altura, v * escala, uv, idx, osso,
+                      {k: np.array(q) * escala for k, q in pontos.items()}, tex)
     pesos = pesos / np.maximum(pesos.sum(1, keepdims=True), 1e-9)
     bind = np.linalg.inv(ibm)  # osso no espaço da malha
     junta_pos = bind[:, :3, 3]
@@ -155,6 +180,10 @@ def converter(nome: str, arquivo: Path, altura: float):
     for k in juntas_posadas:
         juntas_posadas[k] = (ajustar(juntas_posadas[k]) - [0, base, 0]) * esc
 
+    return salvar(nome, altura, posado, uv, idx, osso, juntas_posadas, tex)
+
+
+def salvar(nome, altura, posado, uv, idx, osso, juntas_posadas, tex):
     # reduz mantendo a UV por canto de triângulo (o filtro com textura precisa de malha
     # carregada de arquivo com material: vai por um OBJ temporário, com as costuras soldadas)
     import tempfile
@@ -242,16 +271,23 @@ def converter(nome: str, arquivo: Path, altura: float):
         "centro_cabeca": cab.mean(0).tolist() if len(cab) else jp["Head"].tolist(),
         "largura": float(vs[:, 0].max() - vs[:, 0].min()),
     }
+    if "cauda" in jp:
+        info["ossos"]["cauda"] = jp["cauda"].tolist()
     print(nome, info["triangulos"], "tri,", len(vs), "vért, ossos", np.bincount(osso_v, minlength=7).tolist())
     return info
 
 
 def main():
     pasta = Path(sys.argv[1])
-    tudo = {}
-    for nome, (arquivo, altura) in TIPOS.items():
+    destino = DESTINO / "esqueletos.json"
+    tudo = json.loads(destino.read_text()) if destino.exists() else {}
+    nomes = sys.argv[2:] or [k for k, (arq, _) in TIPOS.items() if (pasta / arq).is_file()]
+    if not nomes or any(nome not in TIPOS for nome in nomes):
+        raise SystemExit("Informe a pasta dos modelos e, opcionalmente, os tipos: " + ", ".join(TIPOS))
+    for nome in nomes:
+        arquivo, altura = TIPOS[nome]
         tudo[nome] = converter(nome, pasta / arquivo, altura)
-    (DESTINO / "esqueletos.json").write_text(json.dumps(tudo, indent=1))
+    destino.write_text(json.dumps(tudo, indent=1), newline="\n")
 
 
 if __name__ == "__main__":

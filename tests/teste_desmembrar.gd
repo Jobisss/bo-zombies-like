@@ -14,13 +14,64 @@ func _confere(cond: bool, msg: String) -> void:
 		_erros += 1
 
 
-func _nova(vida: float) -> Zumbi:
-	var z := Zumbi.new(ModeloZumbi.Tipo.ERRANTE)
+func _nova(vida: float, tipo := ModeloZumbi.Tipo.ERRANTE) -> Zumbi:
+	var z := Zumbi.new(tipo)
 	root.add_child(z)
 	z.configurar(vida, false)
 	z._nascendo = 0.0
 	z._visual.position.y = 0.0
 	return z
+
+
+## Tiro de verdade (raio nas camadas que o Atirador usa) de "de" até "ate": a região que pegou.
+func _raio(z: Zumbi, de: Vector3, ate: Vector3) -> String:
+	var q := PhysicsRayQueryParameters3D.create(de, ate, Zumbi.CAMADA | Zumbi.CAMADA_ACERTO)
+	var r := z.get_world_3d().direct_space_state.intersect_ray(q)
+	if r.is_empty() or r["collider"].get_meta("boneco", null) != z:
+		return ""
+	return z.regiao_do_ponto(r["position"], r["collider"].get_meta("parte", "corpo"))
+
+
+## O Ramal se desmembra igual aos outros, com o fio e o fone valendo como braço.
+func _ramal() -> void:
+	print("Ramal:")
+	var R := ModeloZumbi.Tipo.RAMAL
+	for nome in ["braco_e", "braco_d", "perna_e", "perna_d"]:
+		var z := _nova(100.0, R)
+		z.global_position = Vector3(20, 0, 0)
+		z.set_physics_process(false)
+		for k in 30:
+			await physics_frame
+		var fora: Vector3 = z.global_basis.x * (-3.0 if nome.ends_with("_e") else 3.0)
+		var pontos: Array = [(z._acertos[nome].get_child(0) as Node3D).global_position]
+		if nome == "braco_e":
+			pontos = [pontos[0], z.fone._corpo_fone.global_position, z.fone._p[4]]
+		for p: Vector3 in pontos:
+			_confere(_raio(z, p + fora, p) == nome, "tiro em %s pega no membro certo (%s)" % [nome, _raio(z, p + fora, p)])
+		z.levar_dano_regioes({nome: 25.0}, Vector3.FORWARD)
+		z.levar_dano_regioes({nome: 25.0}, Vector3.FORWARD)
+		_confere(z.soltos.has(nome) and not z.morto, "%s solta com 2 tiros da pistola e ele segue vivo" % nome)
+		_confere(z.find_children("Toco_" + nome, "", true, false).size() == 1, "encaixe lilás no lugar de %s" % nome)
+		_confere(z.rastejando == nome.begins_with("perna"), "sem perna rasteja, sem braço anda (%s)" % nome)
+		await physics_frame
+		await physics_frame
+		for p: Vector3 in pontos:
+			_confere(_raio(z, p + fora, p) != nome, "%s solto não é mais alvo" % nome)
+		if nome == "braco_e":
+			_confere(not z.fone_ativo() and z._esq.get_bone_pose_scale(ModeloZumbi.OSSO_FIO + 3).x < 0.01, "o fio e o fone vão embora com o braço")
+			z.levar_dano_regioes({"braco_d": 60.0}, Vector3.FORWARD)
+			_confere(z.sem_bracos() and not z.morto, "dá para tirar os dois braços")
+		z.free()
+	var c := _nova(100.0, R)
+	c.levar_dano_regioes({"cabeca": 200.0})
+	_confere(c.morto and c.soltos.has("cabeca"), "tiro fatal na cabeça: cabeça solta")
+	# perna solta no meio do lançamento: o golpe acaba e o fone cai
+	var l := _nova(300.0, R)
+	l.fone._entrar(FoneRamal.Fase.PUXA)
+	l.soltar("perna_d")
+	await process_frame
+	await process_frame
+	_confere(not l.fone.ocupado() and l.rastejando, "perder a perna no meio do golpe solta o fone")
 
 
 func _initialize() -> void:
@@ -35,7 +86,7 @@ func _initialize() -> void:
 	root.add_child(chao)
 
 	print("peças:")
-	for t in 4:
+	for t in ModeloZumbi.Tipo.size():
 		for o in ModeloZumbi.OSSOS_SOLTOS:
 			var m := ModeloZumbi.malha_peca(t, o)
 			_confere(m != null and m.get_surface_count() == 1, "%s: peça do osso %s existe" % [ModeloZumbi.NOMES[t], ModeloZumbi.NOMES_OSSOS[o]])
@@ -108,6 +159,8 @@ func _initialize() -> void:
 	var z5 := _nova(400.0)
 	z5.levar_dano_regioes({"perna_d": 60.0}, Vector3.FORWARD, 3.0)
 	_confere(z5.soltos.has("perna_d"), "golpe carregado (bônus no membro) corta a perna mirada")
+
+	await _ramal()
 
 	print("pedaços no chão:")
 	await create_timer(2.5).timeout

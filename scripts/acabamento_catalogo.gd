@@ -141,12 +141,6 @@ static func _detalhes(id: String, p: Array) -> void:
 				_placa(p, Vector3(0.14, 0.018, 0.13), Vector3(x, 0.01, 0), METAL)
 		"escada":
 			p[0]["superficie"] = "ps1_cimento_batido"
-		"caixa_municao":
-			for x in [-0.255, 0.255]:
-				_placa(p, Vector3(0.046, 0.10, 0.014), Vector3(x, 0.238, 0.18), BORRACHA)
-		"kit_medico":
-			_placa(p, Vector3(0.17, 0.025, 0.027), Vector3(0, 0.073, 0.178), PLASTICO)
-			_placa(p, Vector3(0.46, 0.012, 0.003), Vector3(0, 0.104, 0.162), BORRACHA)
 		"bau_gato":
 			_placa(p, Vector3(0.12, 0.13, 0.024), Vector3(0, 0.56, 0.366), COBRE)
 			for x in [-0.29, 0.29]:
