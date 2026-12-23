@@ -25,6 +25,8 @@ const OLHO := 1.6
 const CHEFE_DESDE := 7
 const CHEFE_CADA := 3
 const CHEFE_MAIS := [16, 28]
+const REBOTE_DESDE := 25
+const ROTACAO := ["rebote", "no_fantasma", "encarregado"]
 
 var partida: Partida
 var dono := false
@@ -148,7 +150,7 @@ func _proxima_onda() -> void:
 	partida.onda_comecou(onda, faltam)
 
 
-## Quais chefes vêm na onda n (contam no tamanho dela). Encarregado e Nó Fantasma se alternam.
+## A partir da 25 o ciclo de três segue as vagas já existentes, inclusive entre ondas.
 static func chefes_da_onda(n: int) -> Array[String]:
 	var l: Array[String] = []
 	if n < CHEFE_DESDE:
@@ -156,6 +158,13 @@ static func chefes_da_onda(n: int) -> Array[String]:
 	var quantos := 1 if (n - CHEFE_DESDE) % CHEFE_CADA == 0 else 0
 	for marca: int in CHEFE_MAIS:
 		quantos += 1 if n >= marca else 0
+	if n >= REBOTE_DESDE:
+		var anteriores := ceili(float(n - REBOTE_DESDE) / CHEFE_CADA)
+		for marca: int in CHEFE_MAIS:
+			anteriores += maxi(0, n - maxi(REBOTE_DESDE, marca))
+		for k in quantos:
+			l.append(ROTACAO[(anteriores + k) % ROTACAO.size()])
+		return l
 	@warning_ignore("integer_division")
 	var vez := (n - CHEFE_DESDE) / CHEFE_CADA + (n - CHEFE_DESDE) % CHEFE_CADA
 	for k in quantos:
