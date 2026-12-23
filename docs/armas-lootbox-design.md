@@ -200,10 +200,10 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 
 | Arma | O que muda | Tecla G |
 |---|---|---|
-| Pistola RD | vira outra arma, toda de ouro (`scripts/modelo_pistola_ouro.gd`), 500 pontos por morte, com moedinhas saltando de quem morre | Febre do Ouro: dano x1,5 por 8 s |
+| Pistola RD | vira outra arma, toda de ouro (`scripts/modelo_pistola_ouro.gd`), automática em rajadas de 3 ao segurar o gatilho, 500 pontos por morte, com moedinhas saltando de quem morre | Febre do Ouro: dano x1,5 por 8 s |
 | Metralhaping | vira o próprio Ping: boné, orelhas, olhos e três canos (`scripts/modelo_metralhaping_turbo.gd`), recarrega mais rápido | Flood de Ping: 3 s sem gastar bala |
 | LutoGun | vira um caixão que atira, com um fantasminha na ponta, velas e lápide (`scripts/modelo_lutogun_turbo.gd`); quem morre vira alma e caça outra criatura | Último Adeus: por 10 s, 6 espíritos com os nomes da arma caçam sozinhos em até 16 m, atravessando parede (`scripts/espiritos_luto.gd`); cada batida é 2x o dano da bala, metade em chefe |
-| BIATRIX | o tiro suga em volta e depois explode | Buraco Verde: redemoinho de 2,5 s e explosão |
+| BIATRIX | o canhão ganha um buraco negro preso numa gaiola no meio do cano (`scripts/modelo_biatrix_turbo.gd`); o tiro lança a bola, que abre um buraco negro por 0,75 s, puxa todos em caracol e estoura (`scripts/buraco_negro.gd`) | Buraco Verde: um buraco negro maior, de 2,5 s, e explosão |
 | EscoPTa | automática, tambor de 30 | Tambor Sem Fim: 4 s sem gastar, cada tiro empurra |
 | Ping & Pong | a bola quica para outra criatura (60%) | Partida Relâmpago |
 | Katana Fibra | vira uma katana vampira: um morceguinho na guarda e um canal que enche de sangue até o golpe forte (`scripts/modelo_katana_turbo.gd`); 3 de vida por criatura cortada (até 12), com as gotas voando para a lâmina (`scripts/gotas_sangue.gd`) | Onda de Fibra: um morcego cortante voa 16 m, 6 de vida por criatura (até 40) |

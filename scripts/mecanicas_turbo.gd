@@ -25,7 +25,9 @@ const FEIXE_ALCANCE := 6.0
 const FEIXE_DANO := 0.5
 const TECLA_ALCANCE := 14.0
 const TECLA_DANO := 0.5
-const SUCCAO_ATRASO := 0.38
+## O buraco negro da BIATRIX fica aberto isto antes de estourar, puxando a cada SUCCAO_PASSO.
+const SUCCAO_ATRASO := 0.75
+const SUCCAO_PASSO := 0.15
 const POCA_CURA := 5.0
 const POCA_VEL := 1.25
 ## Demissão mata na hora: poucos por carimbada para não limpar a sala.
@@ -320,26 +322,43 @@ func soltar_teclas() -> void:
 		i += 1
 
 
-## BIATRIX: suga quem está em volta e só então explode.
+## BIATRIX: a bola preta voa até o ponto, vira um buraco negro que suga quem está em volta e só então explode.
 func implodir(ponto: Vector3, raio: float, dano: float) -> void:
-	var cor := Atirador.COR_BIATRIX
-	_fx("suga", ponto, Vector3.ZERO, raio * 1.8, cor)
-	puxar(ponto, raio * 1.8, 7.0)
-	atirador._tocar("latencia_piu", 0.4, -4.0)
-	atirador.especiais._depois(SUCCAO_ATRASO, func() -> void:
+	var voo := abrir_buraco(ponto, raio * 1.8, SUCCAO_ATRASO, 0.42)
+	atirador._tocar("buraco_abre", 1.0, -3.0)
+	for i in int(SUCCAO_ATRASO / SUCCAO_PASSO):
+		atirador.especiais._depois(voo + SUCCAO_PASSO * i, puxar.bind(ponto, raio * 1.8, 7.0, 0.55))
+	atirador.especiais._depois(voo + SUCCAO_ATRASO, func() -> void:
 		var alvos := {}
-		atirador._explodir(ponto, raio, dano, alvos, cor)
-		_fx("anel", ponto, Vector3.ZERO, raio, cor)
+		atirador._explodir(ponto, raio, dano, alvos, Atirador.COR_BIATRIX)
+		atirador._tocar("buraco_estoura")
 		aplicar_extra(alvos, ponto, 1.0, "biatrix"))
 
 
-func puxar(ponto: Vector3, raio: float, forca: float) -> void:
+## Mostra o buraco negro para todos e devolve quanto a bola demora para chegar. O desenho fica um
+## pouco para fora da parede e longe do chão, para o disco não entrar neles.
+func abrir_buraco(ponto: Vector3, raio: float, dura: float, tam: float) -> float:
+	var de := atirador._cano.global_position
+	var meio := ponto + ponto.direction_to(atirador.jogador.camera.global_position) * tam
+	var q := PhysicsRayQueryParameters3D.create(meio, meio - Vector3.UP * 5.0, Atirador.MASCARA_GOLPE, [atirador.jogador.get_rid()])
+	var r := atirador.get_world_3d().direct_space_state.intersect_ray(q)
+	var chao := 0.0
+	if not r.is_empty() and not (r["collider"] as Object).has_meta("boneco"):
+		meio.y = maxf(meio.y, r["position"].y + tam * 2.0)
+		chao = r["position"].y - meio.y
+	_fx("buraco", meio, de, raio, Atirador.COR_BIATRIX, "%.2f|%.2f|%.2f" % [dura, chao, tam])
+	return BuracoNegro.voo(de, meio)
+
+
+## giro = quanto do puxão vai para o lado: as criaturas entram em caracol.
+func puxar(ponto: Vector3, raio: float, forca: float, giro := 0.0) -> void:
 	for z in perto(ponto, raio, 24):
 		if z.get("empurrao") == null or EspeciaisArmas._chefe(z):
 			continue
 		var d: Vector3 = (ponto - z.global_position).slide(Vector3.UP)
 		if d.length() > 0.5:
-			z.empurrao = d.normalized() * minf(forca, 2.0 + d.length() * 3.0)
+			var lado := d.normalized()
+			z.empurrao = (lado + lado.cross(Vector3.UP) * giro).normalized() * minf(forca, 2.0 + d.length() * 3.0)
 
 
 ## Carimbo: quem levou a explosão e sobrou também é demitido (só uma vez, para não ser infinito).

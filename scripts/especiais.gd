@@ -330,7 +330,7 @@ func _explodir(ponto: Vector3, raio: float, dano: float, cor: Color, id: String)
 	_bater(alvos, ponto, 1.0, id)
 
 
-## Redemoinho onde a mira bate (até 9 m): suga por 2,4 s ferindo um pouco e explode no fim.
+## Buraco negro onde a mira bate (até 9 m): suga por 2,4 s ferindo um pouco e explode no fim.
 func _buraco(a: Dictionary) -> void:
 	const RAIO := 7.0
 	var olho := _olho()
@@ -346,17 +346,21 @@ func _buraco(a: Dictionary) -> void:
 		centro = r["position"] + Vector3.UP * 0.7
 	var cor: Color = FICHAS["biatrix"]["cor"]
 	_fx("palavra", olho + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "BURACO VERDE!")
-	atirador._tocar("latencia_piu", 0.35)
+	atirador._febre_curta = 2.5
+	if atirador._turbinada:
+		atirador._turbinada.disparar()
+	atirador._tocar("buraco_longo")
+	var voo := atirador.mecanicas.abrir_buraco(centro, RAIO, 2.5, 0.72)
 	for i in 8:
-		_depois(0.3 * i, func() -> void:
-			_fx("suga", centro, Vector3.ZERO, RAIO, cor)
-			atirador.mecanicas.puxar(centro, RAIO, 8.0)
+		_depois(voo + 0.3 * i, func() -> void:
+			atirador._trauma = minf(atirador._trauma + 0.10, 0.5)
+			atirador.mecanicas.puxar(centro, RAIO, 8.0, 0.7)
 			var alvos := {}
 			for z in atirador.mecanicas.perto(centro, 2.6, 24):
 				_somar(alvos, z, _dano(a, z) * 0.06, "tronco", centro)
 			_bater(alvos, centro, 0.0, "biatrix"))
-	_depois(2.5, func() -> void:
-		_fx("anel", centro - Vector3.UP * 0.5, Vector3.ZERO, 5.0, cor)
+	_depois(voo + 2.5, func() -> void:
+		atirador._tocar("buraco_estoura", 0.85, 2.0)
 		_explodir(centro, 5.0, float(a["dano"]) * float(FICHAS["biatrix"]["dano"]), cor, "biatrix"))
 
 

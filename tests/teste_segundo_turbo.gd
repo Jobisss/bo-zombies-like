@@ -240,11 +240,25 @@ func _mecanicas() -> void:
 	_confere(_feriu(g[1]) > 0.0, "LutoGun: a alma acerta outra criatura (%.0f, em %d tiros)" % [_feriu(g[1]), tiros])
 
 	g = await _acertar("biatrix", [Vector3(0, 0.05, -6), Vector3(3.5, 0.05, -6)])
+	var canhao := a._turbinada as ModeloBiatrixTurbo
+	var tinha := canhao._cheia
 	a._disparar()
 	await _quadros(2)
+	_confere(tinha > 0.9 and canhao._cheia < 0.1 and canhao._coice > 0.5, "BIATRIX: a bola sai da câmara e as garras saltam")
+	_confere(root.find_children("*", "BuracoNegro", true, false).size() == 1, "BIATRIX: o tiro abre um buraco negro")
+	await _quadros(10)
 	var puxou: float = -g[1].empurrao.x
-	await _quadros(40)
+	var roda: float = absf(g[1].empurrao.z)
+	var cedo := _feriu(g[1])
+	await _quadros(60)
 	_confere(puxou > 2.0 and _feriu(g[0]) > 400.0, "BIATRIX: suga (%.1f) e explode depois (%.0f)" % [puxou, _feriu(g[0])])
+	_confere(roda > 0.5 and cedo == 0.0, "BIATRIX: quem é sugado entra em caracol (%.1f) e só leva dano no estouro" % roda)
+	await _quadros(30)
+	_confere(root.find_children("*", "BuracoNegro", true, false).is_empty(), "BIATRIX: o buraco negro some no fim")
+	a.especiais.esperas.clear()
+	a.especiais.usar()
+	await _quadros(25)
+	_confere(canhao._febre_agora > 0.5 and canhao._nucleo.visible, "BIATRIX: a câmara dispara no Buraco Verde")
 
 	g = await _acertar("pingpong", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -4)])
 	a._disparar()
@@ -340,6 +354,19 @@ func _mecanicas() -> void:
 	await _quadros(70)
 	_confere(h.vida_jogador >= 54.0 and a.mecanicas.vel > 1.2, "Cafeteira: a poça cura (%.0f) e acelera" % (h.vida_jogador - 50.0))
 	h.vida_jogador = 1e9
+
+	var rd: Dictionary = a.armas[a.indice_de("pistola")]
+	g = await _acertar("pistola", [Vector3(0, 0.05, -4)])
+	a.municao[a.indice]["pente"] = 9
+	var esperas := []
+	for k in 6:
+		a._disparar()
+		esperas.append(a._cooldown)
+		if k == 2:
+			_confere(a._rajada == 0, "Pistola RD: a rajada fecha em 3 tiros")
+	_confere(rd["modo"] == "auto" and is_equal_approx(esperas[0], Atirador.RAJADA_PASSO) and is_equal_approx(esperas[1], esperas[0])
+		and esperas[2] > esperas[0] * 2.0 and is_equal_approx(esperas[3], esperas[0]) and is_equal_approx(esperas[5], esperas[2]),
+		"Pistola RD: segurando atira de 3 em 3 (%.3f, %.3f, pausa %.3f)" % [esperas[0], esperas[1], esperas[2]])
 
 	g = await _acertar("pistola", [Vector3(0, 0.05, -4)], [1.0])
 	var pontos: int = main.progressao.pontos

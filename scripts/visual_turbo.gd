@@ -17,7 +17,7 @@ const ROUPAS := {
 	"pistola": {"base": Color(0.96, 0.69, 0.16, 0.94), "brilho": Color("#FFF3B8"), "padrao": OURO, "malha": ""},  # nível 2: MODELOS
 	"smg": {"base": Color(0.09, 0.13, 0.32, 0.5), "brilho": Color("#5FE3FF"), "padrao": CIRCUITO, "malha": ""},  # nível 2: MODELOS
 	"lutogun": {"base": Color(0.16, 0.09, 0.27, 0.55), "brilho": Color("#C79BFF"), "padrao": VEIAS, "malha": ""},  # nível 2: MODELOS
-	"biatrix": {"base": Color(0.12, 0.08, 0.2, 0.55), "brilho": Color("#74FF38"), "padrao": VEIAS, "malha": "Carcaca"},
+	"biatrix": {"base": Color(0.12, 0.08, 0.2, 0.55), "brilho": Color("#74FF38"), "padrao": VEIAS, "malha": "Carcaca"},  # nível 2: MODELOS
 	"escopta": {"base": Color(0.17, 0.11, 0.16, 0.6), "brilho": Color("#FF8A2B"), "padrao": CHAMAS, "malha": "EscoPTa"},
 	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},
 	"katana": {"base": Color(0.86, 0.09, 0.2, 0.72), "brilho": Color("#FFB3BD"), "padrao": VEIAS, "malha": "KatanaFibra"},  # nível 2: MODELOS
@@ -36,6 +36,7 @@ const MODELOS := {
 	"smg": preload("res://scripts/modelo_metralhaping_turbo.gd"),
 	"lutogun": preload("res://scripts/modelo_lutogun_turbo.gd"),
 	"katana": preload("res://scripts/modelo_katana_turbo.gd"),
+	"biatrix": preload("res://scripts/modelo_biatrix_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
@@ -143,6 +144,8 @@ static func _trocar_modelo(raiz: Node3D, id: String, ligada: bool) -> bool:
 	for parte in velho.get_children():
 		if parte is GeometryInstance3D:
 			parte.visible = not ligada
+			# raios da BIATRIX: escondidos, não precisam ser refeitos
+			parte.process_mode = Node.PROCESS_MODE_DISABLED if ligada else Node.PROCESS_MODE_INHERIT
 	if ligada:
 		var novo := modelo_novo(id)
 		novo.name = "RoupaTurbo"
@@ -165,6 +168,7 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(Moedas.amostra())
 	ponto.add_child(GotasSangue.amostra())
 	ponto.add_child(EfeitoEspecial.amostra())
+	ponto.add_child(BuracoNegro.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
 	na_camera.add_child(ponto)
@@ -263,13 +267,6 @@ static func _pecas(id: String, p: Node3D, k: int) -> void:
 	var deitado := Vector3(PI * 0.5, 0, 0)
 	var luz: Color = ROUPAS[id]["brilho"]
 	match id:
-		"biatrix":  # três bobinas no cano, a do meio girando com bolinhas
-			for i in 3:
-				_mi(p, _aro(0.122, 0.018), Vector3(0, 0.025, -0.44 + i * 0.075), Color("#6B3FA8") if i != 1 else luz, i == 1, deitado)
-			var volta := _girar(p, Vector3(0, 0.025, -0.40), Vector3.FORWARD, 3.0)
-			for i in 4:
-				var ang := TAU * i / 4.0
-				_mi(volta, _bola(0.017), Vector3(cos(ang), sin(ang), 0) * 0.137, Color("#C9FF9E"), true)
 		"escopta":  # tambor de 30, camisa furada no cano e boca larga
 			_mi(p, _tubo(0.074, 0.07, 16), Vector3(0, -0.098, -0.135), Color("#4A4152"), false, deitado)
 			_mi(p, _tubo(0.052, 0.078, 16), Vector3(0, -0.098, -0.135), Color("#FF9A3C"), false, deitado)

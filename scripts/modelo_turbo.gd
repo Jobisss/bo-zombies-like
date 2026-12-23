@@ -83,6 +83,11 @@ func visores() -> Array[Label3D]:
 	return []
 
 
+## Se há bala pronta no pente e se está recarregando (a cada quadro, na mão).
+func estado(_com_bala: bool, _recarregando: bool) -> void:
+	pass
+
+
 ## Um tiro saiu: cada arma mexe a sua peça.
 func disparar() -> void:
 	pass
