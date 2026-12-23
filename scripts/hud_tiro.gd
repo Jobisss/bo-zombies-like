@@ -16,6 +16,7 @@ const ICONES_TURBO := {
 	"smg": preload("res://dados/hud/metralhaping_turbo.png"),
 	"lutogun": preload("res://dados/hud/lutogun_turbo.png"),
 	"katana": preload("res://dados/hud/katana_turbo.png"),
+	"biatrix": preload("res://dados/hud/biatrix_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -281,6 +282,7 @@ const TEMAS_TURBO := {
 	"smg": {"fundo": Color("#5B9BFF"), "titulo": "METRA", "fita": "risquinhos", "giro": 0.04},
 	"lutogun": {"fundo": Color("#B48BF0"), "titulo": "LUTO", "fita": "risquinhos", "giro": -0.04},
 	"katana": {"fundo": Color("#FF7F8E"), "titulo": "MORDE", "fita": "carga", "giro": 0.05},
+	"biatrix": {"fundo": Color("#A6E85A"), "titulo": "NHAC", "fita": "bateria", "giro": 0.05},
 }
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},

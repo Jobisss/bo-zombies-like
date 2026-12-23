@@ -1212,6 +1212,7 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	if _turbinada:
 		_febre_curta = maxf(_febre_curta - dt, 0.0)
 		_turbinada.febre = 1.0 if especiais.ativo(id) or _febre_curta > 0.0 else 0.0
+		_turbinada.estado(pente() > 0, recarregando)
 	if id == "biatrix":
 		pos_quadril = POS_QUADRIL_BIATRIX
 		pos_mira = POS_MIRA_BIATRIX

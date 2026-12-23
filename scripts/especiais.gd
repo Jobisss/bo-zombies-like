@@ -346,6 +346,7 @@ func _buraco(a: Dictionary) -> void:
 		centro = r["position"] + Vector3.UP * 0.7
 	var cor: Color = FICHAS["biatrix"]["cor"]
 	_fx("palavra", olho + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "BURACO VERDE!")
+	atirador._febre_curta = 2.5
 	atirador._tocar("latencia_piu", 0.35)
 	for i in 8:
 		_depois(0.3 * i, func() -> void:

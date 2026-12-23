@@ -17,6 +17,7 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - Metralhaping mais fraca e com visual novo: a arma vira o próprio Ping.
 - LutoGun com pente de 64 e, no segundo turbo, um caixão que solta espíritos caçadores (tecla **G**).
 - Katana vampira no segundo turbo: um morceguinho na guarda e a lâmina que bebe o sangue e devolve vida.
+- BIATRIX no segundo turbo: uma planta carnívora no vaso, que cospe sementes e abre a boca toda no Buraco Verde (tecla **G**).
 - EscoPTa automática com 30 balas no segundo turbo.
 
 **Multiplayer**

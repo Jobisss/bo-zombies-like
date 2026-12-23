@@ -240,10 +240,16 @@ func _mecanicas() -> void:
 	_confere(_feriu(g[1]) > 0.0, "LutoGun: a alma acerta outra criatura (%.0f, em %d tiros)" % [_feriu(g[1]), tiros])
 
 	g = await _acertar("biatrix", [Vector3(0, 0.05, -6), Vector3(3.5, 0.05, -6)])
+	var planta := a._turbinada as ModeloBiatrixTurbo
+	var tinha := planta._cheia
 	a._disparar()
 	await _quadros(2)
 	var puxou: float = -g[1].empurrao.x
+	_confere(tinha > 0.9 and planta._cheia < 0.1 and planta._cuspe > 0.5, "BIATRIX: a planta cospe a semente e fica de boca vazia")
 	await _quadros(40)
+	a.especiais.usar()
+	await _quadros(25)
+	_confere(planta._febre_agora > 0.5 and planta._redemoinho.visible, "BIATRIX: a planta escancara no Buraco Verde")
 	_confere(puxou > 2.0 and _feriu(g[0]) > 400.0, "BIATRIX: suga (%.1f) e explode depois (%.0f)" % [puxou, _feriu(g[0])])
 
 	g = await _acertar("pingpong", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -4)])
