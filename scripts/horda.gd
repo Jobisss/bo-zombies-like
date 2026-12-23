@@ -324,12 +324,6 @@ func ferir_jogador(dano: float, quem: Node3D) -> void:
 	if _t_dano < GRACA_HIT:
 		return
 	vida_jogador -= dano
-	# Roda no PC de quem sofreu o golpe, inclusive no Endless. Respeita a colisão do jogador.
-	var z := quem as Zumbi
-	if vida_jogador > 0.0 and z and z.fone_ativo():
-		var ate := (z.global_position - jogador.global_position) * Vector3(1, 0, 1)
-		if ate.length() > 0.85:
-			jogador.move_and_collide(ate.normalized() * minf(0.65, ate.length() - 0.85))
 	_t_dano = 0.0
 	_flash_dano = 1.0
 	if is_instance_valid(_hud_vida):

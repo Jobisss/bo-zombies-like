@@ -111,35 +111,7 @@ func _initialize() -> void:
 	h.onda = 3
 	var sorteio := h._sortear_tipo()
 	_confere(sorteio[0] == ModeloZumbi.Tipo.RAMAL and not sorteio[1], "Ramal abre a onda 3")
-	var r := h.nascer(sorteio[0], sorteio[1], Vector3(0, 0.05, -2.1))
-	r.fixo = true
-	r._nascendo = 0.0
-	r._visual.position.y = 0.0
-	r.global_position = Vector3(0, 0.05, -2.1)
-	j.global_position = Vector3(0, 0.05, -4)
-	h.vida_jogador = 100.0
-	h._t_dano = 99.0
-	_confere(ModeloZumbi.tem_modelo(r.tipo) and ModeloZumbi.textura(r.tipo).get_width() == 512, "Ramal usa o modelo e textura do jogo")
-	_confere(not r._linha_fone_livre(Vector3(0, 0, 1)), "parede bloqueia o fone")
-	await _quadros(16)
-	_confere(r._linha_fone_livre(j.global_position), "a cápsula do jogador não bloqueia o próprio golpe")
-	_confere(r._ataque >= 0.19 and h.vida_jogador == 100.0, "Ramal avisa antes do impacto")
-	j.global_position = Vector3(1.15, 0.05, -3.5)
-	await _quadros(38)
-	_confere(h.vida_jogador == 100.0, "esquiva lateral evita o fone")
-	j.global_position = Vector3(0, 0.05, -4)
-	r._espera_ataque = 0.0
-	await _quadros(39)
-	_confere(h.vida_jogador == 76.0 and j.global_position.z > -3.5, "Ramal acerta uma vez e puxa um passo (vida %.1f, z %.2f)" % [h.vida_jogador, j.global_position.z])
-	await _quadros(15)
-	r._espera_ataque = 0.0
-	await _quadros(16)
-	r.levar_dano_regioes({"tronco": 10.0}, Vector3.ZERO)
-	_confere(r._ataque < 0 and r._atordoado > 0, "acerto no peito durante o toque interrompe o ataque")
-	r.soltar("braco_e")
-	_confere(not r.fone_ativo(), "perder o braço do telefone desativa o puxão")
-	r.levar_dano(9999.0)
-	await _quadros(3)
+	# (os golpes do telefone ficam em tests/teste_ramal.gd)
 
 	# ---- onda de verdade
 	h.ligada = true

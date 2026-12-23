@@ -24,8 +24,6 @@ const GIRO_RASTEJO := -1.32
 const GRAVIDADE := 14.0
 const DEGRAU := 0.45
 const ALCANCE_PATADA := 1.15
-const ALCANCE_FONE := 2.1
-const IMPACTO_FONE := 0.52
 const TEMPO_AFUNDAR := 2.5
 
 ## vida (× vida da onda), velocidade (m/s), dano da patada, ritmo do passo
@@ -103,8 +101,8 @@ var _nascendo := 1.0
 var _ataque := -1.0  # tempo dentro da patada (-1 = não está atacando)
 var _ataque_acertou := false
 var _espera_ataque := 0.0
-var _direcao_fone := Vector3.ZERO
-var _toque: AudioStreamPlayer3D
+## Ramal: o telefone (fio mole e golpes próprios).
+var fone: FoneRamal
 var _t_luz := 0.0
 var _t_rota := 0.0
 var _vel_atual := 0.0
@@ -287,6 +285,8 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 		_criar_acerto("tronco", Osso.TRONCO, caixa, Vector3(0, c.y * 0.75, 0) * e, Vector3.ZERO)
 	for nome in ["braco_e", "braco_d"]:
 		var cxb := ModeloZumbi.caixa_osso(tipo, MEMBROS[nome])
+		if tipo == Tipo.RAMAL and nome == "braco_e" and cxb.size != Vector3.ZERO:
+			cxb = AABB(Vector3(-0.17, -0.18, -0.19), Vector3(0.23, 0.2, 0.19))  # só a manga; fio e fone: FoneRamal
 		if cxb.size != Vector3.ZERO:
 			# modelo novo: caixa do braço inteiro (até a mão), um pouco mais gorda que a malha
 			var bx := BoxShape3D.new()
@@ -311,6 +311,9 @@ func _init(p_tipo: int = Tipo.ERRANTE) -> void:
 		_criar_acerto(nome, MEMBROS[nome], cp, Vector3(0, -0.18, -0.01) * e, Vector3.ZERO)
 
 	_fase = randf() * TAU
+	if tipo == Tipo.RAMAL and ModeloZumbi.tem_modelo(tipo):
+		fone = FoneRamal.new(self)
+		add_child(fone)
 
 
 func _anexo(osso: int) -> BoneAttachment3D:
@@ -347,13 +350,6 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	_agente = NavigationAgent3D.new()
-	if tipo == Tipo.RAMAL:
-		_toque = AudioStreamPlayer3D.new()
-		_toque.stream = preload("res://dados/sons/ramal.wav")
-		_toque.position.y = 1.1
-		_toque.unit_size = 3.0
-		_toque.max_distance = 14.0
-		add_child(_toque)
 	_agente.path_desired_distance = 0.7
 	_agente.target_desired_distance = 0.9
 	_agente.radius = 0.35
@@ -496,6 +492,8 @@ func corpos_rids() -> Array[RID]:
 	var l: Array[RID] = [get_rid(), _cabeca.get_rid()]
 	for parte in _acertos:
 		l.append((_acertos[parte] as StaticBody3D).get_rid())
+	if fone:
+		l.append_array(fone.rids())
 	return l
 
 
@@ -599,17 +597,13 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 		else:
 			dano_vida += d
 	if regioes.has("tronco") and cor_corte.a == 0.0:
-		# Acertar o peito antes do lançamento interrompe o telefonema.
-		if fone_ativo() and _ataque >= 0.0 and _ataque < IMPACTO_FONE and na_janela == Vector3.INF:
-			_ataque = -1.0
-			_atordoado = maxf(_atordoado, 0.8)
-			if _toque:
-				_toque.stop()
 		# tranco: o tronco recebe o impacto e a criatura dá um passo para trás
 		_flinch = minf(_flinch + 0.25, 0.7)
 		var plano := Vector3(dir.x, 0, dir.z)
 		if plano.length() > 0.01:
 			empurrao += plano.normalized() * 1.6
+	if fone:
+		fone.levou(regioes)
 	var matou := levar_dano(dano_vida)
 	for r in arrancar:
 		soltar(r, dir, cor_corte)
@@ -629,6 +623,7 @@ func soltar(nome: String, dir: Vector3 = Vector3.ZERO, cor_corte := Color.TRANSP
 		return
 	soltos[nome] = true
 	var pose := _esq.global_transform * _esq.get_bone_global_pose(osso)
+	var peca_fone: ArrayMesh = fone.cortar() if fone and osso == Osso.BRACO_E else null
 	_esq.set_bone_pose_scale(osso, Vector3.ONE * 0.001)
 	var corpo: StaticBody3D = _cabeca if osso == Osso.CABECA else _acertos.get(nome)
 	if corpo:
@@ -653,7 +648,7 @@ func soltar(nome: String, dir: Vector3 = Vector3.ZERO, cor_corte := Color.TRANSP
 			pecas = PecasSoltas.new()
 			pecas.name = "PecasSoltas"
 			get_parent().add_child(pecas)
-		var peca := pecas.soltar(ModeloZumbi.malha_peca(tipo, osso), Transform3D(pose.basis.orthonormalized(), pose.origin),
+		var peca := pecas.soltar(peca_fone if peca_fone else ModeloZumbi.malha_peca(tipo, osso), Transform3D(pose.basis.orthonormalized(), pose.origin),
 			dir, _mat, 1.3 if osso == Osso.CABECA else 1.0)
 		if material_corte:
 			var ponta := peca.get_node("Corte") as MeshInstance3D
@@ -778,6 +773,8 @@ func _morrer() -> void:
 			if f is CollisionShape3D:
 				f.set_deferred("disabled", true)
 	remove_from_group("bonecos")
+	if fone:
+		fone.morreu()
 	grampeado = 0.0
 	if _x_grampos:
 		_x_grampos.visible = false
@@ -854,11 +851,6 @@ static func aplicar_luz(mat: ShaderMaterial, ponto: Vector3) -> void:
 ## Animação procedural: passo balançado nas perninhas, braços para a frente, cabeça mole,
 ## patada e tranco quando leva tiro.
 func _animar(delta: float) -> void:
-	if tipo == Tipo.RAMAL and not soltos.has("braco_e"):
-		var esticar := 0.0
-		if fone_ativo() and _ataque >= 0.0 and na_janela == Vector3.INF:
-			esticar = smoothstep(0.28, IMPACTO_FONE, _ataque) * (1.0 - smoothstep(IMPACTO_FONE, 0.78, _ataque))
-		_esq.set_bone_pose_scale(Osso.BRACO_E, Vector3(1, 1, 1.0 + 0.9 * esticar))
 	var anda := clampf(_vel_atual / maxf(velocidade(), 0.1), 0.0, 1.0)
 	if so_visual:
 		anda = 1.0
@@ -902,8 +894,6 @@ func _animar(delta: float) -> void:
 			rx = -0.12 + sin(_t * 2.1 + lado) * 0.1 + c2 * 0.05
 		if _escalando >= 0.0:
 			rx = 1.25  # mãos apoiadas lá em cima
-		elif _ataque >= 0.0 and ob == Osso.BRACO_E and fone_ativo() and na_janela == Vector3.INF:
-			rx = 0.22 + 0.48 * sin(PI * clampf(_ataque / 0.44, 0.0, 1.0))
 		elif _ataque >= 0.0:
 			# patada: levanta (0 a 0,3 s) e desce com tudo (0,3 a 0,5 s)
 			var k := _ataque
@@ -1000,24 +990,7 @@ func _mover_puxao_chicote(delta: float) -> bool:
 
 
 func fone_ativo() -> bool:
-	return tipo == Tipo.RAMAL and not rastejando and not soltos.has("braco_e")
-
-
-func _iniciar_ataque() -> void:
-	_ataque = 0.0
-	_ataque_acertou = false
-	_direcao_fone = Vector3.ZERO
-	if fone_ativo() and _toque and na_janela == Vector3.INF:
-		_toque.play()
-
-
-func _linha_fone_livre(destino: Vector3) -> bool:
-	var altura := Vector3.UP * 1.1
-	var q := PhysicsRayQueryParameters3D.create(global_position + altura, destino + altura, 1 | mascara_extra)
-	# A cápsula do jogador local também está na camada do mapa.
-	if alvo is CollisionObject3D:
-		q.exclude = [(alvo as CollisionObject3D).get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return fone != null and not rastejando and not soltos.has("braco_e")
 
 
 func _physics_process(delta: float) -> void:
@@ -1044,6 +1017,7 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector3.ZERO
 	var acima := 0.0  # quanto o jogador está mais alto (em cima de mesa, balcão...)
 	var dist := INF
+	var ao_telefone := fone != null and fone.ocupado()
 	_atordoado = maxf(0.0, _atordoado - delta)
 	if _nascendo <= 0.0 and is_instance_valid(alvo) and _atordoado <= 0.0:
 		var alvo_p := alvo.global_position
@@ -1058,24 +1032,14 @@ func _physics_process(delta: float) -> void:
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
 		var alcance := ALCANCE_PATADA + (0.5 * _esc if rastejando else 0.0)  # deitado, a cabeça fica lá na frente
-		var fone := fone_ativo()
-		if fone:
-			alcance = ALCANCE_FONE
-		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0:
-			if not fone or _linha_fone_livre(alvo_p):
-				_iniciar_ataque()
+		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone:
+			_ataque = 0.0
+			_ataque_acertou = false
 		if _ataque >= 0.0:
 			_ataque += delta
-			# O segundo toque trava a mira. Sair de lado ou entrar atrás de uma parede evita o golpe.
-			var direcao := Vector3(plano.x, 0, plano.y).normalized()
-			if fone and _ataque >= 0.19 and _direcao_fone == Vector3.ZERO:
-				_direcao_fone = direcao
-			if _ataque >= (IMPACTO_FONE if fone else 0.38) and not _ataque_acertou:
+			if _ataque >= 0.38 and not _ataque_acertou:
 				_ataque_acertou = true
-				var acertou := dist < alcance + 0.35 and mesmo_andar
-				if fone:
-					acertou = dist < alcance + 0.15 and absf(acima) < 0.55 and _direcao_fone.dot(direcao) > 0.94 and _linha_fone_livre(alvo_p)
-				if acertou and horda and horda.has_method("ferir_jogador"):
+				if dist < alcance + 0.35 and mesmo_andar and horda and horda.has_method("ferir_jogador"):
 					var dano := float(DADOS[tipo]["dano"])
 					if sem_bracos():
 						dano *= 0.5  # cabeçada/mordida
@@ -1084,7 +1048,7 @@ func _physics_process(delta: float) -> void:
 					horda.ferir_jogador(dano, self)
 			if _ataque >= 0.8:
 				_ataque = -1.0
-				_espera_ataque = 1.6 if fone else 0.6
+				_espera_ataque = 0.6
 	var vel := velocidade()
 	if grampeado > 0.0:
 		grampeado = maxf(grampeado - delta, 0.0)
@@ -1093,7 +1057,7 @@ func _physics_process(delta: float) -> void:
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
 	vel *= ritmo
-	if fixo or _atordoado > 0.0:
+	if fixo or _atordoado > 0.0 or ao_telefone:
 		vel = 0.0
 	if _ataque >= 0.0:
 		vel *= 0.25  # parado dando a patada
@@ -1132,8 +1096,8 @@ func _physics_process(delta: float) -> void:
 	var olhar := dir
 	if dist < 2.0 and is_instance_valid(alvo):
 		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
-	if fone_ativo() and _ataque >= 0.19 and _direcao_fone != Vector3.ZERO:
-		olhar = _direcao_fone
+	if ao_telefone:
+		olhar = fone.olhar()
 	if vel_forcada != Vector3.INF and vel_forcada.length() > 0.1:
 		olhar = vel_forcada
 	if olhar.length() > 0.05:

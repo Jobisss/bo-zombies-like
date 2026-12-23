@@ -35,6 +35,9 @@ var bonus_vel := 1.0
 ## Segundos que o jogador ainda fica lento (poça de gosma do Gotejador).
 var lento := 0.0
 var voando := false
+## Empurrado ou puxado por um golpe (fone do Ramal): soma na velocidade, ainda dá para andar.
+var _arrasto := Vector3.ZERO
+var _arrasto_t := 0.0
 ## Quando true, ignora o mouse (painel de ajuste aberto).
 var travado := false
 ## Segurando Ctrl/C. Fica true até ter espaço para levantar (embaixo de mesa continua agachado).
@@ -180,6 +183,10 @@ func _physics_process(delta: float) -> void:
 	var dir := (transform.basis * Vector3(v.x, 0, v.y)).normalized()
 	velocity.x = dir.x * vel
 	velocity.z = dir.z * vel
+	if _arrasto_t > 0.0:
+		_arrasto_t -= delta
+		velocity.x = velocity.x * 0.5 + _arrasto.x
+		velocity.z = velocity.z * 0.5 + _arrasto.z
 	if is_on_floor():
 		velocity.y = PULO if Input.is_physical_key_pressed(KEY_SPACE) and not travado and not agachado else 0.0
 	else:
@@ -298,6 +305,12 @@ func dar_dash(vel: Vector3, tempo: float) -> void:
 	collision_mask = collision_mask & ~Zumbi.CAMADA
 	_dash_vel = vel
 	_dash_t = tempo
+
+
+## Empurra ou puxa por um instante (quem puxa chama de novo a cada quadro). Respeita as paredes.
+func arrastar(vel: Vector3, tempo: float = 0.1) -> void:
+	_arrasto = vel
+	_arrasto_t = tempo
 
 
 func em_dash() -> bool:
