@@ -51,7 +51,7 @@ float ruido(vec2 v) {
 	return mix(mix(acaso(i), acaso(i + vec2(1, 0)), f.x), mix(acaso(i + vec2(0, 1)), acaso(i + vec2(1, 1)), f.x), f.y);
 }
 // um fio para fora, senão a pintura e a malha disputam o mesmo ponto e a arma fica rajada
-void vertex() { p = VERTEX; nm = NORMAL; VERTEX += NORMAL * 0.0012; }
+void vertex() { p = VERTEX; nm = NORMAL; VERTEX += NORMAL * 0.0004; }
 void fragment() {
 	// desenho no plano mais de frente para a face (lados: z,y; topo: z,x; ponta: x,y)
 	// (os pesos desempatam as quinas a 45 graus)
