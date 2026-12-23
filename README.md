@@ -19,6 +19,8 @@ Atire uma vez no cabo ciano ou no plugue com o aro para atordoar a dupla. Fechar
 
 No Endless, todos precisam da versão 6 do protocolo de rede. O teste local com três jogadores usa a porta 24688 em loopback, sem anunciar a sala.
 
+Testes: `tests/teste_zumbis.gd` e `tests/teste_multiplayer.gd`. Fotos: `tests/_foto_curto.gd` e `tests/_foto_curto_mapa.gd`.
+
 ## Ramal
 
 O telefonista de colete vermelho abre a onda 3 na História e no Endless. Da quarta em diante, tem 10% de chance por vaga comum. O fio do telefone é uma corda de verdade (`scripts/fone_ramal.gd`): balança, estica e cai no chão.

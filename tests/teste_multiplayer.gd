@@ -330,6 +330,9 @@ func _curto(h: HordaRede, a: int, b: int) -> void:
 	await la(b, "z[%d].levar_dano_regioes({'cabo': 1.0})" % ci)
 	conferir("outro convidado corta o cabo para todos", await esperar(func() -> bool: return pesado.protetor == null, 2.0)
 		and await esperar_la(a, "z[%d].protetor == null" % pi, 2.0))
+	c.conexao._ligar(pesado, 80.0)  # só no dono: o convidado ainda não soube do escudo
+	h.golpe_de(a, pi, {"morto": true})
+	conferir("quem morreu no convidado antes do escudo chegar morre no dono", pesado.morto and not c.conexao.aliado)
 	h.esperando_inicio = false
 
 
