@@ -1,6 +1,6 @@
 class_name Zumbi
 extends CharacterBody3D
-## Criatura da Estase (Errante, Corredor, Pesado, Gotejador). Modelo em modelo_zumbi.gd.
+## Criatura da Estase (Errante, Corredor, Pesado, Gotejador, Ramal). Modelo em modelo_zumbi.gd.
 ## Nasce saindo do chão, persegue o jogador pela malha de navegação (Horda faz a malha),
 ## anda balançando nas perninhas gordinhas com os braços para a frente, dá patada de perto
 ## e cai para trás quando morre (depois afunda no chão e some).
@@ -24,6 +24,8 @@ const GIRO_RASTEJO := -1.32
 const GRAVIDADE := 14.0
 const DEGRAU := 0.45
 const ALCANCE_PATADA := 1.15
+const ALCANCE_FONE := 2.1
+const IMPACTO_FONE := 0.52
 const TEMPO_AFUNDAR := 2.5
 
 ## vida (× vida da onda), velocidade (m/s), dano da patada, ritmo do passo
@@ -32,6 +34,7 @@ const DADOS := {
 	Tipo.CORREDOR: {"vida": 0.42, "vel": 3.2, "dano": 25.0, "passo": 10.5},  # 18/12: -30% vida, mais lento
 	Tipo.PESADO: {"vida": 2.2, "vel": 1.15, "dano": 55.0, "passo": 4.0},
 	Tipo.GOTEJADOR: {"vida": 1.2, "vel": 1.45, "dano": 30.0, "passo": 5.0},
+	Tipo.RAMAL: {"vida": 1.0, "vel": 1.55, "dano": 24.0, "passo": 5.7},
 }
 
 ## Luz assada (o Zumbi pega a luz do lugar onde está, como a mão do jogador).
@@ -100,6 +103,8 @@ var _nascendo := 1.0
 var _ataque := -1.0  # tempo dentro da patada (-1 = não está atacando)
 var _ataque_acertou := false
 var _espera_ataque := 0.0
+var _direcao_fone := Vector3.ZERO
+var _toque: AudioStreamPlayer3D
 var _t_luz := 0.0
 var _t_rota := 0.0
 var _vel_atual := 0.0
@@ -342,6 +347,13 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	_agente = NavigationAgent3D.new()
+	if tipo == Tipo.RAMAL:
+		_toque = AudioStreamPlayer3D.new()
+		_toque.stream = preload("res://dados/sons/ramal.wav")
+		_toque.position.y = 1.1
+		_toque.unit_size = 3.0
+		_toque.max_distance = 14.0
+		add_child(_toque)
 	_agente.path_desired_distance = 0.7
 	_agente.target_desired_distance = 0.9
 	_agente.radius = 0.35
@@ -587,6 +599,12 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 		else:
 			dano_vida += d
 	if regioes.has("tronco") and cor_corte.a == 0.0:
+		# Acertar o peito antes do lançamento interrompe o telefonema.
+		if fone_ativo() and _ataque >= 0.0 and _ataque < IMPACTO_FONE and na_janela == Vector3.INF:
+			_ataque = -1.0
+			_atordoado = maxf(_atordoado, 0.8)
+			if _toque:
+				_toque.stop()
 		# tranco: o tronco recebe o impacto e a criatura dá um passo para trás
 		_flinch = minf(_flinch + 0.25, 0.7)
 		var plano := Vector3(dir.x, 0, dir.z)
@@ -836,6 +854,11 @@ static func aplicar_luz(mat: ShaderMaterial, ponto: Vector3) -> void:
 ## Animação procedural: passo balançado nas perninhas, braços para a frente, cabeça mole,
 ## patada e tranco quando leva tiro.
 func _animar(delta: float) -> void:
+	if tipo == Tipo.RAMAL and not soltos.has("braco_e"):
+		var esticar := 0.0
+		if fone_ativo() and _ataque >= 0.0 and na_janela == Vector3.INF:
+			esticar = smoothstep(0.28, IMPACTO_FONE, _ataque) * (1.0 - smoothstep(IMPACTO_FONE, 0.78, _ataque))
+		_esq.set_bone_pose_scale(Osso.BRACO_E, Vector3(1, 1, 1.0 + 0.9 * esticar))
 	var anda := clampf(_vel_atual / maxf(velocidade(), 0.1), 0.0, 1.0)
 	if so_visual:
 		anda = 1.0
@@ -879,6 +902,8 @@ func _animar(delta: float) -> void:
 			rx = -0.12 + sin(_t * 2.1 + lado) * 0.1 + c2 * 0.05
 		if _escalando >= 0.0:
 			rx = 1.25  # mãos apoiadas lá em cima
+		elif _ataque >= 0.0 and ob == Osso.BRACO_E and fone_ativo() and na_janela == Vector3.INF:
+			rx = 0.22 + 0.48 * sin(PI * clampf(_ataque / 0.44, 0.0, 1.0))
 		elif _ataque >= 0.0:
 			# patada: levanta (0 a 0,3 s) e desce com tudo (0,3 a 0,5 s)
 			var k := _ataque
@@ -974,6 +999,27 @@ func _mover_puxao_chicote(delta: float) -> bool:
 	return true
 
 
+func fone_ativo() -> bool:
+	return tipo == Tipo.RAMAL and not rastejando and not soltos.has("braco_e")
+
+
+func _iniciar_ataque() -> void:
+	_ataque = 0.0
+	_ataque_acertou = false
+	_direcao_fone = Vector3.ZERO
+	if fone_ativo() and _toque and na_janela == Vector3.INF:
+		_toque.play()
+
+
+func _linha_fone_livre(destino: Vector3) -> bool:
+	var altura := Vector3.UP * 1.1
+	var q := PhysicsRayQueryParameters3D.create(global_position + altura, destino + altura, 1 | mascara_extra)
+	# A cápsula do jogador local também está na camada do mapa.
+	if alvo is CollisionObject3D:
+		q.exclude = [(alvo as CollisionObject3D).get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 func _physics_process(delta: float) -> void:
 	if morto:
 		if not is_on_floor():
@@ -1012,14 +1058,24 @@ func _physics_process(delta: float) -> void:
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
 		var alcance := ALCANCE_PATADA + (0.5 * _esc if rastejando else 0.0)  # deitado, a cabeça fica lá na frente
+		var fone := fone_ativo()
+		if fone:
+			alcance = ALCANCE_FONE
 		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0:
-			_ataque = 0.0
-			_ataque_acertou = false
+			if not fone or _linha_fone_livre(alvo_p):
+				_iniciar_ataque()
 		if _ataque >= 0.0:
 			_ataque += delta
-			if _ataque >= 0.38 and not _ataque_acertou:
+			# O segundo toque trava a mira. Sair de lado ou entrar atrás de uma parede evita o golpe.
+			var direcao := Vector3(plano.x, 0, plano.y).normalized()
+			if fone and _ataque >= 0.19 and _direcao_fone == Vector3.ZERO:
+				_direcao_fone = direcao
+			if _ataque >= (IMPACTO_FONE if fone else 0.38) and not _ataque_acertou:
 				_ataque_acertou = true
-				if dist < alcance + 0.35 and mesmo_andar and horda and horda.has_method("ferir_jogador"):
+				var acertou := dist < alcance + 0.35 and mesmo_andar
+				if fone:
+					acertou = dist < alcance + 0.15 and absf(acima) < 0.55 and _direcao_fone.dot(direcao) > 0.94 and _linha_fone_livre(alvo_p)
+				if acertou and horda and horda.has_method("ferir_jogador"):
 					var dano := float(DADOS[tipo]["dano"])
 					if sem_bracos():
 						dano *= 0.5  # cabeçada/mordida
@@ -1028,7 +1084,7 @@ func _physics_process(delta: float) -> void:
 					horda.ferir_jogador(dano, self)
 			if _ataque >= 0.8:
 				_ataque = -1.0
-				_espera_ataque = 0.6
+				_espera_ataque = 1.6 if fone else 0.6
 	var vel := velocidade()
 	if grampeado > 0.0:
 		grampeado = maxf(grampeado - delta, 0.0)
@@ -1076,6 +1132,8 @@ func _physics_process(delta: float) -> void:
 	var olhar := dir
 	if dist < 2.0 and is_instance_valid(alvo):
 		olhar = (alvo.global_position - global_position) * Vector3(1, 0, 1)
+	if fone_ativo() and _ataque >= 0.19 and _direcao_fone != Vector3.ZERO:
+		olhar = _direcao_fone
 	if vel_forcada != Vector3.INF and vel_forcada.length() > 0.1:
 		olhar = vel_forcada
 	if olhar.length() > 0.05:

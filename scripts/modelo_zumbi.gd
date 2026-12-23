@@ -11,9 +11,9 @@ extends RefCounted
 ## 1 draw call por criatura, ~1.200 triângulos. A malha tem pesos de esqueleto (1 osso por vértice)
 ## para a animação procedural do Zumbi. Frente = -Z, pé no y = 0.
 
-enum Tipo { ERRANTE, CORREDOR, PESADO, GOTEJADOR }
+enum Tipo { ERRANTE, CORREDOR, PESADO, GOTEJADOR, RAMAL }
 
-const NOMES := ["Errante", "Corredor", "Pesado", "Gotejador"]
+const NOMES := ["Errante", "Corredor", "Pesado", "Gotejador", "Ramal"]
 
 enum Osso { RAIZ, TRONCO, CABECA, BRACO_E, BRACO_D, PERNA_E, PERNA_D }
 const NOMES_OSSOS := ["raiz", "tronco", "cabeca", "braco_e", "braco_d", "perna_e", "perna_d"]
@@ -21,9 +21,9 @@ const NOMES_OSSOS := ["raiz", "tronco", "cabeca", "braco_e", "braco_d", "perna_e
 const PELE := Color("#B7DCA0")
 const CABELO := Color("#C9A2D8")
 const CEREBRO := Color("#F2A3A6")
-const CAMISAS := [Color("#F3E5CF"), Color("#B8A4D5"), Color("#706E78"), Color("#789381")]
-const CALCAS := [Color("#D7B26B"), Color("#5F527F"), Color("#756356"), Color("#586D64")]
-const CALCADOS := [Color("#79554B"), Color("#E5D9DA"), Color("#504B51"), Color("#454D47")]
+const CAMISAS := [Color("#F3E5CF"), Color("#B8A4D5"), Color("#706E78"), Color("#789381"), Color("#D93A49")]
+const CALCAS := [Color("#D7B26B"), Color("#5F527F"), Color("#756356"), Color("#586D64"), Color("#533049")]
+const CALCADOS := [Color("#79554B"), Color("#E5D9DA"), Color("#504B51"), Color("#454D47"), Color("#944B39")]
 const GRAVATA := Color("#527FBD")
 const SANGUE := Color("#E5484D")
 const OLHO := Color("#3A2E33")
@@ -199,7 +199,8 @@ static func _tri_fora(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, fora:
 static func contar_triangulos(malha: ArrayMesh) -> int:
 	var n := 0
 	for s in malha.get_surface_count():
-		n += (malha.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		var indices := malha.surface_get_array_index_len(s)
+		n += (indices if indices > 0 else malha.surface_get_array_len(s)) / 3
 	return n
 
 
@@ -699,7 +700,7 @@ static func _base_olhando(dir: Vector3) -> Basis:
 ## ~3.000 triângulos com textura de 512, cada vértice preso a um dos 7 ossos do jogo (a mesma
 ## animação, caixas de acerto e desmembramento dos modelos de código). Sem o arquivo, fica o antigo.
 const PASTA_MODELOS := "res://dados/zumbis"
-const ARQUIVOS := ["errante", "corredor", "pesado", "gotejador"]
+const ARQUIVOS := ["errante", "corredor", "pesado", "gotejador", "ramal"]
 static var _modelos: Dictionary = {}
 static var _esqueletos: Dictionary = {}
 static var _texturas: Dictionary = {}

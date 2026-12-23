@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste automático das criaturas e das ondas: godot --headless --path . -s tests/teste_zumbis.gd
-## Modelos dos 4 tipos dentro do orçamento, criatura nasce, anda até o jogador pela malha de
+## Modelos de todos os tipos dentro do orçamento, criatura nasce, anda até o jogador pela malha de
 ## navegação, dá patada (tira vida), leva tiro (cabeça vale mais), morre e some; onda começa,
 ## Gotejador deixa poça que deixa lento, e sair do teste limpa tudo.
 
@@ -37,10 +37,11 @@ func _initialize() -> void:
 	main.aplicar_tipo_luz("classica", 0.42)
 
 	# ---- modelos
-	for t in 4:
+	for t in ModeloZumbi.Tipo.size():
 		var m := ModeloZumbi.criar_malha(t)
 		var tris := ModeloZumbi.contar_triangulos(m)
-		_confere(tris > 600 and tris <= 2000, "%s: malha com %d triângulos (orçamento até 2.000)" % [ModeloZumbi.NOMES[t], tris])
+		var limite := 3000 if ModeloZumbi.tem_modelo(t) else 2000
+		_confere(tris > 600 and tris <= limite, "%s: malha com %d triângulos (orçamento até %d)" % [ModeloZumbi.NOMES[t], tris, limite])
 		_confere(m.get_surface_count() == 1, "%s: uma superfície só (1 draw call)" % ModeloZumbi.NOMES[t])
 
 	# ---- sala com uma parede no meio (a criatura precisa dar a volta)
@@ -102,7 +103,43 @@ func _initialize() -> void:
 	h.soltar_poca(j.global_position, 1.0)
 	await _quadros(2)
 	_confere(j.lento > 0.0, "pisar na poça deixa o jogador lento")
-	g.queue_free()
+	g.levar_dano(9999.0)
+
+	# ---- Ramal: a primeira vaga da onda 3, com a mesma malha que o convidado recebe
+	h.onda = 2
+	_confere(h._sortear_tipo()[0] == ModeloZumbi.Tipo.ERRANTE, "sem Ramal na onda 2")
+	h.onda = 3
+	var sorteio := h._sortear_tipo()
+	_confere(sorteio[0] == ModeloZumbi.Tipo.RAMAL and not sorteio[1], "Ramal abre a onda 3")
+	var r := h.nascer(sorteio[0], sorteio[1], Vector3(0, 0.05, -2.1))
+	r.fixo = true
+	r._nascendo = 0.0
+	r._visual.position.y = 0.0
+	r.global_position = Vector3(0, 0.05, -2.1)
+	j.global_position = Vector3(0, 0.05, -4)
+	h.vida_jogador = 100.0
+	h._t_dano = 99.0
+	_confere(ModeloZumbi.tem_modelo(r.tipo) and ModeloZumbi.textura(r.tipo).get_width() == 512, "Ramal usa o modelo e textura do jogo")
+	_confere(not r._linha_fone_livre(Vector3(0, 0, 1)), "parede bloqueia o fone")
+	await _quadros(16)
+	_confere(r._linha_fone_livre(j.global_position), "a cápsula do jogador não bloqueia o próprio golpe")
+	_confere(r._ataque >= 0.19 and h.vida_jogador == 100.0, "Ramal avisa antes do impacto")
+	j.global_position = Vector3(1.15, 0.05, -3.5)
+	await _quadros(38)
+	_confere(h.vida_jogador == 100.0, "esquiva lateral evita o fone")
+	j.global_position = Vector3(0, 0.05, -4)
+	r._espera_ataque = 0.0
+	await _quadros(39)
+	_confere(h.vida_jogador == 76.0 and j.global_position.z > -3.5, "Ramal acerta uma vez e puxa um passo (vida %.1f, z %.2f)" % [h.vida_jogador, j.global_position.z])
+	await _quadros(15)
+	r._espera_ataque = 0.0
+	await _quadros(16)
+	r.levar_dano_regioes({"tronco": 10.0}, Vector3.ZERO)
+	_confere(r._ataque < 0 and r._atordoado > 0, "acerto no peito durante o toque interrompe o ataque")
+	r.soltar("braco_e")
+	_confere(not r.fone_ativo(), "perder o braço do telefone desativa o puxão")
+	r.levar_dano(9999.0)
+	await _quadros(3)
 
 	# ---- onda de verdade
 	h.ligada = true

@@ -61,8 +61,11 @@ func receber(pos: Vector3, giro: float, vel: Vector3, p_vida: float, bits: int, 
 	_alvo_pos = pos
 	_alvo_giro = giro
 	_vel = vel
-	if bits & 1 and _ataque < 0.0:
-		_ataque = 0.0
+	if bits & 1 and _ataque < 0.0 and _atordoado <= 0.0:
+		_iniciar_ataque()
+	elif not (bits & 1) and tipo == Tipo.RAMAL and _ataque >= 0.0:
+		_ataque = -1.0
+		_toque.stop()
 	_escalando = 0.1 if bits & 2 else -1.0
 	if p_vida < vida - 0.5:
 		vida = p_vida

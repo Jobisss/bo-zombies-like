@@ -15,7 +15,7 @@ signal comecou
 ## O dono criou a sala (já tem código) ou eu entrei nela.
 signal entrei
 
-const VERSAO := 2
+const VERSAO := 3  # O tipo RAMAL não existe nos clientes antigos.
 const MAX_JOGADORES := 4
 const PORTA := 24680
 const TAM_NOME := 14

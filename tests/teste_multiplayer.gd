@@ -222,6 +222,18 @@ func _dono(pela_net: bool) -> void:
 	conferir("volta na onda seguinte", await esperar(func() -> bool: return h.onda == 2 and p.remotos[b].vivo(), 6.0))
 	conferir("de volta, o fantasma some", p.remotos[b].avatar.pose == AvatarPessoa.Pose.ARMADO and await la(b, "m.horda.fantasma == null") == true)
 	conferir("a partida não acabou com gente de pé", not p.acabou)
+	# Avança a fila normal do Endless até a primeira vaga da onda 3.
+	h.faltam = 0
+	for zz: Zumbi in h.vivos.duplicate():
+		zz._morrer()
+	h._t_pausa = 0.0
+	var abriu := await esperar(func() -> bool: return h.onda == 3 and not h.vivos.is_empty(), 6.0)
+	conferir("Ramal abre a onda 3 do Endless", abriu and h.vivos[0].tipo == ModeloZumbi.Tipo.RAMAL)
+	if abriu:
+		var ramal_id: int = h.vivos[0].get_meta("id_rede")
+		await segundos(0.5)
+		for conv in [a, b]:
+			conferir("convidado recebe o Ramal com telefone", await la(conv, "z.has(%d) and z[%d].fone_ativo()" % [ramal_id, ramal_id]) == true)
 	for id_c in [a, b]:
 		await la(id_c, "m.horda.set('_t_dano', 99.0)")
 		p.ferir(id_c, 500.0, 0)
