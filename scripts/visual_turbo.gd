@@ -14,7 +14,7 @@ const METAL := Color("#5B5568")
 ## id: base (cor que cobre a pintura, alfa = quanto), brilho (cor do desenho), padrao, e a malha
 ## principal, onde as peças se encaixam.
 const ROUPAS := {
-	"pistola": {"base": Color(0.96, 0.69, 0.16, 0.94), "brilho": Color("#FFF3B8"), "padrao": OURO, "malha": "Carcaca"},
+	"pistola": {"base": Color(0.96, 0.69, 0.16, 0.94), "brilho": Color("#FFF3B8"), "padrao": OURO, "malha": ""},  # no nível 2 vira ModeloPistolaOuro
 	"smg": {"base": Color(0.09, 0.13, 0.32, 0.5), "brilho": Color("#5FE3FF"), "padrao": CIRCUITO, "malha": "Carcaca"},
 	"lutogun": {"base": Color(0.16, 0.09, 0.27, 0.55), "brilho": Color("#C79BFF"), "padrao": VEIAS, "malha": "Carcaca"},
 	"biatrix": {"base": Color(0.12, 0.08, 0.2, 0.55), "brilho": Color("#74FF38"), "padrao": VEIAS, "malha": "Carcaca"},
@@ -30,8 +30,6 @@ const ROUPAS := {
 	"teclado_mecanico": {"base": Color(0.2, 0.14, 0.3, 0.62), "brilho": Color("#FF9A3C"), "padrao": RGB, "malha": "CarcacaETeclas"},
 	"carimbo_demitido": {"base": Color(0.28, 0.05, 0.12, 0.45), "brilho": Color("#FFD35C"), "padrao": BOLINHAS, "malha": "CaboEMatriz"},
 }
-## O painel do letreiro RD vira bronze para o nome continuar legível no ouro.
-const PAINEL_PISTOLA := {"base": Color(0.42, 0.2, 0.07, 0.95), "brilho": Color("#FFD35C"), "padrao": OURO}
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
 	"RastroCorte", "Liquido", "CafeDaChaleira", "Bitonet", "BordaRGB", "Nucleo", "Halo", "PulsoDeLuz", "Lente",
@@ -106,6 +104,8 @@ static func vestir(raiz: Node3D, id: String, nivel: int) -> void:
 		velho.free()
 	if not ROUPAS.has(id):
 		return
+	if id == "pistola" and _pistola_de_ouro(raiz, nivel >= Turbo.NIVEL_MAX):
+		return
 	var roupa: Dictionary = ROUPAS[id]
 	var pintura: ShaderMaterial = _pintura(id, nivel) if nivel > 0 else null
 	var nos := raiz.find_children("*", "MeshInstance3D", true, false)
@@ -114,8 +114,6 @@ static func vestir(raiz: Node3D, id: String, nivel: int) -> void:
 	for mi: MeshInstance3D in nos:
 		if String(mi.name) not in FORA and not mi.find_parent("Maos"):
 			mi.material_overlay = pintura
-		elif id == "pistola" and String(mi.name) == "Painel":
-			mi.material_overlay = _pintura("painel_pistola", nivel) if nivel >= Turbo.NIVEL_MAX else null
 	if nivel < Turbo.NIVEL_MAX:
 		return
 	var k := 0
@@ -128,13 +126,29 @@ static func vestir(raiz: Node3D, id: String, nivel: int) -> void:
 			k += 1
 
 
+## A Pistola RD não ganha pintura no 2º turbo: o modelo inteiro dá lugar ao de ouro.
+static func _pistola_de_ouro(raiz: Node3D, ligada: bool) -> bool:
+	var carcaca := raiz.find_child("Carcaca", true, false)
+	if carcaca == null:
+		return false
+	var verde := carcaca.get_parent()
+	for parte in verde.get_children():
+		if parte is MeshInstance3D:
+			parte.visible = not ligada
+	if ligada:
+		var ouro := ModeloPistolaOuro.new()
+		ouro.name = "RoupaTurbo"
+		verde.add_child(ouro)
+	return ligada
+
+
 static func _pintura(id: String, nivel: int) -> ShaderMaterial:
 	var chave := "%s%d" % [id, nivel]
 	if not _pinturas.has(chave):
 		if _shader == null:
 			_shader = Shader.new()
 			_shader.code = SHADER
-		var roupa: Dictionary = ROUPAS.get(id, PAINEL_PISTOLA)
+		var roupa: Dictionary = ROUPAS[id]
 		var m := ShaderMaterial.new()
 		m.shader = _shader
 		m.set_shader_parameter("base", roupa["base"])
@@ -211,14 +225,6 @@ static func _pecas(id: String, p: Node3D, k: int) -> void:
 	var deitado := Vector3(PI * 0.5, 0, 0)
 	var luz: Color = ROUPAS[id]["brilho"]
 	match id:
-		"pistola":  # freio de boca, trilho com pedras e medalha de moeda pendurada
-			_mi(p, _tubo(0.030, 0.045, 8), Vector3(0, 0.008, -0.315), OURO_COR, false, deitado)
-			_mi(p, _aro(0.036, 0.009), Vector3(0, 0.008, -0.334), OURO_CLARO, false, deitado)
-			for i in 3:
-				_mi(p, _bola(0.0085), Vector3(0, 0.064, -0.17 + i * 0.045), Color("#E8465A"), true)
-			var moeda := _girar(p, Vector3(-0.055, -0.045, 0.045), Vector3.UP, 2.4)
-			_mi(moeda, _tubo(0.021, 0.006, 14), Vector3.ZERO, OURO_CLARO, false, deitado)
-			_mi(moeda, _bloco(0.006, 0.022, 0.010), Vector3.ZERO, Color("#A8701C"))
 		"smg":  # duas antenas de roteador e luz de sinal
 			for lado in [-1.0, 1.0]:
 				_mi(p, _tubo(0.0075, 0.17, 6), Vector3(lado * 0.047, 0.10, -0.03), TINTA, false, Vector3(0.35, 0, -lado * 0.22))

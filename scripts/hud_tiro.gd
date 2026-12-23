@@ -10,6 +10,7 @@ const AZUL := Color("#8DC9F2")
 const VERDE := Color("#B4E88F")
 const TAMANHO_ICONE := Vector2(70, 27)
 const SEM_MUNICAO := Color("#FF8E97")
+const ICONE_OURO := preload("res://dados/hud/pistola_ouro.png")
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
 	"smg": preload("res://dados/hud/smg.png"),
@@ -269,6 +270,7 @@ func _desenhar_pingpong(arma: Dictionary) -> void:
 
 ## Adesivo de cada arma (mesma ideia das Ping & Pong, adaptada a cada uma): cor da arma,
 ## apelido, e uma fita embaixo que mostra o pente do jeito da arma.
+const TEMA_OURO := {"fundo": Color("#F7C948"), "titulo": "RD", "fita": "balas", "giro": -0.05}
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},
 	"smg": {"fundo": Color("#8DB8F2"), "titulo": "METRA", "fita": "risquinhos", "giro": 0.04},
@@ -356,9 +358,14 @@ func _nome_e_icone(arma: Dictionary, base: Vector2, altura: float) -> void:
 	var nome: String = arma["nome"]
 	var pos_nome := base - Vector2(_largura_texto(nome, 15), altura)
 	_texto(nome, pos_nome, 15)
-	var icone: Texture2D = ICONES.get(arma["id"])
+	var icone: Texture2D = ICONE_OURO if _de_ouro(arma) else ICONES.get(arma["id"])
 	if icone:
 		draw_texture_rect(icone, Rect2(pos_nome - Vector2(TAMANHO_ICONE.x + 8, 20), TAMANHO_ICONE), false)
+
+
+## A Pistola RD com o 2º turbo tem modelo próprio, então o ícone e o adesivo também mudam.
+func _de_ouro(arma: Dictionary) -> bool:
+	return arma["id"] == "pistola" and Turbo.no_maximo(arma)
 
 
 ## Fita de detalhe embaixo do adesivo, no jeito de cada arma.
@@ -482,7 +489,7 @@ func _desenhar_arma() -> void:
 	if arma["id"] == Atirador.ID_MOUSE:
 		_desenhar_mouse(arma)
 		return
-	var tema: Dictionary = TEMAS.get(arma["id"], TEMA_PADRAO)
+	var tema: Dictionary = TEMA_OURO if _de_ouro(arma) else TEMAS.get(arma["id"], TEMA_PADRAO)
 	var capacidade := maxi(1, int(arma["pente"]))
 	var pente := atirador.pente()
 	var tipo := _tipo_reserva(arma)

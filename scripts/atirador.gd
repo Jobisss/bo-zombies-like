@@ -208,6 +208,8 @@ var _maos: MaosArma
 var _nome_lutogun_i := 0
 var _visores_lutogun: Array[Label3D] = []
 var _energia_biatrix: EnergiaBiatrix
+## Pistola RD de ouro na mão (só com o 2º turbo).
+var _ouro: ModeloPistolaOuro
 var _cano: Marker3D
 var _flash: MeshInstance3D
 var _luz: OmniLight3D
@@ -754,6 +756,8 @@ func _disparar() -> void:
 	_flash.rotation.z = randf() * TAU
 	var esc := 0.7 + float(a["dano"]) * float(a["bagos"]) / 250.0
 	_flash.scale = Vector3.ONE * clampf(esc, 0.7, 2.2) * randf_range(0.85, 1.15)
+	if _ouro:
+		_ouro.disparar()
 	if biatrix:
 		_energia_biatrix.disparar()
 	elif grampeador:
@@ -1007,6 +1011,7 @@ func _montar_modelo() -> void:
 		_modelo.queue_free()
 	_visores_lutogun.clear()
 	_energia_biatrix = null
+	_ouro = null
 	_dobradica = null
 	_barra_grampos = null
 	_mouse_mao = null
@@ -1134,6 +1139,9 @@ func _montar_modelo() -> void:
 	if _cano.get_parent():
 		_cano.get_parent().remove_child(_cano)
 	VisualTurbo.vestir(_modelo, id, Turbo.nivel(a))
+	_ouro = _modelo.find_child("RoupaTurbo", true, false) as ModeloPistolaOuro
+	if _ouro:
+		pos_cano = ModeloPistolaOuro.BOCA
 	_cano.position = pos_cano
 	_modelo.add_child(_cano)
 	_maos = MaosArma.new()
@@ -1181,6 +1189,8 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	if id == "smg":
 		pos_quadril = POS_QUADRIL_METRALHAPING
 	var pos_mira := POS_MIRA_METRALHAPING if id == "smg" else POS_MIRA
+	if _ouro:
+		_ouro.febre = 1.0 if especiais.ativo("pistola") else 0.0
 	if id == "biatrix":
 		pos_quadril = POS_QUADRIL_BIATRIX
 		pos_mira = POS_MIRA_BIATRIX

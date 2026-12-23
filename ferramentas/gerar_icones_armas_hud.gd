@@ -5,7 +5,7 @@ extends SceneTree
 const PASTA := "res://dados/hud"
 const SAIDA := Vector2i(94, 36)
 const PALETAS := {
-	"pistola": Color("#9DDDBC"), "smg": Color("#92D0F5"), "lutogun": Color("#C1A2CD"),
+	"pistola": Color("#9DDDBC"), "pistola_ouro": Color(0, 0, 0, 0), "smg": Color("#92D0F5"), "lutogun": Color("#C1A2CD"),
 	"biatrix": Color("#B4E88F"), "escopta": Color("#FFAAAA"),
 	# cor transparente = mantém as cores do modelo (as duas pistolas, menta e lilás)
 	"pingpong": Color(0, 0, 0, 0), "katana": Color("#B9B4F2"),
@@ -76,6 +76,8 @@ func _gerar() -> void:
 
 func _modelo(id: String) -> Node3D:
 	match id:
+		"pistola_ouro":
+			return ModeloPistolaOuro.new()
 		"escopta":
 			return ModeloEscopta.criar()
 		"katana":
