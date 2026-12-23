@@ -339,6 +339,8 @@ func ferir_jogador(dano: float, quem: Node3D) -> void:
 	jogador.rolagem = 0.06 * (1.0 if randf() < 0.5 else -1.0)
 	if vida_jogador <= 0.0:
 		_cair()
+	elif quem is Zumbi and (quem as Zumbi).conexao:
+		(quem as Zumbi).conexao.cara.acertou()  # o Curto pode ficar agarrado na cara
 
 
 ## Kit médico: devolve vida (até o máximo). Devolve quanto curou.

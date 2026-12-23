@@ -4,6 +4,7 @@ extends RefCounted
 ## 1º: dano em dobro e uma melhoria simples da arma. 2º: dano x1,5 (sobre o dobro) e a arma passa a
 ## funcionar de outro jeito (MecanicasTurbo), ganha ataque especial na tecla G (EspeciaisArmas) e
 ## visual novo (VisualTurbo).
+## "rajada" = tiros seguidos por aperto; "rpm" continua sendo a média, contando a pausa entre rajadas.
 ## "efeito" no dicionário da arma multiplica a duração do que ela faz (poça do café, bônus do
 ## teclado, tempo do laser antes de esquentar) e encurta a espera do dash da katana.
 
@@ -17,10 +18,11 @@ const PENTE := 1.5
 const PONTOS_OURO := 500
 ## id -> [[texto, {chave: vezes}, {chave: soma}, {chave: valor novo}] do nível 1, o mesmo do nível 2]
 const MELHORIAS := {
-	"pistola": [["atravessa 1 criatura", {}, {"penetracao": 1}], ["toda de ouro: cada morte vale 500 pontos", {}, {}]],
+	"pistola": [["atravessa 1 criatura", {}, {"penetracao": 1}], ["segure para atirar em rajadas de 3, e cada morte vale 500 pontos", {}, {},
+		{"modo": "auto", "rajada": 3, "rpm": 520, "recuo_v": 0.8, "recuo_h": 0.35, "chute": 0.03, "tremor": 0.12}]],
 	"smg": [["recarrega mais rápido", {"recarga": 0.75}, {}], ["recarrega mais rápido", {"recarga": 0.85}, {}]],
 	"lutogun": [["atira mais rápido", {"rpm": 1.15}, {}], ["quem morre vira alma e caça outra criatura", {}, {}]],
-	"biatrix": [["explosão maior", {"explosao": 1.25}, {}], ["o tiro suga todo mundo e só depois explode", {}, {}]],
+	"biatrix": [["explosão maior", {"explosao": 1.25}, {}], ["o tiro abre um buraco negro que puxa todos e estoura", {}, {}]],
 	"escopta": [["+2 bagos por tiro", {}, {"bagos": 2}], ["vira automática, com tambor de 30 cartuchos", {}, {},
 		{"modo": "auto", "rpm": 270, "pente": 30, "reserva": 180, "por_cartucho": false, "recarga": 2.6,
 		"recuo_v": 1.7, "recuo_h": 0.8, "recuperacao": 10, "chute": 0.05, "tremor": 0.22}]],

@@ -174,6 +174,51 @@ func torno(y: float, perfil: Array, tipo: int, lados: int) -> void:
 			quad(v, n, tipo)
 
 
+## Como o torno, mas com lados retos e um lado deitado em cima (cano de oito faces, por exemplo).
+func prisma(y: float, perfil: Array, tipo: int, lados: int) -> void:
+	var meia := PI / lados
+	for s in perfil.size() - 1:
+		var a := Vector2(perfil[s][0], perfil[s][1])
+		var b := Vector2(perfil[s + 1][0], perfil[s + 1][1])
+		var d := (b - a).normalized()
+		for i in lados:
+			var ang := PI * 0.5 + TAU * i / lados
+			var n := (Vector3(cos(ang), sin(ang), 0) * -d.x + Vector3(0, 0, d.y)).normalized()
+			var v: Array = []
+			for q: Array in [[a, -meia], [a, meia], [b, meia], [b, -meia]]:
+				var c: float = ang + q[1]
+				v.append(Vector3(0, y, 0) + Vector3(cos(c), sin(c), 0) * (q[0] as Vector2).y / cos(meia) + Vector3(0, 0, (q[0] as Vector2).x))
+			quad(v, [n, n, n, n], tipo)
+
+
+## Tubo redondo por pontos soltos no espaço. cima = direção que nunca fica ao longo do caminho;
+## afina = grossura da ponta em relação ao começo.
+func cordao(pts: Array, cima: Vector3, raio: float, tipo: int, afina := 1.0) -> void:
+	const LADOS := 5
+	var aneis: Array = []
+	for i in pts.size():
+		var rumo: Vector3 = ((pts[mini(i + 1, pts.size() - 1)] as Vector3) - pts[maxi(i - 1, 0)]).normalized()
+		var y := rumo.cross(cima).normalized()
+		var x := y.cross(rumo)
+		var r := raio * lerpf(1.0, afina, float(i) / (pts.size() - 1))
+		var v: Array = []
+		var n: Array = []
+		for k in LADOS + 1:
+			var a := TAU * k / LADOS
+			var fora := x * cos(a) + y * sin(a)
+			v.append((pts[i] as Vector3) + fora * r)
+			n.append(fora)
+		aneis.append([v, n])
+	for i in pts.size() - 1:
+		for k in LADOS:
+			var a: Array = aneis[i]
+			var b: Array = aneis[i + 1]
+			quad([a[0][k], a[0][k + 1], b[0][k + 1], b[0][k]], [a[1][k], a[1][k + 1], b[1][k + 1], b[1][k]], tipo)
+	for k in range(1, LADOS - 1):  # tampa da ponta grossa
+		var fora: Vector3 = ((pts[0] as Vector3) - pts[1]).normalized()
+		tri([aneis[0][0][0], aneis[0][0][k], aneis[0][0][k + 1]], [fora, fora, fora], tipo)
+
+
 ## Tubo achatado que segue um caminho visto de lado (z, y). rx = meia largura, ry = meia espessura.
 func tubo(pts: Array, rx: float, ry: float, tipo: int) -> void:
 	const LADOS := 6

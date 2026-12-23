@@ -3,8 +3,8 @@ extends SceneTree
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 -s tests/_foto_curto_mapa.gd -- <pasta> [filme]
 ## Sem "filme" salva alguns momentos; com "filme", todos os quadros (depois: ffmpeg -framerate 30).
 
-const TIROS := [40, 48, 56]  # no Pesado: o escudo segura
-const CORTE := 85  # no cabo: a bolha estoura, o Curto tomba e depois dá o bote
+const TIROS := [60, 68, 76]  # no Pesado: o escudo segura sempre
+const MORTE := 130  # o Curto morre: a bolha estoura e o Pesado fica tonto
 
 
 func _initialize() -> void:
@@ -43,20 +43,18 @@ func _rodar() -> void:
 	c.conexao._espera_bote = 99.0
 	for q in 210:
 		h.vida_jogador = 100.0
-		if q == CORTE:
-			p.fixo = true
 		await process_frame
-		var foco := c.conexao._origem() if q > 64 else p.centro()
+		var foco := p.centro()
 		var d := foco - j.global_position
 		j.rotation.y = lerp_angle(j.rotation.y, atan2(-d.x, -d.z), 0.2)
 		if q in TIROS:
 			rede.partida.main.atirador._disparar()
-		if q == CORTE:
-			c.levar_dano_regioes({"cabo": 1.0})
+		if q == MORTE:
+			c.levar_dano(9999.0)
 		if filme:
 			root.get_texture().get_image().save_jpg("%s/q%04d.jpg" % [a[0], q], 0.9)
-		elif q in [14, 50, 87, 100, 125, 140, 150]:
+		elif q in [14, 50, 87, 100, 135, 145, 180]:
 			root.get_texture().get_image().save_jpg("%s/%03d.jpg" % [a[0], q], 0.9)
-			print(q, " aliado ", c.conexao.aliado != null, " carga ", c.conexao.carga, " dist ", snappedf(c.global_position.distance_to(p.global_position), .1), " vida pesado ", p.vida, "/", p.vida_max)
+			print(q, " aliado ", c.conexao.aliado != null, " dist ", snappedf(c.global_position.distance_to(p.global_position), .1), " vida pesado ", p.vida, "/", p.vida_max)
 	print("draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	quit()

@@ -117,6 +117,7 @@ func _ready() -> void:
 	_hud_tiro = HudTiro.new()
 	_hud_tiro.name = "HudTiro"
 	_hud_tiro.visible = false
+	_hud_tiro.add_child(EspiralMira.new())
 	hud.add_child(_hud_tiro)
 	_medidor = Label.new()
 	_medidor.set_script(load("res://scripts/medidor.gd"))

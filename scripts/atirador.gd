@@ -122,6 +122,7 @@ const ESCALA_METRALHAPING := 0.96
 const FOV_NORMAL := 80.0
 const FOV_MIRA := 58.0
 const TEMPO_MIRA := 0.14
+const RAJADA_PASSO := 0.065  # segundos entre os tiros de uma mesma rajada
 const TEMPO_TROCA := 0.3
 const FACA_DANO := 150.0
 const FACA_ALCANCE := 2.2
@@ -159,6 +160,7 @@ var ultimo_dano := 0
 var ultimo_cabeca := false
 
 var _cooldown := 0.0
+var _rajada := 0  # tiros que ainda faltam na rajada
 var _buffer := 0.0
 var _gatilho_antes := false
 ## Perks: Café Coado deixa a recarga mais curta, Ping Baixo atira mais rápido.
@@ -601,6 +603,8 @@ func _process(delta: float) -> void:
 	if gatilho and not _gatilho_antes and not laser:
 		_buffer = 0.12
 	_gatilho_antes = gatilho
+	if not ativo or recarregando or _trocando > 0.0 or pente() <= 0:
+		_rajada = 0
 
 	if recarregando:
 		_tempo_recarga -= delta
@@ -626,7 +630,7 @@ func _process(delta: float) -> void:
 	elif corpo_a_corpo() and a["id"] != ID_CHICOTE:
 		_processar_katana(delta, gatilho)
 	elif not laser and not recarregando and _trocando <= 0.0 and _cooldown <= 0.0:
-		var quer := _buffer > 0.0 if a["modo"] == "semi" or a["id"] == ID_CHICOTE else gatilho
+		var quer := _buffer > 0.0 if a["modo"] == "semi" or a["id"] == ID_CHICOTE else gatilho or _rajada > 0 or (_buffer > 0.0 and a.has("rajada"))
 		if quer:
 			_buffer = 0.0
 			if a["id"] in [ID_MOUSE, ID_CHICOTE] or pente() > 0:
@@ -680,6 +684,12 @@ func _disparar() -> void:
 		return
 	var biatrix: bool = a["id"] == "biatrix"
 	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	var na_rajada := int(a.get("rajada", 1))
+	if na_rajada > 1:  # tiros colados e depois uma pausa, sem mudar a média de tiros por minuto
+		if _rajada <= 0:
+			_rajada = na_rajada
+		_rajada -= 1
+		_cooldown = RAJADA_PASSO if _rajada > 0 else maxf(_cooldown * na_rajada - RAJADA_PASSO * (na_rajada - 1), RAJADA_PASSO)
 	_maos.bater(_cooldown)
 	var pingpong: bool = a["id"] == "pingpong" and _pp.size() == 2
 	var grampeador: bool = a["id"] == "grampeador"
@@ -846,6 +856,13 @@ func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.
 	var id: String = arma()["id"] if id_arma.is_empty() else id_arma
 	var matou_cabeca := false
 	var mortes: Array = []
+	for boneco in alvos.keys():
+		# protegido pelo Curto: a bolha segura, sem pontos nem número (senão renderia pontos sem fim)
+		if boneco is Zumbi and is_instance_valid(boneco.protetor):
+			boneco.protetor.absorver()
+			_poeira(alvos[boneco]["ponto"], -alvos[boneco]["dir"], Color("#3EF6FF"), 8)
+			_tocar("chicote_plugue", 1.7, -7.0)
+			alvos.erase(boneco)
 	mecanicas.antes(id, alvos)
 	for boneco in alvos:
 		var info: Dictionary = alvos[boneco]
@@ -1212,6 +1229,7 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	if _turbinada:
 		_febre_curta = maxf(_febre_curta - dt, 0.0)
 		_turbinada.febre = 1.0 if especiais.ativo(id) or _febre_curta > 0.0 else 0.0
+		_turbinada.estado(pente() > 0, recarregando)
 	if id == "biatrix":
 		pos_quadril = POS_QUADRIL_BIATRIX
 		pos_mira = POS_MIRA_BIATRIX
@@ -2530,6 +2548,8 @@ func _proxima_particula() -> CPUParticles3D:
 
 ## Sangue reativo: usa a direção do tiro (origem -> ponto). Ver scripts/sangue.gd.
 func _sangue(origem: Vector3, ponto: Vector3, forca: float, cabeca: bool, morte: bool, boneco: Variant) -> void:
+	if boneco is Zumbi and is_instance_valid(boneco.protetor):
+		return  # o escudo do Curto segurou
 	_avisar("sangue", [origem, ponto, forca, cabeca, morte, boneco])
 	if is_instance_valid(sangue):
 		sangue.acerto(origem, ponto, maxf(forca, 1.0), cabeca, morte, boneco.corpos_rids())
