@@ -145,7 +145,13 @@ func _dono(pela_net: bool) -> void:
 
 	# --- onda
 	conferir("onda 1 começa", await esperar(func() -> bool: return h.onda == 1 and h.vivos.size() >= 3, 25.0))
-	conferir("a onda cresce com 3 jogadores", h.faltam + h.vivos.size() == 13, h.faltam + h.vivos.size())
+	conferir("a onda cresce com 3 jogadores", h.faltam + h.vivos.size() == 17, h.faltam + h.vivos.size())
+	var pesado := h.nascer(ModeloZumbi.Tipo.PESADO, false, h.vivos[0].global_position)
+	conferir("a vida sobe um pouco com 3 jogadores, e cada tipo guarda a sua", is_equal_approx(h.vivos[0].vida_max, 120.0)
+		and is_equal_approx(pesado.vida_max, 120.0 * float(Zumbi.DADOS[ModeloZumbi.Tipo.PESADO]["vida"])), [h.vivos[0].vida_max, pesado.vida_max])
+	pesado.levar_dano(pesado.vida + 1.0)
+	conferir("a quantidade sobe mais que a vida", HordaRede.tamanho_com(10, 4) == 133 and is_equal_approx(HordaRede.fator_vida(4), 1.3)
+		and HordaRede.tamanho_com(10, 1) == Horda.tamanho_onda(10) and HordaRede.fator_vida(1) == 1.0)
 	await segundos(0.5)
 	conferir("mesmas criaturas nos convidados", await la(a, "z.size()") == h.zumbis.size() and await la(b, "m.horda.onda") == 1)
 	h.faltam = 0

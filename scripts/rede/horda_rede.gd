@@ -7,8 +7,13 @@ extends Horda
 
 enum Estado { VIVO, CAIDO, MORTO }
 
-## Cada jogador a mais aumenta a onda nesta fração.
-const MAIS_POR_JOGADOR := 0.6
+## Cada jogador a mais aumenta nesta fração: o tamanho da onda (o que mais pesa), a vida da criatura
+## comum (só um pouco) e a velocidade com que elas chegam.
+const MAIS_POR_JOGADOR := 0.9
+const VIDA_POR_JOGADOR := 0.1
+const PRESSA_POR_JOGADOR := 0.5
+## Quantas criaturas a mais podem estar vivas ao mesmo tempo, por jogador a mais (sozinho: MAX_VIVOS).
+const VIVOS_POR_JOGADOR := 5
 const TEMPO_SANGRANDO := 30.0
 const VIDA_LEVANTADO := 50.0
 const TROCA_ALVO := 0.4
@@ -99,10 +104,10 @@ func _ondas(delta: float) -> void:
 			_t_pausa = TEMPO_ENTRE_ONDAS
 			_proxima_onda()
 		return
-	if faltam > 0 and vivos.size() < MAX_VIVOS:
+	if faltam > 0 and vivos.size() < max_vivos(partida.quantos()):
 		_t_spawn -= delta
 		if _t_spawn <= 0.0:
-			_t_spawn = maxf(2.0 - onda * 0.12, 0.5) / (1.0 + 0.35 * (partida.quantos() - 1))
+			_t_spawn = maxf(2.0 - onda * 0.12, 0.5) / (1.0 + PRESSA_POR_JOGADOR * (partida.quantos() - 1))
 			var n := _escolher_ponto()
 			if not n.is_empty():
 				if not _chefes_onda.is_empty() and faltam <= int(_chefes_onda[0]["em"]):
@@ -113,9 +118,28 @@ func _ondas(delta: float) -> void:
 				faltam -= 1
 
 
+## Tamanho da onda n com esta quantidade de jogadores.
+static func tamanho_com(n: int, jogadores: int) -> int:
+	return roundi(tamanho_onda(n) * (1.0 + MAIS_POR_JOGADOR * (jogadores - 1)))
+
+
+## Quanto a vida das criaturas comuns multiplica (chefes: ver nascer_chefe).
+static func fator_vida(jogadores: int) -> float:
+	return 1.0 + VIDA_POR_JOGADOR * (jogadores - 1)
+
+
+static func max_vivos(jogadores: int) -> int:
+	return MAX_VIVOS + VIVOS_POR_JOGADOR * (jogadores - 1)
+
+
+func _montar_sombras() -> void:
+	super()
+	_sombras.multimesh.instance_count = max_vivos(Rede.MAX_JOGADORES) + 16
+
+
 func _proxima_onda() -> void:
 	onda += 1
-	faltam = roundi(tamanho_onda(onda) * (1.0 + MAIS_POR_JOGADOR * (partida.quantos() - 1)))
+	faltam = tamanho_com(onda, partida.quantos())
 	_t_spawn = 0.5
 	_chefes_onda.clear()
 	var nomes := chefes_da_onda(onda)
@@ -252,6 +276,8 @@ func _physics_process(delta: float) -> void:
 
 func nascer(tipo: int, corre: bool, pos: Vector3, giro: float = 0.0) -> Zumbi:
 	var z := super(tipo, corre, pos, giro)
+	z.vida_max *= fator_vida(partida.quantos())
+	z.vida = z.vida_max
 	_prox_id = _prox_id % 65000 + 1
 	z.set_meta("id_rede", _prox_id)
 	zumbis[_prox_id] = z
