@@ -101,6 +101,7 @@ void fragment() {
 
 static var _shader: Shader
 static var _pinturas := {}
+static var _aquecido := false
 
 
 ## Veste o modelo. Pode ser chamado de novo no mesmo modelo (troca a roupa).
@@ -145,6 +146,27 @@ static func _trocar_modelo(raiz: Node3D, id: String, ligada: bool) -> bool:
 		novo.name = "RoupaTurbo"
 		velho.add_child(novo)
 	return ligada
+
+
+## Desenha uma vez, num pontinho na frente da câmera, tudo que é novo do 2º turbo. A placa de vídeo
+## prepara as pinturas aqui, na entrada do jogo, e não no meio da luta (era um engasgo).
+static func aquecer(na_camera: Node3D) -> void:
+	if _aquecido:
+		return
+	_aquecido = true
+	var ponto := Node3D.new()
+	ponto.name = "AquecimentoTurbo"
+	ponto.position.z = -1.0
+	ponto.scale = Vector3.ONE * 0.002
+	for id: String in MODELOS:
+		ponto.add_child(modelo_novo(id))
+	ponto.add_child(Moedas.amostra())
+	na_camera.add_child(ponto)
+	for i in 4:
+		await na_camera.get_tree().process_frame
+		if not is_instance_valid(na_camera) or not na_camera.is_inside_tree():
+			return
+	ponto.queue_free()
 
 
 ## O modelo próprio do 2º turbo, ou null se a arma ainda usa pintura e peças.

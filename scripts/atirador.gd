@@ -308,6 +308,7 @@ func _ready() -> void:
 	_som_fibra.volume_db = -13.0
 	add_child(_som_fibra)
 	_montar_modelo()
+	VisualTurbo.aquecer(self)
 
 
 func _exit_tree() -> void:

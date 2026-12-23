@@ -30,19 +30,23 @@ const TONS := """
 const PINTURA := """if (tipo == 3) {
 		// madrepérola: veios largos creme, rosa e menta
 		float v = fract(p.y * 13.0 + sin(p.z * 55.0) * 0.30 + sin(p.y * 90.0) * 0.10 + r.x * 0.35);
-		vec3 veio = v < 0.30 ? vec3(0.98, 0.80, 0.80) : (v < 0.48 ? vec3(0.80, 0.93, 0.87) : (v < 0.60 ? vec3(0.86, 0.80, 0.95) : vec3(1.0, 0.95, 0.86)));
-		cor = pow(veio, vec3(2.2)) * (t > 0.34 ? 1.0 : 0.62);
+		cor = v < 0.30 ? rgb(0.98, 0.80, 0.80) : (v < 0.48 ? rgb(0.80, 0.93, 0.87) : (v < 0.60 ? rgb(0.86, 0.80, 0.95) : rgb(1.0, 0.95, 0.86)));
+		cor *= t > 0.34 ? 1.0 : 0.62;
 	}
-	cor = mix(cor, pow(vec3(0.27, 0.10, 0.12), vec3(2.2)), g.b);
-	cor = mix(cor, cor_de(2, t * 0.9), g.r);
-	cor = mix(cor, cor_de(5, max(t, 0.5)), g.g);
-	// Febre do Ouro: o esmalte vira ouro derretido, correndo da coronha para a boca
-	float derrete = max(g.r, tipo == 2 ? 1.0 : 0.0) * (1.0 - g.g);
-	float onda = sin(p.z * 70.0 + p.y * 30.0 + TIME * 11.0) + sin(p.z * 31.0 - p.y * 55.0 + TIME * 6.0);
-	vec3 quente = onda > 0.9 ? vec3(1.0, 0.70, 0.12) : (onda > -0.3 ? vec3(1.0, 0.33, 0.03) : vec3(0.72, 0.10, 0.02));
-	cor = mix(cor, quente, derrete * febre);
-	acesa = max(derrete, max(g.g, tipo == 5 ? 1.0 : 0.0));
-	claridade = tipo == 5 ? 0.85 : 0.62;"""
+	if (gravada > 0.5) {
+		cor = mix(cor, rgb(0.27, 0.10, 0.12), g.b);
+		cor = mix(cor, cor_de(2, t * 0.9), g.r);
+		cor = mix(cor, cor_de(5, max(t, 0.5)), g.g);
+	}
+	claridade = tipo == 5 ? 0.90 : 0.74;
+	if (febre > 0.0) {
+		// Febre do Ouro: o esmalte vira ouro derretido, correndo da coronha para a boca
+		float derrete = (tipo == 2 ? 1.0 : g.r) * (1.0 - g.g);
+		float onda = sin(p.z * 70.0 + p.y * 30.0 + TIME * 11.0) + sin(p.z * 31.0 - p.y * 55.0 + TIME * 6.0);
+		vec3 quente = onda > 0.9 ? vec3(1.0, 0.70, 0.12) : (onda > -0.3 ? vec3(1.0, 0.33, 0.03) : vec3(0.72, 0.10, 0.02));
+		cor = mix(cor, quente, derrete * febre);
+		acesa = max(derrete, tipo == 5 ? 1.0 : g.g);
+	}"""
 
 var _recuo := 0.0
 var _ferrolho: MeshInstance3D
@@ -58,9 +62,12 @@ func _init() -> void:
 
 
 func _receita() -> Dictionary:
-	return {"malhas": {"Corpo": _corpo(), "Ferrolho": _fazer_ferrolho(), "Cao": _fazer_cao()},
-		"tons": TONS, "lustram": 2, "fosco": METAL, "pintura": PINTURA,
+	return {"tons": TONS, "lustram": 2, "fosco": METAL, "pintura": PINTURA,
 		"gravura": preload("res://dados/armas_tex/pistola_ouro.png")}
+
+
+func _fazer_malhas() -> Dictionary:
+	return {"Corpo": _corpo(), "Ferrolho": _fazer_ferrolho(), "Cao": _fazer_cao()}
 
 
 func boca() -> Vector3:
@@ -105,8 +112,8 @@ static func _corpo() -> ArrayMesh:
 	f.macio([
 		Vector3(-0.308, -0.027, 0.009), Vector3(-0.352, -0.027, 0.011), Vector3(-0.352, 0.041, 0.014), Vector3(-0.282, 0.041, 0.010),
 	], 0.0, 0.034, 0.011, OURO, "cano", 4)
-	f.torno(0.008, [[-0.350, 0.0235], [-0.3555, 0.0225], [-0.3570, 0.0200], [-0.3555, 0.0170]], LETRA, 18)
-	f.torno(0.008, [[-0.3555, 0.0170], [-0.3528, 0.0155], [-0.3528, 0.0]], METAL, 18)
+	f.torno(0.008, [[-0.350, 0.0235], [-0.3555, 0.0225], [-0.3570, 0.0200], [-0.3555, 0.0170]], LETRA, 14)
+	f.torno(0.008, [[-0.3555, 0.0170], [-0.3528, 0.0155], [-0.3528, 0.0]], METAL, 14)
 	# massa de mira com ponto claro virado para o jogador
 	f.macio([
 		Vector3(-0.334, 0.044, 0.0), Vector3(-0.327, 0.0605, 0.002), Vector3(-0.319, 0.0605, 0.002), Vector3(-0.309, 0.044, 0.0),

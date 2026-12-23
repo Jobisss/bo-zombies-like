@@ -48,11 +48,7 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# as moedas voam longe da origem: sem isto a câmera deixaria de desenhar
 	custom_aabb = AABB(Vector3.ONE * -500.0, Vector3.ONE * 1000.0)
-	if _malha == null:
-		_malha = _fazer_malha()
-		_ouro = ShaderMaterial.new()
-		_ouro.shader = Shader.new()
-		_ouro.shader.code = SHADER
+	_preparar()
 	material_override = _ouro
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -65,7 +61,29 @@ func _ready() -> void:
 	_giro.resize(LIMITE)
 	for i in LIMITE:
 		multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	visible = false
 	set_process(false)
+
+
+static func _preparar() -> void:
+	if _malha == null:
+		_malha = _fazer_malha()
+		_ouro = ShaderMaterial.new()
+		_ouro.shader = Shader.new()
+		_ouro.shader.code = SHADER
+
+
+## Uma moeda parada, para a placa de vídeo já conhecer a pintura (VisualTurbo.aquecer).
+static func amostra() -> MultiMeshInstance3D:
+	_preparar()
+	var m := MultiMeshInstance3D.new()
+	m.material_override = _ouro
+	m.multimesh = MultiMesh.new()
+	m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	m.multimesh.mesh = _malha
+	m.multimesh.instance_count = 1
+	m.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	return m
 
 
 func soltar(ponto: Vector3) -> void:
@@ -83,6 +101,7 @@ func soltar(ponto: Vector3) -> void:
 		_chao[i] = chao + RAIO
 		_resta[i] = DURACAO + randf_range(-0.2, 0.15)
 		_giro[i] = Vector3(randf() * TAU, randf() * TAU, randf_range(11.0, 19.0))
+	visible = true
 	set_process(true)
 
 
@@ -109,6 +128,7 @@ func _process(dt: float) -> void:
 			_giro[i] = g
 		var base := Basis(Vector3.UP, _giro[i].y) * Basis(Vector3.RIGHT, _giro[i].x)
 		multimesh.set_instance_transform(i, Transform3D(base.scaled(Vector3.ONE * tam), _pos[i]))
+	visible = viva  # sem moeda no ar não se desenha nada
 	set_process(viva)
 
 

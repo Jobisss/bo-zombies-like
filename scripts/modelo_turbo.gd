@@ -6,62 +6,80 @@ extends Node3D
 ## (tons), o que as gravuras viram e o que acende com a tecla G (pintura).
 ## Frente = -Z, medidas em metros. As malhas são feitas uma vez por arma com FormaArma.
 
+## Feita para placa fraca (GT 710): tudo que muda devagar pela peça (tom, reflexo, luz) é calculado
+## por vértice, e a cor sai pronta de uma textura pequena (paleta). Por pixel sobra uma leitura da
+## paleta e uma da gravura; o que é do especial só roda com ele ligado.
 const SHADER := """shader_type spatial;
-render_mode blend_mix, cull_back, specular_disabled;
+render_mode blend_mix, cull_back, vertex_lighting, diffuse_lambert_wrap, specular_disabled;
 uniform sampler2D gravura : filter_linear_mipmap;
+uniform sampler2D paleta : filter_nearest, repeat_disable;
 uniform float febre = 0.0;
 varying vec3 p;
-varying vec3 nm;
-// cinco tons por material, do escuro ao brilho
-const vec3 TONS[%QUANTOS%] = vec3[%QUANTOS%](%TONS%);
-vec3 rgb(float r, float g, float b) { return pow(vec3(r, g, b), vec3(2.2)); }
-vec3 cor_de(int tipo, float t) {
-	int k = t > 0.86 ? 4 : (t > 0.60 ? 3 : (t > 0.34 ? 2 : (t > 0.14 ? 1 : 0)));
-	return pow(TONS[tipo * 5 + k], vec3(2.2));
+varying vec4 tom; // tom, faixa do reflexo, brilho que varre, lustre da quina
+varying vec3 r;
+varying float gravada;
+varying flat int tipo;
+vec3 cor_de(int qual, float t) {
+	return textureLod(paleta, vec2(t, (float(qual) + 0.5) / 8.0), 0.0).rgb;
 }
-void vertex() { p = VERTEX; nm = NORMAL; }
-void fragment() {
-	int tipo = int(COLOR.r * 8.0 + 0.5);
-	vec3 n = normalize(NORMAL);
-	vec3 mundo = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	// tom pela altura da face no mundo e um pouco pelo lado: claro em cima, escuro embaixo
-	float t = 0.50 + mundo.y * 0.36 + n.x * -0.05 + n.z * 0.03;
-	// reflexo em faixas inclinadas que correm pela peça quando a arma mexe
-	vec3 r = reflect(-VIEW, n);
-	float f = fract(p.z * 5.2 - p.y * 2.0 + r.x * 1.1 + r.y * 0.7);
-	float lustro = step(0.60, f) * step(f, 0.80) + step(0.86, f) * step(f, 0.90);
+void vertex() {
+	p = VERTEX;
+	tipo = int(COLOR.r * 8.0 + 0.5);
+	vec3 n = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
+	float alto = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
+	r = reflect(normalize((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz), n);
 	bool lustra = tipo < %LUSTRAM%;
-	t += lustro * (lustra ? 0.27 : 0.0);
-	// filete claro nas quinas arredondadas viradas para cima ou para o lado
-	t += (lustra ? 0.45 : 0.0) * step(0.62, COLOR.g) * step(-0.35, mundo.y);
+	// tom pela altura da face no mundo e um pouco pelo lado: claro em cima, escuro embaixo
+	tom.x = 0.50 + alto * 0.36 + n.x * -0.05 + n.z * 0.03;
+	// reflexo em faixas inclinadas que correm pela peça quando a arma mexe
+	tom.y = lustra ? VERTEX.z * 5.2 - VERTEX.y * 2.0 + r.x * 1.1 + r.y * 0.7 : 0.0;
 	// brilho que varre a arma de tempos em tempos
-	float varre = fract(TIME * 0.22) * 6.0 - (p.z - p.y * 0.38 + 0.36) * 2.6;
-	t += (tipo == %FOSCO% ? 0.0 : 0.5) * step(0.0, varre) * step(varre, 0.075);
+	tom.z = tipo == %FOSCO% ? -9.0 : fract(TIME * 0.22) * 6.0 - (VERTEX.z - VERTEX.y * 0.38 + 0.36) * 2.6;
+	// filete claro nas quinas arredondadas viradas para cima ou para o lado
+	tom.w = lustra && alto > -0.35 ? COLOR.g : 0.0;
+	gravada = step(0.6, %FACES%);
+}
+void fragment() {
+	float f = fract(tom.y);
+	float t = tom.x + (step(0.60, f) * step(f, 0.80) + step(0.86, f) * step(f, 0.90)) * 0.27
+		+ step(0.62, tom.w) * 0.45 + step(0.0, tom.z) * step(tom.z, 0.075) * 0.5;
 	vec3 cor = cor_de(tipo, t);
-	vec3 g = texture(gravura, UV, -1.3).rgb * step(0.6, abs(normalize(nm).x));
-	float claridade = 0.62;
+	vec3 g = texture(gravura, UV, -1.0).rgb * gravada;
+	float claridade = 0.74;
 	float acesa = 0.0;
 	%PINTURA%
+	// o tom já vem pintado: a luz do lugar só clareia ou escurece por igual
 	ALBEDO = cor;
+	ROUGHNESS = 1.0;
 	EMISSION = cor * mix(claridade, 1.15, acesa * febre);
 }
-void light() {
-	// o tom já vem pintado: a luz do lugar só clareia ou escurece por igual
-	DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR * (0.34 + 0.16 * max(dot(NORMAL, LIGHT), 0.0));
-}
 """
+const PASTA := "res://dados/armas_turbo"
+## Onde cada tom começa na paleta (do escuro ao brilho).
+const DEGRAUS := [0.14, 0.34, 0.60, 0.86]
 
-static var _prontos := {}  # nome da arma -> {"malhas", "shader", "gravura"}
+static var _prontos := {}  # nome da arma -> {"malhas", "material"}
 
 ## 0 a 1: o especial está ligado (tecla G).
 var febre := 0.0
 var _febre_agora := 0.0
 var _mat: ShaderMaterial
+var _malhas := {}
 
 
 ## Ponta do cano, para o clarão e os efeitos do tiro.
 func boca() -> Vector3:
 	return Vector3.ZERO
+
+
+## Quanto a arma desce (m) para o alto dela não tapar a mira.
+func desce_na_mira() -> float:
+	return 0.0
+
+
+## Letreiros com o nome que muda a cada morte (LutoGun).
+func visores() -> Array[Label3D]:
+	return []
 
 
 ## Um tiro saiu: cada arma mexe a sua peça.
@@ -74,7 +92,8 @@ func posar_tiro(_ligada: bool) -> void:
 	pass
 
 
-## {"malhas": Dictionary, "tons": String, "lustram": int, "fosco": int, "pintura": String, "gravura": Texture2D}.
+## As malhas ficam em _fazer_malhas(). Aqui: {"tons": String, "lustram": int, "fosco": int, "pintura": String, "gravura": Texture2D} e,
+## se a gravura não fica só nas laterais, "faces": quanto a face está virada para um lado gravado (0 a 1).
 func _receita() -> Dictionary:
 	return {}
 
@@ -82,29 +101,74 @@ func _receita() -> Dictionary:
 func _preparar(nome: String) -> void:
 	name = nome
 	if not _prontos.has(nome):
+		var assado := "%s/%s.res" % [PASTA, nome]
 		var receita := _receita()
+		var pacote: Resource = load(assado) if ResourceLoader.exists(assado) else assar()
 		var shader := Shader.new()
-		var tons: String = receita["tons"]
-		shader.code = SHADER.replace("%QUANTOS%", str(tons.count("vec3("))).replace("%TONS%", tons) \
-			.replace("%LUSTRAM%", str(receita["lustram"])).replace("%FOSCO%", str(receita["fosco"])) \
-			.replace("%PINTURA%", receita["pintura"])
-		# os .import não vão para o git: as cópias menores são feitas aqui, senão os filetes serrilham
-		var img := (receita["gravura"] as Texture2D).get_image()
-		if img.is_compressed():
-			img.decompress()
-		img.generate_mipmaps()
-		_prontos[nome] = {"malhas": receita["malhas"], "shader": shader, "gravura": ImageTexture.create_from_image(img)}
-	_mat = ShaderMaterial.new()
-	_mat.shader = _prontos[nome]["shader"]
-	_mat.set_shader_parameter("gravura", _prontos[nome]["gravura"])
+		shader.code = SHADER.replace("%LUSTRAM%", str(receita["lustram"])).replace("%FOSCO%", str(receita["fosco"])) \
+			.replace("%FACES%", receita.get("faces", "abs(NORMAL.x)")).replace("%PINTURA%", _cores_prontas(receita["pintura"]))
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("gravura", pacote.get_meta("gravura"))
+		mat.set_shader_parameter("paleta", _paleta(receita["tons"]))
+		_prontos[nome] = {"malhas": pacote.get_meta("malhas"), "material": mat}
+	_malhas = _prontos[nome]["malhas"]
+	_mat = (_prontos[nome]["material"] as ShaderMaterial).duplicate()
+
+
+## Malhas e gravura prontas para guardar em PASTA (ferramentas/assar_armas_turbo.gd): montar tudo
+## na hora travava o jogo por um instante. Mexeu no modelo ou na gravura, asse de novo.
+func assar() -> Resource:
+	var pacote := Resource.new()
+	pacote.set_meta("malhas", _fazer_malhas())
+	# as cópias menores vão junto, senão os filetes serrilham de longe
+	var img := (_receita()["gravura"] as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.generate_mipmaps()
+	pacote.set_meta("gravura", ImageTexture.create_from_image(img))
+	return pacote
+
+
+func _fazer_malhas() -> Dictionary:
+	return {}
+
+
+## Uma linha por material, com os cinco tons já em cor linear.
+static func _paleta(tons: String) -> ImageTexture:
+	const LARGURA := 128
+	var cores := _achar_cores(tons, "vec3")
+	var img := Image.create_empty(LARGURA, 8, false, Image.FORMAT_RGBAH)
+	for y in cores.size() / 5:
+		for x in LARGURA:
+			var t := (x + 0.5) / LARGURA
+			var k := 0
+			for d: float in DEGRAUS:
+				k += int(t > d)
+			img.set_pixel(x, y, cores[y * 5 + k].srgb_to_linear())
+	return ImageTexture.create_from_image(img)
+
+
+static func _achar_cores(texto: String, funcao: String) -> Array[Color]:
+	var achadas: Array[Color] = []
+	for m in RegEx.create_from_string(funcao + "\\(([^()]+)\\)").search_all(texto):
+		var c := m.get_string(1).split_floats(",")
+		achadas.append(Color(c[0], c[1], c[2]))
+	return achadas
+
+
+## rgb(...) das pinturas é cor de tela: vira a cor linear já calculada.
+static func _cores_prontas(codigo: String) -> String:
+	for m in RegEx.create_from_string("rgb\\([^()]+\\)").search_all(codigo):
+		var c := _achar_cores(m.get_string(), "rgb")[0].srgb_to_linear()
+		codigo = codigo.replace(m.get_string(), "vec3(%.4f, %.4f, %.4f)" % [c.r, c.g, c.b])
+	return codigo
 
 
 func _parte(malha: String, nome := "", pai: Node3D = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = malha if nome == "" else nome
-	for pronto: Dictionary in _prontos.values():
-		if pronto["shader"] == _mat.shader:
-			mi.mesh = pronto["malhas"][malha]
+	mi.mesh = _malhas[malha]
 	mi.material_override = _mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(pai if pai else self).add_child(mi)

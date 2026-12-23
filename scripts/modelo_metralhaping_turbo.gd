@@ -32,18 +32,24 @@ const TONS := """
 	vec3(0.22, 0.72, 0.95), vec3(0.32, 0.84, 1.0), vec3(0.45, 0.93, 1.0), vec3(0.66, 0.98, 1.0), vec3(0.95, 1.0, 1.0),
 	vec3(0.33, 0.32, 0.46), vec3(0.48, 0.48, 0.63), vec3(0.66, 0.67, 0.80), vec3(0.82, 0.84, 0.92), vec3(1.0, 1.0, 1.0)
 """
-const PINTURA := """float luz = tipo == 5 ? 1.0 : smoothstep(0.55, 0.85, min(g.r, g.g));
-	// no Flood faixas claras correm pelo azul
-	cor = mix(cor, cor_de(0, t + 0.30), tipo == 0 ? febre * step(0.70, fract(p.z * 4.0 - p.y * 1.5 + TIME * 2.4)) : 0.0);
-	cor = mix(cor, rgb(0.05, 0.05, 0.16), g.b);
-	cor = mix(cor, cor_de(1, t * 0.9), g.r);
-	cor = mix(cor, cor_de(2, max(t, 0.45)), g.g * (1.0 - g.r));
-	// Flood de Ping: os pacotes correm pela luz até a boca, sem parar
-	float pacote = step(0.55, fract(p.z * 13.0 + TIME * 5.0));
-	vec3 acende = mix(rgb(0.25, 0.85, 1.0), vec3(1.3), pacote);
-	cor = mix(cor, mix(cor_de(5, max(t, 0.4)), acende, febre), luz);
-	acesa = luz;
-	claridade = mix(0.62, 0.80, luz);"""
+const PINTURA := """if (febre > 0.0 && tipo == 0) {
+		// no Flood faixas claras correm pelo azul
+		cor = mix(cor, cor_de(0, t + 0.30), febre * step(0.70, fract(p.z * 4.0 - p.y * 1.5 + TIME * 2.4)));
+	}
+	if (gravada > 0.5) {
+		float luz = smoothstep(0.55, 0.85, min(g.r, g.g));
+		cor = mix(cor, rgb(0.05, 0.05, 0.16), g.b);
+		cor = mix(cor, cor_de(1, t * 0.9), g.r);
+		cor = mix(cor, cor_de(2, max(t, 0.45)), g.g * (1.0 - g.r));
+		vec3 acende = cor_de(5, max(t, 0.4));
+		if (febre > 0.0) {
+			// Flood de Ping: os pacotes correm pela luz até a boca, sem parar
+			acende = mix(acende, mix(rgb(0.25, 0.85, 1.0), vec3(1.3), step(0.55, fract(p.z * 13.0 + TIME * 5.0))), febre);
+		}
+		cor = mix(cor, acende, luz);
+		acesa = luz;
+		claridade = mix(0.74, 0.86, luz);
+	}"""
 
 var _canos: MeshInstance3D
 var _orelhas: Array[MeshInstance3D] = []
@@ -66,9 +72,12 @@ func _init() -> void:
 
 
 func _receita() -> Dictionary:
-	return {"malhas": {"Corpo": _corpo(), "Canos": _fazer_canos(), "Orelha": _fazer_orelha()},
-		"tons": TONS, "lustram": 3, "fosco": METAL, "pintura": PINTURA,
+	return {"tons": TONS, "lustram": 3, "fosco": METAL, "pintura": PINTURA,
 		"gravura": preload("res://dados/armas_tex/metralhaping_turbo.png")}
+
+
+func _fazer_malhas() -> Dictionary:
+	return {"Corpo": _corpo(), "Canos": _fazer_canos(), "Orelha": _fazer_orelha()}
 
 
 func boca() -> Vector3:
@@ -128,7 +137,7 @@ static func _corpo() -> ArrayMesh:
 	f.macio([
 		Vector3(-0.324, -0.037, 0.012), Vector3(-0.300, 0.031, 0.014), Vector3(-0.244, 0.031, 0.010), Vector3(-0.268, -0.037, 0.010),
 	], 0.0, 0.040, 0.013, CREME, "bico")
-	f.torno(-0.004, [[-0.300, 0.0305], [-0.327, 0.0305], [-0.331, 0.0275], [-0.331, 0.0]], MARINHO, 20)
+	f.torno(-0.004, [[-0.300, 0.0305], [-0.327, 0.0305], [-0.331, 0.0275], [-0.331, 0.0]], MARINHO, 16)
 	_bone(f)
 	# telha: marinho com faixa azul, onde a mão esquerda segura
 	f.macio([
@@ -184,7 +193,7 @@ static func _corpo() -> ArrayMesh:
 static func _bone(f: FormaArma) -> void:
 	const C := Vector3(0, 0.022, -0.108)
 	const R := Vector3(0.0455, 0.056, 0.088)
-	const ALTOS := 7
+	const ALTOS := 5
 	const COSTURA := 0.045  # meia largura do fio (rad)
 	# de gomo em gomo: fio claro estreito e o pano estufado entre os fios
 	var colunas: Array = []  # [ângulo, estufado]
@@ -192,8 +201,8 @@ static func _bone(f: FormaArma) -> void:
 		var a := TAU * g / 6.0
 		colunas.append([a - COSTURA, 0.0])
 		colunas.append([a + COSTURA, 0.0])
-		for k in range(1, 5):
-			var u := k / 5.0
+		for k in range(1, 4):
+			var u := k / 4.0
 			colunas.append([a + COSTURA + (TAU / 6.0 - COSTURA * 2.0) * u, sin(PI * u)])
 	var pt := func(c: Array, j: int) -> Vector3:
 		var fi := PI * 0.5 * j / ALTOS
@@ -205,20 +214,20 @@ static func _bone(f: FormaArma) -> void:
 	for i in colunas.size():
 		var a: Array = colunas[i]
 		var b: Array = colunas[(i + 1) % colunas.size()]
-		var fio := i % 6 == 0
+		var fio := i % 5 == 0
 		for j in ALTOS:
 			f.quad([pt.call(a, j), pt.call(b, j), pt.call(b, j + 1), pt.call(a, j + 1)],
 				[nor.call(a, j), nor.call(b, j), nor.call(b, j + 1), nor.call(a, j + 1)], LACA if fio else MARINHO)
 	# fita da base
 	var antes := {}
-	for i in 33:
-		var a := TAU * i / 32.0
+	for i in 25:
+		var a := TAU * i / 24.0
 		var agora := {}
 		for k in 4:
 			var e: Vector2 = [Vector2(1.00, 0.0135), Vector2(1.055, 0.0110), Vector2(1.055, -0.001), Vector2(0.98, -0.003)][k]
 			agora[k] = C + Vector3(cos(a) * R.x * e.x, e.y, sin(a) * R.z * e.x)
 		if i > 0:
-			var a0 := TAU * (i - 1) / 32.0
+			var a0 := TAU * (i - 1) / 24.0
 			var n0 := Vector3(cos(a0) / R.x, 0, sin(a0) / R.z).normalized()
 			var n1 := Vector3(cos(a) / R.x, 0, sin(a) / R.z).normalized()
 			var alto := [Vector3.UP * 1.5, Vector3.ZERO, Vector3.DOWN]
@@ -235,8 +244,8 @@ static func _bone(f: FormaArma) -> void:
 
 ## Aba: folha curva (as pontas caem para os lados), com espessura e fio claro na beirada.
 static func _aba(f: FormaArma, c: Vector3, r: Vector3) -> void:
-	const N := 14
-	const M := 5
+	const N := 10
+	const M := 4
 	const ESPESSURA := 0.0042
 	const ABRE := 1.12
 	var pt := func(i: int, j: int, lado: float) -> Vector3:
@@ -272,10 +281,10 @@ static func _fazer_canos() -> ArrayMesh:
 	for i in 3:
 		var a := TAU * i / 3.0 + PI * 0.5
 		f.mover = Transform3D(Basis.IDENTITY, Vector3(cos(a), sin(a), 0) * 0.0142)
-		f.torno(0.0, [[0.0, 0.0115], [-0.0720, 0.0115], [-0.0760, 0.0098], [-0.0760, 0.0072]], METAL, 12)
-		f.torno(0.0, [[-0.0760, 0.0072], [-0.0745, 0.0066], [-0.0745, 0.0]], MARINHO, 10)
+		f.torno(0.0, [[0.0, 0.0115], [-0.0720, 0.0115], [-0.0760, 0.0098], [-0.0760, 0.0072]], METAL, 10)
+		f.torno(0.0, [[-0.0760, 0.0072], [-0.0745, 0.0066], [-0.0745, 0.0]], MARINHO, 8)
 	f.mover = Transform3D.IDENTITY
-	f.torno(0.0, [[-0.0440, 0.0240], [-0.0445, 0.0285], [-0.0570, 0.0285], [-0.0595, 0.0265], [-0.0595, 0.0]], CORAL, 20)
+	f.torno(0.0, [[-0.0440, 0.0240], [-0.0445, 0.0285], [-0.0570, 0.0285], [-0.0595, 0.0265], [-0.0595, 0.0]], CORAL, 16)
 	return f.fechar()
 
 

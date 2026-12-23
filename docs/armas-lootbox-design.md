@@ -193,6 +193,9 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
   dano x1,5 em cima disso, uma **mecânica nova** (abaixo) e visual novo. Tudo em `Turbo.MELHORIAS`.
 - Fogem da regra do dano: Metralhaping (x1,6 e x1,25, era forte demais) e EscoPTa (x2 e x0,7, porque vira automática).
 - O 2º turbo libera o **ataque especial** (tecla G, com espera por arma): `EspeciaisArmas.FICHAS`.
+- Modelos próprios do 2º turbo (`ModeloTurbo`) têm que rodar numa GT 710: até uns 5 mil triângulos, quase tudo
+  calculado por vértice, cores lidas de uma paleta pronta. Malha e gravura vêm montadas de `dados/armas_turbo`:
+  mexeu no modelo ou na textura, rode `ferramentas/assar_armas_turbo.gd` de novo.
 - Mecânicas do 2º turbo (`MecanicasTurbo`; o dano extra não dispara outra mecânica):
 
 | Arma | O que muda | Tecla G |

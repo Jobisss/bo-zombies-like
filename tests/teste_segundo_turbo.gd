@@ -269,6 +269,10 @@ func _mecanicas() -> void:
 
 	_bater_fixo(g[1])
 	_confere(_moedas_no_ar() == 0, "Pistola RD: acertar sem matar não solta moeda")
+	for arma: String in VisualTurbo.MODELOS:
+		var novo := VisualTurbo.modelo_novo(arma)
+		_confere(ResourceLoader.exists("%s/%s.res" % [ModeloTurbo.PASTA, novo.name]), "%s: o modelo do 2º turbo já vem montado" % arma)
+		novo.free()
 	g[1].vida = 1.0
 	_bater_fixo(g[1])
 	_confere(g[1].morto and _moedas_no_ar() == Moedas.POR_MORTE, "Pistola RD de ouro: a morte solta %d moedinhas" % _moedas_no_ar())

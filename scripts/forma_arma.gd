@@ -20,6 +20,7 @@ func _init(pedacos := {}) -> void:
 
 func fechar() -> ArrayMesh:
 	st.index()
+	st.optimize_indices_for_cache()
 	return st.commit()
 
 
@@ -62,7 +63,6 @@ func uv(regiao: String, z: float, y: float, lado := -1.0) -> Vector2:
 ## Contorno visto de lado (z, y, raio do canto) encolhido em "dentro", com os cantos em arco.
 ## Devolve [pontos, normais], sempre com a mesma quantidade para o mesmo desenho.
 static func contorno(cantos: Array, dentro: float) -> Array:
-	const ARCO := 5
 	var n := cantos.size()
 	var area := 0.0
 	for i in n:
@@ -85,8 +85,12 @@ static func contorno(cantos: Array, dentro: float) -> Array:
 		var raio: float = maxf(cantos[i].z - dentro, 0.0) if convexo else float(cantos[i].z) + dentro
 		var centro := q - m * raio if convexo else q + m * raio
 		var ang := n0.angle_to(n1)
-		for k in ARCO + 1:
-			var nn := n0.rotated(ang * k / ARCO)
+		# pontos pelo quanto o canto dobra e pelo tamanho dele: mais que isto o olho não vê e a placa paga
+		var raio_canto := float(cantos[i].z)
+		var dobra := 90.0 if raio_canto <= 0.0 else (46.0 if raio_canto < 0.0065 else (34.0 if raio_canto < 0.02 else 20.0))
+		var arco := clampi(ceili(absf(rad_to_deg(ang)) / dobra - 0.05), 1, 6)
+		for k in arco + 1:
+			var nn := n0.rotated(ang * k / arco)
 			pts.append(centro + nn * raio if convexo else centro - nn * raio)
 			nor.append(nn)
 	return [pts, nor]
@@ -95,7 +99,7 @@ static func contorno(cantos: Array, dentro: float) -> Array:
 ## Peça gorda: o contorno de lado com espessura 2 * meia em volta de x, e a borda arredondada.
 ## afina: quanto a peça estreita do meio para cima.
 func macio(cantos: Array, x: float, meia: float, borda: float, tipo: int,
-		regiao := "", passos := 3, afina := 0.0) -> void:
+		regiao := "", passos := 2, afina := 0.0) -> void:
 	var y1 := -INF
 	for c: Vector3 in cantos:
 		y1 = maxf(y1, c.y)
@@ -170,7 +174,7 @@ func torno(y: float, perfil: Array, tipo: int, lados: int) -> void:
 
 ## Tubo achatado que segue um caminho visto de lado (z, y). rx = meia largura, ry = meia espessura.
 func tubo(pts: Array, rx: float, ry: float, tipo: int) -> void:
-	const LADOS := 8
+	const LADOS := 6
 	var fechado: bool = (pts[0] as Vector2).distance_to(pts[-1]) < 1e-4
 	var caminho := Curve2D.new()
 	for i in pts.size():
