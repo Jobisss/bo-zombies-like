@@ -8,7 +8,7 @@ extends StaticBody3D
 signal derrubado
 signal explodiu(acertou: bool)
 
-const VEL := 4.0
+const VEL := 4.8
 const GIRO := 1.9  # rad/s: correr de lado ganha dele
 const TEMPO := 8.0
 const PERTO := 0.75

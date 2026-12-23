@@ -181,6 +181,63 @@ func _dono(_net: bool) -> void:
 	conferir("morto pelo convidado: sai da onda e todos ganham pontos", h.vivos.is_empty() and m.progressao.pontos == pts + ChefeSolto.PONTOS
 		and await la(b, "m.progressao.pontos") == pts_b + ChefeSolto.PONTOS)
 
+	# --- apoio do Nó: escudo e cura iguais nos dois lados
+	var no2 := await _parado(h, "no_fantasma", praca)
+	var n2: int = no2.get_meta("id_rede")
+	var c2: ChefeSolto = no2.get_node("Chefe")
+	c2._t_apoio = 9999.0
+	c2._t_copias = 9999.0
+	var amigos: Array[Zumbi] = []
+	for k in 2:
+		var e := h.nascer(ModeloZumbi.Tipo.ERRANTE, false, praca + Vector3(-1.5 + 3.0 * k, 0, -1.5))
+		e.fixo = true
+		e._espera_ataque = 9999.0
+		amigos.append(e)
+	await segundos(1.4)
+	var e0: int = amigos[0].get_meta("id_rede")
+	c2._mandar("apoio")
+	conferir("o convidado vê que ele vai ajudar", await esperar(func() -> bool: return amigos[0].escudo_no != null and amigos[0].escudo_no.ligado(), 3.0))
+	await segundos(0.3)
+	conferir("escudo nos dois, aqui e no convidado", amigos[1].escudo_no.ligado() and await la(a, "z[%d].escudo_no.carga" % e0) > 0.0)
+	conferir("ele não protege a si mesmo", no2.escudo_no == null)
+	var v0 := amigos[0].vida
+	await la(a, "z[%d].levar_dano_regioes({'tronco': %f}, Vector3(0,0,1), 1.0)" % [e0, amigos[0].escudo_no.carga * 0.5])
+	await segundos(0.4)
+	conferir("tiro do convidado gasta o escudo e não a vida", is_equal_approx(amigos[0].vida, v0)
+		and amigos[0].escudo_no.ligado() and amigos[0].escudo_no.carga < amigos[0].escudo_no._carga_cheia * 0.6, amigos[0].escudo_no.carga)
+	await la(a, "z[%d].levar_dano(100000.0)" % e0)
+	await segundos(0.4)
+	conferir("e quebra para todos", not amigos[0].escudo_no.ligado() and not amigos[0].morto
+		and await la(b, "z[%d].escudo_no.carga" % e0) == 0.0)
+	await la(a, "z[%d].levar_dano(%f)" % [e0, amigos[0].vida_max * 0.6])
+	await segundos(0.4)
+	var ferido := amigos[0].vida
+	c2._mandar("apoio")
+	await segundos(1.4)
+	var la_vida: float = await la(b, "z[%d].vida" % e0)
+	conferir("cura o ferido, e os convidados veem a mesma vida", ferido < v0 and amigos[0].vida > ferido + 1.0 and absf(la_vida - amigos[0].vida) < 1.0, [ferido, amigos[0].vida, la_vida])
+
+	# --- cópias
+	var onde := no2.global_position
+	c2._mandar("copias")
+	conferir("nascem 2 cópias", await esperar(func() -> bool: return c2.copias.size() == 2, 3.0), c2.copias.size())
+	await segundos(0.8)
+	if c2.copias.size() == 2:
+		var cid: int = c2.copias[0].get_meta("id_rede")
+		conferir("o convidado vê a cópia", await la(a, "z[%d].get_node('Chefe').qual" % cid) == "copia_no")
+		var pl: Vector3 = await la(a, "z[%d].global_position" % n2)
+		conferir("e o verdadeiro no mesmo lugar que aqui", pl.distance_to(no2.global_position) < 0.6, [onde, no2.global_position, pl])
+		var pb: int = m.progressao.pontos
+		await la(b, "z[%d].levar_dano(100000.0)" % cid)
+		await segundos(0.4)
+		conferir("a cópia cai fácil e não dá o prêmio do chefe", (not is_instance_valid(c2.copias[0]) or c2.copias[0].morto) and m.progressao.pontos == pb)
+		no2.levar_dano(1e7)
+		await segundos(0.5)
+		conferir("sem o verdadeiro as outras somem", _quantos_chefes(h) == 0)
+		conferir("e nos convidados também", await la(a, "m.horda.vivos.size()") == h.vivos.size(), [h.vivos.size()])
+	_limpar(h)
+	await segundos(0.5)
+
 	# --- investida e bolsa das costas
 	var en := await _parado(h, "encarregado", praca + Vector3(-2.5, 0, 0))
 	var eid: int = en.get_meta("id_rede")

@@ -87,7 +87,7 @@ func _initialize() -> void:
 	# pulso: parado leva, pulando não
 	var perto_anel := func() -> bool:
 		for a in l._aneis:
-			if not is_inf(a["t"]) and a["t"] > 0.0 and absf(lerpf(1.7, 13.0, a["t"] / 1.7) - l._dist(j)) < 1.0:
+			if not is_inf(a["t"]) and a["t"] > 0.0 and absf(lerpf(1.7, LutaNoFantasma.PULSO_RAIO, a["t"] / LutaNoFantasma.PULSO_TEMPO) - l._dist(j)) < 1.0:
 				return true
 		return false
 	l.soltar_golpe("pulso")
@@ -100,14 +100,43 @@ func _initialize() -> void:
 	# raio
 	l.soltar_golpe("raio")
 	await _esperar(0.3)
-	_checar(l._raios.size() == 1 and l._raios[0]["disco"].visible, "o raio avisa com um círculo no chão")
+	_checar(l._raios.size() == LutaNoFantasma.RAIOS[0] and l._raios[0]["disco"].visible, "o raio avisa com um círculo no chão")
 	var p3: float = await _passar(h, ce, false, 1.5, func() -> bool: return false)
 	_checar(p3 >= LutaNoFantasma.RAIO_DANO, "quem fica no círculo leva o raio (%.0f)" % p3)
 	l.soltar_golpe("raio")
 	await _esperar(0.3)
-	j.global_position.x += 3.0
-	var p4: float = await _passar(h, ce, false, 1.5, func() -> bool: return false)
+	h.vida_jogador = 100.0
+	h._t_dano = 99.0
+	for k in 100:  # andando sempre, com viradas (cada raio mira de novo)
+		var alvo_x := 76.0 + (4.0 if k < 50 else 8.0)
+		j.global_position.x = move_toward(j.global_position.x, alvo_x, 4.5 / 60.0)
+		j.global_position.z += (4.5 / 60.0) if k > 40 else 0.0
+		ce._espera = 99.0
+		await physics_frame
+	var p4 := 100.0 - h.vida_jogador
 	_checar(p4 == 0.0 and l._raios.is_empty(), "saiu do círculo: não leva nada")
+
+	# apoio: chama ajudantes, põe escudo que quebra com tiro, e cura
+	l.soltar_golpe("apoio")
+	await _esperar(1.6)
+	_checar(l.ajudantes.size() == 2 and l.ajudantes.all(func(a: Zumbi) -> bool: return a.escudo_no != null and a.escudo_no.ligado()), "sem ajudantes, o apoio chama 2 e põe escudo neles")
+	var aj: Zumbi = l.ajudantes[0]
+	var va := aj.vida
+	var cheia := aj.escudo_no.carga
+	aj.levar_dano_regioes({"tronco": cheia * 0.4})
+	_checar(is_equal_approx(aj.vida, va) and aj.escudo_no.ligado() and aj.escudo_no.carga < cheia, "o escudo segura e gasta")
+	aj.levar_dano(cheia)
+	_checar(is_equal_approx(aj.vida, va) and not aj.escudo_no.ligado(), "o escudo quebra com tiro")
+	aj.levar_dano(aj.vida_max * 0.6)
+	_checar(aj.vida < va and not aj.morto, "sem escudo ele volta a levar dano")
+	var ferida := aj.vida
+	l.soltar_golpe("apoio")
+	await _esperar(0.1)
+	_checar(aj.vida > ferida and aj.vida <= aj.vida_max and aj.escudo_no.ligado(), "o apoio seguinte cura o ferido e protege de novo")
+	await _esperar(EscudoNo.TEMPO + 0.5)
+	_checar(not aj.escudo_no.ligado(), "o escudo acaba com o tempo")
+	for a in l.ajudantes:
+		ce._tirar_ajudante(a)
 
 	# pedestal não é lugar seguro
 	j.global_position = Vector3(76, 0.6, 25.7)
@@ -149,17 +178,40 @@ func _initialize() -> void:
 	var p8: float = await _passar(h, ce, true, 10.5, perto_cabo)
 	_checar(p8 == 0.0, "pulando, o cabo passa (%.0f)" % p8)
 
+	# cópias: 3 iguais, a errada solta pacote, ferir o verdadeiro acaba com o truque
+	var casa: Vector3 = Missao.CHEFES["no_fantasma"]["pos"]
+	l.soltar_golpe("copias")
+	await _esperar(0.5)
+	_checar(l.copias.size() == 2 and ce.golpe == "copias" and z.global_position.distance_to(casa) > 5.0, "ele sai do pedestal e aparecem 2 cópias")
+	_checar(absf(l.copias[0].global_position.y - z.global_position.y) < 0.1 and z.global_position.y < 0.3 and l.copias[0].has_node("Placa"), "os 3 ficam no chão, com a mesma placa")
+	l.copias[0].levar_dano(1e6)
+	await _esperar(0.1)
+	_checar(l.copias.size() == 1 and l.pacotes.size() == 1, "derrubar a cópia solta um pacote")
+	z.levar_dano(z.vida_max * (LutaNoFantasma.COPIAS_DANO + 0.01))
+	await _esperar(0.1)
+	_checar(l.copias.is_empty() and ce.golpe == "" and z.global_position.distance_to(casa) < 0.6, "ferir o verdadeiro acaba com o truque e ele volta")
+	l.soltar_golpe("copias")
+	await _esperar(0.2)
+	l._deve_copias = false
+	for k in ceili(LutaNoFantasma.COPIAS_TEMPO * 60.0):
+		h.vida_jogador = 100.0
+		await physics_frame
+	_checar(l.copias.is_empty() and z.global_position.distance_to(casa) < 0.6, "sozinho, o truque acaba em %d s" % LutaNoFantasma.COPIAS_TEMPO)
+	l.limpar_golpes()
+	ce._espera = 99.0
+	j.global_position = Vector3(76, 0.1, 18.0)
+
 	# pacotes
 	l.soltar_golpe("pacotes")
-	_checar(l.pacotes.size() == 2, "fase 2 solta 2 pacotes")
+	_checar(l.pacotes.size() == LutaNoFantasma.PACOTES[1], "fase 2 solta %d pacotes" % LutaNoFantasma.PACOTES[1])
 	h.vida_jogador = 50.0
 	h._t_dano = 0.0
 	var pc: PacoteNo = l.pacotes[0]
 	main.atirador._aplicar_alvos({pc: {"dano": 9999.0, "cabeca": false, "ponto": pc.centro(), "forca": 1.0, "regioes": {"tronco": 9999.0}, "dir": Vector3.FORWARD}}, j.global_position)
-	_checar(l.pacotes.size() == 1 and h.vida_jogador >= 59.9, "derrubar o pacote devolve vida")
+	_checar(l.pacotes.size() == LutaNoFantasma.PACOTES[1] - 1 and h.vida_jogador >= 59.9, "derrubar o pacote devolve vida")
 	var d0: float = l.pacotes[0].global_position.distance_to(j.global_position)
 	await _esperar(0.6)
-	_checar(l.pacotes.size() == 1 and l.pacotes[0].global_position.distance_to(j.global_position) < d0 - 1.0, "o outro persegue o jogador")
+	_checar(not l.pacotes.is_empty() and l.pacotes[0].global_position.distance_to(j.global_position) < d0 - 1.0, "o outro persegue o jogador")
 	var p9: float = await _passar(h, ce, false, 6.0, func() -> bool: return false)
 	_checar(l.pacotes.is_empty(), "o pacote acaba (bateu ou sumiu; dano %.0f)" % p9)
 
@@ -181,17 +233,17 @@ func _initialize() -> void:
 	_checar(m.em_luta, "entrar de novo recomeça a luta")
 
 	# ele usa os golpes sozinho
-	for k in 60 * 22:
+	for k in 60 * 40:
 		h.vida_jogador = 100.0
 		await physics_frame
-	_checar(l.feitos.has("cabos") and l.feitos.has("pacotes") and l.feitos.has("pulso") and l.feitos.has("raio"), "a fase 2 usa os 4 golpes (%s)" % str(l.feitos))
+	_checar(l.feitos.has("cabos") and l.feitos.has("pacotes") and l.feitos.has("pulso") and l.feitos.has("raio") and l.feitos.has("apoio") and l.feitos.has("copias"), "a fase 2 usa os 6 golpes (%s)" % str(l.feitos))
 
 	# fase 3
 	z.levar_dano(1e9)
 	await _esperar(LutaNoFantasma.RUGIDO + 0.2)
-	_checar(ce.fase_luta == 3 and l.feitos.size() == 4, "fase 3")
+	_checar(ce.fase_luta == 3 and l.feitos.size() == 6, "fase 3")
 	var travou := false
-	for k in 60 * 25:
+	for k in 60 * 45:
 		h.vida_jogador = 100.0
 		await physics_frame
 		if ce.golpe == "trava":

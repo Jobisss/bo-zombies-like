@@ -106,6 +106,8 @@ var _espera_ataque := 0.0
 var fone: FoneRamal
 var conexao: LigacaoCurto
 var protetor: LigacaoCurto
+## Escudo que o Nó Fantasma mandou (null = nunca recebeu).
+var escudo_no: EscudoNo
 var _t_luz := 0.0
 var _t_rota := 0.0
 var _vel_atual := 0.0
@@ -414,6 +416,8 @@ func levar_dano(valor: float) -> bool:
 	if is_instance_valid(protetor):
 		protetor.absorver()
 		return false
+	if escudo_no and escudo_no.absorver(valor):
+		return false
 	vida -= valor * mult_dano
 	if vida_minima > 0.0 and vida < vida_minima:
 		vida = vida_minima
@@ -595,6 +599,12 @@ func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_
 		return false
 	if is_instance_valid(protetor):
 		protetor.absorver()
+		return false
+	if escudo_no and escudo_no.ligado():
+		var impacto_no := 0.0
+		for parte in regioes:
+			impacto_no += float(regioes[parte])
+		escudo_no.absorver(impacto_no)
 		return false
 	var dano_vida := 0.0
 	var arrancar: Array[String] = []

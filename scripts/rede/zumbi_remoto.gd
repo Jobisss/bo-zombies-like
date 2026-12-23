@@ -38,6 +38,21 @@ func virar_chefe(nome: String, p_vida: float) -> void:
 	ChefeSolto.soltar(self, nome, horda)
 
 
+## O dono curou esta criatura (o estado comum só baixa a vida, nunca sobe).
+func curou(nova: float) -> void:
+	_mandar_golpes()  # antes, conta o que as armas fizeram aqui
+	if nova > vida:
+		vida = nova
+		_vida_antes = nova
+
+
+## Trocou de lugar de uma vez (cópias do Nó Fantasma): sem escorregar até lá.
+func pular_para(pos: Vector3) -> void:
+	global_position = pos
+	_alvo_pos = pos
+	_vel = Vector3.ZERO
+
+
 static func mascara_soltos(z: Zumbi) -> int:
 	var m := 0
 	for k in NOMES.size():

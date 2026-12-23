@@ -125,6 +125,10 @@ func _ready() -> void:
 			_vestir_encarregado(false)
 		"no_fantasma":
 			_montar_no_fantasma()
+		"copia_no":
+			_montar_no_fantasma(false)
+			z.fixo = true
+			surgir()
 
 
 func _process(delta: float) -> void:
@@ -143,6 +147,9 @@ func _process(delta: float) -> void:
 			_flutuar(delta)
 			if acordado:
 				luta.atualizar(delta)
+		"copia_no":
+			_flutuar(delta)
+			_tremer_copia()
 	_vida_antes = z.vida
 
 
@@ -838,6 +845,31 @@ func _flutuar(delta: float) -> void:
 			_trocar_rosto(_rosto_base)
 
 
+## Aparece num piscar (cópia nova, ou o Nó que trocou de lugar com ela): igual para os dois.
+func surgir() -> void:
+	var cheio := _visual.scale.y
+	_visual.scale = Vector3(cheio * 0.05, cheio * 1.3, cheio * 0.05)
+	_visual.create_tween().tween_property(_visual, "scale", Vector3.ONE * cheio, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## O que entrega a cópia: de tempos em tempos a imagem dela falha para os lados.
+func _tremer_copia() -> void:
+	var falha := fmod(_t + 0.4, 1.5) < 0.18
+	_visual.position.x = sin(_t * 90.0) * 0.12 if falha else 0.0
+
+
+## A cópia estoura: encolhe numa linha e some.
+func _sumir_copia() -> void:
+	_visual.position.x = 0.0
+	_trocar_rosto("dano")
+	for b in _visual.find_children("*", "StaticBody3D", true, false):
+		b.queue_free()
+	var tw := _visual.create_tween()
+	tw.tween_property(_visual, "scale", Vector3(1.6, 0.02, 1.6), 0.16)
+	tw.tween_property(_visual, "scale", Vector3(0.01, 0.02, 0.01), 0.1)
+	tw.tween_callback(_visual.hide)
+
+
 ## Rosto que fica na tela (a luta usa para avisar o próximo golpe).
 func mostrar_rosto(nome: String) -> void:
 	_rosto_base = nome
@@ -860,6 +892,9 @@ func _acabar() -> void:
 			_anel.visible = false
 		if _rotulo_x2:
 			_rotulo_x2.visible = false
+	if qual == "copia_no":
+		_sumir_copia()
+		return
 	if qual != "no_fantasma" or _visual == null:
 		return
 	if luta:
@@ -956,6 +991,18 @@ static func rosto(nome: String) -> Image:
 			for x in [5, 19, 33]:
 				img.fill_rect(Rect2i(x, 12, 10, 12), olho)
 				img.fill_rect(Rect2i(x, 17, 10, 2), Color("#FF5A6A"))
+		"golpe_apoio":  # escudo com uma cruz: vai ajudar os outros
+			var lil := Color("#C79BFF")
+			for y in range(5, 31):
+				var meia := 13 if y < 17 else maxi(13 - (y - 17), 0)
+				img.fill_rect(Rect2i(24 - meia, y, meia * 2, 1), lil)
+			img.fill_rect(Rect2i(22, 9, 4, 14), Color("#3B2A4A"))
+			img.fill_rect(Rect2i(17, 13, 14, 4), Color("#3B2A4A"))
+		"golpe_copias":  # três telinhas iguais
+			for x in [3, 18, 33]:
+				img.fill_rect(Rect2i(x, 11, 12, 13), Color("#C79BFF"))
+				img.fill_rect(Rect2i(x + 2, 15, 3, 3), Color("#3B2A4A"))
+				img.fill_rect(Rect2i(x + 7, 15, 3, 3), Color("#3B2A4A"))
 		"golpe_trava":  # coração piscando: a Pong vem aí
 			for y in 36:
 				for x in 48:

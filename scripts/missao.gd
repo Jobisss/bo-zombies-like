@@ -490,6 +490,8 @@ func _mover_marcador() -> void:
 	if fase in ["encarregado", "no_fantasma"] and is_instance_valid(_chefe):
 		# no Nó Fantasma o monitor avisa o próximo golpe: a seta fica acima dele, sem tapar
 		alvo = _chefe.global_position + Vector3.UP * (4.6 if fase == "no_fantasma" else 2.6)
+		if _chefe_no and _chefe_no.luta and not _chefe_no.luta.copias.is_empty():
+			alvo = CHEFES[fase]["pos"] + Vector3.UP * 4.6  # não entrega qual é o verdadeiro
 		if fase == "no_fantasma" and em_luta and _chefe.escudo:
 			# com escudo a seta mostra o relé pronto mais perto
 			var melhor := INF
@@ -733,6 +735,7 @@ func _nascer_chefe(qual: String) -> void:
 	nome.modulate = Color("#E8A0A8")
 	nome.outline_modulate = Color("#211C2B")
 	nome.position = Vector3.UP * (3.6 if qual == "no_fantasma" else 2.4)
+	nome.name = "Placa"
 	_chefe.add_child(nome)
 
 
