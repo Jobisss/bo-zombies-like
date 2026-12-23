@@ -6,25 +6,23 @@ Para **Windows 64 bits**. Em desenvolvimento.
 1. Baixe **OndaFinal-@VERSAO@-windows.zip** aqui embaixo, extraia e abra `OndaFinal.exe`. Não precisa instalar nada.
 2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e **Executar assim mesmo**. O jogo ainda não tem assinatura digital.
 
-## Novidades
+## Novidades desde a v0.3.0
 **Monstros**
-- **Ramal**, o telefonista: aparece a partir da onda 3, lança o telefone para puxar você e gira o fio no chão (pule!).
-- **Curto**, o roteador de quatro patas: aparece a partir da onda 6, protege outro monstro com um escudo e pula em quem chega perto. Atire no cabo para cortar a proteção.
+- **Sargento Rebote**, chefe novo da onda 25 do Multiplayer Endless: o escudo devolve os tiros, o bumerangue vai e volta (agache!) e o salto cai com uma onda no chão (pule!). Com pouca vida, ele entra em fúria.
+- **Gotejador** agora luta de longe, com bolas de gosma que machucam, deixam lento e sujam a tela.
+- **Curto** mais rápido e em zigue-zague. O escudo que ele dá só cai quando ele morre, e às vezes ele gruda na sua cara: aperte **E** várias vezes para arrancar.
+- **Nó Fantasma** mais difícil: golpes mais rápidos e largos, escudo e cura para os outros monstros, e cópias dele mesmo.
+- **Ramal** puxa mais rápido e acerta uma área maior.
 
-**Armas**
-- O segundo turbo agora multiplica o dano por 1,5, custa 25.000 pontos e muda o jeito de cada arma funcionar.
-- Pistola RD de ouro: segure para atirar em rajadas de 3. Cada morte vale 500 pontos, com moedinhas saltando.
-- Metralhaping mais fraca e com visual novo: a arma vira o próprio Ping.
-- LutoGun com pente de 64 e, no segundo turbo, um caixão que solta espíritos caçadores (tecla **G**).
-- Katana vampira no segundo turbo: um morceguinho na guarda e a lâmina que bebe o sangue e devolve vida.
-- BIATRIX no segundo turbo: um canhão que lança um buraco negro, puxa todo mundo em caracol e estoura (e um bem maior na tecla **G**).
-- EscoPTa no segundo turbo: automática, com 30 balas num tambor em estrela e um megafone no cano que atira aos gritos.
+**Armas no segundo turbo**
+- Pistola RD de ouro: segure para atirar em rajadas de 3.
+- Katana vampira: um morceguinho na guarda e a lâmina que bebe o sangue e devolve vida.
+- BIATRIX: um canhão que lança um buraco negro, puxa todo mundo em caracol e estoura. Na tecla **G**, um bem maior, que dura 6 segundos.
+- EscoPTa: um megafone no cano que atira aos gritos, com as 30 balas num tambor em estrela.
 
-**Multiplayer**
-- Mais monstros a cada amigo na sala, com um pouco mais de vida.
-
-**Mundo**
-- Munição e cura agora ficam em postos presos na parede.
-- As músicas estão desligadas por enquanto.
+**Jogo**
+- As vantagens só se perdem quando você morre de vez. Cair e ser levantado não tira mais nenhuma.
+- Um círculo no centro da tela mostra a recarga da arma.
+- Nuvens novas no céu, com volume e luz de pôr do sol.
 
 Teclas no `LEIA-ME.txt` dentro do ZIP.
