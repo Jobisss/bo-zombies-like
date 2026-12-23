@@ -16,7 +16,7 @@ const METAL := Color("#5B5568")
 const ROUPAS := {
 	"pistola": {"base": Color(0.96, 0.69, 0.16, 0.94), "brilho": Color("#FFF3B8"), "padrao": OURO, "malha": ""},  # nível 2: MODELOS
 	"smg": {"base": Color(0.09, 0.13, 0.32, 0.5), "brilho": Color("#5FE3FF"), "padrao": CIRCUITO, "malha": ""},  # nível 2: MODELOS
-	"lutogun": {"base": Color(0.16, 0.09, 0.27, 0.55), "brilho": Color("#C79BFF"), "padrao": VEIAS, "malha": "Carcaca"},
+	"lutogun": {"base": Color(0.16, 0.09, 0.27, 0.55), "brilho": Color("#C79BFF"), "padrao": VEIAS, "malha": ""},  # nível 2: MODELOS
 	"biatrix": {"base": Color(0.12, 0.08, 0.2, 0.55), "brilho": Color("#74FF38"), "padrao": VEIAS, "malha": "Carcaca"},
 	"escopta": {"base": Color(0.17, 0.11, 0.16, 0.6), "brilho": Color("#FF8A2B"), "padrao": CHAMAS, "malha": "EscoPTa"},
 	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},
@@ -34,6 +34,7 @@ const ROUPAS := {
 const MODELOS := {
 	"pistola": preload("res://scripts/modelo_pistola_ouro.gd"),
 	"smg": preload("res://scripts/modelo_metralhaping_turbo.gd"),
+	"lutogun": preload("res://scripts/modelo_lutogun_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
@@ -257,13 +258,6 @@ static func _pecas(id: String, p: Node3D, k: int) -> void:
 	var deitado := Vector3(PI * 0.5, 0, 0)
 	var luz: Color = ROUPAS[id]["brilho"]
 	match id:
-		"lutogun":  # halo que gira em cima da lápide e duas asinhas
-			var halo := _girar(p, Vector3(0, 0.098, -0.015), Vector3(0.12, 1, 0), 1.6)
-			_mi(halo, _aro(0.052, 0.009), Vector3.ZERO, Color("#FFE9A8"), true)
-			for lado in [-1.0, 1.0]:
-				for i in 3:
-					_mi(p, _bloco(0.006, 0.02, 0.085 - i * 0.018), Vector3(lado * (0.047 + i * 0.006), 0.022 - i * 0.02, 0.075 + i * 0.006),
-						Color("#EFE4FF"), false, Vector3(0.45 - i * 0.12, lado * 0.42, 0))
 		"biatrix":  # três bobinas no cano, a do meio girando com bolinhas
 			for i in 3:
 				_mi(p, _aro(0.122, 0.018), Vector3(0, 0.025, -0.44 + i * 0.075), Color("#6B3FA8") if i != 1 else luz, i == 1, deitado)

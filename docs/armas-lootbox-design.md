@@ -202,7 +202,7 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 |---|---|---|
 | Pistola RD | vira outra arma, toda de ouro (`scripts/modelo_pistola_ouro.gd`), 500 pontos por morte, com moedinhas saltando de quem morre | Febre do Ouro: dano x1,5 por 8 s |
 | Metralhaping | vira o próprio Ping: boné, orelhas, olhos e três canos (`scripts/modelo_metralhaping_turbo.gd`), recarrega mais rápido | Flood de Ping: 3 s sem gastar bala |
-| LutoGun | quem morre vira alma e caça outra criatura | Último Adeus: 3 almas por morte, 7 s |
+| LutoGun | vira um caixão que atira, com um fantasminha na ponta, velas e lápide (`scripts/modelo_lutogun_turbo.gd`); quem morre vira alma e caça outra criatura | Último Adeus: 3 almas por morte, 7 s |
 | BIATRIX | o tiro suga em volta e depois explode | Buraco Verde: redemoinho de 2,5 s e explosão |
 | EscoPTa | automática, tambor de 30 | Tambor Sem Fim: 4 s sem gastar, cada tiro empurra |
 | Ping & Pong | a bola quica para outra criatura (60%) | Partida Relâmpago |

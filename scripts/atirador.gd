@@ -1143,6 +1143,9 @@ func _montar_modelo() -> void:
 	_turbinada = _modelo.find_child("RoupaTurbo", true, false) as ModeloTurbo
 	if _turbinada:
 		pos_cano = _turbinada.boca()
+		if not _turbinada.visores().is_empty():
+			_visores_lutogun = _turbinada.visores().duplicate()
+			_atualizar_visores_lutogun()
 	_cano.position = pos_cano
 	_modelo.add_child(_cano)
 	_maos = MaosArma.new()
@@ -1232,6 +1235,8 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		_maos.desloc_apoio = ModeloLatencia.APOIO.lerp(_latencia.cartao.position + ModeloLatencia.PEGA_SIM, pega_sim) \
 			- ModeloLatencia.APOIO
 		_modelo.visible = suave < 0.84
+	if _turbinada:
+		pos_mira.y -= _turbinada.desce_na_mira()
 	var pos := pos_quadril.lerp(pos_mira, suave) + bob + respira + sway
 	pos.z += _kick
 	pos.x += _kick * _kick_lado * 0.2

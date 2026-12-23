@@ -14,6 +14,7 @@ const SEM_MUNICAO := Color("#FF8E97")
 const ICONES_TURBO := {
 	"pistola": preload("res://dados/hud/pistola_ouro.png"),
 	"smg": preload("res://dados/hud/metralhaping_turbo.png"),
+	"lutogun": preload("res://dados/hud/lutogun_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -277,6 +278,7 @@ func _desenhar_pingpong(arma: Dictionary) -> void:
 const TEMAS_TURBO := {
 	"pistola": {"fundo": Color("#F7C948"), "titulo": "RD", "fita": "balas", "giro": -0.05},
 	"smg": {"fundo": Color("#5B9BFF"), "titulo": "METRA", "fita": "risquinhos", "giro": 0.04},
+	"lutogun": {"fundo": Color("#B48BF0"), "titulo": "LUTO", "fita": "risquinhos", "giro": -0.04},
 }
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},
