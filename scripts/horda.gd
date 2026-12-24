@@ -441,7 +441,7 @@ func _vigiar_travados(dt: float) -> void:
 	var olho := jogador.camera.global_position
 	var espaco := get_world_3d().direct_space_state
 	for z in vivos:
-		if z.morto or z._nascendo > 0.0 or z.so_visual or z.fixo or z.has_node("Chefe"):
+		if z.morto or z._nascendo > 0.0 or z.so_visual or z.fixo or z.na_equipe() or z.has_node("Chefe"):
 			continue  # chefe espera parado de propósito: não pode ser levado para outro ponto
 		var p := z.global_position
 		var d := p.distance_to(jogador.global_position)

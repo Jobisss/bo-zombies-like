@@ -194,6 +194,8 @@ func comecou_onda(n: int, quantas: int) -> void:
 func _escolher_alvos() -> void:
 	var lista := jogadores_vivos()
 	for z in vivos:
+		if z.servico and z.servico.modo != ServicoChicote.Modo.NADA:
+			continue  # o chicote escolhe
 		var melhor: Node3D = null
 		var md := INF
 		for j in lista:
@@ -248,7 +250,7 @@ func _vigiar_travados(dt: float) -> void:
 		return
 	var espaco := get_world_3d().direct_space_state
 	for z in vivos:
-		if z.morto or z._nascendo > 0.0 or not is_instance_valid(z.alvo):
+		if z.morto or z._nascendo > 0.0 or z.na_equipe() or not is_instance_valid(z.alvo):
 			continue
 		var p := z.global_position
 		var d := p.distance_to(z.alvo.global_position)
@@ -329,6 +331,11 @@ func golpe_de(quem: int, id: int, g: Dictionary) -> void:
 		return
 	var r: JogadorRemoto = partida.remotos.get(quem)
 	var dir := (z.global_position - r.global_position).normalized() if r else z.global_basis.z
+	if g.has("servico"):
+		ServicoChicote.atender(z, quem, int(g["servico"][0]), int(g["servico"][1]))
+		return
+	if z.na_equipe() and not g.has("morto"):
+		return  # tiro que saiu antes de o convidado saber que ela mudou de lado
 	if g.has("escudo_no"):
 		if z.escudo_no:
 			z.escudo_no.absorver(maxf(float(g["escudo_no"]), 0.0))

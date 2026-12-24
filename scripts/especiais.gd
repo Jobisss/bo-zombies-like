@@ -18,16 +18,17 @@ const FICHAS := {
 	"lanca_chamas": {"nome": "Sopro do Dragão", "desc": "5 s de fogo azul, mais longe, sem gastar o tanque", "espera": 30.0, "dano": 1.5, "cor": Color("#5BC8FF")},
 	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e deleta", "espera": 25.0, "dano": 8.0, "cor": Color("#C59BE8")},
 	"cafeteira": {"nome": "Bule Cheio", "desc": "6 copos de uma vez", "espera": 25.0, "dano": 1.5, "cor": Color("#DAB38A")},
-	"chicote_rede": {"nome": "Puxão Geral", "desc": "puxa e deixa tonto quem está na frente", "espera": 22.0, "dano": 4.0, "cor": Color("#91CFEB")},
+	"chicote_rede": {"nome": "Briga Geral", "desc": "por 10 s as criaturas em volta se batem entre si", "espera": 35.0, "dano": 0.0, "cor": Color("#91CFEB")},
 	"latencia_zero": {"nome": "Lag Geral", "desc": "congela todo mundo em volta por 4,5 s", "espera": 30.0, "dano": 1.5, "cor": Color("#A7E3CC")},
 	"fibra_laser": {"nome": "Varredura", "desc": "giro de laser que corta as pernas", "espera": 25.0, "dano": 1.7, "cor": Color("#FF94C9")},
 	"teclado_mecanico": {"nome": "Ctrl + Alt + Del", "desc": "3 ondas de choque para a frente", "espera": 22.0, "dano": 1.2, "cor": Color("#B9A6DA")},
 	"carimbo_demitido": {"nome": "Demissão em Massa", "desc": "demite até 12 de uma vez", "espera": 40.0, "dano": 1.0, "cor": Color("#E65761")},
 }
 ## Especiais que ligam um modo por alguns segundos.
-const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "lanca_chamas": 5.0}
+const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "lanca_chamas": 5.0, "chicote_rede": ServicoChicote.TEMPO_BRIGA}
 const CONGELA := 4.5
-const TONTO_PUXAO := 2.5
+## Briga Geral: até onde pega, em volta do jogador (atravessa parede).
+const RAIO_BRIGA := 14.0
 ## Último Adeus: quantos espíritos, até onde (do jogador) caçam e a velocidade do voo.
 const ESPIRITOS := 6
 const ESPIRITO_ALCANCE := 16.0
@@ -117,7 +118,7 @@ func usar() -> bool:
 		"lanca_chamas": _sopro_do_dragao(a)
 		"mouse_bumerangue": saiu = _selecionar(a)
 		"cafeteira": _bule_cheio(a)
-		"chicote_rede": saiu = _puxao(a)
+		"chicote_rede": saiu = _briga_geral(a)
 		"latencia_zero": _lag(a)
 		"fibra_laser": _varredura(a)
 		"teclado_mecanico": _ctrl_alt_del(a)
@@ -532,24 +533,33 @@ func _bule_cheio(a: Dictionary) -> void:
 			atirador._lancar_copo(de, centro + volta, float(a["dano"]) * float(FICHAS["cafeteira"]["dano"]), float(a["queimadura"])))
 
 
-func _puxao(a: Dictionary) -> bool:
-	var lista := _alvos(12.0, 0.4, 8)
-	if lista.is_empty():
+## O cabo dá curto em todo mundo em volta: param de caçar os jogadores e se batem. Quem trabalha para
+## alguém continua trabalhando; chefe não entra na briga, mas apanha.
+func _briga_geral(a: Dictionary) -> bool:
+	var h: Horda = atirador.horda
+	if h == null:
 		return false
+	var meu := atirador.jogador.global_position
+	var lista: Array[Zumbi] = []
+	var chefes := 0
+	for z in h.vivos:
+		if not _vale(z) or z.global_position.distance_to(meu) > RAIO_BRIGA:
+			continue
+		if ServicoChicote.pode(z):
+			lista.append(z)
+		elif _chefe(z):
+			chefes += 1
+	if lista.is_empty() or lista.size() + chefes < 2:
+		return false  # sozinha ela não tem com quem brigar
 	var cor: Color = FICHAS["chicote_rede"]["cor"]
 	var de: Vector3 = atirador._saida_chicote()
-	var alvos := {}
-	for z in lista:
-		_somar(alvos, z, _dano(a, z))
-		_fx("raio", de, alvos[z]["ponto"], 0.05, cor)
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "CONECTA!")
-	atirador._tocar("chicote_estalo", 0.8)
-	atirador._tocar("chicote_plugue", 0.9)
-	_bater(alvos, _olho(), 0.0, "chicote_rede")
-	for z in lista:
-		if _vale(z) and z is Zumbi and not _chefe(z):
-			z.iniciar_puxao_chicote(atirador.jogador)
-			_atordoar(z, TONTO_PUXAO)
+	_modo("chicote_rede", "BRIGA GERAL!", "chicote_estalo", 0.7)
+	_fx("anel", _chao(), Vector3.ZERO, RAIO_BRIGA, ServicoChicote.VERMELHO)
+	atirador._tocar("chicote_plugue", 0.8)
+	for i in lista.size():
+		if i < 8:
+			_fx("raio", de, lista[i].centro(), 0.025, cor)
+		ServicoChicote.pedir(lista[i], ServicoChicote.Modo.BRIGA, Turbo.nivel(a))
 	return true
 
 

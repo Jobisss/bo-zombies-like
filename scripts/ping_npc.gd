@@ -370,7 +370,7 @@ func _pulso() -> void:
 	var dano := _dano_base() * PULSO_FRACAO
 	var lista: Array[Zumbi] = horda.vivos.duplicate()
 	for z in lista:
-		if not is_instance_valid(z) or z.morto:
+		if not is_instance_valid(z) or z.morto or z.na_equipe():
 			continue
 		var p: Vector3 = z.global_position
 		if Vector2(p.x - centro.x, p.z - centro.z).length() > PULSO_RAIO:

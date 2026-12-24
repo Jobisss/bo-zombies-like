@@ -1,6 +1,8 @@
 class_name ChicoteRede
 extends Node3D
 ## O cabo abre em arco, fica tenso ao conectar e recolhe. As duas pontas continuam no mundo.
+## Numa criatura o plugue encaixa (o que acontece com ela: Atirador._plugar_chicote e ServicoChicote);
+## numa beirada o jogador é que sobe.
 
 signal acertou(alvo: Node3D, ponto: Vector3, dano: float)
 signal conectou
@@ -12,6 +14,7 @@ enum Fase { REPOUSO, ESTALO, ZUMBI, BEIRADA, VOLTA }
 const SEGMENTOS := 16
 const T_ESTALO := 0.17
 const T_VOLTA := 0.21
+const T_PLUGADO := 0.42
 const FOLGA_MIRA := 0.43
 
 var fase := Fase.REPOUSO
@@ -116,8 +119,6 @@ func lancar(origem: Vector3, frente: Vector3, alcance: float, dano: float, recar
 func cancelar() -> void:
 	if fase == Fase.BEIRADA and is_instance_valid(_jogador):
 		_jogador.cancelar_puxao_chicote()
-	if fase == Fase.ZUMBI and is_instance_valid(_alvo) and _alvo is Zumbi:
-		_alvo.cancelar_puxao_chicote(_jogador)
 	_alvo = null
 	if ativo() and fase != Fase.VOLTA:
 		mudou.emit("chicote_solta", [_ponta])
@@ -151,9 +152,7 @@ func _physics_process(delta: float) -> void:
 		Fase.ZUMBI:
 			if not _valido(_alvo) or not _visivel(_alvo.to_global(_ancora_local), _alvo):
 				_recolher()
-			elif _alvo is Zumbi and not _alvo.puxado_por(_jogador) and _tempo >= 0.12:
-				_recolher()
-			elif _tempo > 0.72:
+			elif _tempo > T_PLUGADO:
 				_recolher()
 		Fase.BEIRADA:
 			if not _jogador.em_puxao_chicote():
@@ -204,8 +203,6 @@ func _engatar() -> void:
 			fase = Fase.ZUMBI
 			_luz.show()
 			acertou.emit(_alvo, ponto, _dano)
-			if _valido(_alvo) and _alvo is Zumbi:
-				_alvo.iniciar_puxao_chicote(_jogador)
 			mudou.emit("chicote_prende", [_alvo, _ancora_local])
 			conectou.emit()
 			return
@@ -286,8 +283,6 @@ static func _boneco(r: Dictionary) -> Node3D:
 
 
 func _recolher() -> void:
-	if fase == Fase.ZUMBI and is_instance_valid(_alvo) and _alvo is Zumbi:
-		_alvo.cancelar_puxao_chicote(_jogador)
 	_alvo = null
 	mudou.emit("chicote_solta", [_ponta])
 	_fim = _ponta

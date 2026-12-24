@@ -71,7 +71,7 @@ a chaleira enche o copo e você joga o copo no zumbi ou na área; ele fica queim
 
 ## 4. Cabo de Rede Chicote (incomum)
 
-**Ideia:** golpe com cabo de rede; puxa a criatura até você (ou você até uma beirada) a 6 m.
+**Ideia:** o plugue encaixa na criatura e ela passa a trabalhar para você por um tempo (`scripts/servico_chicote.gd`). Numa beirada, o cabo puxa você até lá. Alcance de 6 m.
 
 - **Forma:** um cabo de rede grosso, enrolado na mão, com o plugue RJ45 transparente na ponta.
   Um alicate de crimpar fica preso no cabo como cabo de chicote.
@@ -79,10 +79,21 @@ a chaleira enche o copo e você joga o copo no zumbi ou na área; ele fica queim
   verde, azul, marrom), punho do alicate amarelo.
 - **Ataque:** o braço inteiro estala pra frente, o cabo se estica numa curva e o plugue "clica"
   no zumbi (encaixa como numa porta de rede, com um brilho verde de "conectado").
-- **Puxão:** o cabo fica reto e tenso, a criatura escorrega até você. Se o alvo for uma beirada
-  ou um ponto alto, é você que vai até lá.
+- **Trabalhando:** a criatura põe um capacete amarelo e caça as outras; o tempo que falta aparece em cima
+  dela. Suas armas passam por ela. Quem apanha dela larga o jogador e revida por 3 s. O que ela mata rende os
+  pontos de um abate. No fim do turno ela morre (também conta). Só com a equipe viva, a rodada acaba em 2,5 s.
+
+  | | sem turbo | 1º turbo | 2º turbo |
+  |---|---|---|---|
+  | Ao mesmo tempo | 1 | 2 | 5 (o cabo pluga até 3 de uma vez) |
+  | Tempo | 15 s | 18 s | 20 s |
+  | Golpe dela (vida de uma criatura comum da onda) | 40% | 55% | 80% |
+
+- **Sem vaga, ou num chefe:** a chicotada só machuca, e manda a equipe atacar aquele alvo ("PEGA!"). Chefes e
+  as cópias do Nó Fantasma nunca são plugados; criatura com escudo do Curto ou do Nó também não.
+- **Beirada:** se o alvo for uma beirada ou um ponto alto, o cabo puxa você até lá.
 - **HUD:** adesivo azul-celeste, apelido "CONECTA". A fita mostra um ícone de rede com as
-  barrinhas enchendo enquanto recarrega o puxão.
+  barrinhas enchendo enquanto recarrega, e ao lado há um capacetinho por vaga da equipe.
 - **Som:** estalo de chicote e um "tlec" de plugue entrando.
 
 ## 5. Latência Zero (rara)
@@ -206,7 +217,7 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 | Lança-Chamas | o extintor vira um dragão (`scripts/modelo_lanca_chamas_turbo.gd`); quem morre em chamas explode e deixa fogo no chão, e o fogo passa mais longe | Sopro do Dragão: 5 s de fogo azul, mais largo e mais longe, sem gastar o tanque, dano x1,5 |
 | Mouse Bumerangue | selecionada sofre 40% a mais de tudo por 5 s | Selecionar Tudo |
 | Cafeteira | pisar na própria poça cura 5/s e dá +25% de velocidade | Bule Cheio |
-| Chicote | o cabo se divide e puxa até 3 | Puxão Geral |
+| Chicote | 5 criaturas trabalham para você, e o cabo pluga até 3 de uma vez | Briga Geral: por 10 s, todas as criaturas até 14 m (menos chefes) largam os jogadores e se batem; espera de 35 s |
 | Latência Zero | eco: 60% do dano de novo após 0,9 s | Lag Geral |
 | Fibra Laser | o feixe se divide para mais 2 (50%) | Varredura |
 | Teclado | 3 teclas voam em quem está longe (50%) | Ctrl + Alt + Del |

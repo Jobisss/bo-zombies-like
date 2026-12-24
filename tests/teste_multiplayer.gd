@@ -248,6 +248,7 @@ func _dono(pela_net: bool) -> void:
 		await _telefone(p, h, h.vivos[0], ramal_id, a, b)
 	await _curto(p, h, a, b)
 	await _gosma(p, h, a, b)
+	await _chicote(p, h, a, b)
 	for id_c in [a, b]:
 		await la(id_c, "m.horda.set('_t_dano', 99.0)")
 		p.ferir(id_c, 500.0, 0)
@@ -310,6 +311,40 @@ func _telefone(p: Partida, h: HordaRede, z: Zumbi, id: int, a: int, b: int) -> v
 	await la(a, "z[%d].soltar('braco_e', V)" % id)
 	conferir("braço que o convidado arranca solta para todos", await esperar(func() -> bool: return z.soltos.has("braco_e"), 2.0)
 		and not f.ocupado() and await esperar_la(b, "z[%d].soltos.has('braco_e')" % id, 2.0))
+	h.esperando_inicio = false
+
+
+## O convidado pluga criaturas do dono: elas trabalham para ele, dentro do limite dele, e todos veem.
+func _chicote(p: Partida, h: HordaRede, a: int, b: int) -> void:
+	h.esperando_inicio = true
+	for zz: Zumbi in h.vivos.duplicate():
+		zz._morrer()
+	h.faltam = 5
+	var pe: Vector3 = p.remotos[a].global_position
+	var lista: Array[Zumbi] = []
+	for k in 3:
+		var z := h.nascer(ModeloZumbi.Tipo.ERRANTE, false, pe + Vector3(1.2 * k - 1.2, 0, 2.0))
+		z._nascendo = 0.0
+		lista.append(z)
+	await segundos(1.3)
+	var id: int = lista[0].get_meta("id_rede")
+	var pontos := int(await la(a, "m.progressao.pontos"))
+	await la(a, "z[%d].partida.golpe(%d, {'servico': [1, 0]})" % [id, id])
+	conferir("convidado pluga a criatura do dono", await esperar(func() -> bool: return lista[0].na_equipe() and lista[0].servico.quem == a, 2.0))
+	conferir("e todos veem ela trabalhando para ele", await esperar_la(a, "z[%d].na_equipe() and m.atirador.equipe_chicote().size() == 1" % id, 2.0)
+		and await esperar_la(b, "z[%d].na_equipe() and m.atirador.equipe_chicote().size() == 0" % id, 2.0))
+	var id2: int = lista[1].get_meta("id_rede")
+	await la(a, "z[%d].partida.golpe(%d, {'servico': [1, 0]})" % [id2, id2])
+	await segundos(0.5)
+	conferir("o limite de 1 vale na rede", not lista[1].na_equipe())
+	conferir("a morte que ela dá rende pontos para ele", await esperar(func() -> bool: return lista[1].morto or lista[2].morto, 14.0)
+		and await esperar_la(a, "m.progressao.pontos >= %d" % (pontos + Progressao.PONTOS_ABATE), 2.0))
+	if not lista[0].morto:
+		lista[0].servico.resta = 0.1
+	conferir("no fim do turno ela morre para todos", await esperar(func() -> bool: return lista[0].morto, 3.0) and await esperar_la(b, "not z.has(%d)" % id, 2.0))
+	for zz: Zumbi in h.vivos.duplicate():
+		zz._morrer()
+	h.faltam = 0
 	h.esperando_inicio = false
 
 

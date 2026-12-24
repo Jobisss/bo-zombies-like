@@ -24,6 +24,10 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - Um extintor de incêndio que cospe fogo, no lugar do Grampeador. Quem queima passa o fogo para quem encostar.
 - No segundo turbo ele vira um dragão: quem morre em chamas explode. Na tecla **G**, fogo azul por 5 segundos.
 
+**Cabo de Rede Chicote refeito**
+- O plugue agora faz o monstro trabalhar para você: ele põe um capacete e caça os outros. Um por vez, 2 no primeiro turbo e 5 no segundo. Chefes não obedecem.
+- Tecla **G**: Briga Geral. Por 10 segundos, os monstros em volta se batem entre si.
+
 **Jogo**
 - As vantagens só se perdem quando você morre de vez. Cair e ser levantado não tira mais nenhuma.
 - Um círculo no centro da tela mostra a recarga da arma.

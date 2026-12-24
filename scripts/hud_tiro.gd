@@ -573,7 +573,35 @@ func _desenhar_chicote(arma: Dictionary) -> void:
 	draw_string(_fonte, base + Vector2(-65 - _largura_texto(titulo, 17) * 0.5, -15),
 		titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TINTA)
 	_fita(base + Vector2(-77, -51), 150, -0.025, fundo, tema["fita"], atirador.carga_chicote(), 4)
+	_vagas_chicote(base + Vector2(-148, -20))
 	_nome_e_icone(arma, base, 70)
+
+
+## Um capacetinho por vaga da equipe: aceso e com o tempo que falta, ou apagado se está livre.
+func _vagas_chicote(canto: Vector2) -> void:
+	var nivel := Turbo.nivel(atirador.arma())
+	var equipe := atirador.equipe_chicote()
+	var vagas := maxi(ServicoChicote.LIMITE[nivel], equipe.size())
+	var larg := vagas * 27.0 + 10.0
+	var centro := canto - Vector2(larg * 0.5, 0)
+	_caixa_adesivo(centro, Vector2(larg, 32), -0.03, MARFIM)
+	draw_set_transform(centro, -0.03)
+	for i in vagas:
+		var p := Vector2((i - (vagas - 1) * 0.5) * 27.0, 2)
+		var cor := ServicoChicote.AMARELO if i < equipe.size() else Color("#C9BCA8")
+		var casco := PackedVector2Array()
+		for k in 9:
+			casco.append(p + Vector2(-cos(PI * k / 8.0) * 8.5, -sin(PI * k / 8.0) * 9.0))
+		draw_colored_polygon(casco, cor)
+		draw_polyline(casco, TINTA, 1.5, true)
+		draw_line(p + Vector2(-11, 0), p + Vector2(11, 0), TINTA, 4.5)
+		draw_line(p + Vector2(-9.5, 0), p + Vector2(9.5, 0), cor, 2.0)
+		if i < equipe.size():
+			var s := equipe[i].servico
+			var falta := clampf(s.resta / ServicoChicote.TEMPO[s.nivel], 0.0, 1.0)
+			draw_line(p + Vector2(-9.5, 7), p + Vector2(9.5, 7), TINTA, 4.0)
+			draw_line(p + Vector2(-9.0, 7), p + Vector2(-9.0 + 18.0 * falta, 7), VERDE if falta > 0.25 else VERMELHO, 2.5)
+	draw_set_transform(Vector2.ZERO, 0.0)
 
 
 func _desenhar_carimbo(arma: Dictionary) -> void:

@@ -514,18 +514,16 @@ func _golpe(id: int, g: Dictionary) -> void:
 		horda.golpe_de(multiplayer.get_remote_sender_id(), id, g)
 
 
-func puxar(id: int, pos: Vector3) -> void:
-	_puxar.rpc_id(1, id, pos)
+## A criatura foi plugada pelo chicote de "quem" (ver ServicoChicote): os convidados põem a roupa nela.
+func mudou_de_lado(id: int, modo: int, nivel: int, quem: int) -> void:
+	_mudou_de_lado.rpc(id, modo, nivel, quem)
 
 
-@rpc("any_peer", "call_remote", "unreliable_ordered", 4)
-func _puxar(id: int, pos: Vector3) -> void:
-	if not dono():
-		return
-	var z: Variant = horda.zumbis.get(id)
-	if is_instance_valid(z) and not (z as Zumbi).morto and (z as Zumbi).global_position.distance_to(pos) < 25.0:
-		(z as Zumbi).global_position = pos
-		(z as Zumbi)._ataque = -1.0
+@rpc("authority", "call_remote", "reliable")
+func _mudou_de_lado(id: int, modo: int, nivel: int, quem: int) -> void:
+	var z: Variant = horda.zumbis.get(id) if is_instance_valid(horda) else null
+	if is_instance_valid(z) and not (z as Zumbi).morto:
+		ServicoChicote.comecar(z, modo, nivel, quem)
 
 
 ## A criatura morreu no PC do dono com o golpe de um convidado que ainda não sabia: os pontos são dele.

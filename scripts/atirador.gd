@@ -1605,6 +1605,11 @@ func carga_chicote() -> float:
 	return _chicote.carga() if _chicote else 1.0
 
 
+## Criaturas trabalhando para mim agora.
+func equipe_chicote() -> Array[Zumbi]:
+	return ServicoChicote.equipe(horda, ServicoChicote.eu(horda)) if horda else ([] as Array[Zumbi])
+
+
 func _montar_chicote() -> void:
 	_vista_chicote = ModeloChicote.criar()
 	_modelo.add_child(_vista_chicote)
@@ -1613,7 +1618,7 @@ func _montar_chicote() -> void:
 		_chicote.name = "ChicoteRede"
 		_chicote.configurar(jogador, _saida_chicote)
 		add_child(_chicote)
-		_chicote.acertou.connect(_dano_chicote)
+		_chicote.acertou.connect(_plugar_chicote)
 		_chicote.conectou.connect(_tocar.bind("chicote_plugue", 1.0, -3.0))
 		_chicote.mudou.connect(func(nome: String, dados: Array) -> void: _avisar(nome, dados))
 
@@ -1630,9 +1635,27 @@ func _usar_chicote(a: Dictionary) -> void:
 		_tocar(String(a["som"]))
 
 
-func _dano_chicote(alvo: Node3D, ponto: Vector3, valor: float) -> void:
+## O plugue encaixou: com vaga na equipe a criatura passa a trabalhar para o jogador. Sem vaga (ou
+## num chefe) é uma chicotada comum, que também manda a equipe pegar aquele alvo.
+func _plugar_chicote(alvo: Node3D, ponto: Vector3, valor: float) -> void:
 	if not is_instance_valid(alvo) or alvo.morto or (alvo is Boneco and not Boneco.ativos):
 		return
+	if alvo is Zumbi and horda:
+		var nivel := Turbo.nivel(arma())
+		var vagas: int = ServicoChicote.LIMITE[nivel] - equipe_chicote().size()
+		if vagas > 0 and ServicoChicote.pode(alvo):
+			var novos := [alvo]
+			if Turbo.no_maximo(arma()):
+				novos.append_array(mecanicas.dividir_cabo(alvo, ponto, vagas - 1))
+			for z: Zumbi in novos:
+				_mostrar_a_todos("_fx_especial", ["palavra", z.centro() + Vector3.UP * 0.9, Vector3.ZERO, 1.0,
+					ServicoChicote.VERDE, "CONTRATADO!"])
+				ServicoChicote.pedir(z, ServicoChicote.Modo.TRABALHO, nivel)
+			acertou.emit("corpo", 0)
+			return
+		if not equipe_chicote().is_empty():
+			_mostrar_a_todos("_fx_especial", ["palavra", ponto + Vector3.UP * 0.7, Vector3.ZERO, 1.0, ServicoChicote.AMARELO, "PEGA!"])
+			ServicoChicote.pedir(alvo, ServicoChicote.Modo.ORDEM, nivel)
 	var alvos: Dictionary = {}
 	_somar_alvo(alvos, alvo, "tronco", valor, ponto, Vector3.ZERO)
 	_aplicar_alvos(alvos, _saida_chicote(), 0.0, ID_CHICOTE)

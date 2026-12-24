@@ -683,6 +683,8 @@ func _physics_process(delta: float) -> void:
 			if l.z < 0.05 and l.z > -DIST_ARRANCAR - 0.25 and absf(l.x) < float(jan["w"]) * 0.5 + 0.35 and absf(l.y) < 1.0:
 				achou = jan
 				break
+		if z.servico and z.servico.modo != ServicoChicote.Modo.NADA:
+			achou = {}  # mudou de lado (chicote): não está atrás de quem ficou aqui dentro
 		if z.gosma and z.gosma.ve_alvo():
 			achou = {}  # o Gotejador briga de longe: com o alvo à vista, não perde tempo com tábua
 		z.altura_peitoril = pulo

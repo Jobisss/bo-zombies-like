@@ -204,7 +204,7 @@ func tem_alvo() -> bool:
 ## Sem tipo de propósito: a criatura pode ter sido apagada (a luta de chefe tira a onda da cena), e
 ## passar um objeto apagado para um parâmetro Zumbi derruba o jogo antes do is_instance_valid.
 func _alvo_valido(z: Variant) -> bool:
-	return is_instance_valid(z) and not z.morto and not z.so_visual and z._nascendo <= 0.6 and z.is_visible_in_tree()
+	return is_instance_valid(z) and not z.morto and not z.so_visual and not z.na_equipe() and z._nascendo <= 0.6 and z.is_visible_in_tree()
 
 
 func _escolher_alvo() -> void:

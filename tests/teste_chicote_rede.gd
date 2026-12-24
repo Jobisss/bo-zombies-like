@@ -101,13 +101,18 @@ func _initialize() -> void:
 	a._disparar()
 	_confere(chicote.fase == ChicoteRede.Fase.ESTALO and z.vida == 200.0, "cabo estala antes de acertar")
 	await _quadros(14)
-	_confere(chicote.fase == ChicoteRede.Fase.ZUMBI and chicote._luz.visible and z.puxado_por(j), "plugue verde engata na criatura")
-	_confere(is_equal_approx(z.vida, 175.0), "golpe tira 25 de vida uma vez")
+	_confere(chicote.fase == ChicoteRede.Fase.ZUMBI and chicote._luz.visible and z.na_equipe(), "plugue verde engata e a criatura passa a trabalhar")
+	_confere(is_equal_approx(z.vida, 200.0), "contratar não machuca")
 	a._disparar()
 	await _quadros(42)
-	_confere(z.global_position.distance_to(inicio) > 3.4 and z.global_position.distance_to(j.global_position) >= 1.08,
-		"puxa até perto do jogador sem sobrepor as cápsulas (distância %.2f)" % z.global_position.distance_to(j.global_position))
-	_confere(is_equal_approx(z.vida, 175.0) and a.carga_chicote() < 1.0, "clique durante o puxão não reaplica o golpe")
+	_confere(not chicote.ativo() and z.global_position.distance_to(inicio) < 3.2, "o cabo solta e não arrasta a criatura")
+	_confere(a.carga_chicote() < 1.0, "clique antes da recarga não faz nada")
+	main.horda.vivos.erase(z)
+	z.queue_free()
+	z = main.horda.nascer(ModeloZumbi.Tipo.ERRANTE, false, Vector3(0, 0.05, -5.30))
+	z._nascendo = 0.0
+	z._visual.position.y = 0.0
+	z.vida = 175.0
 	await _quadros(75)
 	_confere(is_equal_approx(a.carga_chicote(), 1.0), "barras voltam a encher depois da recarga")
 
@@ -117,7 +122,7 @@ func _initialize() -> void:
 	await _quadros(4)
 	a._disparar()
 	await _quadros(26)
-	_confere(z.vida == 175.0 and not z.puxado_por(j), "criatura além de seis metros fica fora do alcance")
+	_confere(z.vida == 175.0 and not z.na_equipe(), "criatura além de seis metros fica fora do alcance")
 	await _quadros(102)
 	z.global_position = Vector3(0, 0.05, -5.0)
 	z.alvo = null
@@ -126,14 +131,14 @@ func _initialize() -> void:
 	await _quadros(4)
 	a._disparar()
 	await _quadros(26)
-	_confere(z.vida == 175.0 and not z.puxado_por(j) and not j.em_puxao_chicote(), "parede bloqueia o golpe e não vira ponto de escalada")
+	_confere(z.vida == 175.0 and not z.na_equipe() and not j.em_puxao_chicote(), "parede bloqueia o golpe e não vira ponto de escalada")
 	parede.queue_free()
 	await _quadros(102)
 	a._disparar()
 	await _quadros(15)
 	a.trocar_para(a.indice_de("pistola"))
-	_confere(not chicote.ativo() and not z.puxado_por(j) and a.carga_chicote() < 1.0,
-		"trocar de arma solta a criatura e preserva a recarga")
+	_confere(not chicote.ativo() and a.carga_chicote() < 1.0,
+		"trocar de arma recolhe o cabo e preserva a recarga")
 	main.horda.vivos.erase(z)
 	z.queue_free()
 	await _quadros(110)
