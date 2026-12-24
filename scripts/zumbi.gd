@@ -159,6 +159,10 @@ uniform bool furia_rebote = false;
 varying float altura_rebote;
 uniform float queimando = 0.0;
 uniform float tostado = 0.0; // Lança-Chamas: a pele vai virando carvão
+uniform float em_chamas = 0.0; // e o fogo corre por cima dela
+uniform float chama_azul = 0.0;
+uniform sampler2D relevo_fogo : filter_linear_mipmap, repeat_enable;
+varying vec3 v_corpo;
 uniform float pressao_carimbo = 0.0;
 uniform float sumir = 0.0;
 uniform vec4 lado = vec4(0.0);  // plugada pelo chicote: cor de quem mudou de lado (alfa = quanto)
@@ -173,6 +177,7 @@ varying float v_cima;
 varying float v_recorte;
 void vertex() {
 	altura_rebote = VERTEX.y;
+	v_corpo = VERTEX;
 	if (pressao_carimbo > 0.0) {
 		VERTEX.xz *= 1.0 + pressao_carimbo * 0.24;
 		VERTEX.y *= 1.0 + pressao_carimbo * 0.10;
@@ -206,6 +211,17 @@ void fragment() {
 	cor = mix(cor, cor * vec3(0.8, 0.32, 0.27) + vec3(0.31, 0.045, 0.035), queimando * 0.68);
 	cor = mix(cor, cor * vec3(0.26, 0.17, 0.17) + vec3(0.035, 0.008, 0.004), tostado);
 	cor = mix(cor, lado.rgb, lado.a * (0.35 + 0.65 * min(v_recorte * 2.0, 1.0)));
+	if (em_chamas > 0.0) {
+		// as mesmas faixas chapadas de Fogo, subindo pelo corpo; os buracos deixam ver quem é
+		vec2 p = vec2(v_corpo.x + v_corpo.z, v_corpo.y);
+		float r = texture(relevo_fogo, vec2(p.x * 0.90, p.y * 0.50 - TIME * 0.70)).g * 0.65
+			+ texture(relevo_fogo, vec2(p.x * 2.00 + 0.3, p.y * 1.00 - TIME * 1.20)).g * 0.35;
+		float v = (r - 0.505 - 0.075 * smoothstep(0.55, 0.85, p.y)) * 0.8 + v_recorte * 0.13 - (1.0 - em_chamas) * 0.6;
+		cor = mix(cor, mix(vec3(0.68, 0.030, 0.014), vec3(0.10, 0.045, 0.62), chama_azul), step(0.0, v));
+		cor = mix(cor, mix(vec3(1.0, 0.19, 0.012), vec3(0.060, 0.26, 1.0), chama_azul), step(0.035, v));
+		cor = mix(cor, mix(vec3(1.0, 0.58, 0.045), vec3(0.16, 0.74, 1.0), chama_azul), step(0.085, v));
+		cor = mix(cor, mix(vec3(1.0, 0.95, 0.60), vec3(0.86, 1.0, 1.0), chama_azul), step(0.15, v));
+	}
 	if (furia_rebote) {
 		float pisca = 0.5 + 0.5 * sin(TIME * 16.0);
 		cor += vec3(0.32, 0.015, 0.0) * v_recorte;
@@ -419,6 +435,17 @@ func tostar(quanto: float) -> void:
 		_mat.set_shader_parameter("tostado", quanto)
 
 
+## O fogo correndo pela pele, de 0 a 1 (Fogo chama a cada quadro).
+func em_chamas(quanto: float, azul: bool) -> void:
+	if quanto > 0.0 and _chama == 0.0:
+		_mat.set_shader_parameter("relevo_fogo", preload("res://dados/efeitos/fogo.png"))
+	if not is_equal_approx(quanto, _chama) or quanto == 0.0:
+		_chama = maxf(quanto, 0.0)
+		_mat.set_shader_parameter("em_chamas", _chama)
+	_mat.set_shader_parameter("chama_azul", float(azul))
+
+
+var _chama := 0.0
 var tostado := 0.0
 ## Chefe com escudo (Nó Fantasma até ligar os relés R1 e R2 da Arena): não leva dano.
 var escudo := false
