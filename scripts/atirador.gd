@@ -1328,9 +1328,10 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		_animar_cafe(dt)
 	elif id == ID_CHICOTE:
 		var gesto := _chicote.gesto()
-		pos += Vector3(-0.11, 0.055, -0.19) * gesto
-		rot += Vector3(0.59, 0.30, 0.39) * (1.0 - gesto)
-		_maos.desloc_ombro = Vector3(-0.08, 0.018, -0.07) * gesto
+		var armando := _chicote.armando()
+		pos += Vector3(-0.11, 0.055, -0.19) * gesto + Vector3(0.05, 0.13, 0.10) * armando
+		rot += Vector3(0.59, 0.30, 0.39) * (1.0 - gesto) + Vector3(0.45, -0.10, -0.35) * armando
+		_maos.desloc_ombro = Vector3(-0.08, 0.018, -0.07) * gesto + Vector3(0.03, 0.05, 0.05) * armando
 		_vista_chicote.get_node("CaboEnrolado").visible = not _chicote.ativo()
 	elif id == ID_TECLADO:
 		var t := _teclado_golpe
@@ -1698,6 +1699,7 @@ func _montar_chicote() -> void:
 		add_child(_chicote)
 		_chicote.acertou.connect(_plugar_chicote)
 		_chicote.conectou.connect(_tocar.bind("chicote_plugue", 1.0, -3.0))
+		_chicote.estalou.connect(func() -> void: _tocar(String(arma()["som"])))
 		_chicote.mudou.connect(func(nome: String, dados: Array) -> void: _avisar(nome, dados))
 
 
@@ -1710,7 +1712,7 @@ func _usar_chicote(a: Dictionary) -> void:
 	var recarga := 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	if _chicote.lancar(cam.global_position, -cam.global_basis.z, float(a["alcance"]), float(a["dano"]), recarga):
 		_cooldown = 0.28
-		_tocar(String(a["som"]))
+		_tocar("mouse_arremesso", 0.85, -4.0)  # o zunido; o estalo vem quando a ponta chega
 
 
 ## O plugue encaixou: com vaga na equipe a criatura passa a trabalhar para o jogador. Sem vaga (ou
@@ -1725,9 +1727,9 @@ func _plugar_chicote(alvo: Node3D, ponto: Vector3, valor: float) -> void:
 			var novos := [alvo]
 			if Turbo.no_maximo(arma()):
 				novos.append_array(mecanicas.dividir_cabo(alvo, ponto, vagas - 1))
+			_mostrar_a_todos("_fx_especial", ["palavra", (alvo as Zumbi).centro() + Vector3.UP * 0.9, Vector3.ZERO, 1.0,
+				ServicoChicote.VERDE, "CONTRATADO!" if novos.size() == 1 else "%d CONTRATADOS!" % novos.size()])
 			for z: Zumbi in novos:
-				_mostrar_a_todos("_fx_especial", ["palavra", z.centro() + Vector3.UP * 0.9, Vector3.ZERO, 1.0,
-					ServicoChicote.VERDE, "CONTRATADO!"])
 				ServicoChicote.pedir(z, ServicoChicote.Modo.TRABALHO, nivel)
 			acertou.emit("corpo", 0)
 			return

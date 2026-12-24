@@ -22,7 +22,9 @@ func prender(alvo: Zumbi, ponto: Vector3, na_criatura: bool) -> void:
 		return
 	_alvo = alvo
 	_ancora_local = ponto
-	_fim = ponto
+	_fim = _alvo.to_global(ponto) if _alvo else ponto
+	_ponta = _fim
+	_estalar_ponta()
 	_luz.show()
 	_comecar(Fase.ZUMBI if alvo else Fase.BEIRADA)
 
@@ -30,6 +32,10 @@ func prender(alvo: Zumbi, ponto: Vector3, na_criatura: bool) -> void:
 func soltar(ponto: Vector3) -> void:
 	_alvo = null
 	_fim = ponto
+	if fase == Fase.ESTALO:
+		_ponta = ponto
+		_estalar_ponta()  # não pegou em nada: estala no ar
+	_antes = _pontos.duplicate()
 	_luz.hide()
 	_comecar(Fase.VOLTA)
 

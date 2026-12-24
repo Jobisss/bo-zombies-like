@@ -78,8 +78,9 @@ A ideia dele continua: a cafeteira na esquerda enche a xícara na direita e voc�
   Um alicate de crimpar fica preso no cabo como cabo de chicote.
 - **Cores:** cabo azul-celeste, plugue transparente com os fiozinhos coloridos à mostra (laranja,
   verde, azul, marrom), punho do alicate amarelo.
-- **Ataque:** o braço inteiro estala pra frente, o cabo se estica numa curva e o plugue "clica"
-  no zumbi (encaixa como numa porta de rede, com um brilho verde de "conectado").
+- **Ataque:** chicotada de verdade (`scripts/cabo_chicote.gd`): o braço arma, o cabo vai para trás, a volta corre
+  por ele até a ponta e estala com uma estrelinha, 0,29 s depois do clique. O cabo se enrola na criatura, pulsos
+  verdes de "conectado" correm até ela, e ele volta serpenteando.
 - **Trabalhando:** a criatura põe um capacete amarelo e caça as outras; o tempo que falta aparece em cima
   dela. Suas armas passam por ela. Quem apanha dela larga o jogador e revida por 3 s. O que ela mata rende os
   pontos de um abate. No fim do turno ela morre (também conta). Só com a equipe viva, a rodada acaba em 2,5 s.
