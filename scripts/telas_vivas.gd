@@ -1,8 +1,8 @@
 class_name TelasVivas
 extends RefCounted
 ## Telas e LEDs que reagem sozinhos no shader (nada na CPU):
-##   - monitor: de longe mostra o sistema; quando o jogador chega perto, o gato Bit aparece na tela
-##     e os olhos dele seguem a câmera. Pisca de vez em quando.
+##   - monitor: 16 programas desenhados (telas_monitor.png, de ferramentas/textura_telas.py). Cada monitor
+##     sorteia o seu pelo lugar em que está e troca sozinho a cada 14 a 26 s, com um chuvisco rápido.
 ##   - leds_rack: as luzinhas piscam; um tiro ou explosão perto deixa todas vermelhas por um instante
 ##     (global "abalo", reacoes.gd).
 
@@ -12,51 +12,38 @@ uniform sampler2D tex : source_color, filter_nearest_mipmap, repeat_disable;
 global uniform vec4 abalo;
 varying vec3 v_m;
 varying vec3 v_nm;
+varying flat vec2 v_id;
 %s
 void vertex() {
 	v_m = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_nm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	v_escuro = escuro_no_ponto(v_m, v_nm);
+	// o meio da tela (0,568 x 0,308 m) é igual nos 4 cantos: vira o número do monitor, mesmo dentro de um lote
+	vec3 meio = v_m - normalize(cross(vec3(0.0, 1.0, 0.0), v_nm) + 0.00001) * (UV.x - 0.5) * 0.568;
+	v_id = floor(vec2(meio.x + meio.z * 0.37, meio.z - meio.x * 0.21) * 5.0 + 0.137);
 }
 float acaso(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 """
 
 const SHADERS := {
 	"monitor": """
-float elipse(vec2 p, vec2 c, vec2 r) { return length((p - c) / r) - 1.0; }
+vec3 programa(float qual, vec2 uv) {
+	qual = min(floor(qual * 16.0), 15.0);
+	return texture(tex, (vec2(mod(qual, 4.0), floor(qual / 4.0)) + clamp(uv, 0.008, 0.992)) * 0.25).rgb;
+}
 void fragment() {
-	vec3 c = texture(tex, UV).rgb;
-	// linha de texto sendo digitada
-	c = mix(c, vec3(0.62, 0.85, 1.0), step(abs(UV.y - 0.62), 0.012) * step(0.26, UV.x) * step(UV.x, 0.26 + 0.55 * fract(TIME * 0.22)));
-	vec3 cam = CAMERA_POSITION_WORLD - v_m;
-	float d = length(cam);
-	float perto = smoothstep(2.9, 2.5, d + (acaso(floor(UV * vec2(1.0, 24.0)) + floor(TIME * 9.0)) - 0.5) * 0.35);
-	if (perto > 0.5) {
-		vec2 p = (UV - 0.5) * vec2(1.78, -1.0) * 2.0;
-		vec3 dc = cam / max(d, 0.01);
-		vec3 dir = cross(vec3(0.0, 1.0, 0.0), v_nm);
-		vec2 olha = clamp(vec2(dot(dc, dir), dc.y - 0.1), -0.8, 0.8);
-		vec3 g = vec3(0.16, 0.22, 0.40) + 0.05 * step(0.5, fract((p.x + p.y) * 2.2 + TIME * 0.15));
-		vec2 f = p - olha * 0.07 + vec2(0.0, 0.16);
-		// orelhas, cabeça, focinho
-		vec2 o = vec2(abs(f.x) - 0.42, f.y - 0.42);
-		float orelha = max(abs(o.x) * 1.5 + o.y - 0.4, -o.y - 0.25);
-		float cab = min(elipse(f, vec2(0.0, 0.0), vec2(0.72, 0.56)), orelha * 2.0);
-		g = mix(g, vec3(0.13, 0.09, 0.19), step(cab, 0.09));
-		g = mix(g, vec3(0.73, 0.63, 0.86), step(cab, 0.0));
-		g = mix(g, vec3(0.96, 0.66, 0.72), step(max(abs(o.x) * 1.5 + o.y - 0.24, -o.y - 0.1), 0.0));
-		float pisca = step(0.96, fract(TIME * 0.27)) ;
-		vec2 e = vec2(abs(f.x) - 0.3, (f.y - 0.06) * mix(1.0, 7.0, pisca));
-		g = mix(g, vec3(0.13, 0.09, 0.19), step(length(e) , 0.2));
-		g = mix(g, vec3(0.98, 0.93, 0.55), step(length(e), 0.165));
-		vec2 pu = vec2(f.x - sign(f.x) * 0.3, e.y) - olha * 0.085;
-		g = mix(g, vec3(0.13, 0.09, 0.19), step(length(pu * vec2(1.7, 1.0)), 0.115) * step(length(e), 0.165));
-		g = mix(g, vec3(0.93, 0.45, 0.55), step(elipse(f, vec2(0.0, -0.13), vec2(0.06, 0.04)), 0.0));
-		float boca = abs(length(vec2(abs(f.x) - 0.075, f.y + 0.17)) - 0.075);
-		g = mix(g, vec3(0.13, 0.09, 0.19), step(boca, 0.016) * step(f.y, -0.17));
-		c = g;
-	}
-	c *= 0.94 + 0.06 * step(0.5, fract(UV.y * 48.0));
+	float h = acaso(v_id);
+	float t = TIME / mix(14.0, 26.0, h) + h * 40.0;
+	float vez = floor(t);
+	float passou = fract(t) * mix(14.0, 26.0, h);
+	// troca: faixas da tela pulam para o programa novo uma a uma
+	float faixa = acaso(vec2(floor(UV.y * 18.0), vez));
+	float novo = step(faixa * 0.35, passou);
+	vec2 uv = UV + vec2((faixa - 0.5) * 0.12 * step(passou, 0.35), 0.0);
+	// passo 7 (primo com 16): o mesmo monitor passa por todos sem repetir seguido
+	float base = floor(h * 16.0);
+	vec3 c = programa(mod(base + (vez - 1.0 + novo) * 7.0, 16.0) / 16.0 + 0.01, uv);
+	c *= 0.95 + 0.05 * step(0.5, fract(UV.y * 48.0));
 	ALBEDO = mix(c, salas_cor, v_escuro);
 }
 """,
@@ -78,8 +65,14 @@ void fragment() {
 
 static func material(nome: String, tex: Texture2D) -> ShaderMaterial:
 	Catalogo.registrar_globais_luz()
+	var codigo := (COMECO % SalasLonge.TRECHO) + String(SHADERS[nome])
+	if nome == "monitor":
+		var telas := Catalogo.com_mipmap(Catalogo.imagem(Catalogo.PASTA_TEXTURAS_PECAS, "telas_monitor"))
+		if telas != null:
+			tex = telas
+		codigo = codigo.replace("filter_nearest_mipmap", "filter_linear_mipmap")
 	var sh := Shader.new()
-	sh.code = (COMECO % SalasLonge.TRECHO) + String(SHADERS[nome])
+	sh.code = codigo
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("tex", tex)

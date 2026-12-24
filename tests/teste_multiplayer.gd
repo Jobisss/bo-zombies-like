@@ -139,6 +139,9 @@ func _dono(pela_net: bool) -> void:
 	var alvo: Vector3 = m.jogador.global_position + Vector3(2.0, 0, 2.0)
 	await la(a, "m.jogador.set('global_position', Vector3(%f, %f, %f))" % [alvo.x, alvo.y, alvo.z])
 	await segundos(0.8)
+	# o convidado só manda a posição depois de acender as luzes do mapa (PC lento ou 3 cópias juntas: alguns segundos)
+	await esperar(func() -> bool: return p.remotos[a].global_position.distance_to(alvo) < 0.8, 8.0)
+	await segundos(0.3)
 	alvo = await la(a, "m.jogador.global_position")  # a mobília pode empurrar um pouco
 	conferir("o amigo aparece onde ele está", p.remotos[a].global_position.distance_to(alvo) < 0.4, p.remotos[a].global_position - alvo)
 	var visto: Vector3 = await la(b, "m.jogador.get_parent().get_node('Jogador_%d').global_position" % a)

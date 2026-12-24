@@ -22,6 +22,8 @@ const LISTA := {
 	"pedestal_no_fantasma": [{"pos": Vector3(0, 0.75, 0), "dir": Vector3.DOWN, "alcance": 4.2, "energia": 0.95, "cor": CIANO}],
 	"gerador_noc": [{"pos": Vector3(1.35, 0.95, 0.8), "dir": Vector3(0, -0.3, 1), "alcance": 2.4, "energia": 0.6, "cor": VERDE}],
 	"impressora_salao": [{"pos": Vector3(0.26, 0.85, 0.45), "dir": Vector3(0, 0.2, 1), "alcance": 1.5, "energia": 0.4, "cor": MENTA}],
+	"carro_servico": [{"pos": Vector3(0, 0.75, 2.3), "dir": Vector3(0, -0.22, 1), "alcance": 9.0, "energia": 1.5, "cor": Color("#FFE2A0")},
+		{"pos": Vector3(0, 0.7, -2.2), "dir": Vector3(0, -0.4, -1), "alcance": 2.4, "energia": 0.6, "cor": VERMELHO}],
 	"rele_arena": [{"pos": Vector3(0, 1.12, 0.7), "dir": Vector3(0, -0.3, 1), "alcance": 2.6, "energia": 0.6, "cor": VERDE}],
 	"elevador_retorno": [{"pos": Vector3(0, 2.4, 1.1), "dir": Vector3.DOWN, "alcance": 5.0, "energia": 1.0, "cor": Color("#FFE2B8")}],
 }

@@ -17,6 +17,8 @@ const ModelosPatio = preload("res://scripts/modelos_patio.gd")
 const ModelosArena = preload("res://scripts/modelos_arena.gd")
 const ModelosRetorno = preload("res://scripts/modelos_retorno.gd")
 const ModelosPlantas = preload("res://scripts/modelos_plantas.gd")
+const ModelosComida = preload("res://scripts/modelos_comida.gd")
+const ModelosEstacionamento = preload("res://scripts/modelos_estacionamento.gd")
 const EscadaFerro = preload("res://scripts/escada_ferro.gd")
 const AcabamentoCatalogo = preload("res://scripts/acabamento_catalogo.gd")
 
@@ -294,6 +296,7 @@ static func _montar() -> void:
 	_pecas.merge(ModelosNoc.pecas(_p))
 	_pecas.merge(ModelosGalpao.pecas(_p))
 	_pecas.merge(ModelosPatio.pecas(_p))
+	_pecas.merge(ModelosEstacionamento.pecas(_p))
 	_pecas.merge(ModelosArena.pecas(_p))
 	_pecas.merge(ModelosRetorno.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
@@ -1478,8 +1481,9 @@ static func material_peca(nome: String, cor: Color, escala: float = 1.0, recorte
 
 
 ## Material de peça com UV próprio num atlas (ModelosPlantas). Dois lados: folha não tem avesso.
-static func material_atlas(nome: String, cor: Color) -> Material:
-	var chave := "atlas_%s_%s" % [nome, cor.to_html(true)]
+## recorte: as partes transparentes do atlas viram buraco (folha de coqueiro, tinta no chão).
+static func material_atlas(nome: String, cor: Color, recorte: bool = false) -> Material:
+	var chave := "atlas_%s_%s_%s" % [nome, cor.to_html(true), recorte]
 	if _materiais.has(chave):
 		return _materiais[chave]
 	var tex := com_mipmap(imagem(PASTA_TEXTURAS_PECAS, nome))
@@ -1489,6 +1493,8 @@ static func material_atlas(nome: String, cor: Color) -> Material:
 		var defs: Array[String] = ["TEX_UV", "DOIS_LADOS"]
 		if nome == "plantas" and cor == Color.WHITE:
 			defs.append("PLANTA")  # só as folhas (o vaso tem cor própria e não balança)
+		if recorte:
+			defs.append("RECORTE")
 		_materiais[chave] = material_assado(defs, cor, tex)
 		return _materiais[chave]
 	var m := StandardMaterial3D.new()
@@ -1497,6 +1503,8 @@ static func material_atlas(nome: String, cor: Color) -> Material:
 	m.roughness = 1.0
 	m.shading_mode = _sombreamento()
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if recorte:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	_materiais[chave] = m
 	return m
 
@@ -2731,6 +2739,13 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				mi.rotation_degrees.x = -90.0
 			"lente":
 				mi.mesh = _malha_lente(tam.x * 0.5)
+			"comida":
+				mi.mesh = ModelosComida.malha(parte["conjunto"])
+				mi.set_meta("luz_ignorar_caixa", true)  # fica dentro da geladeira: não faz sombra fora dela
+			"patio":
+				mi.mesh = ModelosEstacionamento.malha(parte["conjunto"], tam)
+				if parte.get("vazado", false):
+					mi.set_meta("luz_ignorar_caixa", true)  # folha, tinta no chão: não faz sombra
 			"folhagem":
 				mi.mesh = ModelosPlantas.malha_folhas(tam, parte["especie"])
 				mi.set_meta("luz_ignorar_caixa", true)  # a luz passa entre as folhas
@@ -2803,7 +2818,7 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 		elif parte.has("shader"):
 			mi.material_override = _material_shader(parte["shader"])
 		elif parte.has("atlas"):
-			mi.material_override = material_atlas(parte["atlas"], cor)
+			mi.material_override = material_atlas(parte["atlas"], cor, parte.get("recorte", false))
 		elif parte.has("tex"):
 			mi.material_override = material_peca(parte["tex"], cor, parte.get("tex_escala", 1.0), parte.get("recorte", false))
 		elif parte.has("superficie"):

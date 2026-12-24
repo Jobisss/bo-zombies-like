@@ -74,7 +74,7 @@ ZONAS = {
     "ret": dict(nome="Retorno", r=(64, 40, 24, 16), h=ALT, piso=("ct_piso_porcelanato", "E8FFF3"), parede=("ct_parede_pintada", "CFF2E2"), teto="FFFFFF",
                 rodape="3C7A62", meia=("ct_parede_pintada", "9ED9BF")),
     # áreas a céu aberto: muro baixo, sem teto
-    "pat": dict(nome="Pátio", r=(0, 32, 64, 24), h=ALT_MURO, piso=("ct_piso_concreto", "E8EAF2"), parede=("ct_parede_reboco", "DDD6EE"), teto=None,
+    "pat": dict(nome="Pátio", r=(0, 32, 64, 24), h=ALT_MURO, piso=("ct_piso_asfalto", "FFFFFF"), parede=("ct_parede_reboco", "DDD6EE"), teto=None,
                 rodape=None, meia=None),
     "arena": dict(nome="Arena", r=(64, 12, 24, 28), h=ALT_MURO, piso=("ct_piso_concreto", "EADFEF"), parede=("ct_parede_pintada", "D8CDE8"), teto=None,
                   rodape=None, meia=None),
@@ -520,28 +520,92 @@ for j in range(4):
 add("laje", 52, 22, y=ALT_GALPAO + 0.2, sx=12, sz=10, textura="ct_piso_madeira", cor="F6E0CC")
 
 # ------------------------------------------------------------------ Pátio
-# Etapa 3: pátio externo ao entardecer. Ilha do "trem" no meio (caminhonete, hatch e paletes,
-# contornável dos dois lados), muro em L de reboco escondendo o portão da Arena (36, com o encaixe
-# do módulo), postes 33 com luz quente, barreiras zebradas 34, caçamba 35, vagas pintadas e as
-# pegadas lilás do gato até o Baú (segredo E1). Faixa de céu com cidade e coqueiros em volta.
-add("caminhonete_madeira", 27.5, 46, giro=90)
-add("carro_hatch", 37.0, 46, giro=90)
-for i in range(3):
-    add("paletes_pilha", 31.0 + i * 1.3, 44.6, sy=1.4)
-    add("paletes_pilha", 31.0 + i * 1.3, 47.4, sy=1.0)
+# Etapa 3: pátio externo ao entardecer. É o estacionamento da firma (24/12, pedido do Jobiss): calçada junto
+# da fachada, rua de mão dupla em volta de dois canteiros com coqueiros (a cobertura contornável do meio),
+# vagas pintadas com os carros alinhados no muro sul, carga e descarga na frente do portão do Galpão e a
+# equipe de rua puxando fibra num bueiro, com os faróis acesos. Muro em L esconde o portão da Arena (36).
+# Livres: a frente das janelas (sul x = 14, 32, 47; oeste z = 40, 50; fachada x = 18, 27, 36, 44, 61,5).
+add("calcada_patio", 25.0, 33.0, sx=25.0)                # x 0 a 50
+add("calcada_patio", 59.0, 33.0, sx=2.0)
+add("calcada_patio", 0.9, 43.4, giro=90, sx=9.4)         # oeste, z 34 a 52,8
+add("toldo_patio", 6.0, 32.12, y=2.95)
+add("banco_patio", 13.0, 32.65)
+add("banco_patio", 31.5, 32.65)
+for (x, z) in [(10.6, 32.95), (15.2, 32.95), (33.9, 32.95), (40.6, 32.95)]:
+    add("arbusto_patio", x, z, giro=(x * 37) % 360)
+# canteiros do meio
+for x in (19.5, 33.0):
+    add("canteiro_patio", x, 43.6)
+    add("coqueiro_patio", x, 43.6, y=0.25, giro=(20 if x < 25 else 200))
+add("coqueiro_patio", 16.9, 43.55, y=0.25, giro=130)
+add("coqueiro_patio", 35.6, 43.65, y=0.25, giro=300)
+add("placa_pare_patio", 37.4, 43.6, giro=90)
+# mão da rua: norte vai para oeste, sul vai para leste
+for x in (45.0, 27.0, 12.0):
+    add("pintura_seta", x, 38.6, giro=90)
+for x in (15.0, 27.5, 43.0):
+    add("pintura_seta", x, 48.2, giro=270)
+for k in range(4):                                       # eixo amarelo entre os canteiros
+    add("pintura_linha_amarela", 24.4 + k * 1.3, 43.6, giro=90, sz=0.8)
+add("pintura_faixa", 6.0, 35.9)                          # da porta da Recepção
+add("pintura_faixa", 32.0, 52.6, sx=1.0, sz=1.2)
+# vagas no muro sul: (primeira linha, quantas vagas)
+VAGA = 2.7
+for (x0, n) in [(17.0, 5), (34.4, 4), (49.4, 4)]:
+    for k in range(n + 1):
+        add("pintura_linha", x0 + k * VAGA, 53.3, sz=5.0)
+    for k in range(n):
+        add("batente_patio", x0 + (k + 0.5) * VAGA, 55.6)
+for (x, z, peca, g, v) in [
+        (18.35, 53.55, "carro_hatch", 180, 6), (23.75, 52.75, "caminhonete_madeira", 180, 0),
+        (26.45, 53.5, "carro_hatch", 0, 2), (35.75, 53.55, "carro_hatch", 180, 4),
+        (41.15, 53.5, "carro_hatch_escada", 180, 0), (50.75, 53.55, "carro_hatch", 0, 5),
+        (56.15, 53.5, "carro_hatch", 180, 1)]:
+    add(peca, x, z, giro=g, variante=v)
+for (x, z) in [(21.05, 53.4), (38.45, 52.9), (53.45, 53.7)]:
+    add("pintura_oleo", x, z, giro=(x * 53) % 360)
+add("placa_vaga_patio", 30.7, 55.7, giro=180)
+add("placa_vaga_patio", 45.4, 55.7, giro=180)
+# carga e descarga na frente do portão do Galpão
+add("pintura_zebrado", 54.0, 36.6)
+add("pintura_carga", 54.0, 39.3)
+add("placa_carga_patio", 58.1, 33.55)
+for (x, z, h) in [(58.6, 35.2, 1.4), (58.6, 36.6, 1.0)]:
+    add("paletes_pilha", x, z, giro=90, sy=h)
+add("caixas_palete_lona", 58.7, 38.4, giro=8)
+# a equipe de rua: carro com os faróis no bueiro aberto, bobina, cones e barreiras (34)
+add("carro_servico", 45.2, 43.6, giro=90, variante=0)
+add("pintura_bueiro", 50.6, 43.6, y=0.002)
+for (x, z) in [(49.4, 42.5), (51.8, 42.6), (49.5, 44.8), (51.9, 44.7), (47.9, 45.3), (39.2, 51.0), (37.7, 51.1)]:
+    add("cone_patio", x, z)
+add("bobina_patio", 54.6, 43.8, giro=75)
+add("bobina_patio", 62.4, 53.4, giro=20)
+add("barreira_zebra", 53.2, 41.7, giro=4)
+add("barreira_zebra", 53.0, 45.9, giro=-6)
+add("barreira_zebra", 57.6, 44.6, giro=84)
 # muro em L: esconde o portão da Arena de quem sai do Galpão
 add("parede", 61.0, 37.1, giro=90, sx=9.8 / 2, sy=ALT_MURO / 3, sz=0.3 / 0.2, textura="ct_parede_reboco", cor="DDD6EE")
 add("parede", 59.5, 42.0, sx=3.0 / 2, sy=ALT_MURO / 3, sz=0.3 / 0.2, textura="ct_parede_reboco", cor="DDD6EE")
 add("portao_arena_patio", 63.7, 36.0, giro=270)          # 36 portão da Arena + encaixe do módulo
 objetivo(6, 62.9, 33.75, y=1.0)                          # 6: instalar o módulo
-for (x, z, g) in [(12, 36, 0), (20, 52.5, 10), (46, 36, -8), (50, 52.5, 0), (57.5, 39.5, 90), (24, 40, 75)]:
-    add("barreira_zebra", x, z, giro=g)                  # 34
-add("cacamba_patio", 4.2, 53.6, giro=0)                  # 35
-for (x, z, g) in [(9.0, 38.0, 90), (22.0, 55.3, 180), (44.0, 55.3, 180), (52.0, 38.0, 270), (1.1, 45.4, 90)]:
+# canto oeste: caçamba (35) com barreiras em volta e o Baú do gato
+add("cacamba_patio", 4.6, 54.4, giro=0)
+add("barreira_zebra", 7.6, 53.6, giro=90)
+add("barreira_zebra", 11.6, 41.6, giro=70)
+add("arbusto_patio", 11.2, 55.1, giro=40)
+add("arbusto_patio", 9.9, 55.2, giro=150)
+for (x, z, g) in [(9.0, 34.4, 0), (22.4, 55.5, 180), (45.2, 55.5, 180), (49.0, 34.4, 0), (1.5, 45.4, 90),
+                  (22.6, 43.9, 0), (36.4, 43.3, 180), (60.6, 47.2, 270), (60.2, 39.8, 270)]:
     add("poste_luz_patio", x, z, giro=g)                 # 33
-for k in range(8):                                       # vagas pintadas junto ao muro sul
-    add("faixa_chao_galpao", 40.0 + k * 2.6, 53.8, giro=90, sx=3.6, cor="F7F3EC")
-    add("faixa_chao_galpao", 8.0 + k * 2.6, 53.8, giro=90, sx=3.6, cor="F7F3EC")
+# asfalto gasto
+for (x, z, g) in [(12.5, 45.5, 20), (41.0, 36.6, 190), (57.0, 49.0, 100), (25.5, 50.4, 310)]:
+    add("pintura_trinca", x, z, giro=g)
+for (x, z, g) in [(20.5, 36.6, 5), (33.5, 48.6, 92), (8.6, 47.6, 80)]:
+    add("pintura_remendo", x, z, giro=g)
+for (x, z, g) in [(16.8, 40.9, 10), (39.3, 47.0, 170), (58.6, 51.2, 60), (4.6, 49.2, 100)]:
+    add("pintura_poca", x, z, giro=g, y=0.003)
+add("pintura_bueiro", 30.3, 37.2)
+add("pintura_oleo", 47.5, 40.6, giro=70)
 for k, (x, z) in enumerate([(4.2, 35.2), (5.0, 36.2), (5.6, 37.3), (6.6, 38.1), (7.4, 39.2), (8.4, 39.9), (9.2, 41.0), (10.0, 41.6)]):
     add("pegada_gato", x, z, giro=(35 if k % 2 == 0 else 55), cor="8E6FB0")
 add("bau_gato", 10.5, 42.6, giro=180)

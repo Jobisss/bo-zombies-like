@@ -95,4 +95,12 @@ tom = np.where(t < 0.45, 620.0, 820.0)
 s = np.sign(np.sin(2 * np.pi * np.cumsum(tom) / TAXA)) * 0.4 + 0.6 * np.sin(2 * np.pi * np.cumsum(tom) / TAXA)
 s *= np.minimum(np.minimum(t % 0.45, 0.45 - t % 0.45) * 60, 1)
 gravar("alarme", s, 0.4)
+
+# vaso de barro: baque oco, cacos graves e terra caindo
+t = tempo(0.8)
+s = 0.9 * np.sin(2 * np.pi * (210 * t - 90 * t * t)) * np.exp(-t * 26) + 0.8 * ruido(0.8, 500, 6000) * np.exp(-t * 34)
+for k in range(12):
+    tinido(s, 0.03 + sorte.uniform(0, 1) ** 1.5 * 0.42, sorte.uniform(700, 1900), sorte.uniform(0.15, 0.4), 34)
+s += 0.18 * ruido(0.8, 1500, 7000) * np.exp(-((t - 0.3) / 0.16) ** 2)
+gravar("vaso_quebra", s, 0.7)
 print(sorted(p.name for p in PASTA.glob("*.wav")))

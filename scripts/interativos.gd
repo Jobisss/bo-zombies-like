@@ -43,11 +43,11 @@ const TIPOS := {
 	"frascos_copa": {"massa": 0.3},
 	"esponja_copa": {"massa": 0.05},
 	"cilindro_branco_copa": {"massa": 3.0},
-	"samambaia": {"massa": 9.0},
-	"samambaia_refinada": {"massa": 9.0},
-	"espada_sao_jorge": {"massa": 9.0},
-	"costela_adao": {"massa": 9.0},
-	"lirio_paz": {"massa": 9.0},
+	"samambaia": {"massa": 9.0, "vaso": true},
+	"samambaia_refinada": {"massa": 9.0, "vaso": true},
+	"espada_sao_jorge": {"massa": 9.0, "vaso": true},
+	"costela_adao": {"massa": 9.0, "vaso": true},
+	"lirio_paz": {"massa": 9.0, "vaso": true},
 	"garrafa_cafe": {"massa": 1.0},
 	"roteador": {"massa": 0.5},
 	"lixeira_pedal": {"massa": 1.5},
@@ -58,7 +58,10 @@ const TIPOS := {
 	"caixa_suprimentos_salao": {"massa": 2.5},
 	"modem_salao": {"massa": 0.7},
 	"modem_lilas_salao": {"massa": 0.7},
+	"cone_patio": {"massa": 1.6},
 }
+## Dano que o vaso de planta aguenta antes de se despedaçar (a pistola quebra no 2º tiro).
+const VIDA_VASO := 25.0
 ## Portas: abrem quando o jogador empurra (anda contra) ou quando levam tiro; fecham sozinhas.
 const PORTAS := ["porta_vidro", "porta_branca_copa"]
 const PORTA_ABERTA := 100.0  # graus
@@ -518,6 +521,11 @@ func levar_tiro(col: Object, ponto: Vector3, dir: Vector3, dano: float) -> bool:
 		corpo.axis_lock_angular_z = false
 	corpo.apply_impulse(impulso, ponto - corpo.global_position)
 	_limitar(corpo)
+	if o["def"].get("vaso", false) and not o["quebrou"]:
+		o["dano"] = float(o.get("dano", 0.0)) + dano
+		if o["dano"] >= VIDA_VASO:
+			_quebrar_vaso(o, dir)
+		return false
 	if o["def"].get("tela", false) and not o["quebrou"]:
 		o["quebrou"] = true
 		(o["no"] as Node3D).set_meta("tela_apagada", true)  # a luz dela some (telas.gd)
@@ -528,15 +536,35 @@ func levar_tiro(col: Object, ponto: Vector3, dir: Vector3, dano: float) -> bool:
 	return false
 
 
+## O vaso se despedaça e a planta cai no chão. Ela para de ser um corpo: não rola nem segura tiro.
+func _quebrar_vaso(o: Dictionary, dir: Vector3) -> void:
+	_acordar(o)
+	_acordados.erase(o)
+	o["quebrou"] = true
+	o["acordado"] = false
+	var corpo: RigidBody3D = o["corpo"]
+	corpo.freeze = true
+	corpo.collision_layer = 0
+	corpo.collision_mask = 0
+	_objetos.erase(o)
+	corpo.queue_free()
+	_mover_mancha(o, true)
+	reacoes.quebrar_vaso(o["no"], dir)
+
+
 ## Explosão (Biatrix): empurra tudo no raio para longe do centro e abre as portas.
 func explosao(ponto: Vector3, raio: float, dano: float) -> void:
 	if reacoes:
 		reacoes.explosao(ponto, raio)
-	for o in _objetos:
+	for o in _objetos.duplicate():
 		var corpo: RigidBody3D = o["corpo"]
 		var centro: Vector3 = corpo.global_position + Vector3.UP * 0.3
 		var dist := centro.distance_to(ponto)
 		if dist > raio:
+			continue
+		if o["def"].get("vaso", false):
+			if not o["quebrou"]:
+				_quebrar_vaso(o, centro - ponto)
 			continue
 		_acordar(o)
 		var dir := (centro - ponto).normalized() if dist > 0.05 else Vector3.UP

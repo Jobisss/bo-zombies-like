@@ -27,7 +27,7 @@ const TIPOS := {
 	"maquina_cafe_copa": "cafe",
 	"impressora_salao": "impressora",
 	"rack_servidor_fileira": "rack", "gerador_noc": "rack", "gravador_rolo_estudio": "rack",
-	"carro_hatch": "carro", "carro_hatch_escada": "carro", "caminhonete_madeira": "carro", "empilhadeira_galpao": "carro",
+	"carro_hatch": "carro", "carro_hatch_escada": "carro", "carro_servico": "carro", "caminhonete_madeira": "carro", "empilhadeira_galpao": "carro",
 	"caixa_som_estudio": "som",
 	"armario_alto_salao": "lata", "arquivo_baixo_salao": "lata", "expositor_salao": "lata", "carrinho_salao": "lata",
 	"estante_latas": "lata", "cacamba_patio": "lata", "armario_pia_copa": "lata", "bancada_pia_copa": "lata",
@@ -64,6 +64,9 @@ var _quebradas: Array = []
 var _mexendo: Array = []  # balançando agora
 var _pendulos: Array = []
 var _alarmes: Array = []
+var _mat_farol: ShaderMaterial
+## Este fica com os faróis ligados o tempo todo (equipe de rua trabalhando no Pátio).
+const CARRO_ACESO := "carro_servico"
 var _abalo := Vector4(0, -100, 0, 0)
 var _trincas: Array = []
 var _mat_trinca: StandardMaterial3D
@@ -126,6 +129,8 @@ func _nova(k: int, no: Node3D, id: String, tipo: String) -> Dictionary:
 		"caixa": caixa, "base": no.transform, "dano": 0.0, "quando": -1000}
 	_todas.append(r)
 	_por_no[no.get_instance_id()] = r
+	if id == CARRO_ACESO:
+		_montar_farois(r)
 	return r
 
 
@@ -248,7 +253,8 @@ func reagir(r: Dictionary, ponto: Vector3, dir: Vector3, com_e := false) -> void
 			tocar("impressora", r["centro"])
 		"cafe":
 			var no: Node3D = r["no"]
-			_soltar("vapor", no.to_global(Vector3(0, 1.3, 0.36)), 14, Color(1, 1, 1, 0.55), no.global_basis.z * 0.7 + Vector3.UP)
+			# sobe do copo, na frente do nicho, e abre quando passa da máquina
+			_soltar("vapor", no.to_global(Vector3(0, 1.09, 0.39)), 15, Color.WHITE, no.global_basis.z * 0.16 + Vector3.UP)
 			tocar("vapor", r["centro"])
 		"rack":
 			_soltar("faisca", ponto, 12)
@@ -313,7 +319,10 @@ func _abrir_geladeira(r: Dictionary) -> void:
 		return
 	_soltar_peca(r)
 	tocar("geladeira_abre", r["centro"])
-	_soltar("vapor", no.to_global(Vector3(0, 0.5, 0.45)), 8, Color(0.85, 0.96, 1.0, 0.4), no.global_basis.z)
+	# a névoa fria escorre do congelador e da beira de baixo para o chão
+	var topo: float = (r["caixa"] as AABB).size.y
+	for y in ([topo * 0.73, topo * 0.07] if r["id"] == "geladeira_copa" else [topo * 0.08]):
+		_soltar("frio", no.to_global(Vector3(0.05, y, 0.26)), 4 if y > 0.5 else 7, Color("#DDF4FF"), no.global_basis.z)
 	for k in (r["portas"] as Array).size():
 		var tw := create_tween()
 		tw.tween_interval(k * 0.09)
@@ -344,29 +353,89 @@ func _alarme(r: Dictionary) -> void:
 		return
 	_alarmes.append(r)
 	r["bipe"] = 0.0
-	# faróis e lanternas acesos: 4 placas que piscam
-	var cx: AABB = Catalogo.aabb(r["id"])
-	var y := 0.8 if String(r["id"]).begins_with("caminhonete") else 0.62
+	if not r.has("farois"):
+		_montar_farois(r)
+
+
+## Onde ficam os faróis e as lanternas de cada carro: [x, altura, frente, trás, meia largura, meia altura].
+const FAROIS := {
+	"carro_hatch": [0.53, 0.64, 1.91, -1.91, 0.15, 0.07], "carro_hatch_escada": [0.53, 0.64, 1.91, -1.91, 0.15, 0.07],
+	"carro_servico": [0.53, 0.64, 1.91, -1.91, 0.15, 0.07], "caminhonete_madeira": [0.58, 0.8, 2.67, -2.7, 0.1, 0.1]}
+
+
+## A luz dos faróis numa malha só (shader dos Brilhos, soma por cima): o vidro acende, um halo em volta,
+## o facho que abre para a frente e a poça de luz no chão. Atrás, as lanternas vermelhas.
+func _montar_farois(r: Dictionary) -> void:
+	var f: Array = FAROIS.get(r["id"], [])
+	if f.is_empty():
+		var cx: AABB = Catalogo.aabb(r["id"])
+		f = [0.45, 0.8, cx.end.z + 0.02, cx.position.z - 0.02, 0.1, 0.07]
+	var quente := Color("#FFE6A6")
+	var vermelho := Color("#FF4038")
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for x in [-0.55, 0.55]:
-		for lado in [1.0, -1.0]:
-			var z := cx.end.z + 0.012 if lado > 0.0 else cx.position.z - 0.012
-			var cor := Color("#FFF3C4") if lado > 0.0 else Color("#FF5147")
-			for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				st.set_color(cor)
-				st.add_vertex(Vector3(x + q.x * 0.15, y + q.y * 0.08, z))
+	for s in [-1.0, 1.0]:
+		var p := Vector3(float(f[0]) * s, f[1], f[2])
+		var t := Vector3(float(f[0]) * s * 1.1, f[1], f[3])
+		_luz_vidro(st, p, f[4], f[5], 1.0, Color("#FFF3CF"), 0.95)
+		_luz_halo(st, p + Vector3(0, 0, 0.05), 0.95, quente, 1.7)
+		_luz_halo(st, p + Vector3(0, 0, 0.06), 0.26, Color.WHITE, 1.6)
+		_luz_vidro(st, t, f[4], f[5], -1.0, vermelho, 0.8)
+		_luz_halo(st, t - Vector3(0, 0, 0.05), 0.5, vermelho, 1.1)
+		# facho: cone de 8 lados, caindo um pouco e abrindo para fora
+		var d := Vector3(0.05 * s, -0.1, 1.0).normalized()
+		var t1 := d.cross(Vector3.UP).normalized()
+		var t2 := t1.cross(d)
+		for k in 8:
+			var a := [k * TAU / 8.0, (k + 1) * TAU / 8.0]
+			var dirs := [t1 * cos(a[0]) + t2 * sin(a[0]), t1 * cos(a[1]) + t2 * sin(a[1])]
+			for v in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var raio := Vector3(dirs[v[0]])
+				_luz_ponto(st, p + d * (3.8 * v[1]) + raio * lerpf(float(f[5]), 0.72, v[1]), raio, quente, 0.26 * (1 - v[1]), Vector2.ZERO, 0.0)
+		# poça no chão, comprida para a frente
+		_luz_poca(st, Vector3(p.x + 0.12 * s, 0.075, float(f[2]) + 2.7), Vector2(1.15, 2.5), quente, 0.42)
+	_luz_poca(st, Vector3(0, 0.075, float(f[3]) - 0.5), Vector2(1.3, 0.8), vermelho, 0.3)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = m
+	var am := st.commit()
+	am.custom_aabb = am.get_aabb().grow(0.8)  # o halo abre no shader
+	mi.mesh = am
+	if _mat_farol == null:
+		_mat_farol = ShaderMaterial.new()
+		_mat_farol.shader = Shader.new()
+		_mat_farol.shader.code = Brilhos.codigo()
+	mi.material_override = _mat_farol
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	mi.global_transform = (r["no"] as Node3D).global_transform
 	r["farois"] = mi
+
+
+static func _luz_ponto(st: SurfaceTool, p: Vector3, n: Vector3, cor: Color, a: float, uv: Vector2, modo: float, tam := 0.0) -> void:
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom(0, Color(0, 0, 0, 0))
+	st.set_color(Color(cor.r, cor.g, cor.b, a))
+	st.set_normal(n)
+	st.set_uv(uv)
+	st.set_uv2(Vector2(modo, tam))
+	st.add_vertex(p)
+
+
+const CANTOS := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]
+
+
+static func _luz_vidro(st: SurfaceTool, c: Vector3, l: float, h: float, lado: float, cor: Color, a: float) -> void:
+	for q: Vector2 in CANTOS:
+		_luz_ponto(st, c + Vector3(q.x * l, q.y * h, 0.012 * lado), Vector3(0, 0, lado), cor, a, q, 0.0)
+
+
+static func _luz_halo(st: SurfaceTool, c: Vector3, tam: float, cor: Color, a: float) -> void:
+	for q: Vector2 in CANTOS:
+		_luz_ponto(st, c, Vector3.BACK, cor, a, q, 1.0, tam)
+
+
+static func _luz_poca(st: SurfaceTool, c: Vector3, meio: Vector2, cor: Color, a: float) -> void:
+	for q: Vector2 in CANTOS:
+		_luz_ponto(st, c + Vector3(q.x * meio.x, 0, q.y * meio.y), Vector3.UP, cor, a, q, 3.0)
 
 
 func _passo_alarme(r: Dictionary, delta: float) -> void:
@@ -379,7 +448,7 @@ func _passo_alarme(r: Dictionary, delta: float) -> void:
 	if telas:
 		if aceso:
 			var cx: AABB = Catalogo.aabb(r["id"])
-			telas.vivas[chave] = {"pos": no.to_global(Vector3(0, 0.8, cx.end.z + 0.7)), "cor": Color("#FFE9A8"), "alcance": 5.5, "energia": 1.5}
+			telas.vivas[chave] = {"pos": no.to_global(Vector3(0, 0.8, cx.end.z + 0.7)), "cor": Color("#FFE9A8"), "alcance": 5.5, "energia": 1.25}
 			telas.vivas[chave + "t"] = {"pos": no.to_global(Vector3(0, 0.8, cx.position.z - 0.5)), "cor": Color("#FF5147"), "alcance": 3.2, "energia": 1.1}
 		else:
 			telas.vivas.erase(chave)
@@ -388,8 +457,139 @@ func _passo_alarme(r: Dictionary, delta: float) -> void:
 		r["bipe"] = 0.9
 		tocar("alarme", r["centro"])
 	if r["alarme"] <= 0.0:
-		(r["farois"] as Node).queue_free()
+		(r["farois"] as MeshInstance3D).visible = r["id"] == CARRO_ACESO
 		_alarmes.erase(r)
+
+
+# ------------------------------------------------------------------ vaso de planta
+## O próprio vaso é cortado em 8 cacos que caem em volta, sobra um montinho de terra e a planta tomba.
+## Fica assim até sair do jogo. No fim os cacos viram uma malha só (1 desenho por vaso quebrado).
+func quebrar_vaso(no: Node3D, dir: Vector3) -> void:
+	var vaso: MeshInstance3D = null
+	var folhas: Array = []
+	for f in no.find_children("*", "MeshInstance3D", true, false):
+		if f.has_meta("vaso"):
+			vaso = f
+		else:
+			folhas.append(f)
+	if vaso == null:
+		return
+	var pe := no.global_position
+	var espaco := get_world_3d().direct_space_state
+	var bate := espaco.intersect_ray(PhysicsRayQueryParameters3D.create(pe + Vector3.UP * 0.4, pe + Vector3.DOWN * 6.0, 1))
+	var chao: float = float(bate["position"].y) if not bate.is_empty() else pe.y
+	var plano := Vector3(dir.x, 0, dir.z)
+	plano = plano.normalized() if plano.length() > 0.05 else Vector3.RIGHT
+	var giro := no.global_basis.get_euler().y
+	tocar("vaso_quebra", pe, randf_range(0.92, 1.1))
+	_soltar("po", pe + Vector3.UP * 0.25, 14, Color("#7A4A3C"))
+	_soltar("caco", pe + Vector3.UP * 0.25, 10)
+	# cacos
+	var pecas := _cortar(vaso)
+	var nos: Array = []
+	var tw := create_tween().set_parallel()
+	for k in pecas.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = pecas[k]["malha"]
+		mi.material_override = vaso.material_override
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		var base := Basis(Vector3.UP, giro)
+		var de := Transform3D(base, vaso.global_transform * (pecas[k]["centro"] as Vector3))
+		var fora: Vector3 = base * (pecas[k]["fora"] as Vector3)
+		var longe := randf_range(0.26, 0.5)
+		var ate := Vector3(pe.x, chao, pe.z) + fora * longe + plano * randf_range(0.05, 0.3)
+		# deita com a parte de fora para cima (ou para baixo), num ângulo qualquer
+		var eixo := Vector3.UP.cross(fora).normalized()
+		var deitado := Basis(Vector3.UP, randf_range(-0.7, 0.7)) * Basis(eixo, (-1.0 if k % 3 == 0 else 1.0) * randf_range(1.35, 1.65)) * base
+		ate.y += 0.045
+		mi.global_transform = de
+		nos.append(mi)
+		var q0 := de.basis.get_rotation_quaternion()
+		var q1 := deitado.get_rotation_quaternion()
+		tw.tween_method(func(u: float) -> void:
+			mi.global_transform = Transform3D(Basis(q0.slerp(q1, minf(u * 1.15, 1.0))), de.origin.lerp(ate, u) + Vector3.UP * 0.5 * u * (1.0 - u)), 0.0, 1.0, randf_range(0.32, 0.46))
+	vaso.visible = false
+	# terra
+	var terra := MeshInstance3D.new()
+	terra.mesh = _montinho()
+	terra.material_override = Catalogo.material_atlas("patio", Color("#8C7078"))
+	terra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(terra)
+	terra.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), Vector3(pe.x, chao, pe.z) + plano * 0.06)
+	terra.scale = Vector3.ONE * 0.2
+	tw.tween_property(terra, "scale", Vector3.ONE, 0.25).set_ease(Tween.EASE_OUT)
+	# a planta cai e tomba para o lado do tiro
+	var de_no := no.global_transform
+	var tomba := Basis(Vector3.UP.cross(plano).normalized(), randf_range(0.75, 1.05)) * Basis(Vector3.UP, giro)
+	var fim := Transform3D(tomba, Vector3(pe.x, chao + 0.06, pe.z) + plano * 0.05 - tomba * Vector3(0, 0.33, 0))
+	tw.tween_method(func(u: float) -> void: no.global_transform = de_no.interpolate_with(fim, u), 0.0, 1.0, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(func() -> void: _juntar_cacos(nos))
+
+
+## Junta os cacos parados numa malha só.
+func _juntar_cacos(nos: Array) -> void:
+	var st := SurfaceTool.new()
+	for mi: MeshInstance3D in nos:
+		st.append_from(mi.mesh, 0, global_transform.affine_inverse() * mi.global_transform)
+	var tudo := MeshInstance3D.new()
+	tudo.mesh = st.commit()
+	tudo.material_override = (nos[0] as MeshInstance3D).material_override
+	tudo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(tudo)
+	for mi: MeshInstance3D in nos:
+		mi.queue_free()
+
+
+## Corta a malha do vaso em 4 fatias x 2 alturas; leva junto a cor da luz assada. [{malha, centro, fora}]
+static func _cortar(vaso: MeshInstance3D) -> Array:
+	var arr := vaso.mesh.surface_get_arrays(0)
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ind: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
+	var cx := vaso.mesh.get_aabb()
+	var grupos: Array = []
+	for k in 8:
+		grupos.append([])
+	for t in range(0, ind.size(), 3):
+		var m := (vs[ind[t]] + vs[ind[t + 1]] + vs[ind[t + 2]]) / 3.0
+		var fatia := int(fposmod(atan2(m.z, m.x) + (0.5 if m.y > cx.get_center().y else 0.0), TAU) / TAU * 4.0) % 4
+		grupos[fatia + (4 if m.y > cx.get_center().y else 0)].append(t)
+	var pecas: Array = []
+	for g: Array in grupos:
+		if g.is_empty():
+			continue
+		var meio := Vector3.ZERO
+		for t: int in g:
+			meio += (vs[ind[t]] + vs[ind[t + 1]] + vs[ind[t + 2]]) / 3.0
+		meio /= g.size()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for t: int in g:
+			for k in 3:
+				var i := ind[t + k]
+				if arr[Mesh.ARRAY_COLOR] != null:
+					st.set_color(arr[Mesh.ARRAY_COLOR][i])
+				st.set_normal(arr[Mesh.ARRAY_NORMAL][i])
+				st.set_uv(arr[Mesh.ARRAY_TEX_UV][i])
+				if arr[Mesh.ARRAY_TEX_UV2] != null:
+					st.set_uv2(arr[Mesh.ARRAY_TEX_UV2][i])
+				st.add_vertex(vs[i] - meio)
+		var fora := Vector3(meio.x, 0, meio.z)
+		pecas.append({"malha": st.commit(), "centro": meio, "fora": fora.normalized() if fora.length() > 0.01 else Vector3.RIGHT})
+	return pecas
+
+
+## Montinho de terra espalhada (atlas do Pátio).
+static func _montinho() -> ArrayMesh:
+	const E := preload("res://scripts/modelos_estacionamento.gd")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color(0.46, 0.42, 0.48))  # sem luz assada: um meio-tom de sala acesa
+	E.M._torno(st, Transform3D(Basis().scaled(Vector3(1.15, 1, 0.9)), Vector3.ZERO), [[0.3, 0.0, 0.0], [0.22, 0.045, 0.4], [0.1, 0.1, 0.8], [0.0, 0.115, 1.0]], E.R_TERRA, 10)
+	for k in 6:
+		var a := k * 1.05 + 0.3
+		E.M._torno(st, Transform3D(Basis(), Vector3(cos(a) * (0.36 + 0.05 * (k % 3)), 0.0, sin(a) * 0.36)), E.M._bola(0.035, 0.6), E.R_TERRA, 5)
+	return st.commit()
 
 
 # ------------------------------------------------------------------ vidro
@@ -710,23 +910,29 @@ func _montar_particulas() -> void:
 	faisca.size = Vector3(0.018, 0.018, 0.07)
 	var papel := QuadMesh.new()
 	papel.size = Vector2(0.21, 0.29)
-	var nuvem := SphereMesh.new()
-	nuvem.radius = 0.09
-	nuvem.height = 0.18
-	nuvem.radial_segments = 8
-	nuvem.rings = 4
+	# nuvenzinha desenhada (vapor.png): corte por alfa em vez de transparência, então ela esconde o
+	# que está atrás, ganha o contorno de tinta do jogo e se rasga ao sumir
+	var nuvem := QuadMesh.new()
+	nuvem.size = Vector2(0.3, 0.3)
 	var cubo := BoxMesh.new()
 	cubo.size = Vector3(0.06, 0.05, 0.06)
 	# tipo: [malha, quantos ao mesmo tempo, vida, velocidade, gravidade, cor, abertura]
 	for def in [["caco", caco, 3, 0.7, 2.6, -11.0, Color("#CFF3FF"), 80.0], ["caco_grande", grande, 2, 0.95, 1.8, -10.0, Color("#CFF3FF"), 40.0],
 			["faisca", faisca, 3, 0.45, 3.6, -9.0, Color("#FFE27A"), 100.0], ["papel", papel, 1, 2.6, 2.6, -1.9, Color("#FBF6EA"), 32.0],
-			["vapor", nuvem, 2, 1.1, 1.3, 1.6, Color(1, 1, 1, 0.5), 16.0], ["po", cubo, 2, 0.5, 2.0, -9.0, Color("#D9A066"), 80.0]]:
+			["vapor", nuvem, 2, 1.7, 0.62, 0.12, Color.WHITE, 7.0], ["frio", nuvem, 2, 1.3, 0.75, -1.1, Color.WHITE, 38.0], ["po", cubo, 2, 0.5, 2.0, -9.0, Color("#D9A066"), 80.0]]:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.vertex_color_use_as_albedo = true
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		if def[0] == "vapor":
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var fumaca: bool = def[0] in ["vapor", "frio"]
+		if fumaca:
+			mat.albedo_texture = Catalogo.imagem(Catalogo.PASTA_TEXTURAS_PECAS, "vapor")
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			mat.alpha_scissor_threshold = 0.4
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			mat.billboard_keep_scale = true
+			mat.particles_anim_h_frames = 2
+			mat.particles_anim_v_frames = 2
 		(def[1] as PrimitiveMesh).material = mat
 		_part[def[0]] = []
 		_part_i[def[0]] = 0
@@ -734,7 +940,7 @@ func _montar_particulas() -> void:
 			var p := CPUParticles3D.new()
 			p.emitting = false
 			p.one_shot = true
-			p.explosiveness = 0.35 if def[0] in ["papel", "vapor"] else 1.0
+			p.explosiveness = 0.35 if def[0] == "papel" else (0.0 if def[0] == "vapor" else (0.5 if fumaca else 1.0))
 			p.lifetime = def[3]
 			p.mesh = def[1]
 			p.initial_velocity_min = float(def[4]) * 0.4
@@ -750,10 +956,41 @@ func _montar_particulas() -> void:
 			p.particle_flag_rotate_y = def[0] in ["papel", "caco_grande"]
 			p.scale_amount_min = 0.5
 			p.scale_amount_max = 1.3
+			if fumaca:
+				_fumaca(p, def[0])
 			if def[0] == "caco_grande":
 				p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 			add_child(p)
 			(_part[def[0]] as Array).append(p)
+
+
+## Nasce pequena, cresce subindo (ou se espalha no chão, a fria) e se rasga no fim.
+static func _fumaca(p: CPUParticles3D, tipo: String) -> void:
+	var cresce := Curve.new()
+	cresce.add_point(Vector2(0, 0.22 if tipo == "vapor" else 0.4))
+	cresce.add_point(Vector2(0.45, 0.8))
+	cresce.add_point(Vector2(1, 1.0))
+	p.scale_amount_curve = cresce
+	p.scale_amount_min = 0.75
+	p.scale_amount_max = 1.15
+	var some := Gradient.new()
+	some.set_color(0, Color.WHITE)
+	some.set_color(1, Color(1, 1, 1, 0.3))
+	some.add_point(0.55, Color.WHITE)
+	p.color_ramp = some
+	p.particle_flag_rotate_y = false
+	p.angle_min = -25.0
+	p.angle_max = 25.0
+	p.angular_velocity_min = -30.0
+	p.angular_velocity_max = 30.0
+	p.anim_offset_min = 0.0
+	p.anim_offset_max = 1.0
+	p.initial_velocity_min = p.initial_velocity_max * 0.75
+	if tipo == "frio":
+		p.damping_min = 0.5
+		p.damping_max = 0.9
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 0.14
 
 
 func _soltar(tipo: String, ponto: Vector3, qtd: int, cor := Color(0, 0, 0, 0), dir := Vector3.UP) -> CPUParticles3D:
