@@ -502,7 +502,8 @@ func caido() -> bool:
 ## copia = a xícara é de um amigo: o tranco e o aviso ao dono da sala saem do PC dele.
 func escorregar(segundos: float, tranco := Vector3.ZERO, copia := false) -> bool:
 	if morto or so_visual or fixo or escudo or _nascendo > 0.0 or _tombo >= 0.0 or _firme > 0.0 or rebote or has_node("Chefe") \
-			or na_janela != Vector3.INF or _escalando >= 0.0 or is_instance_valid(protetor):
+			or na_janela != Vector3.INF or _escalando >= 0.0 or is_instance_valid(protetor) \
+			or (has_method("na_equipe") and call("na_equipe")):  # quem trabalha para o jogador (Chicote) não cai
 		return false
 	if tipo == Tipo.PESADO:
 		segundos *= 0.5
