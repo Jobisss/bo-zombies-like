@@ -28,6 +28,9 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - O plugue agora faz o monstro trabalhar para você: ele põe um capacete e caça os outros. Um por vez, 2 no primeiro turbo e 5 no segundo. Chefes não obedecem.
 - Tecla **G**: Briga Geral. Por 10 segundos, os monstros em volta se batem entre si.
 
+**Xícara Escaldante, no lugar da Cafeteira de Pressão**
+- Uma xícara de gato que você joga (todo mundo escorrega e cai de costas) ou bebe com o botão direito (você corre, atira e recarrega mais rápido por 8 segundos). No segundo turbo, quem cai derruba o vizinho, e a tecla **G** solta uma Onda de Café.
+
 **Jogo**
 - As vantagens só se perdem quando você morre de vez. Cair e ser levantado não tira mais nenhuma.
 - Um círculo no centro da tela mostra a recarga da arma.

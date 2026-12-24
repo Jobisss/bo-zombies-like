@@ -17,7 +17,7 @@ const FICHAS := {
 	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#FF6B7C")},
 	"lanca_chamas": {"nome": "Sopro do Dragão", "desc": "5 s de fogo azul, mais longe, sem gastar o tanque", "espera": 30.0, "dano": 1.5, "cor": Color("#5BC8FF")},
 	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e deleta", "espera": 25.0, "dano": 8.0, "cor": Color("#C59BE8")},
-	"cafeteira": {"nome": "Bule Cheio", "desc": "6 copos de uma vez", "espera": 25.0, "dano": 1.5, "cor": Color("#DAB38A")},
+	"cafeteira": {"nome": "Onda de Café", "desc": "uma onda corre 14 m, leva todo mundo e derruba", "espera": 28.0, "dano": 1.5, "cor": Color("#DAB38A")},
 	"chicote_rede": {"nome": "Briga Geral", "desc": "por 10 s as criaturas em volta se batem entre si", "espera": 35.0, "dano": 0.0, "cor": Color("#91CFEB")},
 	"latencia_zero": {"nome": "Lag Geral", "desc": "congela todo mundo em volta por 4,5 s", "espera": 30.0, "dano": 1.5, "cor": Color("#A7E3CC")},
 	"fibra_laser": {"nome": "Varredura", "desc": "giro de laser que corta as pernas", "espera": 25.0, "dano": 1.7, "cor": Color("#FF94C9")},
@@ -117,7 +117,7 @@ func usar() -> bool:
 		"katana": _onda_de_fibra(a)
 		"lanca_chamas": _sopro_do_dragao(a)
 		"mouse_bumerangue": saiu = _selecionar(a)
-		"cafeteira": _bule_cheio(a)
+		"cafeteira": _onda_de_cafe(a)
 		"chicote_rede": saiu = _briga_geral(a)
 		"latencia_zero": _lag(a)
 		"fibra_laser": _varredura(a)
@@ -517,20 +517,55 @@ func _selecionar(a: Dictionary) -> bool:
 	return true
 
 
-func _bule_cheio(a: Dictionary) -> void:
-	var olho := _olho()
-	var fim := olho + _frente() * float(a["alcance"])
-	var q := PhysicsRayQueryParameters3D.create(olho, fim, Atirador.MASCARA_TIRO, [atirador.jogador.get_rid()])
+## Uma parede de café corre 14 m pelo chão: carrega quem está na frente, larga caído e deixa poças.
+func _onda_de_cafe(a: Dictionary) -> void:
+	const LONGE := 14.0
+	const DURA := 1.15
+	const PASSO := 0.05
+	var frente := _frente_plana()
+	var lado := frente.cross(Vector3.UP)
+	var de := atirador.jogador.global_position + frente * 1.3 + Vector3.UP * 0.03
+	# para na primeira parede
+	var q := PhysicsRayQueryParameters3D.create(de + Vector3.UP * 0.6 - frente * 1.3, de + Vector3.UP * 0.6 + frente * LONGE,
+		Atirador.MASCARA_GOLPE, [atirador.jogador.get_rid()])
 	var r := atirador.get_world_3d().direct_space_state.intersect_ray(q)
-	var centro: Vector3 = r.get("position", fim)
-	var de := olho + _frente() * 0.4 - Vector3.UP * 0.15
-	_fx("palavra", olho + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS["cafeteira"]["cor"], "SPLASH!")
+	var anda := LONGE
+	if not r.is_empty() and not (r["collider"] as Object).has_meta("boneco"):
+		anda = maxf(de.distance_to(r["position"] - Vector3.UP * 0.6) - 0.5, 0.6)
+	var dura := maxf(DURA * anda / LONGE, 0.3)
+	var ate := de + frente * anda
+	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS["cafeteira"]["cor"], "ONDA DE CAFÉ!")
+	_fx("cafe_onda", de, ate, dura, Color.WHITE)
+	atirador._tocar("cafe_onda")
+	atirador._febre_curta = dura
 	atirador._arremesso_cafe = 1.0
-	atirador._tocar("cafe_apito", 1.2, -8.0)
-	for i in EfeitoCafe.MAX_COPOS:
-		var volta := Vector3.ZERO if i == 0 else Vector3.FORWARD.rotated(Vector3.UP, TAU * i / float(EfeitoCafe.MAX_COPOS - 1)) * 2.1
-		_depois(0.06 * i, func() -> void:
-			atirador._lancar_copo(de, centro + volta, float(a["dano"]) * float(FICHAS["cafeteira"]["dano"]), float(a["queimadura"])))
+	var cafe := atirador._efeito_cafe
+	var lance := cafe.novo_lance(0.0)
+	lance.ate += dura
+	var feridos := {}
+	for i in ceili(dura / PASSO) + 1:
+		_depois(PASSO * i, func() -> void:
+			var meio := de.lerp(ate, minf(PASSO * i / dura, 1.0))
+			var alvos := {}
+			for b in get_tree().get_nodes_in_group("bonecos"):
+				if not _vale(b):
+					continue
+				var d: Vector3 = b.global_position - meio
+				if absf(d.y) > 1.2 or absf(d.dot(lado)) > OndaCafe.LARGURA * 0.5 + 0.2 or d.dot(frente) > 1.1 or d.dot(frente) < -0.9:
+					continue
+				if not _livre(meio + Vector3.UP * 0.6, b.centro()):
+					continue
+				if not _chefe(b) and b is Zumbi and not b.fixo:
+					b.empurrao = frente * 9.0 + lado * d.dot(lado) * 0.6
+				if not feridos.has(b):
+					feridos[b] = true
+					_somar(alvos, b, _dano(a, b), "tronco", meio)
+			_bater(alvos, meio, 0.0, "cafeteira")
+			for b in alvos:
+				if _vale(b):
+					cafe.derrubar(b, meio - frente, false, lance, 1)
+			if i % 6 == 3 and meio.distance_to(de) > 3.0:  # nenhuma embaixo de quem soltou
+				atirador.poca_da_onda(meio))
 
 
 ## O cabo dá curto em todo mundo em volta: param de caçar os jogadores e se batem. Quem trabalha para

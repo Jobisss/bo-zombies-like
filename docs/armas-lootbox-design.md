@@ -48,26 +48,27 @@ passa por todo mundo na frente. Quem é pego queima por 3 s e passa o fogo para 
   ou um mouse "fora" com uma setinha indo e voltando.
 - **Som:** "clique-clique" na pegada e um zunido de giro.
 
-## 3. Cafeteira de Pressão (incomum)
+## 3. Xícara Escaldante (incomum, id `cafeteira`)
 
-**Ideia do Jobiss:** chaleira na mão esquerda soltando fumaça, copo de café na direita. 1 bala só:
-a chaleira enche o copo e você joga o copo no zumbi ou na área; ele fica queimando e levando dano.
+**Rework de 24/12**, a pedido do Jobiss (a "Cafeteira de Pressão" era sem graça no visual e na função).
+A ideia dele continua: a cafeteira na esquerda enche a xícara na direita e você joga, uma dose por vez.
 
-- **Forma:** mão esquerda segura uma chaleira redonda, bochechuda, com bico curvo e tampa com
-  bolinha. Mão direita segura um copo de café de papel aberto com uma luva de papelão.
-- **Cores:** chaleira de inox escovado, bico com borda dourada. Copo creme com faixa
-  marrom e o logo da Bitonet. Café marrom-avermelhado. Vapor branco.
-- **Parada:** a chaleira solta fumacinha o tempo todo (3 ou 4 bolinhas de vapor subindo).
-- **Recarga (encher):** a chaleira inclina, cai um fio de café no copo e o nível do café sobe.
-  Leva por volta de 1 s.
-- **Tiro:** a mão direita arremessa o copo por cima, ele vai girando e espirrando gotas.
-- **No chão / no zumbi:** o copo estoura numa poça de café quente com bolhas e vapor. Quem pisa
-  ou é atingido fica com a pele vermelha e saindo fumacinha (queimadura), levando dano por alguns
-  segundos.
-- **HUD:** adesivo marrom-claro, apelido "CAFÉ". A fita é um copinho que vai enchendo durante a
-  recarga e aparece cheio quando pode jogar.
-- **Som:** apito de chaleira baixinho, "glub glub" ao encher, "splash" chiando.
-- **A decidir:** a qualidade e o ponto fraco do doc ainda são os antigos (lentidão e cura).
+**A qualidade dela:** cada xícara é uma escolha, **jogar** (derruba) ou **beber** (acelera você).
+
+- **Forma** (`scripts/louca_cafe.gd`): xícara de gato bege com sono, orelhas na borda, rabo de asa e café
+  escorrendo; na outra mão, uma cafeteira italiana vermelha. 2.440 triângulos.
+- **Clique, jogar** (`scripts/efeito_cafe.gd`): a louça quebra, escalda uma vez só quem está a até 2,1 m
+  (dano cheio no alvo, metade na beira) e todo mundo escorrega e fica 2,2 s de costas no chão. Quem está
+  caído leva 35% a mais de dano de qualquer arma. Não queima aos poucos.
+- **Poça:** fica 5 s; quem pisa escorrega, sem levar dano. Depois de levantar, 2 s de folga.
+- **Botão direito, beber:** cafeína por 8 s: 25% mais veloz, 30% mais cadência e recarga 30% mais rápida, com
+  qualquer arma. A mão treme. O tempo aparece num adesivo à esquerda, em cima das vantagens.
+- **Quem não cai:** chefes, Sargento Rebote e quem está com o escudo do Curto. O Pesado levanta na metade do
+  tempo; o Curto e quem rasteja só ficam tontos.
+- **Recarga:** enche sozinha em 0,9 s, com a cafeteira embaixo da mira.
+- **Ponto fraco:** pouco dano e uma dose por vez.
+- **Sons:** `ferramentas/gerar_sons_cafe.py`.
+- **Multiplayer:** o escorregão do convidado vai para o dono da sala, e de lá para todos.
 
 ## 4. Cabo de Rede Chicote (incomum)
 
@@ -216,7 +217,7 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 | Katana Fibra | vira uma katana vampira: um morceguinho na guarda e um canal que enche de sangue até o golpe forte (`scripts/modelo_katana_turbo.gd`); 3 de vida por criatura cortada (até 12), com as gotas voando para a lâmina (`scripts/gotas_sangue.gd`) | Onda de Fibra: um morcego cortante voa 16 m, 6 de vida por criatura (até 40) |
 | Lança-Chamas | o extintor vira um dragão (`scripts/modelo_lanca_chamas_turbo.gd`); quem morre em chamas explode e deixa fogo no chão, e o fogo passa mais longe | Sopro do Dragão: 5 s de fogo azul, mais largo e mais longe, sem gastar o tanque, dano x1,5 |
 | Mouse Bumerangue | selecionada sofre 40% a mais de tudo por 5 s | Selecionar Tudo |
-| Cafeteira | pisar na própria poça cura 5/s e dá +25% de velocidade | Bule Cheio |
+| Xícara Escaldante | o gato acorda: xícara preta de olho arregalado e cafeteira de cobre com cúpula borbulhando e relógio de pressão (`scripts/modelo_cafeteira_turbo.gd`); quem cai derruba o vizinho e assim por diante, com metade do dano: STRIKE | Onda de Café: uma onda corre 14 m, leva e derruba todo mundo e deixa poças; metade do dano em chefe, que não sai do lugar (`scripts/onda_cafe.gd`) |
 | Chicote | 5 criaturas trabalham para você, e o cabo pluga até 3 de uma vez | Briga Geral: por 10 s, todas as criaturas até 14 m (menos chefes) largam os jogadores e se batem; espera de 35 s |
 | Latência Zero | eco: 60% do dano de novo após 0,9 s | Lag Geral |
 | Fibra Laser | o feixe se divide para mais 2 (50%) | Varredura |

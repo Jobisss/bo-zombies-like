@@ -132,9 +132,6 @@ func _entrar(p_modo: int, p_nivel: int, de: int, foco: Zumbi) -> void:
 	_evitar.clear()
 	_t_alvo = 0.0
 	_t_golpe = 0.0
-	z.grampeado = 0.0
-	if z._x_grampos:
-		z._x_grampos.visible = false
 	z.na_janela = Vector3.INF
 	z._ataque = -1.0
 	match modo:

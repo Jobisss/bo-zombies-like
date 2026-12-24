@@ -235,6 +235,7 @@ var _mouse_pega := 0.0
 var _vista_cafe: ModeloCafeteira
 var _efeito_cafe: EfeitoCafe
 var _arremesso_cafe := 0.0
+var _gole := -1.0  # bebendo o cafezinho: 0 a 1 (-1 = não)
 var _vista_chicote: Node3D
 var _chicote: ChicoteRede
 var _latencia: ModeloLatencia
@@ -545,7 +546,7 @@ func recarregar() -> void:
 	if m["reserva"] <= 0 and not infinita():
 		return
 	recarregando = true
-	_duracao_passo_recarga = float(a["recarga"]) * mult_recarga
+	_duracao_passo_recarga = float(a["recarga"]) * mult_recarga * mecanicas.recarga()
 	_tempo_recarga = _duracao_passo_recarga
 	match a["id"]:
 		ID_CAFE:
@@ -568,7 +569,7 @@ func _terminar_recarga_passo() -> void:
 	if a["id"] != ID_CAFE:
 		_tocar("recarga_entra")
 	if a["por_cartucho"] and m["pente"] < int(a["pente"]) and (m["reserva"] > 0 or infinita()):
-		_duracao_passo_recarga = float(a["recarga"]) * mult_recarga
+		_duracao_passo_recarga = float(a["recarga"]) * mult_recarga * mecanicas.recarga()
 		_tempo_recarga = _duracao_passo_recarga
 	else:
 		recarregando = false
@@ -593,6 +594,8 @@ func _process(delta: float) -> void:
 	var gatilho := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var mirar: bool = ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _trocando <= 0.0 \
 		and not corpo_a_corpo() and a["id"] not in [ID_MOUSE, ID_CAFE, ID_LASER, ID_FOGO]
+	if a["id"] == ID_CAFE:
+		_processar_cafe(delta, ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	if gatilho and not _gatilho_antes and not laser:
 		_buffer = 0.12
 	_gatilho_antes = gatilho
@@ -661,7 +664,7 @@ func _disparar() -> void:
 	if a["id"] == ID_TECLADO:
 		_teclado_golpe = 0.0
 		_avisar("golpe", ["direita_esquerda", TECLADO_DURACAO])
-		_cooldown = maxf(TECLADO_DURACAO, 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0))
+		_cooldown = maxf(TECLADO_DURACAO, 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0))
 		_tocar("faca", 0.89, -7.0)
 		return
 	if a["id"] == ID_LASER:
@@ -686,7 +689,7 @@ func _disparar() -> void:
 		_trauma = maxf(_trauma, float(a["tremor"]))
 		return
 	var biatrix: bool = a["id"] == "biatrix"
-	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	var na_rajada := int(a.get("rajada", 1))
 	if na_rajada > 1:  # tiros colados e depois uma pausa, sem mudar a média de tiros por minuto
 		if _rajada <= 0:
@@ -1063,6 +1066,7 @@ func _montar_modelo() -> void:
 	_mouse_pega = 0.0
 	_vista_cafe = null
 	_arremesso_cafe = 0.0
+	_gole = -1.0
 	_pp.clear()
 	carga = -1.0
 	_golpe_t = -1.0
@@ -1298,6 +1302,8 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	var pos := pos_quadril.lerp(pos_mira, suave) + bob + respira + sway
 	pos.z += _kick
 	pos.x += _kick * _kick_lado * 0.2
+	if mecanicas.cafeina > 0.0:  # mão tremendo de tanto café
+		pos += Vector3(_ruido.get_noise_2d(_t * 60.0, 7.0), _ruido.get_noise_2d(_t * 60.0, 70.0), 0.0) * 0.004 * mult
 	var rot := Vector3(_kick * 3.0, -_sway.x * 0.0008 * mult, _kick * _kick_lado * 0.5)
 	var giro_quadril := GIRO_QUADRIL
 	if id == "pingpong":
@@ -1495,7 +1501,7 @@ func _arremessar_mouse(a: Dictionary) -> void:
 	_mouse_mao.hide()
 	_mouse_fio_mao.hide()
 	_mouse_gesto = 1.0
-	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	_voo_mouse.lancar(origem, direcao, alcance, float(a["dano"]), _mouse_mao.global_rotation.y)
 	_avisar("mouse", [direcao, alcance])
 	_tocar(String(a["som"]))
@@ -1543,12 +1549,13 @@ func _montar_cafe() -> void:
 		_efeito_cafe.configurar(jogador.get_rid(), MASCARA_TIRO)
 		add_child(_efeito_cafe)
 		_efeito_cafe.dano.connect(_dano_cafe)
-		_efeito_cafe.espirrou.connect(_tocar.bind("cafe_impacto", 1.0, -4.0))
-	_tocar("cafe_apito", 1.0, -18.0)
+		_efeito_cafe.espirrou.connect(_cafe_quebrou)
+		_efeito_cafe.escorregou.connect(_cafe_escorregou)
+		_efeito_cafe.strike.connect(_cafe_strike)
 
 
 func _arremessar_cafe(a: Dictionary) -> void:
-	if pente() <= 0 or recarregando or _vista_cafe == null:
+	if pente() <= 0 or recarregando or _vista_cafe == null or _gole >= 0.0:
 		return
 	var cam := jogador.camera
 	var espaco := get_world_3d().direct_space_state
@@ -1562,19 +1569,77 @@ func _arremessar_cafe(a: Dictionary) -> void:
 	if not obstaculo.is_empty():
 		origem = (obstaculo["position"] as Vector3).move_toward(cam.global_position, 0.045)
 	municao[indice]["pente"] -= 1
-	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	_arremesso_cafe = 1.0
 	_vista_cafe.copo.hide()
-	_lancar_copo(origem, mira.get("position", fim), float(a["dano"]), float(a["queimadura"]))
+	_lancar_copo(origem, mira.get("position", fim), float(a["dano"]))
+	if _turbinada:
+		_turbinada.disparar()
 	_tocar(String(a["som"]), 1.22, -9.0)
 
 
-func _lancar_copo(origem: Vector3, alvo: Vector3, impacto: float, queimadura: float) -> void:
+func _lancar_copo(origem: Vector3, alvo: Vector3, impacto: float) -> void:
 	if _efeito_cafe == null:
 		return
+	_ajustar_cafe()
+	_efeito_cafe.lancar(origem, alvo, impacto, _efeito_cafe.nobre)
+	_avisar("cafe", [alvo, _efeito_cafe.duracao, _efeito_cafe.tamanho, _efeito_cafe.nobre])
+
+
+## Passa o turbo da xícara para a poça.
+func _ajustar_cafe() -> void:
+	var a: Dictionary = armas[indice_de(ID_CAFE)]
 	_efeito_cafe.duracao = _efeito(ID_CAFE)
-	_efeito_cafe.lancar(origem, alvo, impacto, queimadura)
-	_avisar("cafe", [alvo])
+	_efeito_cafe.tamanho = float(a.get("poca", 1.0))
+	_efeito_cafe.nobre = Turbo.no_maximo(a)
+
+
+func poca_da_onda(ponto: Vector3) -> void:
+	_ajustar_cafe()
+	_efeito_cafe.deixar_poca(ponto + Vector3.UP * 0.3, true, null, 1.1)
+	_avisar("cafe_poca", [ponto + Vector3.UP * 0.3, _efeito_cafe.duracao, _efeito_cafe.tamanho])
+
+
+func _cafe_quebrou() -> void:
+	_tocar("cafe_quebra", randf_range(0.95, 1.08), -3.0)
+	_trauma = minf(_trauma + 0.12, 1.0)
+
+
+var _t_escorrega := 0.0
+
+
+func _cafe_escorregou(_z: Zumbi) -> void:
+	if _t >= _t_escorrega:  # caem vários juntos: um apito só
+		_t_escorrega = _t + 0.12
+		_tocar("cafe_escorrega", randf_range(0.9, 1.15), -6.0)
+
+
+func _cafe_strike(quantas: int, onde: Vector3) -> void:
+	if not Turbo.no_maximo(armas[indice_de(ID_CAFE)]):
+		return
+	_mostrar_a_todos("_fx_especial", ["palavra", onde + Vector3.UP * 1.0, Vector3.ZERO, 1.0, Color("#FFD35C"), "STRIKE x%d!" % quantas])
+	_tocar("carimbo_pof", 0.8, -4.0)
+
+
+## Botão direito com a xícara cheia: bebe em vez de jogar. A cafeína entra no meio do gole e vale para
+## qualquer arma. Vazia, a xícara enche sozinha.
+func _processar_cafe(delta: float, quer_beber: bool) -> void:
+	if _gole >= 0.0:
+		var antes := _gole
+		_gole += delta / 0.75
+		if antes < 0.55 and _gole >= 0.55:
+			municao[indice]["pente"] = maxi(pente() - 1, 0)
+			mecanicas.beber(mecanicas.CAFEINA_DURA * _efeito(ID_CAFE))
+			_tocar("cafe_ligou", 1.0, -3.0)
+			if _turbinada:
+				_turbinada.disparar()
+		if _gole >= 1.0:
+			_gole = -1.0
+	elif quer_beber and pente() > 0 and not recarregando and _trocando <= 0.0 and _arremesso_cafe <= 0.2 and mecanicas.cafeina < 1.0:
+		_gole = 0.0
+		_tocar("perk_gole", 1.05, -4.0)
+	elif pente() <= 0 and not recarregando and _arremesso_cafe <= 0.0 and _trocando <= 0.0 and (reserva() > 0 or infinita()):
+		recarregar()
 
 
 func _animar_cafe(dt: float) -> void:
@@ -1583,10 +1648,23 @@ func _animar_cafe(dt: float) -> void:
 	var progresso := progresso_recarga()
 	var nivel := 1.0 if pente() > 0 else smoothstep(0.34, 0.78, progresso)
 	gesto *= 1.0 - smoothstep(0.0, 0.25, progresso)
-	_maos.desloc_direita = Vector3(-0.030, 0.145, -0.155) * gesto
+	var bebe := 0.0
+	if _gole >= 0.0:
+		bebe = smoothstep(0.0, 0.32, _gole) * (1.0 - smoothstep(0.74, 1.0, _gole))
+		nivel = 1.0 - smoothstep(0.30, 0.66, _gole)
+	# no gole a xícara vem para perto da boca e vira; a mão gira junto com a asa
+	var desloc := Vector3(-0.030, 0.145, -0.155) * gesto + Vector3(-0.150, 0.085, 0.140) * bebe
+	# para servir a xícara desce: a cafeteira vem por cima dela sem tapar a mira
+	desloc += Vector3(0.035, -0.115, 0.0) * ModeloCafeteira.servindo(progresso)
+	var vira := Vector3(1.05, 0.0, 0.0) * bebe
+	var repouso := Transform3D(Basis(Vector3.UP, ModeloCafeteira.GIRO_COPO), ModeloCafeteira.POS_COPO)
+	var lugar := Transform3D(Basis.from_euler(vira) * repouso.basis, repouso.origin + desloc)
+	var pega := ModeloCafeteira.PEGA_COPO
+	_maos.desloc_direita = desloc + Basis.from_euler(vira) * pega - pega
+	_maos.giro_extra_direita = vira
 	_maos.desloc_ombro = Vector3(0, 0.028, -0.035) * gesto
 	_maos.abertura_direita = smoothstep(0.24, 0.60, _arremesso_cafe)
-	_vista_cafe.animar(_t, progresso, nivel, _arremesso_cafe, _maos.desloc_direita)
+	_vista_cafe.animar(_t, progresso, nivel, _arremesso_cafe, lugar)
 	_maos.desloc_apoio = _vista_cafe.chaleira.transform * ModeloCafeteira.PEGA_CHALEIRA \
 		- (ModeloCafeteira.POS_CHALEIRA + ModeloCafeteira.PEGA_CHALEIRA)
 
@@ -1629,7 +1707,7 @@ func _saida_chicote() -> Vector3:
 
 func _usar_chicote(a: Dictionary) -> void:
 	var cam := jogador.camera
-	var recarga := 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	var recarga := 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	if _chicote.lancar(cam.global_position, -cam.global_basis.z, float(a["alcance"]), float(a["dano"]), recarga):
 		_cooldown = 0.28
 		_tocar(String(a["som"]))
@@ -2395,6 +2473,9 @@ func _fx_fogo(tipo: String, z: Variant, ponto: Vector3, valor: float, azul: bool
 		"pega":
 			if is_instance_valid(z):
 				lanca.desenho().acender(z, valor, azul)
+		"apaga":
+			if is_instance_valid(z):
+				lanca.desenho().apagar(z)
 		"estoura":
 			lanca.desenho().estourar(ponto, valor, azul)
 		"chao":

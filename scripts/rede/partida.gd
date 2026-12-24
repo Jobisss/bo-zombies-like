@@ -415,7 +415,7 @@ func _mandar_criaturas() -> void:
 		b[o + 8] = roundi(wrapf(z.rotation.y, 0.0, TAU) / TAU * 255.0) & 255
 		b[o + 9] = clampi(roundi(z.velocity.x * 10.0) + 128, 0, 255)
 		b[o + 10] = clampi(roundi(z.velocity.z * 10.0) + 128, 0, 255)
-		b[o + 11] = (1 if z._ataque >= 0.0 else 0) | (2 if z._escalando >= 0.0 else 0)
+		b[o + 11] = (1 if z._ataque >= 0.0 else 0) | (2 if z._escalando >= 0.0 else 0) | (4 if z.caido() else 0)
 		b[o + 12] = ZumbiRemoto.mascara_soltos(z)
 		# Em ondas altas a vida dos chefes passa de 65535: vai como fração (senão a fúria do Sargento começava antes nos convidados).
 		var vida := z.vida

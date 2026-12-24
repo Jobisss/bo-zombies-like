@@ -78,6 +78,8 @@ func receber(pos: Vector3, giro: float, vel: Vector3, p_vida: float, bits: int, 
 	if bits & 1 and _ataque < 0.0 and _atordoado <= 0.0:
 		_ataque = 0.0
 	_escalando = 0.1 if bits & 2 else -1.0
+	if bits & 4 and not caido() and _firme <= 0.0:
+		_cair(TOMBO_DE_LONGE)  # escorregou no café no PC do dono
 	if p_vida < vida - 0.5:
 		vida = p_vida
 		_flash = 0.07  # um amigo acertou
@@ -111,6 +113,25 @@ func parar_aqui() -> void:
 
 
 # ------------------------------------------------------------------ daqui para o dono
+const TOMBO_DE_LONGE := 2.0
+var _caiu := 0.0  # escorregão feito aqui, a contar para o dono
+
+
+## O café deste PC derrubou: o dono precisa derrubar também. Já o de um amigo, o PC dele conta.
+func escorregar(segundos: float, tranco := Vector3.ZERO, copia := false) -> bool:
+	if not super(segundos, tranco, copia):
+		return false
+	_tonto_antes = _atordoado
+	if not copia:
+		_caiu = segundos  # o Pesado levanta antes, mas isso o dono já calcula
+	return true
+
+
+func _cair(segundos: float) -> void:
+	super.escorregar(segundos, Vector3.ZERO, true)
+	_tonto_antes = _atordoado
+
+
 func _mandar_golpes() -> void:
 	if partida == null or _avisou_morte:
 		return
@@ -123,6 +144,9 @@ func _mandar_golpes() -> void:
 		g["membros"] = membros
 	if empurrao.length() > 0.3:
 		g["empurrao"] = empurrao
+	if _caiu > 0.0:
+		g["caiu"] = _caiu
+		_caiu = 0.0
 	if tonto > _tonto_antes + 0.01:
 		g["tonto"] = tonto
 	if morto:

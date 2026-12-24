@@ -257,7 +257,7 @@ static func modelo_da_arma(id: String) -> Node3D:
 	for c in ProjectSettings.get_global_class_list():
 		if String(c["class"]) == nome:
 			var scr: Script = load(String(c["path"]))
-			for f in ["criar", "criar_chaleira"]:
+			for f in ["criar"]:
 				if scr and scr.has_method(f):
 					var n = scr.call(f)
 					if n is Node3D:

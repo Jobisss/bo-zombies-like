@@ -20,6 +20,7 @@ const ICONES_TURBO := {
 	"escopta": preload("res://dados/hud/escopta_turbo.png"),
 	"pingpong": preload("res://dados/hud/pingpong_turbo.png"),
 	"lanca_chamas": preload("res://dados/hud/lanca_chamas_turbo.png"),
+	"cafeteira": preload("res://dados/hud/cafeteira_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -30,6 +31,7 @@ const ICONES := {
 	"pingpong": preload("res://dados/hud/pingpong.png"),
 	"katana": preload("res://dados/hud/katana.png"),
 	"lanca_chamas": preload("res://dados/hud/lanca_chamas.png"),
+	"cafeteira": preload("res://dados/hud/cafeteira.png"),
 }
 ## Adesivos das Ping & Pong (cor de cada pistola) e da katana.
 const MENTA := Color("#74D4AA")
@@ -161,6 +163,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0)
 	_desenhar_arma()
 	_desenhar_especial()
+	_desenhar_cafeina()
 	if atirador.tem_drone:
 		_desenhar_drone((size - Vector2(MARGEM, MARGEM)).round() - Vector2(0, 126))
 
@@ -299,6 +302,7 @@ const TEMAS_TURBO := {
 	"biatrix": {"fundo": Color("#B79BFF"), "titulo": "SUGA", "fita": "bateria", "giro": 0.05},
 	"escopta": {"fundo": Color("#FF6A5A"), "titulo": "GRITA", "fita": "cartuchos", "giro": -0.06},
 	"lanca_chamas": {"fundo": Color("#FF8A4C"), "titulo": "BAFO", "fita": "tanque", "giro": 0.05},
+	"cafeteira": {"fundo": Color("#FFB347"), "titulo": "ACORDA", "fita": "cafe", "giro": -0.04},
 }
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},
@@ -525,7 +529,7 @@ func _desenhar_arma() -> void:
 	var status := ""
 	var cor_status := AZUL
 	if atirador.recarregando:
-		status = "Enchendo o copo" if cafe else "Recarregando"
+		status = "Enchendo a xícara" if cafe else "Recarregando"
 	elif pente == 0:
 		if atirador.infinita() or atirador.reserva() > 0:
 			cor_status = AMARELO
@@ -533,6 +537,9 @@ func _desenhar_arma() -> void:
 		else:
 			cor_status = SEM_MUNICAO
 			status = "Sem café" if cafe else "Sem munição"
+	elif cafe:
+		cor_status = SECUNDARIO
+		status = "Clique: jogar  ·  Botão direito: beber"
 
 	# adesivo principal: cor da arma, apelido e o pente; vazio = escurece e treme
 	var fundo: Color = tema["fundo"]
@@ -562,6 +569,26 @@ func _desenhar_arma() -> void:
 			var r := Rect2(pos_status - Vector2(57, 8), Vector2(48, 3))
 			_trilho(r)
 			draw_rect(Rect2(r.position, Vector2(r.size.x * atirador.progresso_recarga(), r.size.y)), cor_status)
+
+
+## Cafeína da Xícara Escaldante: vale com qualquer arma, então o adesivo fica à esquerda, em cima das
+## vantagens, e esvazia enquanto passa.
+func _desenhar_cafeina() -> void:
+	var m := atirador.mecanicas
+	if m.cafeina <= 0.0:
+		return
+	var entra := clampf((m.cafeina_cheia - m.cafeina) / 0.18, 0.0, 1.0) * clampf(m.cafeina / 0.15, 0.0, 1.0)
+	var treme := Vector2(sin(Time.get_ticks_msec() * 0.001 * 47.0), cos(Time.get_ticks_msec() * 0.001 * 41.0)) * 0.8
+	var centro := Vector2(MARGEM + 74.0 - 170.0 * (1.0 - entra), size.y - MARGEM - 160.0).round() + treme
+	var fundo := Color("#FFB347")
+	_caixa_adesivo(centro, Vector2(148, 32), -0.03, fundo)
+	draw_set_transform(centro, -0.03)
+	draw_rect(Rect2(-71, -13, 142.0 * m.cafeina / m.cafeina_cheia, 26), Color("#FFD98A"))
+	draw_set_transform(Vector2.ZERO, 0.0)
+	_icone_copo(centro + Vector2(-56, 1), 1.0)
+	draw_string(_fonte, centro + Vector2(-40, 6), "CAFEÍNA", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TINTA)
+	var falta := "%d s" % ceili(m.cafeina)
+	draw_string(_fonte, centro + Vector2(66 - _largura_texto(falta, 14), 5), falta, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TINTA)
 
 
 func _desenhar_chicote(arma: Dictionary) -> void:
@@ -814,14 +841,14 @@ func _chaminha(p: Vector2, tam: float) -> void:
 		draw_colored_polygon(pontos, camada[1])
 
 
+## Xícara com orelhinhas de gato; nivel = quanto café tem.
 func _icone_copo(p: Vector2, nivel: float) -> void:
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -7), p + Vector2(7, -7),
-		p + Vector2(4.8, 7), p + Vector2(-4.8, 7)]), TINTA)
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-5.3, -5), p + Vector2(5.3, -5),
-		p + Vector2(3.6, 5.5), p + Vector2(-3.6, 5.5)]), MARFIM)
+	draw_arc(p + Vector2(6.5, 1), 3.2, -PI * 0.5, PI * 0.5, 8, TINTA, 2.2, true)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -9), p + Vector2(-2.5, -5.5), p + Vector2(2.5, -5.5),
+		p + Vector2(7, -9), p + Vector2(7, 4), p + Vector2(4, 7.5), p + Vector2(-4, 7.5), p + Vector2(-7, 4)]), TINTA)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-5.4, -4), p + Vector2(5.4, -4),
+		p + Vector2(5.4, 3.4), p + Vector2(3.4, 6), p + Vector2(-3.4, 6), p + Vector2(-5.4, 3.4)]), MARFIM)
 	if nivel > 0.0:
-		var y := lerpf(5.0, -4.0, nivel)
-		var x := lerpf(3.6, 5.0, nivel)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-x, y), p + Vector2(x, y),
-			p + Vector2(3.6, 5.4), p + Vector2(-3.6, 5.4)]), ModeloCafeteira.CAFE)
-
+		var y := lerpf(3.0, -3.0, nivel)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-5.4, y), p + Vector2(5.4, y),
+			p + Vector2(5.4, 3.4), p + Vector2(3.4, 6), p + Vector2(-3.4, 6), p + Vector2(-5.4, 3.4)]), ModeloCafeteira.CAFE)

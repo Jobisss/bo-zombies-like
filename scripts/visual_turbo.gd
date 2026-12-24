@@ -23,7 +23,7 @@ const ROUPAS := {
 	"katana": {"base": Color(0.86, 0.09, 0.2, 0.72), "brilho": Color("#FFB3BD"), "padrao": VEIAS, "malha": "KatanaFibra"},  # nível 2: MODELOS
 	"lanca_chamas": {"base": Color(0.30, 0.05, 0.10, 0.35), "brilho": Color("#FFC24A"), "padrao": CHAMAS, "malha": "Extintor"},  # nível 2: MODELOS
 	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "MouseBumerangue"},
-	"cafeteira": {"base": Color(0.4, 0.2, 0.12, 0.45), "brilho": Color("#FFD27A"), "padrao": BOLINHAS, "malha": "Papel"},
+	"cafeteira": {"base": Color(0.4, 0.2, 0.12, 0.45), "brilho": Color("#FFD27A"), "padrao": BOLINHAS, "malha": "Xicara"},  # nível 2: MODELOS
 	"chicote_rede": {"base": Color(0.08, 0.16, 0.2, 0.5), "brilho": Color("#92F898"), "padrao": CIRCUITO, "malha": "Alicate"},
 	"latencia_zero": {"base": Color(0.1, 0.3, 0.42, 0.45), "brilho": Color("#A8FFF0"), "padrao": HOLOGRAMA, "malha": "Carcaca"},
 	"fibra_laser": {"base": Color(0.27, 0.08, 0.3, 0.5), "brilho": Color("#FF62AD"), "padrao": CIRCUITO, "malha": "Ponteira"},
@@ -40,6 +40,7 @@ const MODELOS := {
 	"escopta": preload("res://scripts/modelo_escopta_turbo.gd"),
 	"pingpong": preload("res://scripts/modelo_pingpong_turbo.gd"),
 	"lanca_chamas": preload("res://scripts/modelo_lanca_chamas_turbo.gd"),
+	"cafeteira": preload("res://scripts/modelo_cafeteira_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
@@ -153,6 +154,18 @@ static func _trocar_modelo(raiz: Node3D, id: String, ligada: bool) -> bool:
 			dupla.pistolas[1].transform = pong.transform
 			velho.get_parent().add_child(dupla)
 		return ligada
+	if id == "cafeteira":  # xícara e cafeteira andam separadas: as novas acompanham as velhas
+		var dono := velho.get_parent()
+		var chaleira := dono.get_node("Chaleira") as Node3D
+		carcaca.visible = not ligada
+		chaleira.get_node("Moka").visible = not ligada
+		(velho.get_node("Liquido") as MeshInstance3D).material_override = LoucaCafe._pronto(ligada)["material"]
+		if ligada:
+			var louca := ModeloCafeteiraTurbo.new()
+			louca.name = "RoupaTurbo"
+			dono.add_child(louca)
+			louca.seguir(velho, chaleira)
+		return ligada
 	for parte in velho.get_children():
 		if parte is GeometryInstance3D:
 			parte.visible = not ligada
@@ -185,6 +198,7 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(RaioSaltador.amostra())
 	ponto.add_child(Fogo.amostra())
 	ponto.add_child(ModeloLancaChamas.criar())
+	ponto.add_child(OndaCafe.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
 	na_camera.add_child(ponto)
@@ -292,13 +306,6 @@ static func _pecas(id: String, p: Node3D) -> void:
 					peca.basis = b * Basis(Vector3.UP, 0.0 if eixo == 0 else PI * 0.5)
 			for lado in [-1.0, 1.0]:
 				_mi(p, _bloco(0.008, 0.034, 0.095), Vector3(lado * 0.070, 0.045, 0.02), Color("#FF8FD3"), false, Vector3(0.3, lado * 0.2, -lado * 0.5))
-		"cafeteira":  # chantilly, canudo e aro dourado
-			for i in 7:
-				var ang := TAU * i / 7.0
-				_mi(p, _bola(0.024), Vector3(cos(ang) * 0.054, 0.098, sin(ang) * 0.054), Color("#FFF7E6"))
-			_mi(p, _tubo(0.0065, 0.15, 7), Vector3(0.030, 0.135, -0.02), Color("#EF5B7B"), false, Vector3(0.25, 0, -0.3))
-			_mi(p, _aro(0.074, 0.010), Vector3(0, 0.050, 0), OURO_COR)
-			_mi(p, _aro(0.064, 0.010), Vector3(0, -0.070, 0), OURO_COR)
 		"chicote_rede":  # mais dois plugues na ponta e um anel de luz
 			for lado in [-1.0, 1.0]:
 				_mi(p, _bloco(0.026, 0.022, 0.055), Vector3(lado * 0.074, 0.018, -0.105), Color("#BFE9FF"), false, Vector3(0, -lado * 0.35, 0))

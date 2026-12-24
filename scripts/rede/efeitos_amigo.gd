@@ -9,7 +9,7 @@ const SONS := 4
 ## Sons que são só retorno para quem atirou.
 const SO_MEUS := ["acerto", "cabeca", "morte", "vazio", "troca"]
 ## Sem isto o efeito some ou fica preso: vão com garantia. O resto é enfeite de um quadro.
-const CERTOS := ["mouse", "mouse_volta", "cafe", "chicote", "chicote_prende", "chicote_solta",
+const CERTOS := ["mouse", "mouse_volta", "cafe", "cafe_poca", "chicote", "chicote_prende", "chicote_solta",
 	"demitido", "demitido_pof", "confete", "estilhacos", "golpe"]
 const LASER_SOME := 0.25
 const FITA := 0.16
@@ -119,7 +119,10 @@ func _mostrar(nome: String, d: Array) -> void:
 			if mouse:
 				mouse.recolher()
 		"cafe":
-			_lancar_cafe(d[0])
+			_lancar_cafe(d)
+		"cafe_poca":
+			_ligar_cafe(d[1], d[2], true)
+			cafe.deixar_poca(d[0], true, null, 1.1)
 		"chicote", "chicote_prende", "chicote_solta":
 			if chicote == null:
 				chicote = ChicoteAmigo.new()
@@ -165,14 +168,21 @@ func _lancar_mouse(direcao: Vector3, alcance: float) -> void:
 	mouse.lancar(amigo.avatar.cano(), direcao, alcance, 0.0)
 
 
-func _lancar_cafe(alvo: Vector3) -> void:
+func _ligar_cafe(duracao: float, tamanho: float, nobre: bool) -> void:
 	if cafe == null:
 		cafe = EfeitoCafe.new()
+		cafe.de_amigo = true  # ninguém escuta o sinal de dano deste
 		cafe.configurar(partida.jogador.get_rid(), Atirador.MASCARA_TIRO)
 		add_child(cafe)
+	cafe.duracao = clampf(duracao, 0.5, 4.0)
+	cafe.tamanho = clampf(tamanho, 0.5, 2.0)
+	cafe.nobre = nobre
+
+
+func _lancar_cafe(d: Array) -> void:
+	_ligar_cafe(d[1], d[2], d[3])
 	amigo.avatar.coice()
-	# queimadura 1 só pinta a criatura: ninguém escuta o sinal de dano deste
-	cafe.lancar(amigo.avatar.cano(), alvo, 0.0, 1.0)
+	cafe.lancar(amigo.avatar.cano(), d[0], 0.0, d[3])
 
 
 func _tocar(nome: String, tom := 1.0, volume := 0.0) -> void:

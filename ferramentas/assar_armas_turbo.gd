@@ -1,13 +1,15 @@
 extends SceneTree
-## Monta uma vez as malhas e gravuras das armas do 2º turbo e guarda em dados/armas_turbo.
+## Monta uma vez as malhas e gravuras das armas do 2º turbo (e a louça da Xícara Escaldante) e guarda em dados/armas_turbo.
 ## Rode de novo sempre que mexer num modelo_*.gd ou na textura dele:
 ## godot --headless --path . -s ferramentas/assar_armas_turbo.gd
 
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ModeloTurbo.PASTA))
-	# o Lança-Chamas já nasce com essa pintura, sem esperar o turbo
-	var modelos: Array[ModeloTurbo] = [ModeloLancaChamas.criar()]
+	# a Xícara Escaldante e o Lança-Chamas já nascem neste estilo, sem turbo
+	var louca := LoucaCafe.new()
+	louca.name = "LoucaCafe"
+	var modelos: Array[ModeloTurbo] = [louca, ModeloLancaChamas.criar()]
 	for id: String in VisualTurbo.MODELOS:
 		modelos.append(VisualTurbo.modelo_novo(id))
 	for modelo in modelos:

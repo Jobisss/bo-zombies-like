@@ -10,6 +10,7 @@ const PALETAS := {
 	# cor transparente = mantém as cores do modelo (as duas pistolas, menta e lilás)
 	"pingpong": Color(0, 0, 0, 0), "katana": Color("#B9B4F2"), "katana_turbo": Color(0, 0, 0, 0), "biatrix_turbo": Color(0, 0, 0, 0), "escopta_turbo": Color(0, 0, 0, 0),
 	"pingpong_turbo": Color(0, 0, 0, 0), "lanca_chamas": Color(0, 0, 0, 0), "lanca_chamas_turbo": Color(0, 0, 0, 0),
+	"cafeteira": Color(0, 0, 0, 0), "cafeteira_turbo": Color(0, 0, 0, 0),
 }
 const CONTORNO := Color("#292433")
 
@@ -95,6 +96,10 @@ func _modelo(id: String) -> Node3D:
 			return ModeloLancaChamas.criar()
 		"lanca_chamas_turbo":
 			return ModeloLancaChamasTurbo.new()
+		"cafeteira":
+			return ModeloCafeteira.criar_mostra()
+		"cafeteira_turbo":
+			return ModeloCafeteiraTurbo.new()
 		"katana_turbo":
 			return ModeloKatanaTurbo.new()
 		"escopta":

@@ -223,6 +223,10 @@ func _queimar(dt: float) -> void:
 			if _dragao() and (z == null or not z is Boneco):
 				_estourar(info)
 			continue
+		if z is Zumbi and z.na_equipe():  # o chicote plugou: agora trabalha para alguém
+			_queimando.erase(id)
+			atirador._mostrar_a_todos("_fx_fogo", ["apaga", z, z.global_position, 0.0, false])
+			continue
 		info["onde"] = z.global_position
 		info["vida"] -= dt
 		info["dor"] -= dt

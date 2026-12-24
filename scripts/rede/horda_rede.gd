@@ -354,6 +354,8 @@ func golpe_de(quem: int, id: int, g: Dictionary) -> void:
 	if g.has("tonto") and "_atordoado" in z:
 		z.set("_atordoado", float(g["tonto"]))
 		z._ataque = -1.0
+	if g.has("caiu"):
+		z.escorregar(clampf(float(g["caiu"]), 0.0, 4.0), Vector3.ZERO, true)  # o tranco vem em "empurrao"
 	if g.has("fone") and z.fone:
 		z.fone.pedido(String(g["fone"][0]), g["fone"][1])
 	if g.has("cara") and z.conexao:
