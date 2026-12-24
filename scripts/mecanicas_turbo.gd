@@ -232,7 +232,7 @@ func cortou_na_onda(quantas: int) -> void:
 	_roubar_vida(qtd)
 
 
-## Ping & Pong: a bola que acertou segue para outra criatura.
+## Ping & Pong: o raio que acertou salta para outra criatura.
 func _quicar(alvos: Dictionary) -> void:
 	var z: Variant = alvos.keys()[-1]
 	var info: Dictionary = alvos[z]
@@ -242,8 +242,13 @@ func _quicar(alvos: Dictionary) -> void:
 		return
 	var alvo: Variant = lista[0]
 	var dano: float = float(atirador.arma()["dano"]) * QUIQUE_DANO
-	_fx("bola", ponto, alvo.centro() + Vector3.UP * 0.2, 0.1, Color("#FFF7E6"))
-	atirador.especiais._depois(0.1, func() -> void: bater("pingpong", alvo, dano, ponto, 1.0))
+	var qual := 1 - atirador.mao_da_vez()  # quem atirou; a vez já passou para a outra
+	atirador.especiais._depois(0.07, func() -> void:
+		if not EspeciaisArmas._vale(alvo):
+			return
+		_fx("descarga", ponto, alvo.centro() + Vector3.UP * 0.2, 0.0, Color.WHITE, "%d|1" % qual)
+		atirador._tocar("pp_salto", 0.9 if qual else 1.1, -4.0)
+		bater("pingpong", alvo, dano, ponto, 1.0))
 
 
 ## Grampeador: quem está preso divide o dano com os outros presos.

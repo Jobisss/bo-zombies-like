@@ -17,6 +17,7 @@ var _moedas: Moedas
 var _espiritos: EspiritosLuto
 var _gotas: GotasSangue
 var _grito: GritoEstrela
+var _descargas: RaioSaltador
 
 
 func _ready() -> void:
@@ -41,7 +42,7 @@ func _ready() -> void:
 
 ## tipo: "buraco" (BuracoNegro que voa de b e abre em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
 ## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" e "morcego" (de a até b em
-## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
+## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "descarga" (RaioSaltador da Ping & Pong de a até b, daqui a valor segundos), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	match tipo:
 		"anel":
@@ -82,6 +83,12 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 				var longe := a.distance_to(b)
 				pontos.append(b + base * Vector3(randf_range(-0.07, 0.07), randf_range(-0.07, 0.07), 0) * longe)
 			gritar(a, pontos, valor > 1.5)
+		"descarga":  # texto = "0 Ping, 1 Pong|0 = tiro, 1 = salto, 2 = raio que cai, 3 = entre as pistolas"
+			if not is_instance_valid(_descargas) or _descargas.is_queued_for_deletion():
+				_descargas = RaioSaltador.new()
+				add_child(_descargas)
+			var d := texto.split("|")
+			_descargas.cair(a, b, clampi(int(d[0]), 0, 1), clampi(int(d[1]), 0, 3), clampf(valor, 0.0, 1.0))
 		"alma", "bola", "tecla":
 			_mostrar_voo(tipo, a, b, valor, cor, texto)
 

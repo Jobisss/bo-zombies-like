@@ -268,9 +268,28 @@ func _mecanicas() -> void:
 	_confere(root.find_children("*", "BuracoNegro", true, false).is_empty() and total_g > no_meio and total_g < a.arma()["dano"] * 1.6, "BIATRIX: depois estoura e some (%.0f, arma %.0f)" % [total_g, a.arma()["dano"]])
 
 	g = await _acertar("pingpong", [Vector3(0, 0.05, -4), Vector3(3, 0.05, -4)])
+	var dupla := a._turbinada as ModeloPingpongTurbo
+	_confere(dupla != null and a._pp[0] == dupla.pistolas[0] and a._pp[1] == dupla.pistolas[1], "Ping & Pong: as duas pistolas de raio estão nas mãos")
+	var mao := a.mao_da_vez()
 	a._disparar()
-	await _quadros(15)
-	_confere(is_equal_approx(_feriu(g[1]), a.arma()["dano"] * 0.6), "Ping & Pong: a bola quica (%.0f)" % _feriu(g[1]))
+	_confere(dupla._coice[mao] == 1.0 and dupla._coice[1 - mao] == 0.0, "Ping & Pong: só a pistola da vez dá coice")
+	await _quadros(1)
+	var descargas: RaioSaltador = a._fx._descargas
+	_confere(descargas != null and descargas.visible and dupla._carga[mao] < 0.5, "Ping & Pong: o raio está no ar e o núcleo descarregou")
+	await _quadros(24)
+	_confere(is_equal_approx(_feriu(g[1]), a.arma()["dano"] * 0.6), "Ping & Pong: o raio salta para outra criatura (%.0f)" % _feriu(g[1]))
+	_confere(dupla._carga[mao] == 1.0, "Ping & Pong: o núcleo encheu de novo")
+	a.especiais.esperas.clear()
+	var antes_p := _feriu(g[0]) + _feriu(g[1])
+	a.especiais.usar()
+	await create_timer(1.2).timeout
+	_confere(dupla._febre_agora > 0.5 and dupla._mats[1].get_shader_parameter("febre") > 0.5, "Partida Relâmpago: as duas pistolas acendem")
+	await create_timer(2.2).timeout
+	var total_p := _feriu(g[0]) + _feriu(g[1]) - antes_p
+	_confere(is_equal_approx(total_p, a.arma()["dano"] * 4.0 * 14.0), "Partida Relâmpago: 14 raios (%.0f)" % total_p)
+	await create_timer(0.8).timeout
+	_confere(dupla._febre_agora == 0.0, "Partida Relâmpago: as pistolas apagam no fim")
+	_confere(not descargas.visible and not descargas.is_processing(), "Ping & Pong: o raio some e para de gastar")
 
 	g = await _acertar("grampeador", [Vector3(0, 0.05, -3), Vector3(3, 0.05, -4), Vector3(-3, 0.05, -4)])
 	g[1].grampear(5.0)

@@ -275,14 +275,13 @@ func disco(lado: float, c: Vector2, raio: float, x0: float, x1: float, tipo: int
 		tri([meio + fora * x1, p0 + fora * x1, p1 + fora * x1], [fora, fora, fora], tipo)
 
 
-func bola(c: Vector3, raio: float, tipo: int) -> void:
-	const L := 8
-	const A := 4
-	for i in A:
-		for k in L:
+## ate: quantos andares desenhar de cima para baixo (a parte escondida pode ficar de fora).
+func bola(c: Vector3, raio: float, tipo: int, lados := 8, andares := 4, ate := 99) -> void:
+	for i in mini(andares, ate):
+		for k in lados:
 			var n: Array = []
 			for q: Array in [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]]:
-				var fi := PI * float(q[0]) / A
-				var te := TAU * float(q[1]) / L
+				var fi := PI * float(q[0]) / andares
+				var te := TAU * float(q[1]) / lados
 				n.append(Vector3(sin(fi) * cos(te), cos(fi), sin(fi) * sin(te)))
 			quad(n.map(func(v: Vector3) -> Vector3: return c + v * raio), n, tipo)
