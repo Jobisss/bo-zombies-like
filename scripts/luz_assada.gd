@@ -70,8 +70,8 @@ const TETO_PAREDE := 1.04
 const CLIMAS := {
 	"dia": {"cima": Color(0.86, 0.86, 0.87), "baixo": Color(0.88, 0.88, 0.89), "lado": Color(0.78, 0.78, 0.79),
 		"ceu": Color(0.16, 0.18, 0.24), "forca": 0.5, "alcance": 1.4, "tom": 0.4, "cor": Color(1, 1, 1, 0), "spot": 0.25, "meia": 0.0, "rebote": 0.0},
-	"noite": {"cima": Color(0.39, 0.34, 0.44), "baixo": Color(0.40, 0.35, 0.40), "lado": Color(0.49, 0.43, 0.55),
-		"ceu": Color(0.10, 0.09, 0.17), "forca": 0.66, "alcance": 1.6, "tom": 0.82, "cor": Color(1.0, 0.70, 0.38), "spot": 1.12, "meia": 1.85, "rebote": 0.26},
+	"noite": {"cima": Color(0.31, 0.27, 0.44), "baixo": Color(0.38, 0.33, 0.45), "lado": Color(0.41, 0.36, 0.52),
+		"ceu": Color(0.10, 0.09, 0.22), "forca": 0.92, "alcance": 1.6, "tom": 0.85, "cor": Color(1.0, 0.74, 0.43), "spot": 0.85, "meia": 1.8, "rebote": 0.26},
 }
 ## Queda da luz. 0 = curva antiga (1 - d²/r²). Maior que 0: queda natural, a luz cai pela metade a esta
 ## distância (m) e depois some bem devagar até o alcance, sem borda cortada.
