@@ -28,7 +28,8 @@ passa por todo mundo na frente. Quem é pego queima por 3 s e passa o fogo para 
   alguém riscou o APAGA de "APAGA FOGO" e escreveu BOTA (`scripts/modelo_lanca_chamas.gd`).
 - **Tiro:** o tanque dura 10 s (100 de carga). O fogo não atravessa parede nem o escudo do Sargento Rebote.
 - **Recarga:** o tanque vazio cai para trás e a mão encaixa outro; o ponteiro do manômetro sobe.
-- **Fogo:** bolas e labaredas opacas em duas malhas repetidas, sem luz nem transparência, por causa da GT 710
+- **Fogo:** o jato é feito de bolas; em quem queima, o fogo corre pela pele (shader do `Zumbi`), sobe numa capa
+  atrás do corpo com um contorno só e solta línguas pequenas. Tudo opaco e sem luz, por causa da GT 710
   (`scripts/fogo.gd`). As regras ficam em `scripts/lanca_chamas.gd`.
 - **HUD:** adesivo laranja, apelido "BOTA", e o gás do tanque na fita.
 
