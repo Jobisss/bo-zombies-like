@@ -175,8 +175,8 @@ func _especiais() -> void:
 				feridos += 1
 		var dano: float = 100000.0 - (lista[1].vida if is_instance_valid(lista[1]) else 0.0)
 		var no_chefe: float = 100000.0 - chefe.vida
-		_confere(gastou and feridos >= (1 if id in ["smg", "escopta", "pistola"] else 3), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
-		if id in ["grampeador", "latencia_zero", "chicote_rede"]:
+		_confere(gastou and feridos >= (0 if id == "chicote_rede" else 1 if id in ["smg", "escopta", "pistola"] else 3), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
+		if id in ["grampeador", "latencia_zero"]:
 			_confere(maior[0] > 2.0 and maior[1] <= 0.6, "%s: segura a criatura e não segura o chefe (%.1f s)" % [id, maior[1]])
 		_tecla_g()
 		_confere(float(a.especiais.esperas[id]) < float(a.especiais.ficha(id)["espera"]) - 1.0, "%s: não repete antes da espera" % id)
@@ -326,7 +326,7 @@ func _mecanicas() -> void:
 	g = await _acertar("chicote_rede", [Vector3(0, 0.05, -4), Vector3(2, 0.05, -5), Vector3(-2, 0.05, -5)])
 	a._disparar()
 	await _quadros(60)
-	_confere(_feriu(g[1]) > 0.0 and _feriu(g[2]) > 0.0, "Chicote: o cabo pega 3 (%.0f, %.0f)" % [_feriu(g[1]), _feriu(g[2])])
+	_confere(a.equipe_chicote().size() == 3, "Chicote: o cabo pluga 3 de uma vez (%d)" % a.equipe_chicote().size())
 
 	g = await _acertar("latencia_zero", [Vector3(0, 0.05, -4)])
 	a._disparar()

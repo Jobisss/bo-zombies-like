@@ -109,7 +109,6 @@ func depois(id: String, alvos: Dictionary, mortes: Array) -> void:
 			_roubar_vida(minf(VIDA_POR_CORTE * alvos.size(), VIDA_MAX_CORTE))
 		"pingpong": _quicar(alvos)
 		"grampeador": _elo(alvos)
-		"chicote_rede": _dividir_cabo(alvos)
 		"latencia_zero": _eco(alvos)
 		"fibra_laser": _dividir_feixe(alvos)
 
@@ -269,15 +268,13 @@ func _elo(alvos: Dictionary) -> void:
 			_t_elo = _t + 0.2
 
 
-## Chicote: o cabo se divide em mais dois.
-func _dividir_cabo(alvos: Dictionary) -> void:
-	var z: Variant = alvos.keys()[0]
-	var ponto: Vector3 = alvos[z]["ponto"]
-	for outro in perto(ponto, 4.5, 2, alvos.keys()):
-		_fx("raio", ponto, outro.centro(), 0.05, _cor("chicote_rede"))
-		bater("chicote_rede", outro, float(alvos[z]["dano"]) * 0.7, ponto)
-		if EspeciaisArmas._vale(outro) and outro is Zumbi and not EspeciaisArmas._chefe(outro):
-			outro.iniciar_puxao_chicote(atirador.jogador)
+## Chicote: o cabo se divide em mais dois. Devolve quem mais ele alcançou, até "vagas".
+func dividir_cabo(alvo: Node3D, ponto: Vector3, vagas: int) -> Array:
+	var lista := perto(ponto, 4.5, 8, [alvo]).filter(func(z: Node3D) -> bool: return ServicoChicote.pode(z))
+	lista = lista.slice(0, clampi(vagas, 0, 2))
+	for z: Zumbi in lista:
+		_fx("raio", ponto, z.centro(), 0.05, _cor("chicote_rede"))
+	return lista
 
 
 ## Latência Zero: o pacote perdido chega de novo.

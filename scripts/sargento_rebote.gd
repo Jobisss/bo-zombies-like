@@ -269,7 +269,7 @@ func _escolher(delta: float) -> void:
 	chefe._espera -= delta
 	var j := chefe._jogador()
 	if j == null or z._nascendo > 0 or z._ataque >= 0 or z._escalando >= 0 or z._atordoado > 0 \
-			or z.grampeado > 0 or z._puxao_chicote_t > 0 or z.na_janela != Vector3.INF:
+			or z.grampeado > 0 or z.na_janela != Vector3.INF:
 		return
 	if furia and not _rugiu:
 		_rugiu = true

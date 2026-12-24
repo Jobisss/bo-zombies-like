@@ -159,12 +159,6 @@ func _physics_process(delta: float) -> void:
 		_grampo_antes = grampeado
 		if grampeado <= 0.0 and _x_grampos:
 			_x_grampos.visible = false
-	# Chicote de Rede: quem puxa é este PC, e o dono é que segue a posição daqui
-	if has_method("_mover_puxao_chicote") and call("_mover_puxao_chicote", delta):
-		_alvo_pos = global_position
-		_t_puxao = 0.25
-		partida.puxar(id, global_position)
-		return
 	if na_janela != Vector3.INF and _nascendo <= 0.0:
 		_ataque = 0.0 if _ataque < 0.0 or _ataque >= 0.8 else _ataque + delta
 	elif _ataque >= 0.0:
@@ -180,7 +174,7 @@ func _physics_process(delta: float) -> void:
 	var k := 1.0 - exp(-SUAVE * delta)
 	global_position = _alvo_pos if global_position.distance_to(_alvo_pos) > PULA else global_position.lerp(_alvo_pos, k)
 	rotation.y = lerp_angle(rotation.y, _alvo_giro, k)
-	if tipo == Tipo.GOTEJADOR and _vel_atual > 0.3:
+	if tipo == Tipo.GOTEJADOR and _vel_atual > 0.3 and not na_equipe():
 		_t_poca -= delta
 		if _t_poca <= 0.0:
 			_t_poca = 0.85 + randf() * 0.3

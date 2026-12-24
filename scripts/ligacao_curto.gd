@@ -141,7 +141,7 @@ func _escolher() -> Zumbi:
 	for outro: Zumbi in z.horda.vivos:
 		if not is_instance_valid(outro) or outro.morto or outro._nascendo > 0.0 or outro.is_queued_for_deletion():
 			continue
-		if outro.conexao or outro.escudo or outro.has_node("Chefe") or is_instance_valid(outro.protetor) or outro.na_janela != Vector3.INF:
+		if outro.conexao or outro.na_equipe() or outro.escudo or outro.has_node("Chefe") or is_instance_valid(outro.protetor) or outro.na_janela != Vector3.INF:
 			continue
 		var d := z.global_position.distance_to(outro.global_position)
 		if d > ALCANCE:
@@ -162,6 +162,12 @@ func _physics_process(delta: float) -> void:
 			_desenhar(delta)  # o escudo termina de estourar
 		return
 	if z.so_visual or not is_instance_valid(z.horda) or z.horda.pausada:
+		return
+	if z.servico and z.servico.modo != ServicoChicote.Modo.NADA:
+		if bote != Bote.NADA:
+			_parar_bote()
+		if visible:
+			_desenhar(delta)  # trabalhando ou brigando ele só dá patada
 		return
 	if not cara.grudado():
 		_passo_bote(delta)

@@ -191,7 +191,7 @@ func _golpes(delta: float) -> void:
 	_espera_lance -= delta
 	_espera_varre -= delta
 	var parado := z.morto or not z.fone_ativo() or z._atordoado > 0.0 or z.na_janela != Vector3.INF \
-		or z._escalando >= 0.0 or z._nascendo > 0.0 or z._puxao_chicote_t > 0.0
+		or z._escalando >= 0.0 or z._nascendo > 0.0 or (z.servico and z.servico.modo != ServicoChicote.Modo.NADA)
 	if parado:
 		if fase != Fase.SOLTO:
 			comecar("", Vector3.ZERO)
