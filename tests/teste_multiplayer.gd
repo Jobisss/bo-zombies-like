@@ -139,6 +139,9 @@ func _dono(pela_net: bool) -> void:
 	var alvo: Vector3 = m.jogador.global_position + Vector3(2.0, 0, 2.0)
 	await la(a, "m.jogador.set('global_position', Vector3(%f, %f, %f))" % [alvo.x, alvo.y, alvo.z])
 	await segundos(0.8)
+	# o convidado só manda a posição depois de acender as luzes do mapa (PC lento ou 3 cópias juntas: alguns segundos)
+	await esperar(func() -> bool: return p.remotos[a].global_position.distance_to(alvo) < 0.8, 8.0)
+	await segundos(0.3)
 	alvo = await la(a, "m.jogador.global_position")  # a mobília pode empurrar um pouco
 	conferir("o amigo aparece onde ele está", p.remotos[a].global_position.distance_to(alvo) < 0.4, p.remotos[a].global_position - alvo)
 	var visto: Vector3 = await la(b, "m.jogador.get_parent().get_node('Jogador_%d').global_position" % a)
@@ -171,9 +174,6 @@ func _dono(pela_net: bool) -> void:
 	await la(a, "z[%d].levar_dano_regioes({'braco_e': 45.0}, Vector3(0,0,1), 1.0)" % id)
 	await segundos(0.4)
 	conferir("membro solto pelo convidado solta em todos", z.soltos.has("braco_e") and await la(b, "z[%d].soltos.has('braco_e')" % id) == true)
-	await la(a, "z[%d].grampear(3.0)" % id)
-	await segundos(0.3)
-	conferir("grampo do convidado segura a criatura do dono", z.grampeado > 1.5, z.grampeado)
 	await la(a, "z[%d].levar_dano(9999.0)" % id)
 	await segundos(0.4)
 	conferir("morte dada pelo convidado vale para todos", not h.zumbis.has(id) and await la(b, "z.has(%d)" % id) == false)
@@ -251,6 +251,7 @@ func _dono(pela_net: bool) -> void:
 		await _telefone(p, h, h.vivos[0], ramal_id, a, b)
 	await _curto(p, h, a, b)
 	await _gosma(p, h, a, b)
+	await _chicote(p, h, a, b)
 	for id_c in [a, b]:
 		await la(id_c, "m.horda.set('_t_dano', 99.0)")
 		p.ferir(id_c, 500.0, 0)
@@ -313,6 +314,40 @@ func _telefone(p: Partida, h: HordaRede, z: Zumbi, id: int, a: int, b: int) -> v
 	await la(a, "z[%d].soltar('braco_e', V)" % id)
 	conferir("braço que o convidado arranca solta para todos", await esperar(func() -> bool: return z.soltos.has("braco_e"), 2.0)
 		and not f.ocupado() and await esperar_la(b, "z[%d].soltos.has('braco_e')" % id, 2.0))
+	h.esperando_inicio = false
+
+
+## O convidado pluga criaturas do dono: elas trabalham para ele, dentro do limite dele, e todos veem.
+func _chicote(p: Partida, h: HordaRede, a: int, b: int) -> void:
+	h.esperando_inicio = true
+	for zz: Zumbi in h.vivos.duplicate():
+		zz._morrer()
+	h.faltam = 5
+	var pe: Vector3 = p.remotos[a].global_position
+	var lista: Array[Zumbi] = []
+	for k in 3:
+		var z := h.nascer(ModeloZumbi.Tipo.ERRANTE, false, pe + Vector3(1.2 * k - 1.2, 0, 2.0))
+		z._nascendo = 0.0
+		lista.append(z)
+	await segundos(1.3)
+	var id: int = lista[0].get_meta("id_rede")
+	var pontos := int(await la(a, "m.progressao.pontos"))
+	await la(a, "z[%d].partida.golpe(%d, {'servico': [1, 0]})" % [id, id])
+	conferir("convidado pluga a criatura do dono", await esperar(func() -> bool: return lista[0].na_equipe() and lista[0].servico.quem == a, 2.0))
+	conferir("e todos veem ela trabalhando para ele", await esperar_la(a, "z[%d].na_equipe() and m.atirador.equipe_chicote().size() == 1" % id, 2.0)
+		and await esperar_la(b, "z[%d].na_equipe() and m.atirador.equipe_chicote().size() == 0" % id, 2.0))
+	var id2: int = lista[1].get_meta("id_rede")
+	await la(a, "z[%d].partida.golpe(%d, {'servico': [1, 0]})" % [id2, id2])
+	await segundos(0.5)
+	conferir("o limite de 1 vale na rede", not lista[1].na_equipe())
+	conferir("a morte que ela dá rende pontos para ele", await esperar(func() -> bool: return lista[1].morto or lista[2].morto, 14.0)
+		and await esperar_la(a, "m.progressao.pontos >= %d" % (pontos + Progressao.PONTOS_ABATE), 2.0))
+	if not lista[0].morto:
+		lista[0].servico.resta = 0.1
+	conferir("no fim do turno ela morre para todos", await esperar(func() -> bool: return lista[0].morto, 3.0) and await esperar_la(b, "not z.has(%d)" % id, 2.0))
+	for zz: Zumbi in h.vivos.duplicate():
+		zz._morrer()
+	h.faltam = 0
 	h.esperando_inicio = false
 
 
@@ -427,7 +462,7 @@ func _tiro(p: Partida, a: int) -> bool:
 ## Cada arma: o convidado usa de verdade, e aqui aparece o que ela mostra (Atirador._avisar).
 const MOSTRA := {"pistola": ["clarao", "som"], "smg": ["clarao", "som"], "lutogun": ["clarao", "som"],
 	"biatrix": ["clarao", "traco", "estilhacos", "som"], "escopta": ["clarao", "traco", "som"], "pingpong": ["clarao", "som"],
-	"katana": ["golpe", "som"], "grampeador": ["clarao", "grampo", "som"], "mouse_bumerangue": ["mouse", "mouse_volta", "som"],
+	"katana": ["golpe", "som"], "lanca_chamas": ["fogo", "som"], "mouse_bumerangue": ["mouse", "mouse_volta", "som"],
 	"cafeteira": ["cafe", "som"], "chicote_rede": ["chicote", "chicote_solta", "som"], "latencia_zero": ["clarao", "traco", "som"],
 	"fibra_laser": ["laser"], "teclado_mecanico": ["golpe", "som"], "carimbo_demitido": ["golpe", "som"]}
 
@@ -454,9 +489,17 @@ func _armas(p: Partida, a: int, b: int) -> void:
 		conferir("%s: o amigo vê e ouve" % id, await esperar(func() -> bool: return falta.call().is_empty(), 4.0), falta.call())
 	conferir("o outro convidado também", int((await la(b, "m.get_node('Jogador_%d').efeitos.vistos" % a)).size()) > 8)
 	conferir("e o efeito não volta para quem atirou", (await la(a, "m.get_node('Jogador_1').efeitos.vistos")).is_empty())
-	# --- drone do convidado: acha caminho, atira e tira vida da criatura do dono
 	var h: HordaRede = p.horda
 	var j: Vector3 = await la(a, "m.jogador.global_position")
+	# --- café do convidado: quem escorrega lá cai aqui e no PC do outro
+	var liso := h.nascer(0, false, j + Vector3(2.5, 0.1, 1.5))
+	var li := int(liso.get_meta("id_rede"))
+	await segundos(1.6)
+	await la(a, "m.atirador.poca_da_onda(z[%d].global_position)" % li)
+	conferir("café do convidado derruba a criatura do dono", await esperar(func() -> bool: return liso.caido(), 3.0))
+	conferir("e o outro convidado também vê ela no chão", await esperar_la(b, "z[%d].caido()" % li, 1.6))
+	liso.levar_dano(99999.0)
+	# --- drone do convidado: acha caminho, atira e tira vida da criatura do dono
 	var z := h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
 	await segundos(1.6)
 	var vida := z.vida
@@ -473,7 +516,7 @@ func _armas(p: Partida, a: int, b: int) -> void:
 	if is_instance_valid(z) and not z.morto:
 		z.levar_dano(99999.0)
 	# --- ataques especiais do convidado (2º turbo)
-	for id: String in ["smg", "latencia_zero", "grampeador"]:
+	for id: String in ["smg", "latencia_zero", "lanca_chamas"]:
 		z = h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
 		var i: int = p.main.atirador.indice_de(id)
 		await la(a, "m.atirador.armas[%d].merge({'turbo': 2}, true)" % i)
@@ -486,8 +529,10 @@ func _armas(p: Partida, a: int, b: int) -> void:
 		conferir("%s: o amigo vê o especial" % id, await esperar(func() -> bool: return fx.vistos.has("_fx_especial"), 3.0))
 		if id == "latencia_zero":
 			conferir("e congela a criatura do dono", await esperar(func() -> bool: return z._atordoado > 1.0 and z.vida < vida, 3.0), [z._atordoado, z.vida])
-		elif id == "grampeador":
-			conferir("e prende a criatura do dono", await esperar(func() -> bool: return z.grampeado > 1.0 and z.vida < vida, 3.0), [z.grampeado, z.vida])
+		elif id == "lanca_chamas":
+			await la(a, "m.atirador.lanca.acender(z[%d], 20.0, 0)" % int(h.zumbis.find_key(z)))
+			conferir("e queima a criatura do dono", await esperar(func() -> bool: return z.vida < vida, 3.0), z.vida)
+			conferir("e o dono vê a chama nela", await esperar(func() -> bool: return fx.vistos.has("_fx_fogo"), 3.0))
 		if is_instance_valid(z) and not z.morto:
 			z.levar_dano(99999.0)
 

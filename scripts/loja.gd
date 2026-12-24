@@ -25,7 +25,7 @@ const LARGURA_ARMA := 0.82  # m que a arma ocupa na placa
 const APELIDOS := {"escopeta": "escopta", "metralhadora": "smg", "furafila": "lutogun",
 	"bia": "biatrix", "pistolard": "pistola", "ping": "pingpong", "pong": "pingpong",
 	"pistolasduplas": "pingpong", "fibra": "katana", "espada": "katana",
-	"grampo": "grampeador", "grampeadorpneumatico": "grampeador"}
+	"extintor": "lanca_chamas", "fogo": "lanca_chamas"}
 
 var construtor: Construtor
 var jogador: Jogador
@@ -179,8 +179,8 @@ func _modelo_arma(id: String) -> Node3D:
 		return ModeloEscopta.criar()
 	if id == "katana":
 		return ModeloKatana.criar()
-	if id == "grampeador":
-		return ModeloGrampeador.criar()
+	if id == Atirador.ID_FOGO:
+		return ModeloLancaChamas.criar()
 	if id == Atirador.ID_CAFE:
 		return ModeloCafeteira.criar_mostra()
 	if id == Atirador.ID_CHICOTE:

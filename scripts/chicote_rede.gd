@@ -1,23 +1,34 @@
 class_name ChicoteRede
 extends Node3D
-## O cabo abre em arco, fica tenso ao conectar e recolhe. As duas pontas continuam no mundo.
+## O cabo vai para trás, a volta corre por ele até a ponta e estala; preso, ele se enrola no alvo e
+## depois volta serpenteando (as contas estão em CaboChicote). As duas pontas continuam no mundo.
+## Numa criatura o plugue encaixa (o que acontece com ela: Atirador._plugar_chicote e ServicoChicote);
+## numa beirada o jogador é que sobe.
 
 signal acertou(alvo: Node3D, ponto: Vector3, dano: float)
 signal conectou
+## A ponta estalou (pegando em algo ou no ar): hora do som.
+signal estalou
 ## Para os amigos verem o cabo (ChicoteAmigo): "chicote" ao lançar, "chicote_prende" e "chicote_solta".
 signal mudou(nome: String, dados: Array)
 
 enum Fase { REPOUSO, ESTALO, ZUMBI, BEIRADA, VOLTA }
 
-const SEGMENTOS := 16
-const T_ESTALO := 0.17
-const T_VOLTA := 0.21
+## Do clique ao estalo: primeiro o braço arma (T_ARMAR), depois o cabo vai.
+const T_ESTALO := 0.29
+const T_ARMAR := 0.09
+const T_VOLTA := 0.29
+const T_ENROLA := 0.15
+const VOLTAS := 1.6
+const T_BRILHO := 0.13
+const T_PLUGADO := 0.42
 const FOLGA_MIRA := 0.43
 
 var fase := Fase.REPOUSO
 var _mao: Callable
 var _jogador: Jogador
-var _cabo: MultiMeshInstance3D
+var _cabo: CaboChicote
+var _brilho: MeshInstance3D
 var _plugue: Node3D
 var _luz: MeshInstance3D
 var _alvo: Node3D
@@ -34,7 +45,12 @@ var _recarregando := 0.0
 var _duracao_recarga := 2.0
 var _tempo := 0.0
 var _mirado := false
-var _curva := 0.0
+var _pontos := CaboChicote.fila()
+var _antes := CaboChicote.fila()
+var _brilho_t := 1.0
+var _brilho_em := Vector3.ZERO
+
+static var _malha_brilho: ArrayMesh
 
 
 func configurar(jogador: Jogador, mao: Callable) -> void:
@@ -45,8 +61,10 @@ func configurar(jogador: Jogador, mao: Callable) -> void:
 func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	_cabo = ModeloChicote.criar_cabo_estendido(SEGMENTOS)
+	_cabo = CaboChicote.new()
 	add_child(_cabo)
+	_brilho = _criar_brilho()
+	add_child(_brilho)
 	_plugue = ModeloChicote.criar_plugue()
 	add_child(_plugue)
 	_luz = MeshInstance3D.new()
@@ -81,10 +99,17 @@ func carga() -> float:
 	return clampf(1.0 - _recarregando / _duracao_recarga, 0.0, 1.0)
 
 
+## O braço indo para trás antes da pancada (0 a 1).
+func armando() -> float:
+	if fase != Fase.ESTALO:
+		return 0.0
+	return smoothstep(0.0, T_ARMAR, _tempo) * (1.0 - smoothstep(T_ARMAR, T_ARMAR + 0.09, _tempo))
+
+
 func gesto() -> float:
 	match fase:
 		Fase.ESTALO:
-			return smoothstep(0.0, T_ESTALO, _tempo)
+			return smoothstep(T_ARMAR, T_ARMAR + 0.11, _tempo)
 		Fase.ZUMBI, Fase.BEIRADA:
 			return lerpf(1.0, 0.54, smoothstep(0.0, 0.20, _tempo))
 		Fase.VOLTA:
@@ -103,7 +128,6 @@ func lancar(origem: Vector3, frente: Vector3, alcance: float, dano: float, recar
 	_recarregando = _duracao_recarga
 	_tempo = 0.0
 	_mirado = false
-	_curva = 0.0
 	_ponta = _mao.call()
 	fase = Fase.ESTALO
 	show()
@@ -116,8 +140,6 @@ func lancar(origem: Vector3, frente: Vector3, alcance: float, dano: float, recar
 func cancelar() -> void:
 	if fase == Fase.BEIRADA and is_instance_valid(_jogador):
 		_jogador.cancelar_puxao_chicote()
-	if fase == Fase.ZUMBI and is_instance_valid(_alvo) and _alvo is Zumbi:
-		_alvo.cancelar_puxao_chicote(_jogador)
 	_alvo = null
 	if ativo() and fase != Fase.VOLTA:
 		mudou.emit("chicote_solta", [_ponta])
@@ -151,9 +173,7 @@ func _physics_process(delta: float) -> void:
 		Fase.ZUMBI:
 			if not _valido(_alvo) or not _visivel(_alvo.to_global(_ancora_local), _alvo):
 				_recolher()
-			elif _alvo is Zumbi and not _alvo.puxado_por(_jogador) and _tempo >= 0.12:
-				_recolher()
-			elif _tempo > 0.72:
+			elif _tempo > T_PLUGADO:
 				_recolher()
 		Fase.BEIRADA:
 			if not _jogador.em_puxao_chicote():
@@ -197,6 +217,8 @@ func _escolher_alvo() -> void:
 
 
 func _engatar() -> void:
+	_ponta = _fim
+	_estalar_ponta()
 	if _valido(_alvo):
 		var ponto := _alvo.to_global(_ancora_local)
 		if ponto.distance_to(_jogador.camera.global_position) <= _alcance + 0.10 and _visivel(ponto, _alvo):
@@ -204,8 +226,6 @@ func _engatar() -> void:
 			fase = Fase.ZUMBI
 			_luz.show()
 			acertou.emit(_alvo, ponto, _dano)
-			if _valido(_alvo) and _alvo is Zumbi:
-				_alvo.iniciar_puxao_chicote(_jogador)
 			mudou.emit("chicote_prende", [_alvo, _ancora_local])
 			conectou.emit()
 			return
@@ -216,7 +236,6 @@ func _engatar() -> void:
 		mudou.emit("chicote_prende", [null, _fim])
 		conectou.emit()
 		return
-	_ponta = _fim
 	_recolher()
 
 
@@ -286,51 +305,78 @@ static func _boneco(r: Dictionary) -> Node3D:
 
 
 func _recolher() -> void:
-	if fase == Fase.ZUMBI and is_instance_valid(_alvo) and _alvo is Zumbi:
-		_alvo.cancelar_puxao_chicote(_jogador)
 	_alvo = null
 	mudou.emit("chicote_solta", [_ponta])
 	_fim = _ponta
+	_antes = _pontos.duplicate()
 	_luz.hide()
 	_tempo = 0.0
 	fase = Fase.VOLTA
 
 
-func _process(_dt: float) -> void:
+## A estrelinha do estalo, na ponta do cabo.
+func _estalar_ponta() -> void:
+	_brilho_t = 0.0
+	_brilho_em = _ponta
+	estalou.emit()
+
+
+static func _criar_brilho() -> MeshInstance3D:
+	if _malha_brilho == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for camada in [[1.0, ModeloChicote.ROXO, 0.0], [0.76, ModeloChicote.AMARELO, 0.004], [0.40, Color.WHITE, 0.008]]:
+			st.set_color(camada[1])
+			for i in 16:
+				for j in [i + 1, i]:
+					var raio: float = (0.27 if j % 4 == 0 else 0.18 if j % 2 == 0 else 0.085) * float(camada[0])
+					st.add_vertex(Vector3(cos(TAU * j / 16.0) * raio, sin(TAU * j / 16.0) * raio, camada[2]))
+				st.add_vertex(Vector3(0, 0, camada[2]))
+		_malha_brilho = st.commit()
+		_malha_brilho.surface_set_material(0, CaboChicote.pintura())
+	var mi := MeshInstance3D.new()
+	mi.name = "Estalo"
+	mi.mesh = _malha_brilho
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _process(dt: float) -> void:
 	var de: Vector3 = _mao.call()
-	var lado := _mira_dir.cross(Vector3.UP).normalized()
+	_cabo.pulso = 0.0
 	match fase:
 		Fase.ESTALO:
-			var k := ease(clampf(_tempo / T_ESTALO, 0.0, 1.0), 0.60)
-			_ponta = de.lerp(_fim if _mirado else _mira_de, k) + lado * sin(k * PI) * 0.30
-			_curva = minf(de.distance_to(_ponta) * 0.25, 0.56) * (1.0 - k)
+			# sai devagar e acelera: a ponta é a última e a mais rápida
+			var k := clampf((_tempo - T_ARMAR) / (T_ESTALO - T_ARMAR), 0.0, 1.0)
+			CaboChicote.bater(_pontos, de, _fim if _mirado else _mira_de + _mira_dir * _alcance,
+				lerpf(k, k * k, 0.55), smoothstep(0.0, T_ARMAR, _tempo), _tempo - T_ESTALO)
 		Fase.ZUMBI:
 			if _valido(_alvo):
-				_ponta = _alvo.to_global(_ancora_local)
-			_curva = 0.0
+				_fim = _alvo.to_global(_ancora_local)
+				var enrola := smoothstep(0.0, T_ENROLA, _tempo)
+				var ultimo := CaboChicote.PONTOS - 1 - int(18.0 * enrola)
+				CaboChicote.preso(_pontos, ultimo, de, _fim, _tempo, 0.20)
+				if ultimo < CaboChicote.PONTOS - 1:
+					CaboChicote.enrolar(_pontos, ultimo, _alvo.global_position, _fim, VOLTAS * enrola)
+				_cabo.pulso = enrola
 		Fase.BEIRADA:
-			_ponta = _fim
-			_curva = 0.0
+			CaboChicote.preso(_pontos, CaboChicote.PONTOS - 1, de, _fim, _tempo, 0.0)
+			_cabo.pulso = 1.0
 		Fase.VOLTA:
-			var k := clampf(_tempo / T_VOLTA, 0.0, 1.0)
-			_ponta = _fim.lerp(de, k)
-			_curva = sin(k * PI) * minf(de.distance_to(_ponta) * 0.19, 0.35)
-	var curva := (lado + Vector3.UP * 0.54) * _curva
-	var rumo_ponta := (_ponta - de - curva * PI).normalized()
-	var fim_cabo := _ponta - rumo_ponta * minf(0.09, de.distance_to(_ponta) * 0.30)
-	var anterior := de
-	for i in SEGMENTOS:
-		var fase_cabo := float(i + 1) / SEGMENTOS
-		var pos := de.lerp(fim_cabo, fase_cabo) + curva * sin(fase_cabo * PI)
-		var eixo := pos - anterior
-		var comprimento := eixo.length()
-		if comprimento > 0.0001:
-			var base := Basis(Quaternion(Vector3.UP, eixo / comprimento)).scaled_local(Vector3(1, comprimento + 0.016, 1))
-			_cabo.multimesh.set_instance_transform(i, Transform3D(base, (pos + anterior) * 0.5))
-			if i == SEGMENTOS - 1:
-				var frente := eixo / comprimento
-				_plugue.transform = Transform3D(Basis.looking_at(frente, Vector3.RIGHT if absf(frente.y) > 0.96 else Vector3.UP),
-					fim_cabo)
-		else:
-			_cabo.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), de))
-		anterior = pos
+			CaboChicote.voltar(_pontos, _antes, de, _fim, clampf(_tempo / T_VOLTA, 0.0, 1.0))
+	var fim := CaboChicote.PONTOS - 1
+	_ponta = _pontos[fim]
+	var rumo := _pontos[fim] - _pontos[fim - 2]
+	if rumo.length_squared() > 0.000001:
+		rumo = rumo.normalized()
+		_plugue.transform = Transform3D(Basis.looking_at(rumo, Vector3.RIGHT if absf(rumo.y) > 0.96 else Vector3.UP),
+			_ponta - rumo * 0.05)
+	_cabo.desenhar(_pontos, dt)
+	_brilho_t += dt
+	_brilho.visible = _brilho_t < T_BRILHO
+	if _brilho.visible:
+		var camera := get_viewport().get_camera_3d()
+		if camera:
+			var tam := lerpf(0.55, 1.25, _brilho_t / T_BRILHO)
+			_brilho.global_position = _brilho_em.move_toward(camera.global_position, 0.30)
+			_brilho.global_basis = camera.global_basis * Basis.from_scale(Vector3(tam, tam, tam))

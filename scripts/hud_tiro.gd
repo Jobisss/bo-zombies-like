@@ -19,6 +19,8 @@ const ICONES_TURBO := {
 	"biatrix": preload("res://dados/hud/biatrix_turbo.png"),
 	"escopta": preload("res://dados/hud/escopta_turbo.png"),
 	"pingpong": preload("res://dados/hud/pingpong_turbo.png"),
+	"lanca_chamas": preload("res://dados/hud/lanca_chamas_turbo.png"),
+	"cafeteira": preload("res://dados/hud/cafeteira_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -28,14 +30,15 @@ const ICONES := {
 	"escopta": preload("res://dados/hud/escopta.png"),
 	"pingpong": preload("res://dados/hud/pingpong.png"),
 	"katana": preload("res://dados/hud/katana.png"),
-	"grampeador": preload("res://dados/hud/grampeador.png"),
+	"lanca_chamas": preload("res://dados/hud/lanca_chamas.png"),
+	"cafeteira": preload("res://dados/hud/cafeteira.png"),
 }
 ## Adesivos das Ping & Pong (cor de cada pistola) e da katana.
 const MENTA := Color("#74D4AA")
 const LILAS := Color("#C8A2EA")
 const RAIO_LUNETA := 0.372
 
-enum Reserva { PENTE, CARTUCHO, CARGA, GRAMPOS, CAFE }
+enum Reserva { PENTE, CARTUCHO, CARGA, CAFE, TANQUE }
 
 var atirador: Atirador
 var _marca_t := 0.0
@@ -160,6 +163,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0)
 	_desenhar_arma()
 	_desenhar_especial()
+	_desenhar_cafeina()
 	if atirador.tem_drone:
 		_desenhar_drone((size - Vector2(MARGEM, MARGEM)).round() - Vector2(0, 126))
 
@@ -297,6 +301,8 @@ const TEMAS_TURBO := {
 	"katana": {"fundo": Color("#FF7F8E"), "titulo": "MORDE", "fita": "carga", "giro": 0.05},
 	"biatrix": {"fundo": Color("#B79BFF"), "titulo": "SUGA", "fita": "bateria", "giro": 0.05},
 	"escopta": {"fundo": Color("#FF6A5A"), "titulo": "GRITA", "fita": "cartuchos", "giro": -0.06},
+	"lanca_chamas": {"fundo": Color("#FF8A4C"), "titulo": "BAFO", "fita": "tanque", "giro": 0.05},
+	"cafeteira": {"fundo": Color("#FFB347"), "titulo": "ACORDA", "fita": "cafe", "giro": -0.04},
 }
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},
@@ -305,7 +311,7 @@ const TEMAS := {
 	"biatrix": {"fundo": Color("#B4E88F"), "titulo": "BIA", "fita": "bateria", "giro": 0.05},
 	"escopta": {"fundo": Color("#F59A9E"), "titulo": "PT", "fita": "cartuchos", "giro": -0.06},
 	"katana": {"fundo": Color("#A9B0F2"), "titulo": "FIBRA", "fita": "carga", "giro": 0.05},
-	"grampeador": {"fundo": Color("#A6CCF4"), "titulo": "TCHAC", "fita": "grampos", "giro": -0.05},
+	"lanca_chamas": {"fundo": Color("#FFA65C"), "titulo": "BOTA", "fita": "tanque", "giro": 0.05},
 	"mouse_bumerangue": {"fundo": Color("#C59BE8"), "titulo": "CLIQUE", "giro": -0.05},
 	"cafeteira": {"fundo": Color("#DAB38A"), "titulo": "CAFÉ", "fita": "cafe", "giro": -0.04},
 	"chicote_rede": {"fundo": Color("#91CFEB"), "titulo": "CONECTA", "fita": "sinal", "giro": 0.04},
@@ -440,20 +446,15 @@ func _fita(centro: Vector2, largura: float, giro: float, fundo: Color, tipo: Str
 				draw_rect(Rect2(Vector2(x - w * 0.5, 3), Vector2(w, 3)), LATAO if tem else vazio)
 				if tem:
 					draw_line(Vector2(x - w * 0.5 + 2, -4), Vector2(x - w * 0.5 + 2, 1), Color(1, 1, 1, 0.5), 1.5)
-		"grampos":
-			# barra de grampos (como no adesivo da arte): uma fileira de "U" prateados que somem
-			# de um em um; o lado vazio fica só com o trilho
-			draw_rect(Rect2(Vector2(x0 - 2, 3), Vector2(util + 4, 3)), Color(TINTA, 0.35))
-			var passo := util / total
-			for i in total:
-				var x := x0 + passo * (i + 0.5)
-				var tem := i < int(cheio)
-				var w := maxf(passo * 0.62, 1.0)
-				if tem:
-					draw_rect(Rect2(Vector2(x - w * 0.5, -6), Vector2(w, 11)), Color("#C9CED8"))
-					draw_line(Vector2(x - w * 0.5, -6), Vector2(x - w * 0.5, 5), Color(TINTA, 0.6), 1.0)
-				else:
-					draw_rect(Rect2(Vector2(x - w * 0.5, 2), Vector2(w, 3)), vazio)
+		"tanque":
+			# o gás do tanque: verde, amarelo e vermelho no fim, com a chama marcando onde está
+			var f := clampf(cheio / total, 0.0, 1.0)
+			var r := Rect2(Vector2(x0, -4), Vector2(util, 8))
+			draw_rect(r, vazio)
+			if f > 0.0:
+				var cor := VERDE.darkened(0.15) if f > 0.5 else (AMARELO.darkened(0.1) if f > 0.22 else VERMELHO)
+				draw_rect(Rect2(r.position, Vector2(util * f, 8)), cor)
+				_chaminha(Vector2(x0 + util * f, 1), 1.0 + 0.12 * _pop)
 		"cafe":
 			_icone_copo(Vector2(-36, 0), cheio)
 			var legenda := "Enchendo" if atirador.recarregando else ("Cheio" if cheio >= 1.0 else "Vazio")
@@ -528,7 +529,7 @@ func _desenhar_arma() -> void:
 	var status := ""
 	var cor_status := AZUL
 	if atirador.recarregando:
-		status = "Enchendo o copo" if cafe else "Recarregando"
+		status = "Enchendo a xícara" if cafe else "Recarregando"
 	elif pente == 0:
 		if atirador.infinita() or atirador.reserva() > 0:
 			cor_status = AMARELO
@@ -536,6 +537,9 @@ func _desenhar_arma() -> void:
 		else:
 			cor_status = SEM_MUNICAO
 			status = "Sem café" if cafe else "Sem munição"
+	elif cafe:
+		cor_status = SECUNDARIO
+		status = "Clique: jogar  ·  Botão direito: beber"
 
 	# adesivo principal: cor da arma, apelido e o pente; vazio = escurece e treme
 	var fundo: Color = tema["fundo"]
@@ -567,6 +571,26 @@ func _desenhar_arma() -> void:
 			draw_rect(Rect2(r.position, Vector2(r.size.x * atirador.progresso_recarga(), r.size.y)), cor_status)
 
 
+## Cafeína da Xícara Escaldante: vale com qualquer arma, então o adesivo fica à esquerda, em cima das
+## vantagens, e esvazia enquanto passa.
+func _desenhar_cafeina() -> void:
+	var m := atirador.mecanicas
+	if m.cafeina <= 0.0:
+		return
+	var entra := clampf((m.cafeina_cheia - m.cafeina) / 0.18, 0.0, 1.0) * clampf(m.cafeina / 0.15, 0.0, 1.0)
+	var treme := Vector2(sin(Time.get_ticks_msec() * 0.001 * 47.0), cos(Time.get_ticks_msec() * 0.001 * 41.0)) * 0.8
+	var centro := Vector2(MARGEM + 74.0 - 170.0 * (1.0 - entra), size.y - MARGEM - 160.0).round() + treme
+	var fundo := Color("#FFB347")
+	_caixa_adesivo(centro, Vector2(148, 32), -0.03, fundo)
+	draw_set_transform(centro, -0.03)
+	draw_rect(Rect2(-71, -13, 142.0 * m.cafeina / m.cafeina_cheia, 26), Color("#FFD98A"))
+	draw_set_transform(Vector2.ZERO, 0.0)
+	_icone_copo(centro + Vector2(-56, 1), 1.0)
+	draw_string(_fonte, centro + Vector2(-40, 6), "CAFEÍNA", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TINTA)
+	var falta := "%d s" % ceili(m.cafeina)
+	draw_string(_fonte, centro + Vector2(66 - _largura_texto(falta, 14), 5), falta, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TINTA)
+
+
 func _desenhar_chicote(arma: Dictionary) -> void:
 	var tema: Dictionary = TEMAS[Atirador.ID_CHICOTE]
 	var fundo: Color = tema["fundo"]
@@ -576,7 +600,35 @@ func _desenhar_chicote(arma: Dictionary) -> void:
 	draw_string(_fonte, base + Vector2(-65 - _largura_texto(titulo, 17) * 0.5, -15),
 		titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TINTA)
 	_fita(base + Vector2(-77, -51), 150, -0.025, fundo, tema["fita"], atirador.carga_chicote(), 4)
+	_vagas_chicote(base + Vector2(-148, -20))
 	_nome_e_icone(arma, base, 70)
+
+
+## Um capacetinho por vaga da equipe: aceso e com o tempo que falta, ou apagado se está livre.
+func _vagas_chicote(canto: Vector2) -> void:
+	var nivel := Turbo.nivel(atirador.arma())
+	var equipe := atirador.equipe_chicote()
+	var vagas := maxi(ServicoChicote.LIMITE[nivel], equipe.size())
+	var larg := vagas * 27.0 + 10.0
+	var centro := canto - Vector2(larg * 0.5, 0)
+	_caixa_adesivo(centro, Vector2(larg, 32), -0.03, MARFIM)
+	draw_set_transform(centro, -0.03)
+	for i in vagas:
+		var p := Vector2((i - (vagas - 1) * 0.5) * 27.0, 2)
+		var cor := ServicoChicote.AMARELO if i < equipe.size() else Color("#C9BCA8")
+		var casco := PackedVector2Array()
+		for k in 9:
+			casco.append(p + Vector2(-cos(PI * k / 8.0) * 8.5, -sin(PI * k / 8.0) * 9.0))
+		draw_colored_polygon(casco, cor)
+		draw_polyline(casco, TINTA, 1.5, true)
+		draw_line(p + Vector2(-11, 0), p + Vector2(11, 0), TINTA, 4.5)
+		draw_line(p + Vector2(-9.5, 0), p + Vector2(9.5, 0), cor, 2.0)
+		if i < equipe.size():
+			var s := equipe[i].servico
+			var falta := clampf(s.resta / ServicoChicote.TEMPO[s.nivel], 0.0, 1.0)
+			draw_line(p + Vector2(-9.5, 7), p + Vector2(9.5, 7), TINTA, 4.0)
+			draw_line(p + Vector2(-9.0, 7), p + Vector2(-9.0 + 18.0 * falta, 7), VERDE if falta > 0.25 else VERMELHO, 2.5)
+	draw_set_transform(Vector2.ZERO, 0.0)
 
 
 func _desenhar_carimbo(arma: Dictionary) -> void:
@@ -733,10 +785,10 @@ func _desenhar_mouse(arma: Dictionary) -> void:
 func _tipo_reserva(arma: Dictionary) -> Reserva:
 	if arma["id"] == Atirador.ID_CAFE:
 		return Reserva.CAFE
-	if arma["id"] == "grampeador":
-		return Reserva.GRAMPOS
 	if arma["id"] == "biatrix":
 		return Reserva.CARGA
+	if arma["id"] == Atirador.ID_FOGO:
+		return Reserva.TANQUE
 	if arma["id"] == "escopta" or arma["por_cartucho"]:
 		return Reserva.CARTUCHO
 	return Reserva.PENTE
@@ -746,7 +798,7 @@ func _texto_reserva(tipo: Reserva, capacidade: int) -> String:
 	if atirador.infinita():
 		return "∞"
 	var balas := atirador.reserva()
-	if tipo != Reserva.PENTE and tipo != Reserva.GRAMPOS:
+	if tipo != Reserva.PENTE and tipo != Reserva.TANQUE:
 		return "×%d" % balas
 	@warning_ignore("integer_division")
 	var pentes := balas / capacidade
@@ -764,28 +816,39 @@ func _desenhar_reserva(tipo: Reserva, pos: Vector2) -> void:
 			draw_rect(Rect2(pos + Vector2(2, -1), Vector2(9, 16)), CONTORNO)
 			draw_rect(Rect2(pos + Vector2(4, 1), Vector2(5, 10)), VERMELHO)
 			draw_rect(Rect2(pos + Vector2(3, 11), Vector2(7, 2)), MARFIM)
-		Reserva.GRAMPOS:
-			# barrinha de grampos em pé, com o "U" na ponta
-			draw_rect(Rect2(pos + Vector2(1, 2), Vector2(12, 12)), CONTORNO)
-			draw_rect(Rect2(pos + Vector2(3, 4), Vector2(8, 8)), Color("#C9CED8"))
-			for k in 3:
-				draw_line(pos + Vector2(4 + k * 2.5, 4), pos + Vector2(4 + k * 2.5, 12), Color(TINTA, 0.5), 1.0)
 		Reserva.CARGA:
 			draw_rect(Rect2(pos + Vector2(2, 1), Vector2(10, 13)), CONTORNO)
 			draw_rect(Rect2(pos + Vector2(5, -1), Vector2(4, 3)), CONTORNO)
 			draw_rect(Rect2(pos + Vector2(4, 3), Vector2(6, 9)), VERDE)
 		Reserva.CAFE:
 			_icone_copo(pos + Vector2(7, 7), 1.0)
+		Reserva.TANQUE:
+			draw_rect(Rect2(pos + Vector2(4, -3), Vector2(5, 4)), CONTORNO)
+			draw_rect(Rect2(pos + Vector2(1, 0), Vector2(11, 16)), CONTORNO)
+			draw_rect(Rect2(pos + Vector2(3, 2), Vector2(7, 12)), VERMELHO)
+			draw_rect(Rect2(pos + Vector2(3, 6), Vector2(7, 4)), MARFIM)
 
 
+func _chaminha(p: Vector2, tam: float) -> void:
+	for camada: Array in [[9.0, TINTA], [6.6, Color("#FF7A2E")], [3.6, Color("#FFE27A")]]:
+		var r: float = camada[0] * tam
+		var pontos := PackedVector2Array()
+		for i in 9:
+			var q := PI * i / 8.0
+			pontos.append(p + Vector2(cos(q) * r * 0.72, sin(q) * r * 0.72))
+		pontos.append(p + Vector2(-r * 0.30, -r * 0.62))
+		pontos.append(p + Vector2(r * 0.10, -r * 1.25))
+		draw_colored_polygon(pontos, camada[1])
+
+
+## Xícara com orelhinhas de gato; nivel = quanto café tem.
 func _icone_copo(p: Vector2, nivel: float) -> void:
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -7), p + Vector2(7, -7),
-		p + Vector2(4.8, 7), p + Vector2(-4.8, 7)]), TINTA)
-	draw_colored_polygon(PackedVector2Array([p + Vector2(-5.3, -5), p + Vector2(5.3, -5),
-		p + Vector2(3.6, 5.5), p + Vector2(-3.6, 5.5)]), MARFIM)
+	draw_arc(p + Vector2(6.5, 1), 3.2, -PI * 0.5, PI * 0.5, 8, TINTA, 2.2, true)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -9), p + Vector2(-2.5, -5.5), p + Vector2(2.5, -5.5),
+		p + Vector2(7, -9), p + Vector2(7, 4), p + Vector2(4, 7.5), p + Vector2(-4, 7.5), p + Vector2(-7, 4)]), TINTA)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-5.4, -4), p + Vector2(5.4, -4),
+		p + Vector2(5.4, 3.4), p + Vector2(3.4, 6), p + Vector2(-3.4, 6), p + Vector2(-5.4, 3.4)]), MARFIM)
 	if nivel > 0.0:
-		var y := lerpf(5.0, -4.0, nivel)
-		var x := lerpf(3.6, 5.0, nivel)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-x, y), p + Vector2(x, y),
-			p + Vector2(3.6, 5.4), p + Vector2(-3.6, 5.4)]), ModeloCafeteira.CAFE)
-
+		var y := lerpf(3.0, -3.0, nivel)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-5.4, y), p + Vector2(5.4, y),
+			p + Vector2(5.4, 3.4), p + Vector2(3.4, 6), p + Vector2(-3.4, 6), p + Vector2(-5.4, 3.4)]), ModeloCafeteira.CAFE)

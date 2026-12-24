@@ -377,6 +377,10 @@ func _initialize() -> void:
 		var soma := 0.0
 		for bb in bonecos:
 			soma += bb.vida
+		if at.armas[i]["id"] == Atirador.ID_FOGO:  # jato curto, que fere a cada dois sopros
+			at.armas[i]["alcance"] = 60.0
+			at._disparar()
+			at._cooldown = 0.0
 		at._disparar()
 		var soma2 := 0.0
 		for bb in bonecos:

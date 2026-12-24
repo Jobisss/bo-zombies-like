@@ -49,7 +49,7 @@ static func pecas(p: Callable) -> Dictionary:
 
 static func _planta(p: Callable, nome: String, especie: String) -> Dictionary:
 	return {"nome": nome, "cat": CAT, "solido": false, "partes": [
-		p.call(TAM_VASO, Vector3(0, 0.19, 0), Color("#4A4E57"), {"forma": "vaso_planta", "especie": especie, "atlas": "plantas", "var": true}),
+		p.call(TAM_VASO, Vector3(0, 0.19, 0), Color("#4A4E57"), {"forma": "vaso_planta", "especie": especie, "atlas": "plantas", "var": true, "meta": "vaso"}),
 		p.call(TAM_FOLHAS, Vector3(0, 0.68, 0), Color.WHITE, {"forma": "folhagem", "especie": especie, "atlas": "plantas"}),
 	]}
 
@@ -267,4 +267,7 @@ static func _haste(st: SurfaceTool, pts: Array, r0: float, r1: float, r: Rect2, 
 static func _v(st: SurfaceTool, p: Vector3, n: Vector3, r: Rect2, uv: Vector2) -> void:
 	st.set_normal(n)
 	st.set_uv((r.position + Vector2(2, 2) + uv * (r.size - Vector2(4, 4))) / ATLAS)
+	# quanto o ponto balança (Catalogo, V_PLANTA): nada no vaso, mais na ponta das folhas
+	var folha := r not in [R_VASO, R_VASO_FRISO, R_TERRA, R_MADEIRA]
+	st.set_uv2(Vector2(clampf(Vector3(p.x, p.y + 0.32, p.z).length() / 0.75, 0.0, 1.0) if folha else 0.0, 0.0))
 	st.add_vertex(p)

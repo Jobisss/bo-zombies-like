@@ -17,8 +17,6 @@ const ALMA_ALCANCE := 11.0
 const ALMA_DANO := 4.0
 const QUIQUE_ALCANCE := 7.0
 const QUIQUE_DANO := 0.6
-const ELO_ALCANCE := 12.0
-const ELO_DANO := 0.3
 const ECO_ATRASO := 0.9
 const ECO_DANO := 0.6
 const FEIXE_ALCANCE := 6.0
@@ -28,8 +26,13 @@ const TECLA_DANO := 0.5
 ## O buraco negro da BIATRIX fica aberto isto antes de estourar, puxando a cada SUCCAO_PASSO.
 const SUCCAO_ATRASO := 0.75
 const SUCCAO_PASSO := 0.15
-const POCA_CURA := 5.0
-const POCA_VEL := 1.25
+## Cafezinho (botão direito na Xícara Escaldante): vale com qualquer arma na mão.
+const CAFEINA_DURA := 8.0
+const CAFEINA_VEL := 1.25
+const CAFEINA_CADENCIA := 1.3
+const CAFEINA_RECARGA := 0.7
+## Quem escorregou no café está com a guarda aberta para qualquer arma.
+const CAIDO_VEZES := 1.35
 ## Demissão mata na hora: poucos por carimbada para não limpar a sala.
 const MAX_CONTAGIO := 2
 const LETRAS := ["W", "A", "S", "D", "Q", "E", "R", "F"]
@@ -37,18 +40,19 @@ const LETRAS := ["W", "A", "S", "D", "Q", "E", "R", "F"]
 var atirador: Atirador
 ## Dano que veio de uma mecânica ou de um especial: não gera mais efeitos.
 var extra := false
-## Multiplicador de velocidade por pisar no próprio café.
+## Cafeína que falta (s), quanto valeu o último gole e o multiplicador de velocidade dela.
+var cafeina := 0.0
+var cafeina_cheia := CAFEINA_DURA
 var vel := 1.0
 var _marcados := {}  # criatura -> segundos que faltam
 var _t := 0.0
-var _t_elo := 0.0
-var _t_poca := 0.0
 var _almas := 0
 var _cura_onda := 0.0
 
 
 func limpar() -> void:
 	_marcados.clear()
+	cafeina = 0.0
 	vel = 1.0
 	_almas = 0
 
@@ -64,7 +68,21 @@ func _process(dt: float) -> void:
 		_marcados[z] -= dt
 		if _marcados[z] <= 0.0 or not is_instance_valid(z):
 			_marcados.erase(z)
-	_no_cafe(dt)
+	cafeina = maxf(cafeina - dt, 0.0)
+	vel = CAFEINA_VEL if cafeina > 0.0 else 1.0
+
+
+func beber(segundos: float) -> void:
+	cafeina = segundos
+	cafeina_cheia = segundos
+
+
+func cadencia() -> float:
+	return CAFEINA_CADENCIA if cafeina > 0.0 else 1.0
+
+
+func recarga() -> float:
+	return CAFEINA_RECARGA if cafeina > 0.0 else 1.0
 
 
 static func _vezes(info: Dictionary, v: float) -> void:
@@ -81,6 +99,8 @@ func antes(id: String, alvos: Dictionary) -> void:
 			_vezes(alvos[z], FEBRE_VEZES)
 		if _marcados.has(z):
 			_vezes(alvos[z], MARCA_VEZES)
+		if z is Zumbi and z.caido():
+			_vezes(alvos[z], CAIDO_VEZES)
 
 
 ## mortes: pontos de quem morreu neste golpe.
@@ -108,8 +128,6 @@ func depois(id: String, alvos: Dictionary, mortes: Array) -> void:
 			_beber(alvos)
 			_roubar_vida(minf(VIDA_POR_CORTE * alvos.size(), VIDA_MAX_CORTE))
 		"pingpong": _quicar(alvos)
-		"grampeador": _elo(alvos)
-		"chicote_rede": _dividir_cabo(alvos)
 		"latencia_zero": _eco(alvos)
 		"fibra_laser": _dividir_feixe(alvos)
 
@@ -251,33 +269,13 @@ func _quicar(alvos: Dictionary) -> void:
 		bater("pingpong", alvo, dano, ponto, 1.0))
 
 
-## Grampeador: quem está preso divide o dano com os outros presos.
-func _elo(alvos: Dictionary) -> void:
-	for z in alvos:
-		var ponto: Vector3 = alvos[z]["ponto"]
-		var n := 0
-		for b in get_tree().get_nodes_in_group("zumbis"):
-			if n >= 4:
-				break
-			if alvos.has(b) or not EspeciaisArmas._vale(b) or b.grampeado <= 0.0 or b.centro().distance_to(ponto) > ELO_ALCANCE:
-				continue
-			n += 1
-			if _t >= _t_elo:
-				_fx("raio", ponto, b.centro(), 0.025, Color("#D8DCE6"))
-			bater("grampeador", b, float(alvos[z]["dano"]) * ELO_DANO, ponto)
-		if n > 0 and _t >= _t_elo:
-			_t_elo = _t + 0.2
-
-
-## Chicote: o cabo se divide em mais dois.
-func _dividir_cabo(alvos: Dictionary) -> void:
-	var z: Variant = alvos.keys()[0]
-	var ponto: Vector3 = alvos[z]["ponto"]
-	for outro in perto(ponto, 4.5, 2, alvos.keys()):
-		_fx("raio", ponto, outro.centro(), 0.05, _cor("chicote_rede"))
-		bater("chicote_rede", outro, float(alvos[z]["dano"]) * 0.7, ponto)
-		if EspeciaisArmas._vale(outro) and outro is Zumbi and not EspeciaisArmas._chefe(outro):
-			outro.iniciar_puxao_chicote(atirador.jogador)
+## Chicote: o cabo se divide em mais dois. Devolve quem mais ele alcançou, até "vagas".
+func dividir_cabo(alvo: Node3D, ponto: Vector3, vagas: int) -> Array:
+	var lista := perto(ponto, 4.5, 8, [alvo]).filter(func(z: Node3D) -> bool: return ServicoChicote.pode(z))
+	lista = lista.slice(0, clampi(vagas, 0, 2))
+	for z: Zumbi in lista:
+		_fx("cabo", ponto, z.centro(), 0.0, _cor("chicote_rede"))
+	return lista
 
 
 ## Latência Zero: o pacote perdido chega de novo.
@@ -375,19 +373,3 @@ func contagiar(alvos: Dictionary, dano: float, raio: float) -> void:
 		if n < MAX_CONTAGIO and EspeciaisArmas._vale(z) and z is Zumbi and not EspeciaisArmas._chefe(z) \
 				and atirador.demitir(z, z.centro() + Vector3.UP * 0.2, Vector3.UP, "tronco", dano, raio, 0.1 * n - 0.8, false):
 			n += 1
-
-
-## Cafeteira: em cima da própria poça você se cura e corre mais.
-func _no_cafe(dt: float) -> void:
-	vel = 1.0
-	var cafe: EfeitoCafe = atirador._efeito_cafe
-	if cafe == null or atirador.horda == null or not _tem(Atirador.ID_CAFE):
-		return
-	if not cafe.pisando(atirador.jogador.global_position):
-		_t_poca = 0.0
-		return
-	vel = POCA_VEL
-	_t_poca += dt
-	if _t_poca >= 1.0:
-		_t_poca -= 1.0
-		_roubar_vida(POCA_CURA)

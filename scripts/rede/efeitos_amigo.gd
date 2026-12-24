@@ -1,7 +1,7 @@
 class_name EfeitosAmigo
 extends Node3D
-## O que a arma de um amigo mostra e toca, visto daqui: traço, clarão, explosão, sangue, grampo, mouse
-## voando, café, chicote, laser, carimbo, confete, golpe e som. Ele manda só o nome do efeito e os
+## O que a arma de um amigo mostra e toca, visto daqui: traço, clarão, explosão, sangue, mouse
+## voando, café, chicote, laser, fogo, carimbo, confete, golpe e som. Ele manda só o nome do efeito e os
 ## pontos (Atirador._avisar -> Partida); quem desenha é o MEU Atirador, com as mesmas funções e os
 ## mesmos objetos reaproveitados, então fica igual e não pesa. O dano não passa por aqui (ZumbiRemoto).
 
@@ -9,7 +9,7 @@ const SONS := 4
 ## Sons que são só retorno para quem atirou.
 const SO_MEUS := ["acerto", "cabeca", "morte", "vazio", "troca"]
 ## Sem isto o efeito some ou fica preso: vão com garantia. O resto é enfeite de um quadro.
-const CERTOS := ["mouse", "mouse_volta", "cafe", "chicote", "chicote_prende", "chicote_solta",
+const CERTOS := ["mouse", "mouse_volta", "cafe", "cafe_poca", "chicote", "chicote_prende", "chicote_solta",
 	"demitido", "demitido_pof", "confete", "estilhacos", "golpe"]
 const LASER_SOME := 0.25
 const FITA := 0.16
@@ -31,6 +31,10 @@ var _laser_alvo := Vector3.ZERO
 var _feixe: MeshInstance3D
 var _aura: MeshInstance3D
 var _zumbido: AudioStreamPlayer3D
+var _fogo := []
+var _fogo_t := 0.0
+var _fogo_sobra := 0.0
+var _ronco: AudioStreamPlayer3D
 ## id da criatura -> {"z", "t"}: carimbadas por ele, inchando até estourar.
 var _demitidos := {}
 var _fita: MeshInstance3D
@@ -92,8 +96,6 @@ func _mostrar(nome: String, d: Array) -> void:
 			amigo.clarao(d[0], d[1])
 		"traco":
 			at._traco(amigo.avatar.cano(), d[0], d[1], d[2])
-		"grampo":
-			at._soltar_grampo(amigo.avatar.cano(), d[0])
 		"poeira":
 			at._poeira(d[0], d[1], d[2], d[3])
 		"marca":
@@ -117,7 +119,10 @@ func _mostrar(nome: String, d: Array) -> void:
 			if mouse:
 				mouse.recolher()
 		"cafe":
-			_lancar_cafe(d[0])
+			_lancar_cafe(d)
+		"cafe_poca":
+			_ligar_cafe(d[1], d[2], true)
+			cafe.deixar_poca(d[0], true, null, 1.1)
 		"chicote", "chicote_prende", "chicote_solta":
 			if chicote == null:
 				chicote = ChicoteAmigo.new()
@@ -135,6 +140,9 @@ func _mostrar(nome: String, d: Array) -> void:
 				_laser_ate = d[0]
 			_laser_alvo = d[0]
 			_laser_t = LASER_SOME
+		"fogo":  # [onde acaba, largura, Sopro do Dragão]
+			_fogo = [d[0], clampf(d[1], 0.5, 2.0), d[2]]
+			_fogo_t = LASER_SOME
 		"teclado":
 			var z := _zumbi(d[0])
 			if z:
@@ -160,14 +168,21 @@ func _lancar_mouse(direcao: Vector3, alcance: float) -> void:
 	mouse.lancar(amigo.avatar.cano(), direcao, alcance, 0.0)
 
 
-func _lancar_cafe(alvo: Vector3) -> void:
+func _ligar_cafe(duracao: float, tamanho: float, nobre: bool) -> void:
 	if cafe == null:
 		cafe = EfeitoCafe.new()
+		cafe.de_amigo = true  # ninguém escuta o sinal de dano deste
 		cafe.configurar(partida.jogador.get_rid(), Atirador.MASCARA_TIRO)
 		add_child(cafe)
+	cafe.duracao = clampf(duracao, 0.5, 4.0)
+	cafe.tamanho = clampf(tamanho, 0.5, 2.0)
+	cafe.nobre = nobre
+
+
+func _lancar_cafe(d: Array) -> void:
+	_ligar_cafe(d[1], d[2], d[3])
 	amigo.avatar.coice()
-	# queimadura 1 só pinta a criatura: ninguém escuta o sinal de dano deste
-	cafe.lancar(amigo.avatar.cano(), alvo, 0.0, 1.0)
+	cafe.lancar(amigo.avatar.cano(), d[0], 0.0, d[3])
 
 
 func _tocar(nome: String, tom := 1.0, volume := 0.0) -> void:
@@ -194,6 +209,7 @@ func _stream(nome: String) -> AudioStream:
 func _process(delta: float) -> void:
 	amigo.avatar.arma_fora = mouse != null and mouse.em_voo
 	_atualizar_laser(delta)
+	_atualizar_fogo(delta)
 	_atualizar_demitidos(delta)
 	_atualizar_fita(delta)
 
@@ -229,6 +245,27 @@ func _atualizar_laser(delta: float) -> void:
 	var de := amigo.avatar.cano()
 	ModeloFibraLaser._linha(_feixe, de, _laser_ate, 0.007)
 	ModeloFibraLaser._linha(_aura, de, _laser_ate, 0.02 + 0.004 * sin(Time.get_ticks_msec() * 0.03))
+
+
+# ------------------------------------------------------------------ lança-chamas: jato contínuo
+func _atualizar_fogo(delta: float) -> void:
+	if _fogo_t <= 0.0:
+		return
+	_fogo_t -= delta
+	if _ronco == null:
+		_ronco = AudioStreamPlayer3D.new()
+		_ronco.unit_size = 5.0
+		_ronco.max_distance = 40.0
+		_ronco.volume_db = -6.0
+		_ronco.stream = LancaChamas.ronco()
+		add_child(_ronco)
+	if _fogo_t <= 0.0 or not amigo.vivo():
+		_fogo_t = 0.0
+		_ronco.stop()
+		return
+	if _ronco.stream and not _ronco.playing:
+		_ronco.play()
+	_fogo_sobra = at.lanca.desenho().jorrar(delta, _fogo_sobra, amigo.avatar.cano(), _fogo[0], _fogo[1], _fogo[2])
 
 
 func _linha(cor: Color) -> MeshInstance3D:

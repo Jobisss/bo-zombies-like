@@ -224,15 +224,22 @@ func _process(delta: float) -> void:
 		_cancelar = false
 		if r is Dictionary and not (r as Dictionary).is_empty() and not _pendente:
 			_aplicar(r)
-			if por_zona:
+			if por_zona and not _parcial:
 				_zonas_feitas.merge(_zonas_no_calculo)
 				_fora_feito = true
+		_parcial = false
 		_zonas_no_calculo = {}
+		if not _mudaram.is_empty():
+			_espera = maxf(_espera, 0.02)
 		if por_zona and not _pendente and not _faltam().is_empty():
 			_espera = maxf(_espera, 0.02)  # ainda tem zona pedida esperando: a próxima
 		if _pendente:
 			_pendente = false
 			_espera = maxf(_espera, 0.05)
+	if not _entregar.is_empty():
+		_entregar_um()
+		if _entregar.is_empty() and not _mudaram.is_empty():
+			_espera = maxf(_espera, 0.02)
 	# Montador com a luz desligada: não calcula; ao entrar para testar a versão é outra e calcula
 	if _editando() and not no_montador:
 		_espera = -1.0
@@ -244,6 +251,8 @@ func _process(delta: float) -> void:
 		_espera = ESPERA_MONTADOR if _editando() else (0.02 if pressa else ESPERA)
 		_zonas_feitas.clear()
 		_fora_feito = false
+		_entregar.clear()  # o mapa mudou: tudo vai ser calculado de novo
+		_mudaram.clear()
 		# o cálculo que está rodando já ficou velho: avisa para ele parar (sem esperar por ele)
 		if _thread:
 			_cancelar = true
@@ -325,7 +334,10 @@ func _comecar() -> void:
 		for n in _faltam():
 			zonas[n] = true
 		if zonas.is_empty() and _fora_feito:
-			return  # nada novo para assar
+			_comecar_parcial()  # nenhuma zona nova: só as lâmpadas que mudaram
+			return
+	elif not _mudaram.is_empty() and _comecar_parcial():
+		return
 	var d := _coletar(zonas)
 	_zonas_no_calculo = zonas
 	if d.is_empty():
@@ -340,10 +352,11 @@ func _comecar() -> void:
 
 ## Quem recebe luz: as malhas das peças (ou os lotes, quando juntas) e o que estiver no grupo "luz_vertice".
 ## Por zona: só os lotes das "zonas" (e, no 1º cálculo, os de fora das zonas e as peças soltas).
-func _alvos(zonas: Dictionary = {}) -> Array[MeshInstance3D]:
+## tudo: também as peças soltas (cálculo parcial, depois que elas já foram assadas).
+func _alvos(zonas: Dictionary = {}, tudo := false) -> Array[MeshInstance3D]:
 	var lista: Array[MeshInstance3D] = []
 	var candidatos: Array = []
-	var com_soltas := not por_zona or not _fora_feito
+	var com_soltas := tudo or not por_zona or not _fora_feito
 	if com_soltas:
 		for no in construtor._nos:
 			if is_instance_valid(no):
@@ -386,7 +399,7 @@ func _coletar(zonas: Dictionary = {}) -> Dictionary:
 				var cx: AABB = (filho as MeshInstance3D).global_transform * (filho as MeshInstance3D).get_aabb()
 				if cx.size.y > 0.3:
 					tecidos[filho] = cx.grow(0.02)
-		if def.has("luzes") or def.has("luz_tela"):
+		if (def.has("luzes") or def.has("luz_tela") or def.has("luz_objeto")):
 			for filho in no.get_children():
 				if filho is Node3D and filho.has_meta("tipo"):
 					if String(filho.get_meta("tipo")) == "tela":
@@ -397,6 +410,7 @@ func _coletar(zonas: Dictionary = {}) -> Dictionary:
 						"pos": t.origin, "dir": (-t.basis.z).normalized(), "tipo": String(m.get_meta("tipo", "omni")),
 						"alcance": float(m.get_meta("alcance", 5.0)), "energia": float(m.get_meta("energia", 1.0)),
 						"cor": m.get_meta("cor", Color.WHITE), "angulo": float(m.get_meta("angulo", 35.0)),
+						"parede": m.get_meta("parede", false), "no": no.get_instance_id(),
 					})
 			if def.has("luzes"):
 				continue  # a própria luminária não faz sombra (a carcaça do monitor faz)
@@ -454,7 +468,8 @@ func _coletar(zonas: Dictionary = {}) -> Dictionary:
 		nz = int(ceil((maior.z - oz) / c)) + 2
 		ny = int(ceil((maior.y - oy) / c)) + 2
 	return {"caixas": caixas, "luzes": luzes, "c": c, "o": Vector3(ox, oy, oz), "n": Vector3i(nx, ny, nz),
-		"malhas": malhas, "vertices": vertices, "ambiente": ambiente, "tecidos": tecidos.values()}
+		"malhas": malhas, "vertices": vertices, "ambiente": ambiente, "tecidos": tecidos.values(),
+		"apagadas": _apagadas.duplicate()}
 
 
 static func _transparente(m: Material) -> bool:
@@ -482,7 +497,7 @@ var _luzes_amostra: Array = []
 ## antigos: {"ambiente": Color, "direta": Color, "dir": direção de onde a luz vem}.
 ## Só lê a grade quando a thread não está mexendo nela; senão devolve {}.
 func amostrar(p: Vector3) -> Dictionary:
-	if assando() or _solido.is_empty():
+	if (assando() and not _parcial) or _solido.is_empty():
 		return {}
 	var amb := (ambiente_cima.lerp(ambiente_lado, 0.5)) * _esc_amb
 	var q := p
@@ -512,9 +527,9 @@ func amostrar(p: Vector3) -> Dictionary:
 			att *= forca_spot if l["tipo"] == "spot" else 1.0
 		else:
 			att *= 0.4 + 0.6 * maxf(ca, 0.0)
-		if att < 0.01 or _bloqueado(p, lp if l["tipo"] == "rebote" else lp - ldir * SAIDA_LUZ):
+		if att < 0.01 or _bloqueado(p, lp if l["tipo"] in ["rebote", "objeto"] else lp - ldir * SAIDA_LUZ):
 			continue
-		var lc: Color = l["cor"] if l["tipo"] in ["tela", "rebote"] else Color.WHITE.lerp(cor_luz if cor_luz.a > 0.0 else l["cor"], tom_luz)
+		var lc: Color = l["cor"] if l["tipo"] in ["tela", "rebote", "objeto"] else Color.WHITE.lerp(cor_luz if cor_luz.a > 0.0 else l["cor"], tom_luz)
 		direta += lc * att
 		dir += ldir * att
 	# sala distante no escuro: quem está lá dentro escurece junto
@@ -526,7 +541,7 @@ func amostrar(p: Vector3) -> Dictionary:
 
 ## Até onde a luz chega (m). O rebote já nasce com o alcance certo; a tela do monitor continua curta.
 func _raio(l: Dictionary) -> float:
-	if l["tipo"] == "rebote":
+	if l["tipo"] in ["rebote", "objeto"]:
 		return l["alcance"]
 	if l["tipo"] == "tela" and meia_luz > 0.0:
 		return float(l["alcance"]) * 1.4
@@ -538,7 +553,7 @@ func _queda(d2: float, r: float, l: Dictionary) -> float:
 	var x := d2 / (r * r)
 	if meia_luz <= 0.0:
 		return 1.0 - x
-	if l["tipo"] == "tela":
+	if l["tipo"] in ["tela", "objeto"]:
 		return (1.0 - x) * (1.0 - x)
 	# luminária de teto alto ("k") espalha mais: a metade fica mais longe
 	var meia := MEIA_REBOTE if l["tipo"] == "rebote" else meia_luz * float(l.get("k", 1.0))
@@ -551,7 +566,7 @@ func _queda(d2: float, r: float, l: Dictionary) -> float:
 func _criar_rebotes(luzes: Array) -> Array:
 	var grupos := {}
 	for l in luzes:
-		if l["tipo"] == "tela":
+		if l["tipo"] in ["tela", "objeto"]:
 			continue
 		var dirs: Array = [l["dir"]]
 		var parte := rebote * float(l["energia"])
@@ -657,6 +672,8 @@ func _assar(d: Dictionary) -> Dictionary:
 	# luminária em teto alto (recepção, pé-direito duplo) fica mais forte e alcança mais longe,
 	# como um projetista faria: a sala alta não fica mais escura que a baixa
 	for l in luzes:
+		if l["tipo"] == "objeto":
+			continue
 		var lp: Vector3 = l["pos"]
 		# altura até o chão: a menor de 5 medidas em volta (um buraco de escada logo embaixo não
 		# conta como "teto alto")
@@ -673,23 +690,18 @@ func _assar(d: Dictionary) -> Dictionary:
 		l["energia"] = float(l["energia"]) * k
 		l["k"] = k
 	var esc_amb: float = float(d["ambiente"]) / 0.42
-	var amb_cima := ambiente_cima * esc_amb
-	var amb_baixo := ambiente_baixo * esc_amb
 	_esc_amb = esc_amb
-	var topo := _o.y + ny * c
-	var todas := luzes.duplicate()
-	if rebote > 0.0 and com_rebote:
-		todas.append_array(_criar_rebotes(luzes))
-	# até onde cada luz ainda faz diferença (passou disso, nem entra na conta)
-	for l in todas:
-		var rl := _raio(l)
-		var util := rl
-		if meia_luz > 0.0:
-			var pico := float(l["energia"]) * forca * (forca_spot if l["tipo"] == "spot" else 1.0)
-			while util > 0.5 and pico * _queda(util * util, rl, l) < CORTE:
-				util -= 0.25
-			util = minf(util + 0.25, rl)
-		l["util2"] = util * util
+	_luzes_base = luzes
+	var apagadas: Dictionary = d["apagadas"]
+	var todas := _com_rebotes(luzes.filter(func(l: Dictionary) -> bool: return not apagadas.has(l["no"])))
+	return _assar_malhas(d, todas, [])
+
+
+## Calcula a luz das malhas. esferas: se não for vazia, só mexe nos vértices dentro delas.
+func _assar_malhas(d: Dictionary, todas: Array, esferas: Array) -> Dictionary:
+	var amb_cima := ambiente_cima * _esc_amb
+	var amb_baixo := ambiente_baixo * _esc_amb
+	var topo := _o.y + _n.y * _c
 	# divide os vértices em tarefas e espalha pelos núcleos (sobram 2 para o jogo não engasgar)
 	var tarefas: Array = []
 	var malhas: Array = d["malhas"]
@@ -706,7 +718,7 @@ func _assar(d: Dictionary) -> Dictionary:
 	_tarefas_feitas = 0
 	var fazer := func(k: int) -> void:
 		if not _cancelar:
-			saida[k] = _assar_parte(malhas, tarefas[k], todas, tecidos, amb_cima, amb_baixo, topo)
+			saida[k] = _assar_parte(malhas, tarefas[k], todas, tecidos, amb_cima, amb_baixo, topo, esferas)
 			_tarefas_feitas += 1  # só para a barra de carregamento (corrida entre núcleos não importa)
 	if not tarefas.is_empty():
 		var grupo := WorkerThreadPool.add_group_task(fazer, tarefas.size(), maxi(OS.get_processor_count() - 2, 1), false, "luz assada")
@@ -723,12 +735,107 @@ func _assar(d: Dictionary) -> Dictionary:
 		var junta: PackedColorArray = resultado[tarefas[k][0]][tarefas[k][1]]
 		junta.append_array(saida[k])
 		resultado[tarefas[k][0]][tarefas[k][1]] = junta
-	return {"cores": resultado, "malhas": malhas, "luzes": luzes.size(), "vertices": d["vertices"],
+	return {"cores": resultado, "malhas": malhas, "luzes": _luzes_base.size(), "vertices": d["vertices"],
 		"lista_luzes": todas}
 
 
+## As luminárias acesas de agora, mais as luzes rebatidas delas, com o alcance útil de cada uma.
+func _com_rebotes(luzes: Array) -> Array:
+	var todas := luzes.duplicate()
+	if rebote > 0.0 and com_rebote:
+		todas.append_array(_criar_rebotes(luzes))
+	# até onde cada luz ainda faz diferença (passou disso, nem entra na conta)
+	for l in todas:
+		var rl := _raio(l)
+		var util := rl
+		if meia_luz > 0.0:
+			var pico := float(l["energia"]) * forca * (forca_spot if l["tipo"] == "spot" else 1.0)
+			while util > 0.5 and pico * _queda(util * util, rl, l) < CORTE:
+				util -= 0.25
+			util = minf(util + 0.25, rl)
+		l["util2"] = util * util
+	return todas
+
+
+# ---------------------------------------------------------------- lâmpada que quebrou ou voltou
+## Só os vértices em volta da lâmpada são refeitos, na thread, e os lotes voltam um por quadro.
+var _luzes_base: Array = []
+var _apagadas: Dictionary = {}  # id do nó da peça -> true
+var _mudaram: Array = []  # [posição, raio] esperando o próximo cálculo
+var _parcial := false
+var _entregar: Array = []  # [malha, cores, {MeshInstance3D: tentativas}]
+
+
+## Apaga (ou acende de novo) a luz de uma peça: chame depois de pôr a meta "luz_apagada" no nó.
+func mudar_lampada(no: Node3D) -> void:
+	if no.has_meta("luz_apagada"):
+		_apagadas[no.get_instance_id()] = true
+	else:
+		_apagadas.erase(no.get_instance_id())
+	for f in no.get_children():
+		if f is Node3D and f.has_meta("tipo"):
+			var r := float(f.get_meta("alcance", 5.0)) * alcance_extra
+			# até onde ela muda alguma coisa que se veja (a sobra do alcance é quase nada)
+			_mudaram.append([(f as Node3D).global_position, minf(r, 7.5)])
+	if _thread == null and _espera <= 0.0:
+		_espera = 0.02
+
+
+func _comecar_parcial() -> bool:
+	if _mudaram.is_empty() or _luzes_base.is_empty() or not _entregar.is_empty():
+		return false
+	var esferas := _mudaram
+	_mudaram = []
+	var malhas: Array = []
+	var vertices := 0
+	for mi in _alvos(_zonas_feitas, true):
+		var cx: AABB = mi.global_transform * mi.get_aabb()
+		if not _toca(cx, esferas):
+			continue
+		var sup: Array = []
+		var assada := true
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			assada = assada and arr[Mesh.ARRAY_COLOR] != null and (arr[Mesh.ARRAY_COLOR] as PackedColorArray).size() > 0
+			sup.append(arr)
+			vertices += (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		if assada:
+			malhas.append({"mi": mi, "malha": mi.mesh, "xf": mi.global_transform, "sup": sup, "tecido": false})
+	if malhas.is_empty():
+		return false
+	var acesas: Array = _luzes_base.filter(func(l: Dictionary) -> bool: return not _apagadas.has(l.get("no", 0)))
+	_parcial = true
+	_inicio = Time.get_ticks_msec()
+	_thread = Thread.new()
+	_thread.start(_assar_perto.bind({"malhas": malhas, "vertices": vertices, "esferas": esferas, "acesas": acesas}), Thread.PRIORITY_LOW)
+	return true
+
+
+static func _toca(cx: AABB, esferas: Array) -> bool:
+	for e in esferas:
+		if (e[0] as Vector3).distance_squared_to((e[0] as Vector3).clamp(cx.position, cx.end)) < float(e[1]) * float(e[1]):
+			return true
+	return false
+
+
+func _assar_perto(d: Dictionary) -> Dictionary:
+	return _assar_malhas(d, _com_rebotes(d["acesas"]), d["esferas"])
+
+
+## Um lote por quadro volta para a tela (refazer todos juntos daria um tranco).
+func _entregar_um() -> void:
+	var item: Array = _entregar.pop_back()
+	if is_instance_valid(item[0]["mi"]) and not _por_malha(item[0], item[1]):
+		# o lote mudou no meio (outra peça saiu dele): refaz esse pedaço
+		var mi: MeshInstance3D = item[0]["mi"]
+		if int(item[2]) < 4:
+			var cx: AABB = mi.global_transform * mi.get_aabb()
+			_mudaram.append([cx.get_center(), minf(cx.size.length() * 0.5, 7.5)])
+			_espera = maxf(_espera, 0.05)
+
+
 ## Uma tarefa: a luz de um pedaço dos vértices de uma malha (roda em qualquer núcleo).
-func _assar_parte(malhas: Array, t: Array, luzes: Array, tecidos: Array, amb_cima: Color, amb_baixo: Color, topo: float) -> PackedColorArray:
+func _assar_parte(malhas: Array, t: Array, luzes: Array, tecidos: Array, amb_cima: Color, amb_baixo: Color, topo: float, esferas: Array = []) -> PackedColorArray:
 	var m: Dictionary = malhas[t[0]]
 	var arr: Array = m["sup"][t[1]]
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -740,6 +847,8 @@ func _assar_parte(malhas: Array, t: Array, luzes: Array, tecidos: Array, amb_cim
 	var caixa := AABB(xf * vs[ini], Vector3.ZERO)
 	for i in range(ini + 1, fim):
 		caixa = caixa.expand(xf * vs[i])
+	if not esferas.is_empty() and not _toca(caixa, esferas):
+		return (arr[Mesh.ARRAY_COLOR] as PackedColorArray).slice(ini, fim)
 	# só as luminárias e as cortinas que alcançam este pedaço
 	var perto: Array = []
 	for l in luzes:
@@ -839,12 +948,21 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 		var ca := -ldir.dot(dir)
 		var spot: bool = l["tipo"] in ["spot", "tela"]
 		var volta: bool = l["tipo"] == "rebote"
+		var objeto: bool = l["tipo"] == "objeto"
 		if volta:
 			att *= 0.25 + 0.75 * maxf(ca, 0.0)
 		elif spot:
 			var cc := cos(deg_to_rad(float(l["angulo"])))
 			att *= clampf((ca - cc + 0.1) / 0.2, 0.0, 1.0)
 			att *= forca_spot if l["tipo"] == "spot" else 1.0
+		elif objeto:
+			att *= 0.3 + 0.7 * maxf(ca, 0.0)
+		elif absf(n.y) < 0.5:
+			# parede: a luz desce da altura da luminária, mais forte perto dela e sumindo para baixo.
+			# (antes o meio da parede ficava mais claro que o topo: uma mancha solta, longe da lâmpada)
+			if l.get("parede", false) and absf(ndl * dist) < 1.0:
+				continue  # arandela: o facho na própria parede é desenhado por pixel (brilhos.gd)
+			att *= 0.62 * clampf((lp.y + 0.7 - p.y) / 0.5, 0.0, 1.0)
 		else:
 			# painel de teto: joga mais luz para baixo que para os lados, e nada para cima (o teto
 			# em volta da luminária fica na sombra dela: assim o painel aceso se destaca)
@@ -858,7 +976,7 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 		# sombra macia: a luminária é uma placa, testa os cantos dela (spot: 1 raio)
 		var vis := 0.0
 		var saida := lp - ldir * SAIDA_LUZ
-		if volta:
+		if volta or objeto:
 			vis = 0.0 if _bloqueado(fora, lp) else 1.0
 		elif spot:
 			vis = 0.0 if _bloqueado(fora, saida) else 1.0
@@ -871,7 +989,7 @@ func _luz_vertice(p: Vector3, n: Vector3, luzes: Array, amb_cima: Color, amb_bai
 					vis += 0.5
 		if vis <= 0.0:
 			continue
-		var lc: Color = l["cor"] if volta or l["tipo"] == "tela" else Color.WHITE.lerp(cor_luz if cor_luz.a > 0.0 else l["cor"], tom_luz)
+		var lc: Color = l["cor"] if volta or objeto or l["tipo"] == "tela" else Color.WHITE.lerp(cor_luz if cor_luz.a > 0.0 else l["cor"], tom_luz)
 		direta += lc * (att * vis)
 		var parte := att * vis
 		soma_k += float(l.get("k", 1.0)) * parte
@@ -914,25 +1032,33 @@ func _aplicar(r: Dictionary) -> void:
 	var malhas: Array = r["malhas"]
 	var cores: Array = r["cores"]
 	for i in malhas.size():
-		var m: Dictionary = malhas[i]
-		var mi: MeshInstance3D = m["mi"] if is_instance_valid(m["mi"]) else null
-		# lote de onde saiu uma peça que se mexe (interativos.gd): recebe a luz e esconde a peça de novo
-		var ocultas: Array = mi.get_meta("faixas_ocultas", []) if mi else []
-		# a peça mudou enquanto a thread calculava: fica para o próximo cálculo
-		if mi == null or (mi.mesh != m["malha"] and ocultas.is_empty()):
-			continue
-		var nova := ArrayMesh.new()
-		var sup: Array = m["sup"]
-		for s in sup.size():
-			var arr: Array = sup[s]
-			arr[Mesh.ARRAY_COLOR] = cores[i][s]
-			if not ocultas.is_empty():
-				Construtor.ocultar_faixas(arr, ocultas)
-			nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		if mi.mesh is BoxMesh:
-			mi.set_meta("bloqueia_luz", true)  # continua fazendo sombra depois de virar ArrayMesh
-		mi.mesh = nova
+		if _parcial:
+			_entregar.append([malhas[i], cores[i], 0])
+		else:
+			_por_malha(malhas[i], cores[i])
 	_luzes_amostra = r.get("lista_luzes", [])
 	ultimo_ms = Time.get_ticks_msec() - _inicio
 	ultimo_luzes = r["luzes"]
 	ultimo_vertices = r["vertices"]
+
+
+## Põe as cores novas na malha. false = a malha mudou enquanto a thread calculava.
+func _por_malha(m: Dictionary, cores: Array) -> bool:
+	var mi: MeshInstance3D = m["mi"] if is_instance_valid(m["mi"]) else null
+	# lote de onde saiu uma peça que se mexe (interativos.gd): recebe a luz e esconde a peça de novo
+	var ocultas: Array = mi.get_meta("faixas_ocultas", []) if mi else []
+	# a peça mudou enquanto a thread calculava: fica para o próximo cálculo
+	if mi == null or (mi.mesh != m["malha"] and ocultas.is_empty()):
+		return false
+	var nova := ArrayMesh.new()
+	var sup: Array = m["sup"]
+	for s in sup.size():
+		var arr: Array = sup[s]
+		arr[Mesh.ARRAY_COLOR] = cores[s]
+		if not ocultas.is_empty():
+			Construtor.ocultar_faixas(arr, ocultas)
+		nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if mi.mesh is BoxMesh:
+		mi.set_meta("bloqueia_luz", true)  # continua fazendo sombra depois de virar ArrayMesh
+	mi.mesh = nova
+	return true

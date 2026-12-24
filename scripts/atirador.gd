@@ -49,22 +49,14 @@ const KATANA_FORTE_EMPURRAO := 14.0
 const KATANA_DASH_DIST := 5.5
 const KATANA_DASH_TEMPO := 0.22
 const KATANA_DASH_RECARGA := 2.5
-## Grampeador Pneumático: segura no cabo com a direita, a esquerda em cima da tampa.
-const POS_QUADRIL_GRAMPEADOR := Vector3(0.17, -0.21, -0.4)
-const ESCALA_GRAMPEADOR := 0.72
-const POS_MIRA_GRAMPEADOR := Vector3(0.0, -0.13, -0.36)
-## Tampa: quanto desce no "tchac" do tiro e quanto abre na recarga (rad).
-const TAMPA_TCHAC := 0.1
-const TAMPA_ABERTA := 0.75
-## Onde a mão esquerda apoia na tampa (espaço da tampa, relativo à dobradiça).
-const APOIO_TAMPA := Vector3(-0.05, 0.034, -0.194)
-const GRAMPO_VEL := 45.0
-const GRAMPO_FICA := 3.0
 const ID_MOUSE := "mouse_bumerangue"
 const ID_CAFE := "cafeteira"
 const ID_CHICOTE := "chicote_rede"
 const ID_LATENCIA := "latencia_zero"
 const ID_LASER := "fibra_laser"
+const ID_FOGO := LancaChamas.ID
+const POS_LANCA := Vector3(0.205, -0.195, -0.47)
+const ESCALA_LANCA := 0.70
 const ID_TECLADO := "teclado_mecanico"
 const ID_DRONE := "drone_entrega"
 const ID_CARIMBO := "carimbo_demitido"
@@ -235,13 +227,6 @@ var _traco_i := 0
 var _sons: Array[AudioStreamPlayer] = []
 var _som_i := 0
 var _streams: Dictionary = {}
-## Grampeador: nó da dobradiça (gira a tampa), "tchac" do tiro (1 -> 0), barra de grampos da
-## recarga e os grampos voando/cravados [{no, de, ate, t, dur, fica}].
-var _dobradica: Node3D
-var _tchac := 0.0
-var _barra_grampos: MeshInstance3D
-var _grampos: Array = []
-var _grampo_i := 0
 var _voo_mouse: VooMouse
 var _mouse_mao: MeshInstance3D
 var _mouse_fio_mao: MeshInstance3D
@@ -250,6 +235,7 @@ var _mouse_pega := 0.0
 var _vista_cafe: ModeloCafeteira
 var _efeito_cafe: EfeitoCafe
 var _arremesso_cafe := 0.0
+var _gole := -1.0  # bebendo o cafezinho: 0 a 1 (-1 = não)
 var _vista_chicote: Node3D
 var _chicote: ChicoteRede
 var _latencia: ModeloLatencia
@@ -264,6 +250,9 @@ var _som_fibra: AudioStreamPlayer
 var _fibra_tick := 0.0
 var _fibra_alvo := 0
 var _fibra_ponto := Vector3.ZERO
+## Lança-Chamas: as regras e quem está pegando fogo; o modelo na mão (normal ou dragão).
+var lanca: LancaChamas
+var _lanca_mao: ModeloLancaChamas
 var _teclado: ModeloTecladoMecanico
 var _teclado_golpe := -1.0
 var _bonus_teclado: Array[float] = []
@@ -311,6 +300,10 @@ func _ready() -> void:
 	_som_fibra.name = "ZumbidoDaFibra"
 	_som_fibra.volume_db = -13.0
 	add_child(_som_fibra)
+	lanca = LancaChamas.new()
+	lanca.name = "LancaChamas"
+	lanca.atirador = self
+	add_child(lanca)
 	_montar_modelo()
 	VisualTurbo.aquecer(self)
 
@@ -396,6 +389,7 @@ func comecar_sobrevivencia() -> void:
 	cancelar_drone()
 	especiais.reiniciar()
 	mecanicas.limpar()
+	lanca.limpar()
 	_anterior = -1
 	municao_infinita = false  # o painel F2 liga a reserva infinita; aqui só a pistola é infinita
 	var p := maxi(indice_de("pistola"), 0)
@@ -477,7 +471,7 @@ func progresso_recarga() -> float:
 ## Dispersão atual em graus (o HUD usa para abrir a mira).
 func dispersao() -> float:
 	var a := arma()
-	if a["id"] in [ID_MOUSE, ID_CAFE, ID_CHICOTE, ID_LASER, ID_TECLADO, ID_CARIMBO]:
+	if a["id"] in [ID_MOUSE, ID_CAFE, ID_CHICOTE, ID_LASER, ID_FOGO, ID_TECLADO, ID_CARIMBO]:
 		return 0.0
 	if especiais.ativo(a["id"]) and a["id"] == "smg":
 		return 0.3
@@ -552,7 +546,7 @@ func recarregar() -> void:
 	if m["reserva"] <= 0 and not infinita():
 		return
 	recarregando = true
-	_duracao_passo_recarga = float(a["recarga"]) * mult_recarga
+	_duracao_passo_recarga = float(a["recarga"]) * mult_recarga * mecanicas.recarga()
 	_tempo_recarga = _duracao_passo_recarga
 	match a["id"]:
 		ID_CAFE:
@@ -575,7 +569,7 @@ func _terminar_recarga_passo() -> void:
 	if a["id"] != ID_CAFE:
 		_tocar("recarga_entra")
 	if a["por_cartucho"] and m["pente"] < int(a["pente"]) and (m["reserva"] > 0 or infinita()):
-		_duracao_passo_recarga = float(a["recarga"]) * mult_recarga
+		_duracao_passo_recarga = float(a["recarga"]) * mult_recarga * mecanicas.recarga()
 		_tempo_recarga = _duracao_passo_recarga
 	else:
 		recarregando = false
@@ -599,7 +593,9 @@ func _process(delta: float) -> void:
 	var ativo := not bloqueado and not maos_ocupadas and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var gatilho := ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var mirar: bool = ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and _trocando <= 0.0 \
-		and not corpo_a_corpo() and a["id"] not in [ID_MOUSE, ID_CAFE, ID_LASER]
+		and not corpo_a_corpo() and a["id"] not in [ID_MOUSE, ID_CAFE, ID_LASER, ID_FOGO]
+	if a["id"] == ID_CAFE:
+		_processar_cafe(delta, ativo and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	if gatilho and not _gatilho_antes and not laser:
 		_buffer = 0.12
 	_gatilho_antes = gatilho
@@ -668,7 +664,7 @@ func _disparar() -> void:
 	if a["id"] == ID_TECLADO:
 		_teclado_golpe = 0.0
 		_avisar("golpe", ["direita_esquerda", TECLADO_DURACAO])
-		_cooldown = maxf(TECLADO_DURACAO, 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0))
+		_cooldown = maxf(TECLADO_DURACAO, 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0))
 		_tocar("faca", 0.89, -7.0)
 		return
 	if a["id"] == ID_LASER:
@@ -682,8 +678,18 @@ func _disparar() -> void:
 	if a["id"] == ID_CHICOTE:
 		_usar_chicote(a)
 		return
+	if a["id"] == ID_FOGO:
+		# conta certa mesmo com poucos quadros por segundo: o atraso de um tiro desconta do próximo
+		_cooldown = maxf(_cooldown, -0.05) + 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+		if not especiais.ativo(ID_FOGO):
+			municao[indice]["pente"] -= 1
+		_tiro_n += 1
+		lanca.soprar(a)
+		jogador.recuo.y += deg_to_rad(randf_range(-0.12, 0.12))
+		_trauma = maxf(_trauma, float(a["tremor"]))
+		return
 	var biatrix: bool = a["id"] == "biatrix"
-	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	var na_rajada := int(a.get("rajada", 1))
 	if na_rajada > 1:  # tiros colados e depois uma pausa, sem mudar a média de tiros por minuto
 		if _rajada <= 0:
@@ -692,7 +698,6 @@ func _disparar() -> void:
 		_cooldown = RAJADA_PASSO if _rajada > 0 else maxf(_cooldown * na_rajada - RAJADA_PASSO * (na_rajada - 1), RAJADA_PASSO)
 	_maos.bater(_cooldown)
 	var pingpong: bool = a["id"] == "pingpong" and _pp.size() == 2
-	var grampeador: bool = a["id"] == "grampeador"
 	var latencia: bool = a["id"] == ID_LATENCIA
 	var mao := mao_da_vez()
 	if pingpong:
@@ -731,8 +736,6 @@ func _disparar() -> void:
 			primeiro_refletido = _raio_refletido
 		if grito:
 			batidas.append(ponto)
-		elif grampeador:
-			_soltar_grampo(_cano.global_position, ponto)
 		elif pingpong and _turbinada:
 			_mostrar_a_todos("_fx_especial", ["descarga", _cano.global_position, ponto, 0.0, Color.WHITE, "%d|0" % mao])
 		elif latencia:
@@ -758,12 +761,6 @@ func _disparar() -> void:
 	var matou_cabeca := _aplicar_alvos(alvos, origem, float(a.get("membro", 1.0)))
 	if matou_cabeca:
 		_hitstop(0.05)
-	# grampo prende o pé no chão
-	var prende := float(a.get("prende", 0.0))
-	if prende > 0.0:
-		for boneco in alvos:
-			if is_instance_valid(boneco) and boneco.has_method("grampear") and not boneco.morto:
-				boneco.grampear(prende)
 
 	# recuo e sensação
 	var reducao := lerpf(1.0, 0.6, mira_t)
@@ -773,7 +770,7 @@ func _disparar() -> void:
 	_kick += float(a["chute"]) * (0.4 if pingpong else 1.0)
 	_kick_lado = (1.0 if mao == 0 else -1.0) if pingpong else randf_range(-1.0, 1.0)
 	_trauma = minf(_trauma + float(a["tremor"]) * lerpf(1.0, 0.6, mira_t), 1.0)
-	_flash_t = 0.09 if biatrix else (0.0 if grampeador or (pingpong and _turbinada) else 0.04)
+	_flash_t = 0.09 if biatrix else (0.0 if pingpong and _turbinada else 0.04)
 	var clarao := COR_BIATRIX if biatrix else (Color("#BDF0FF") if latencia else Color.WHITE)
 	_avisar("clarao", [clarao, _flash_t])
 	(_flash.material_override as StandardMaterial3D).albedo_color = clarao
@@ -785,9 +782,6 @@ func _disparar() -> void:
 		_turbinada.disparar()
 	if biatrix:
 		_energia_biatrix.disparar()
-	elif grampeador:
-		# sem cápsula: a tampa desce (tchac) e o grampo sai voando
-		_tchac = 1.0
 	elif not latencia and not (pingpong and _turbinada):  # raio não tem cápsula
 		var de := _modelo.global_transform
 		if pingpong:
@@ -903,13 +897,19 @@ func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.
 			_efeito_soltos(boneco, origem, ModeloFibraLaser.CORTE if id == ID_LASER else Color("#D9B8F0"))
 		else:
 			matou = boneco.levar_dano(dano)
+		# o fogo dá muitos golpezinhos: só mostra número, som e pontos de vez em quando, já somados
+		var no_fogo := id == ID_FOGO
+		if no_fogo:
+			if boneco is Zumbi:
+				boneco._flash = 0.0  # golpe sem parar: ficaria branca o tempo todo
+			dano = lanca.conta(boneco, dano, matou)
 		ultimo_dano = int(dano)
 		ultimo_cabeca = info["cabeca"]
 		if id == ID_LATENCIA:
 			_marcar_pacote(info["ponto"])
 			if matou and info["cabeca"]:
 				_poeira(info["ponto"], -info["dir"], Color("#FF9CCE"), 15)
-		elif id != ID_LASER or matou:
+		elif (id != ID_LASER and (not no_fogo or dano > 0.0)) or matou:
 			_numero_dano(info["ponto"], int(dano), info["cabeca"], matou)
 		if matou:
 			abates += 1
@@ -922,8 +922,8 @@ func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.
 			acertou.emit("morte", int(dano))
 			if info["cabeca"]:
 				matou_cabeca = true
-		else:
-			if id != ID_LASER:
+		elif not no_fogo or dano > 0.0:
+			if id != ID_LASER and not no_fogo:
 				_tocar("cabeca" if info["cabeca"] else "acerto", 1.0, -4.0)
 			acertou.emit("cabeca" if info["cabeca"] else "corpo", int(dano))
 	mecanicas.depois(id, alvos, mortes)
@@ -1051,20 +1051,22 @@ func _montar_modelo() -> void:
 		_parar_fibra()
 		_fibra.hide()
 		_fibra = null
+	if lanca:
+		lanca.parar()
+	_lanca_mao = null
 	if _modelo:
 		_modelo.queue_free()
 	_visores_lutogun.clear()
 	_energia_biatrix = null
 	_turbinada = null
 	_febre_curta = 0.0
-	_dobradica = null
-	_barra_grampos = null
 	_mouse_mao = null
 	_mouse_fio_mao = null
 	_mouse_gesto = 0.0
 	_mouse_pega = 0.0
 	_vista_cafe = null
 	_arremesso_cafe = 0.0
+	_gole = -1.0
 	_pp.clear()
 	carga = -1.0
 	_golpe_t = -1.0
@@ -1073,7 +1075,7 @@ func _montar_modelo() -> void:
 	var id := String(a["id"])
 	_modelo = Node3D.new()
 	_modelo.name = "ArmaNaMao"
-	_modelo.scale = Vector3.ONE * (ESCALA_METRALHAPING if id == "smg" else (ESCALA_PINGPONG if id == "pingpong" else (ESCALA_GRAMPEADOR if id == "grampeador" else ESCALA_MAO)))
+	_modelo.scale = Vector3.ONE * (ESCALA_METRALHAPING if id == "smg" else (ESCALA_PINGPONG if id == "pingpong" else (ESCALA_LANCA if id == ID_FOGO else ESCALA_MAO)))
 	add_child(_modelo)
 	_modelo.position = POS_QUADRIL + Vector3(0, -0.3, 0)
 	var cor := Color(String(a["cor"]))
@@ -1110,17 +1112,6 @@ func _montar_modelo() -> void:
 			_pp.assign([ping, pong])
 			_pp_kick.assign([0.0, 0.0])
 			pos_cano = ModeloPingPong.BOCA
-		"grampeador":
-			var g := ModeloGrampeador.criar()
-			_modelo.add_child(g)
-			_dobradica = g.get_node("Dobradica") as Node3D
-			_barra_grampos = MeshInstance3D.new()
-			_barra_grampos.name = "BarraDeGrampos"
-			_barra_grampos.mesh = ModeloGrampeador.malha_barra()
-			_barra_grampos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_barra_grampos.visible = false
-			_modelo.add_child(_barra_grampos)
-			pos_cano = ModeloGrampeador.BOCA
 		ID_MOUSE:
 			_montar_mouse()
 		ID_CAFE:
@@ -1144,6 +1135,10 @@ func _montar_modelo() -> void:
 					wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 					wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 					_som_fibra.stream = wav
+		ID_FOGO:
+			_lanca_mao = ModeloLancaChamas.criar()
+			_modelo.add_child(_lanca_mao)
+			pos_cano = _lanca_mao.boca()
 		ID_TECLADO:
 			_teclado = ModeloTecladoMecanico.criar(true)
 			_teclado.name = "TecladoMecanico"
@@ -1192,6 +1187,8 @@ func _montar_modelo() -> void:
 			pos_cano = _pivo_katana.transform * pos_cano
 		if _turbinada is ModeloPingpongTurbo:
 			_pp.assign(_turbinada.pistolas)
+		if _turbinada is ModeloLancaChamas:
+			_lanca_mao = _turbinada
 		if not _turbinada.visores().is_empty():
 			_visores_lutogun = _turbinada.visores().duplicate()
 			_atualizar_visores_lutogun()
@@ -1265,10 +1262,6 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	elif id == "katana":
 		pos_quadril = POS_KATANA
 		pos_mira = POS_KATANA
-	elif id == "grampeador":
-		pos_quadril = POS_QUADRIL_GRAMPEADOR
-		pos_mira = POS_MIRA_GRAMPEADOR
-		_animar_grampeador(dt)
 	elif id == ID_MOUSE:
 		pos_quadril = POS_MOUSE
 		pos_mira = POS_MOUSE
@@ -1281,6 +1274,14 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	elif id == ID_LASER:
 		pos_quadril = POS_FIBRA
 		pos_mira = POS_FIBRA
+	elif id == ID_FOGO:
+		pos_quadril = POS_LANCA
+		pos_mira = POS_LANCA
+		if _lanca_mao:
+			_lanca_mao.animar(dt, lanca.soprando(), float(pente()) / maxf(float(arma()["pente"]), 1.0), progresso_recarga(), _maos.posicao_esquerda())
+			if lanca.soprando():  # o jato treme na mão
+				bob += Vector3(sin(_t * 61.0), sin(_t * 47.0 + 1.0), 0.0) * 0.0022
+				_kick = maxf(_kick, 0.012)
 	elif id == ID_TECLADO:
 		pos_quadril = POS_TECLADO
 		pos_mira = POS_TECLADO
@@ -1301,6 +1302,8 @@ func _animar_modelo(dt: float, suave: float) -> void:
 	var pos := pos_quadril.lerp(pos_mira, suave) + bob + respira + sway
 	pos.z += _kick
 	pos.x += _kick * _kick_lado * 0.2
+	if mecanicas.cafeina > 0.0:  # mão tremendo de tanto café
+		pos += Vector3(_ruido.get_noise_2d(_t * 60.0, 7.0), _ruido.get_noise_2d(_t * 60.0, 70.0), 0.0) * 0.004 * mult
 	var rot := Vector3(_kick * 3.0, -_sway.x * 0.0008 * mult, _kick * _kick_lado * 0.5)
 	var giro_quadril := GIRO_QUADRIL
 	if id == "pingpong":
@@ -1311,8 +1314,6 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		giro_quadril = 0.0
 	elif id == ID_LATENCIA:
 		giro_quadril = 24.0
-	elif id == "grampeador":
-		giro_quadril = 55.0  # de lado, mostrando a tampa e a mangueira (como na arte)
 	rot.y += deg_to_rad(giro_quadril) * (1.0 - suave)
 	var giro_katana := Quaternion.IDENTITY
 	if id == "katana":
@@ -1327,9 +1328,10 @@ func _animar_modelo(dt: float, suave: float) -> void:
 		_animar_cafe(dt)
 	elif id == ID_CHICOTE:
 		var gesto := _chicote.gesto()
-		pos += Vector3(-0.11, 0.055, -0.19) * gesto
-		rot += Vector3(0.59, 0.30, 0.39) * (1.0 - gesto)
-		_maos.desloc_ombro = Vector3(-0.08, 0.018, -0.07) * gesto
+		var armando := _chicote.armando()
+		pos += Vector3(-0.11, 0.055, -0.19) * gesto + Vector3(0.05, 0.13, 0.10) * armando
+		rot += Vector3(0.59, 0.30, 0.39) * (1.0 - gesto) + Vector3(0.45, -0.10, -0.35) * armando
+		_maos.desloc_ombro = Vector3(-0.08, 0.018, -0.07) * gesto + Vector3(0.03, 0.05, 0.05) * armando
 		_vista_chicote.get_node("CaboEnrolado").visible = not _chicote.ativo()
 	elif id == ID_TECLADO:
 		var t := _teclado_golpe
@@ -1391,74 +1393,6 @@ func _atualizar_tremor(dt: float) -> void:
 	cam.h_offset = 0.05 * s * _ruido.get_noise_2d(_t * 40.0, 0.0)
 	cam.v_offset = 0.05 * s * _ruido.get_noise_2d(0.0, _t * 40.0)
 	jogador.rolagem = deg_to_rad(3.0) * s * _ruido.get_noise_2d(_t * 40.0, 100.0)
-
-
-# ------------------------------------------------------------ grampeador
-## Tampa: desce no tiro (tchac) e abre na recarga; a mão esquerda vai junto com a tampa. Na
-## recarga a esquerda busca uma barra de grampos embaixo, põe no trilho e fecha a tampa com um tapa.
-func _animar_grampeador(dt: float) -> void:
-	if not is_instance_valid(_dobradica):
-		return
-	_tchac = move_toward(_tchac, 0.0, dt * 12.0)
-	var p := progresso_recarga() if recarregando else 0.0
-	var abre := smoothstep(0.0, 0.2, p) * (1.0 - smoothstep(0.8, 0.92, p)) if recarregando else 0.0
-	var ang := abre * TAMPA_ABERTA - TAMPA_TCHAC * sin(_tchac * PI)
-	_dobradica.rotation.x = ang
-	# a mão esquerda segue o ponto da tampa onde apoia (o perfil dela está com a tampa fechada)
-	var apoio := ModeloGrampeador.DOBRADICA + Basis(Vector3.RIGHT, ang) * APOIO_TAMPA
-	_maos.desloc_apoio = apoio - (ModeloGrampeador.DOBRADICA + APOIO_TAMPA)
-	if is_instance_valid(_barra_grampos):
-		_barra_grampos.visible = recarregando and p > 0.22 and p < 0.74
-		if _barra_grampos.visible:
-			_barra_grampos.position = _maos.posicao_esquerda() + Vector3(0.0, 0.035, -0.06)
-
-
-func _soltar_grampo(de: Vector3, ate: Vector3) -> void:
-	_avisar("grampo", [ate])
-	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
-		return
-	if _grampos.size() < 14:
-		var mi := MeshInstance3D.new()
-		mi.mesh = ModeloGrampeador.malha_grampo()
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_efeitos.add_child(mi)
-		_grampos.append({"no": mi})
-	var g: Dictionary = _grampos[_grampo_i % _grampos.size()]
-	_grampo_i = (_grampo_i + 1) % 14
-	g["de"] = de
-	g["ate"] = ate
-	g["t"] = 0.0
-	g["dur"] = maxf(de.distance_to(ate) / GRAMPO_VEL, 0.02)
-	g["fica"] = GRAMPO_FICA
-	(g["no"] as Node3D).visible = true
-
-
-## Grampos voando girando até o ponto; lá ficam cravados um tempo e somem.
-func _atualizar_grampos(dt: float) -> void:
-	for g in _grampos:
-		var no: Node3D = g["no"]
-		if not no.visible or not g.has("de"):
-			continue
-		var de: Vector3 = g["de"]
-		var ate: Vector3 = g["ate"]
-		var dir := ate - de
-		if dir.length() < 0.05:
-			no.visible = false
-			continue
-		dir = dir.normalized()
-		var cima := Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP
-		var olhar := Basis.looking_at(dir, cima)
-		if g["t"] < g["dur"]:
-			g["t"] += dt
-			var k := minf(g["t"] / g["dur"], 1.0)
-			# voa girando em volta da direção do voo
-			no.global_transform = Transform3D(olhar * Basis(Vector3.FORWARD, g["t"] * 40.0) * Basis.from_scale(Vector3.ONE * 2.2), de.lerp(ate, k))
-		else:
-			g["fica"] -= dt
-			# cravado: pernas para a frente (para dentro da parede ou da criatura)
-			no.global_transform = Transform3D(olhar * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * 2.2), ate - dir * 0.01)
-			if g["fica"] <= 0.0:
-				no.visible = false
 
 
 # ------------------------------------------------------------ mouse bumerangue
@@ -1568,7 +1502,7 @@ func _arremessar_mouse(a: Dictionary) -> void:
 	_mouse_mao.hide()
 	_mouse_fio_mao.hide()
 	_mouse_gesto = 1.0
-	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	_voo_mouse.lancar(origem, direcao, alcance, float(a["dano"]), _mouse_mao.global_rotation.y)
 	_avisar("mouse", [direcao, alcance])
 	_tocar(String(a["som"]))
@@ -1616,12 +1550,13 @@ func _montar_cafe() -> void:
 		_efeito_cafe.configurar(jogador.get_rid(), MASCARA_TIRO)
 		add_child(_efeito_cafe)
 		_efeito_cafe.dano.connect(_dano_cafe)
-		_efeito_cafe.espirrou.connect(_tocar.bind("cafe_impacto", 1.0, -4.0))
-	_tocar("cafe_apito", 1.0, -18.0)
+		_efeito_cafe.espirrou.connect(_cafe_quebrou)
+		_efeito_cafe.escorregou.connect(_cafe_escorregou)
+		_efeito_cafe.strike.connect(_cafe_strike)
 
 
 func _arremessar_cafe(a: Dictionary) -> void:
-	if pente() <= 0 or recarregando or _vista_cafe == null:
+	if pente() <= 0 or recarregando or _vista_cafe == null or _gole >= 0.0:
 		return
 	var cam := jogador.camera
 	var espaco := get_world_3d().direct_space_state
@@ -1635,19 +1570,77 @@ func _arremessar_cafe(a: Dictionary) -> void:
 	if not obstaculo.is_empty():
 		origem = (obstaculo["position"] as Vector3).move_toward(cam.global_position, 0.045)
 	municao[indice]["pente"] -= 1
-	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	_arremesso_cafe = 1.0
 	_vista_cafe.copo.hide()
-	_lancar_copo(origem, mira.get("position", fim), float(a["dano"]), float(a["queimadura"]))
+	_lancar_copo(origem, mira.get("position", fim), float(a["dano"]))
+	if _turbinada:
+		_turbinada.disparar()
 	_tocar(String(a["som"]), 1.22, -9.0)
 
 
-func _lancar_copo(origem: Vector3, alvo: Vector3, impacto: float, queimadura: float) -> void:
+func _lancar_copo(origem: Vector3, alvo: Vector3, impacto: float) -> void:
 	if _efeito_cafe == null:
 		return
+	_ajustar_cafe()
+	_efeito_cafe.lancar(origem, alvo, impacto, _efeito_cafe.nobre)
+	_avisar("cafe", [alvo, _efeito_cafe.duracao, _efeito_cafe.tamanho, _efeito_cafe.nobre])
+
+
+## Passa o turbo da xícara para a poça.
+func _ajustar_cafe() -> void:
+	var a: Dictionary = armas[indice_de(ID_CAFE)]
 	_efeito_cafe.duracao = _efeito(ID_CAFE)
-	_efeito_cafe.lancar(origem, alvo, impacto, queimadura)
-	_avisar("cafe", [alvo])
+	_efeito_cafe.tamanho = float(a.get("poca", 1.0))
+	_efeito_cafe.nobre = Turbo.no_maximo(a)
+
+
+func poca_da_onda(ponto: Vector3) -> void:
+	_ajustar_cafe()
+	_efeito_cafe.deixar_poca(ponto + Vector3.UP * 0.3, true, null, 1.1)
+	_avisar("cafe_poca", [ponto + Vector3.UP * 0.3, _efeito_cafe.duracao, _efeito_cafe.tamanho])
+
+
+func _cafe_quebrou() -> void:
+	_tocar("cafe_quebra", randf_range(0.95, 1.08), -3.0)
+	_trauma = minf(_trauma + 0.12, 1.0)
+
+
+var _t_escorrega := 0.0
+
+
+func _cafe_escorregou(_z: Zumbi) -> void:
+	if _t >= _t_escorrega:  # caem vários juntos: um apito só
+		_t_escorrega = _t + 0.12
+		_tocar("cafe_escorrega", randf_range(0.9, 1.15), -6.0)
+
+
+func _cafe_strike(quantas: int, onde: Vector3) -> void:
+	if not Turbo.no_maximo(armas[indice_de(ID_CAFE)]):
+		return
+	_mostrar_a_todos("_fx_especial", ["palavra", onde + Vector3.UP * 1.0, Vector3.ZERO, 1.0, Color("#FFD35C"), "STRIKE x%d!" % quantas])
+	_tocar("carimbo_pof", 0.8, -4.0)
+
+
+## Botão direito com a xícara cheia: bebe em vez de jogar. A cafeína entra no meio do gole e vale para
+## qualquer arma. Vazia, a xícara enche sozinha.
+func _processar_cafe(delta: float, quer_beber: bool) -> void:
+	if _gole >= 0.0:
+		var antes := _gole
+		_gole += delta / 0.75
+		if antes < 0.55 and _gole >= 0.55:
+			municao[indice]["pente"] = maxi(pente() - 1, 0)
+			mecanicas.beber(mecanicas.CAFEINA_DURA * _efeito(ID_CAFE))
+			_tocar("cafe_ligou", 1.0, -3.0)
+			if _turbinada:
+				_turbinada.disparar()
+		if _gole >= 1.0:
+			_gole = -1.0
+	elif quer_beber and pente() > 0 and not recarregando and _trocando <= 0.0 and _arremesso_cafe <= 0.2 and mecanicas.cafeina < 1.0:
+		_gole = 0.0
+		_tocar("perk_gole", 1.05, -4.0)
+	elif pente() <= 0 and not recarregando and _arremesso_cafe <= 0.0 and _trocando <= 0.0 and (reserva() > 0 or infinita()):
+		recarregar()
 
 
 func _animar_cafe(dt: float) -> void:
@@ -1656,10 +1649,23 @@ func _animar_cafe(dt: float) -> void:
 	var progresso := progresso_recarga()
 	var nivel := 1.0 if pente() > 0 else smoothstep(0.34, 0.78, progresso)
 	gesto *= 1.0 - smoothstep(0.0, 0.25, progresso)
-	_maos.desloc_direita = Vector3(-0.030, 0.145, -0.155) * gesto
+	var bebe := 0.0
+	if _gole >= 0.0:
+		bebe = smoothstep(0.0, 0.32, _gole) * (1.0 - smoothstep(0.74, 1.0, _gole))
+		nivel = 1.0 - smoothstep(0.30, 0.66, _gole)
+	# no gole a xícara vem para perto da boca e vira; a mão gira junto com a asa
+	var desloc := Vector3(-0.030, 0.145, -0.155) * gesto + Vector3(-0.150, 0.085, 0.140) * bebe
+	# para servir a xícara desce: a cafeteira vem por cima dela sem tapar a mira
+	desloc += Vector3(0.035, -0.115, 0.0) * ModeloCafeteira.servindo(progresso)
+	var vira := Vector3(1.05, 0.0, 0.0) * bebe
+	var repouso := Transform3D(Basis(Vector3.UP, ModeloCafeteira.GIRO_COPO), ModeloCafeteira.POS_COPO)
+	var lugar := Transform3D(Basis.from_euler(vira) * repouso.basis, repouso.origin + desloc)
+	var pega := ModeloCafeteira.PEGA_COPO
+	_maos.desloc_direita = desloc + Basis.from_euler(vira) * pega - pega
+	_maos.giro_extra_direita = vira
 	_maos.desloc_ombro = Vector3(0, 0.028, -0.035) * gesto
 	_maos.abertura_direita = smoothstep(0.24, 0.60, _arremesso_cafe)
-	_vista_cafe.animar(_t, progresso, nivel, _arremesso_cafe, _maos.desloc_direita)
+	_vista_cafe.animar(_t, progresso, nivel, _arremesso_cafe, lugar)
 	_maos.desloc_apoio = _vista_cafe.chaleira.transform * ModeloCafeteira.PEGA_CHALEIRA \
 		- (ModeloCafeteira.POS_CHALEIRA + ModeloCafeteira.PEGA_CHALEIRA)
 
@@ -1678,6 +1684,11 @@ func carga_chicote() -> float:
 	return _chicote.carga() if _chicote else 1.0
 
 
+## Criaturas trabalhando para mim agora.
+func equipe_chicote() -> Array[Zumbi]:
+	return ServicoChicote.equipe(horda, ServicoChicote.eu(horda)) if horda else ([] as Array[Zumbi])
+
+
 func _montar_chicote() -> void:
 	_vista_chicote = ModeloChicote.criar()
 	_modelo.add_child(_vista_chicote)
@@ -1686,8 +1697,9 @@ func _montar_chicote() -> void:
 		_chicote.name = "ChicoteRede"
 		_chicote.configurar(jogador, _saida_chicote)
 		add_child(_chicote)
-		_chicote.acertou.connect(_dano_chicote)
+		_chicote.acertou.connect(_plugar_chicote)
 		_chicote.conectou.connect(_tocar.bind("chicote_plugue", 1.0, -3.0))
+		_chicote.estalou.connect(func() -> void: _tocar(String(arma()["som"])))
 		_chicote.mudou.connect(func(nome: String, dados: Array) -> void: _avisar(nome, dados))
 
 
@@ -1697,15 +1709,33 @@ func _saida_chicote() -> Vector3:
 
 func _usar_chicote(a: Dictionary) -> void:
 	var cam := jogador.camera
-	var recarga := 60.0 / maxf(float(a["rpm"]) * mult_cadencia, 1.0)
+	var recarga := 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	if _chicote.lancar(cam.global_position, -cam.global_basis.z, float(a["alcance"]), float(a["dano"]), recarga):
 		_cooldown = 0.28
-		_tocar(String(a["som"]))
+		_tocar("mouse_arremesso", 0.85, -4.0)  # o zunido; o estalo vem quando a ponta chega
 
 
-func _dano_chicote(alvo: Node3D, ponto: Vector3, valor: float) -> void:
+## O plugue encaixou: com vaga na equipe a criatura passa a trabalhar para o jogador. Sem vaga (ou
+## num chefe) é uma chicotada comum, que também manda a equipe pegar aquele alvo.
+func _plugar_chicote(alvo: Node3D, ponto: Vector3, valor: float) -> void:
 	if not is_instance_valid(alvo) or alvo.morto or (alvo is Boneco and not Boneco.ativos):
 		return
+	if alvo is Zumbi and horda:
+		var nivel := Turbo.nivel(arma())
+		var vagas: int = ServicoChicote.LIMITE[nivel] - equipe_chicote().size()
+		if vagas > 0 and ServicoChicote.pode(alvo):
+			var novos := [alvo]
+			if Turbo.no_maximo(arma()):
+				novos.append_array(mecanicas.dividir_cabo(alvo, ponto, vagas - 1))
+			_mostrar_a_todos("_fx_especial", ["palavra", (alvo as Zumbi).centro() + Vector3.UP * 0.9, Vector3.ZERO, 1.0,
+				ServicoChicote.VERDE, "CONTRATADO!" if novos.size() == 1 else "%d CONTRATADOS!" % novos.size()])
+			for z: Zumbi in novos:
+				ServicoChicote.pedir(z, ServicoChicote.Modo.TRABALHO, nivel)
+			acertou.emit("corpo", 0)
+			return
+		if not equipe_chicote().is_empty():
+			_mostrar_a_todos("_fx_especial", ["palavra", ponto + Vector3.UP * 0.7, Vector3.ZERO, 1.0, ServicoChicote.AMARELO, "PEGA!"])
+			ServicoChicote.pedir(alvo, ServicoChicote.Modo.ORDEM, nivel)
 	var alvos: Dictionary = {}
 	_somar_alvo(alvos, alvo, "tronco", valor, ponto, Vector3.ZERO)
 	_aplicar_alvos(alvos, _saida_chicote(), 0.0, ID_CHICOTE)
@@ -2412,6 +2442,11 @@ func sujar_katana(qtd: float) -> void:
 
 # --------------------------------------------------------------- turbo e ataque especial
 ## Quanto o turbo estica o efeito da arma (Turbo.MELHORIAS; 1 = sem turbo).
+## O gatilho do Lança-Chamas ainda vale: ele está na mão, com fogo e sem recarregar.
+func lanca_na_mao() -> bool:
+	return arma()["id"] == ID_FOGO and not recarregando and _trocando <= 0.0 and (pente() > 0 or lanca.soprando())
+
+
 func _efeito(id: String) -> float:
 	var i := indice_de(id)
 	return 1.0 if i < 0 else float(armas[i].get("efeito", 1.0))
@@ -2430,6 +2465,23 @@ func _fx_especial(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color
 	if _fx == null:
 		_criar_fx()
 	_fx.mostrar(tipo, a, b, valor, cor, texto)
+
+
+## Fogo do Lança-Chamas: "pega" (em z, por valor s), "estoura" (raio valor) e "chao" (por valor s).
+func _fx_fogo(tipo: String, z: Variant, ponto: Vector3, valor: float, azul: bool) -> void:
+	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
+		return
+	match tipo:
+		"pega":
+			if is_instance_valid(z):
+				lanca.desenho().acender(z, valor, azul)
+		"apaga":
+			if is_instance_valid(z):
+				lanca.desenho().apagar(z)
+		"estoura":
+			lanca.desenho().estourar(ponto, valor, azul)
+		"chao":
+			lanca.desenho().no_chao(ponto + Vector3.UP * 0.03, LancaChamas.CHAO_RAIO, valor, azul)
 
 
 # --------------------------------------------------------------- efeitos
@@ -2561,7 +2613,6 @@ func _atualizar_efeitos(dt: float) -> void:
 	_flash.visible = _flash_t > 0.0
 	_luz.light_energy = 1.5 if _flash_t > 0.0 else 0.0
 	_estojos.atualizar(dt, jogador.camera.global_basis)
-	_atualizar_grampos(dt)
 	for i in _tracos.size():
 		if _tracos_t[i] > 0.0:
 			_tracos_t[i] -= dt

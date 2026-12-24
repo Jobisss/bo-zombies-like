@@ -58,9 +58,8 @@ var alvo: Node3D
 var horda: Node
 ## Empurrão de fora (o Pesado empurra as outras criaturas).
 var empurrao := Vector3.ZERO
-const VEL_PUXAO_CHICOTE := 13.0
-var _puxador_chicote: Jogador
-var _puxao_chicote_t := 0.0
+## Plugada pelo Chicote de Rede: trabalhando para um jogador ou brigando com as outras (null = nunca foi).
+var servico: ServicoChicote
 ## Parada numa janela com tábuas, arrancando (Barricadas): ponto da janela; INF = não está.
 var na_janela := Vector3.INF
 ## Altura do peitoril embaixo dela agora (Barricadas): passando pela janela sem tábuas, o corpo
@@ -81,8 +80,6 @@ var sem_avanco := 0.0
 ## ... e onde estava quando a Horda olhou, e há quanto tempo não sai de perto dali.
 var ancora := Vector3.INF
 var parada := 0.0
-## Pé grampeado no chão (Grampeador Pneumático): segundos que ainda faltam; 0 = solto.
-var grampeado := 0.0
 
 var _visual: Node3D
 var _esq: Skeleton3D
@@ -128,7 +125,6 @@ var _escalando := -1.0
 var _esc_de := Vector3.ZERO
 var _esc_ate := Vector3.ZERO
 var _t_escalar := 0.0
-var _x_grampos: MeshInstance3D
 var _t_malha := 0.0
 var _volta_malha := Vector3.ZERO
 ## Duração do pulo: parte fixa + um tanto por metro subido (mesa ~0,4 s, teto da caminhonete ~0,5 s).
@@ -162,8 +158,14 @@ uniform float flash = 0.0;
 uniform bool furia_rebote = false;
 varying float altura_rebote;
 uniform float queimando = 0.0;
+uniform float tostado = 0.0; // Lança-Chamas: a pele vai virando carvão
+uniform float em_chamas = 0.0; // e o fogo corre por cima dela
+uniform float chama_azul = 0.0;
+uniform sampler2D relevo_fogo : filter_linear_mipmap, repeat_enable;
+varying vec3 v_corpo;
 uniform float pressao_carimbo = 0.0;
 uniform float sumir = 0.0;
+uniform vec4 lado = vec4(0.0);  // plugada pelo chicote: cor de quem mudou de lado (alfa = quanto)
 // estilo HQ: luz em 2 tons (lado iluminado e lado da sombra), corte curto e liso
 global uniform float cel;
 // modelos novos (dados/zumbis): textura; vértice com alfa 0 (encaixe lilás) fica na cor pura
@@ -175,6 +177,7 @@ varying float v_cima;
 varying float v_recorte;
 void vertex() {
 	altura_rebote = VERTEX.y;
+	v_corpo = VERTEX;
 	if (pressao_carimbo > 0.0) {
 		VERTEX.xz *= 1.0 + pressao_carimbo * 0.24;
 		VERTEX.y *= 1.0 + pressao_carimbo * 0.10;
@@ -206,6 +209,19 @@ void fragment() {
 		cor += vec3(0.20, 0.16, 0.26) * v_recorte;
 	}
 	cor = mix(cor, cor * vec3(0.8, 0.32, 0.27) + vec3(0.31, 0.045, 0.035), queimando * 0.68);
+	cor = mix(cor, cor * vec3(0.26, 0.17, 0.17) + vec3(0.035, 0.008, 0.004), tostado);
+	cor = mix(cor, lado.rgb, lado.a * (0.35 + 0.65 * min(v_recorte * 2.0, 1.0)));
+	if (em_chamas > 0.0) {
+		// as mesmas faixas chapadas de Fogo, subindo pelo corpo; os buracos deixam ver quem é
+		vec2 p = vec2(v_corpo.x + v_corpo.z, v_corpo.y);
+		float r = texture(relevo_fogo, vec2(p.x * 0.90, p.y * 0.50 - TIME * 0.70)).g * 0.65
+			+ texture(relevo_fogo, vec2(p.x * 2.00 + 0.3, p.y * 1.00 - TIME * 1.20)).g * 0.35;
+		float v = (r - 0.505 - 0.075 * smoothstep(0.55, 0.85, p.y)) * 0.8 + v_recorte * 0.13 - (1.0 - em_chamas) * 0.6;
+		cor = mix(cor, mix(vec3(0.68, 0.030, 0.014), vec3(0.10, 0.045, 0.62), chama_azul), step(0.0, v));
+		cor = mix(cor, mix(vec3(1.0, 0.19, 0.012), vec3(0.060, 0.26, 1.0), chama_azul), step(0.035, v));
+		cor = mix(cor, mix(vec3(1.0, 0.58, 0.045), vec3(0.16, 0.74, 1.0), chama_azul), step(0.085, v));
+		cor = mix(cor, mix(vec3(1.0, 0.95, 0.60), vec3(0.86, 1.0, 1.0), chama_azul), step(0.15, v));
+	}
 	if (furia_rebote) {
 		float pisca = 0.5 + 0.5 * sin(TIME * 16.0);
 		cor += vec3(0.32, 0.015, 0.0) * v_recorte;
@@ -400,6 +416,8 @@ func velocidade() -> float:
 		v = 2.9  # abaixo do Corredor (3,2)
 	if gosma and has_node("Chefe"):
 		v = GosmaGotejador.VEL_CHEFE
+	if na_equipe():
+		v = maxf(v, ServicoChicote.VEL)
 	if rastejando:
 		return clampf(v * 0.35, 0.55, 1.0)  # se arrastando no chão, até o Corredor fica lento
 	return v
@@ -410,6 +428,25 @@ func visual_queimadura(ativo: bool) -> void:
 	_mat.set_shader_parameter("queimando", 1.0 if ativo else 0.0)
 
 
+## 0 = normal, 1 = carvão (Lança-Chamas).
+func tostar(quanto: float) -> void:
+	if quanto > tostado:
+		tostado = quanto
+		_mat.set_shader_parameter("tostado", quanto)
+
+
+## O fogo correndo pela pele, de 0 a 1 (Fogo chama a cada quadro).
+func em_chamas(quanto: float, azul: bool) -> void:
+	if quanto > 0.0 and _chama == 0.0:
+		_mat.set_shader_parameter("relevo_fogo", preload("res://dados/efeitos/fogo.png"))
+	if not is_equal_approx(quanto, _chama) or quanto == 0.0:
+		_chama = maxf(quanto, 0.0)
+		_mat.set_shader_parameter("em_chamas", _chama)
+	_mat.set_shader_parameter("chama_azul", float(azul))
+
+
+var _chama := 0.0
+var tostado := 0.0
 ## Chefe com escudo (Nó Fantasma até ligar os relés R1 e R2 da Arena): não leva dano.
 var escudo := false
 ## Chefes (scripts/chefes.gd): multiplica a velocidade (investida do Encarregado) e "fixo" não sai do
@@ -425,7 +462,7 @@ var vel_forcada := Vector3.INF
 var inteiro := false
 
 func levar_dano(valor: float) -> bool:
-	if morto or _nascendo > 0.6:
+	if morto or _nascendo > 0.6 or (servico and not servico.aceita_golpe()):
 		return false
 	if escudo:
 		_flash = 0.04  # pisca, mas o escudo segura
@@ -463,29 +500,92 @@ func pulso_sonoro(origem: Vector3) -> bool:
 	return true
 
 
-## Grampo no pé: fica parada no lugar (ainda dá patada em quem chegar perto) e aparece um X de
-## grampos no chão. O Pesado se solta na metade do tempo.
-func grampear(segundos: float) -> void:
-	if morto or so_visual:
-		return
+# ------------------------------------------------------------------ escorregão
+const TOMBO_DESCE := 0.34
+const TOMBO_SOBE := 0.45
+## Depois de levantar, este tempo sem escorregar de novo: a poça atrasa, mas não prende para sempre.
+const TOMBO_FOLGA := 2.0
+var _tombo := -1.0  # tempo desde que escorregou (-1 = em pé)
+var _tombo_dura := 0.0
+var _firme := 0.0
+var _altura_em_pe := 0.0
+var _tombo_y := 0.0
+
+
+func caido() -> bool:
+	return _tombo >= 0.0
+
+
+## Escorregou no café: cai de costas esperneando e levanta. O Pesado levanta na metade do tempo; quem
+## rasteja e o Curto não tombam, só ficam tontos. Chefe não escorrega. Devolve se caiu.
+## copia = a xícara é de um amigo: o tranco e o aviso ao dono da sala saem do PC dele.
+func escorregar(segundos: float, tranco := Vector3.ZERO, copia := false) -> bool:
+	if morto or so_visual or fixo or escudo or _nascendo > 0.0 or _tombo >= 0.0 or _firme > 0.0 or rebote or has_node("Chefe") \
+			or na_janela != Vector3.INF or _escalando >= 0.0 or is_instance_valid(protetor) \
+			or (has_method("na_equipe") and call("na_equipe")):  # quem trabalha para o jogador (Chicote) não cai
+		return false
 	if tipo == Tipo.PESADO:
 		segundos *= 0.5
-	grampeado = maxf(grampeado, segundos)
-	if _x_grampos == null:
-		_x_grampos = MeshInstance3D.new()
-		_x_grampos.name = "XDeGrampos"
-		_x_grampos.mesh = _malha_x_grampos()
-		_x_grampos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_x_grampos.position.y = 0.07  # as pernas do grampo entram no chão
-		add_child(_x_grampos)
-	_x_grampos.visible = true
+	_firme = segundos + TOMBO_FOLGA
+	_atordoado = maxf(_atordoado, segundos)
+	_ataque = -1.0
+	_flash = 0.05
+	if not copia:
+		empurrao = tranco * (0.5 if tipo == Tipo.PESADO else 1.0)
+	if rastejando or conexao:
+		return true
+	_tombo = 0.0
+	_tombo_dura = segundos
+	var cap := _forma.shape as CapsuleShape3D
+	_altura_em_pe = cap.height
+	cap.height = cap.radius * 2.0 + 0.05
+	_forma.position.y = cap.height * 0.5
+	return true
+
+
+func _animar_tombo(delta: float) -> void:
+	_tombo += delta
+	var desce := clampf(_tombo / TOMBO_DESCE, 0.0, 1.0)
+	var sobe := smoothstep(_tombo_dura - TOMBO_SOBE, _tombo_dura, _tombo)
+	var k := (1.0 - pow(1.0 - desce, 3.0)) * (1.0 - sobe)
+	# pés para cima, um pulinho no ar, baque e quica
+	var quica := absf(sin(clampf((_tombo - TOMBO_DESCE) / 0.24, 0.0, 1.0) * PI)) * 0.10
+	var y := (sin(desce * PI) * 0.42 + quica + 0.10 * k) * _esc
+	_visual.rotation.x = PI * 0.49 * k + sin(desce * PI) * 0.35
+	_visual.position.z = -0.48 * _esc * k  # o corpo deitado fica no meio da sombra e da cápsula
+	_visual.position.y += y - _tombo_y
+	_tombo_y = y
+	var s := sin(_t * 17.0)
+	var c := cos(_t * 14.0)
+	_pose(Osso.RAIZ, Vector3.ZERO, Vector3(0, 0, s * 0.10 * k))
+	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-0.20 * k + _flinch, 0, -s * 0.10 * k))
+	_pose(Osso.CABECA, Vector3.ZERO, Vector3(-0.35 * k, sin(_t * 9.0) * 0.35 * k, 0))
+	_pose(Osso.PERNA_E, Vector3.ZERO, Vector3((1.05 + s * 0.55) * k, 0, 0.18 * k))
+	_pose(Osso.PERNA_D, Vector3.ZERO, Vector3((1.05 - s * 0.55) * k, 0, -0.18 * k))
+	_pose(Osso.BRACO_E, Vector3.ZERO, Vector3(0.3 + c * 0.6 * k, 0.5 * k, 0.9 * k))
+	_pose(Osso.BRACO_D, Vector3.ZERO, Vector3(0.3 - c * 0.6 * k, -0.5 * k, -0.9 * k))
+	if _tombo >= _tombo_dura:
+		_acabar_tombo()
+
+
+func _acabar_tombo(em_pe := true) -> void:
+	if _tombo < 0.0:
+		return
+	_tombo = -1.0
+	_visual.position.y -= _tombo_y
+	_tombo_y = 0.0
+	_visual.position.z = 0.0
+	if em_pe:
+		_visual.rotation.x = 0.0
+		var cap := _forma.shape as CapsuleShape3D
+		cap.height = _altura_em_pe
+		_forma.position.y = _altura_em_pe * 0.5
 
 
 ## Volta a nascer em outro lugar (empacou longe do jogador): zera rota, escalada e janela.
 func reposicionar(pos: Vector3) -> void:
+	_acabar_tombo()
 	_atordoado = 0.0
-	_puxador_chicote = null
-	_puxao_chicote_t = 0.0
 	global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3))
 	velocity = Vector3.ZERO
 	empurrao = Vector3.ZERO
@@ -499,24 +599,6 @@ func reposicionar(pos: Vector3) -> void:
 	sem_avanco = 0.0
 	ancora = Vector3.INF
 	parada = 0.0
-
-
-static var _malha_x: ArrayMesh
-
-
-## Dois grampos grandes cruzados, deitados no chão.
-static func _malha_x_grampos() -> ArrayMesh:
-	if _malha_x:
-		return _malha_x
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var g := ModeloGrampeador.malha_grampo()
-	for ang in [PI * 0.25, -PI * 0.25]:
-		var b := Basis(Vector3.UP, ang) * Basis.from_scale(Vector3(10, 6, 24))
-		st.append_from(g, 0, Transform3D(b, Vector3.ZERO))
-	_malha_x = st.commit()
-	_malha_x.surface_set_material(0, g.surface_get_material(0))
-	return _malha_x
 
 
 func corpos_rids() -> Array[RID]:
@@ -611,7 +693,7 @@ static func _dist_seg(p: Vector3, a: Vector3, b: Vector3) -> float:
 func levar_dano_regioes(regioes: Dictionary, dir: Vector3 = Vector3.ZERO, bonus_membro: float = 1.0,
 		cor_corte := Color.TRANSPARENT) -> bool:
 	ultimos_soltos.clear()
-	if morto or _nascendo > 0.6:
+	if morto or _nascendo > 0.6 or na_equipe():
 		return false
 	if escudo:
 		_flash = 0.04
@@ -706,6 +788,7 @@ func sem_bracos() -> bool:
 
 
 func _comecar_rastejo() -> void:
+	_acabar_tombo(false)
 	rastejando = true
 	_ataque = -1.0
 	_escalando = -1.0
@@ -805,8 +888,6 @@ func _morrer() -> void:
 		conexao.desligar(true)
 	if is_instance_valid(protetor):
 		protetor.desligar(false)
-	_puxador_chicote = null
-	_puxao_chicote_t = 0.0
 	vida = 0.0
 	_ataque = -1.0
 	velocity = Vector3.ZERO
@@ -824,9 +905,6 @@ func _morrer() -> void:
 	remove_from_group("bonecos")
 	if fone:
 		fone.morreu()
-	grampeado = 0.0
-	if _x_grampos:
-		_x_grampos.visible = false
 	if horda and horda.has_method("criatura_morreu"):
 		horda.criatura_morreu(self)
 	# cai para trás (pivô no pé), fica um pouco e afunda no chão; rastejando, só deita de cara
@@ -905,8 +983,12 @@ func _animar(delta: float) -> void:
 	var anda := clampf(_vel_atual / maxf(velocidade(), 0.1), 0.0, 1.0)
 	if so_visual:
 		anda = 1.0
+	_firme = maxf(_firme - delta, 0.0)
 	if rastejando:
 		_animar_rastejo(delta, anda)
+		return
+	if _tombo >= 0.0:
+		_animar_tombo(delta)
 		return
 	var corre := correndo
 	var ritmo: float = DADOS[tipo]["passo"] * (1.0 if not (corre and tipo == Tipo.ERRANTE) else 2.1)
@@ -926,9 +1008,7 @@ func _animar(delta: float) -> void:
 	var incl := 0.08 + (0.26 if corre else 0.0) + (0.35 if _escalando >= 0.0 else 0.0)
 	if _ataque >= 0.0 and sem_bracos():
 		incl += 0.55 * sin(clampf(_ataque / 0.6, 0.0, 1.0) * PI)  # sem braços: dá uma cabeçada
-	# pé grampeado: puxa o pé preso, balançando para a frente e para trás
-	var puxa := sin(_t * 9.0) * 0.22 if grampeado > 0.0 else 0.0
-	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch + puxa, 0, -s * balanco * 0.55 * anda))
+	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch, 0, -s * balanco * 0.55 * anda))
 	if gosma and gosma.atacando():
 		_pose(Osso.TRONCO, Vector3.ZERO, Vector3(gosma.tronco() + _flinch, 0, 0))
 	# cabeça mole
@@ -1006,47 +1086,9 @@ func pose_teste(qual: String) -> void:
 
 
 # ------------------------------------------------------------------ andar e atacar
-func iniciar_puxao_chicote(puxador: Jogador) -> bool:
-	if morto or so_visual or grampeado > 0.0 or _nascendo > 0.0 or _escalando >= 0.0:
-		return false
-	_puxador_chicote = puxador
-	_puxao_chicote_t = 0.68
-	_ataque = -1.0
-	_espera_ataque = maxf(_espera_ataque, 0.35)
-	empurrao = Vector3.ZERO
-	return true
-
-
-func puxado_por(j: Jogador) -> bool:
-	return _puxao_chicote_t > 0.0 and is_instance_valid(_puxador_chicote) and _puxador_chicote == j
-
-
-func cancelar_puxao_chicote(j: Jogador) -> void:
-	if puxado_por(j):
-		_puxador_chicote = null
-		_puxao_chicote_t = 0.0
-		velocity.x = 0.0
-		velocity.z = 0.0
-
-
-func _mover_puxao_chicote(delta: float) -> bool:
-	if _puxao_chicote_t <= 0.0 or not is_instance_valid(_puxador_chicote):
-		return false
-	var frente := (_puxador_chicote.global_position - global_position) * Vector3(1, 0, 1)
-	var falta := frente.length() - 1.15
-	if falta <= 0.03 or grampeado > 0.0 or _puxador_chicote.travado:
-		cancelar_puxao_chicote(_puxador_chicote)
-		return false
-	var antes := global_position
-	var vel := frente.normalized() * minf(VEL_PUXAO_CHICOTE, falta / maxf(delta, 0.001))
-	velocity = Vector3(vel.x, velocity.y, vel.z)
-	move_and_slide()
-	_vel_atual = Vector2(global_position.x - antes.x, global_position.z - antes.z).length() / maxf(delta, 0.001)
-	if _vel_atual < 0.2 or delta >= _puxao_chicote_t:
-		cancelar_puxao_chicote(_puxador_chicote)
-	else:
-		_puxao_chicote_t -= delta
-	return true
+## Trabalhando para um jogador (ServicoChicote): não é mais alvo de ninguém do lado dele.
+func na_equipe() -> bool:
+	return servico != null and servico.trabalhando()
 
 
 func fone_ativo() -> bool:
@@ -1077,8 +1119,6 @@ func _physics_process(delta: float) -> void:
 	if conexao and conexao.impulso > 0.0:
 		velocity.y = conexao.impulso  # sai do chão no bote
 		conexao.impulso = 0.0
-	if _mover_puxao_chicote(delta):
-		return
 	if na_janela != Vector3.INF and _nascendo <= 0.0:
 		_arrancar_tabuas(delta)
 		return
@@ -1109,14 +1149,18 @@ func _physics_process(delta: float) -> void:
 		# patada
 		_espera_ataque = maxf(_espera_ataque - delta, 0.0)
 		var alcance := ALCANCE_PATADA + (0.5 * _esc if rastejando else 0.0)  # deitado, a cabeça fica lá na frente
-		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone and not no_bote and not jogando:
+		if _ataque < 0.0 and dist < alcance and mesmo_andar and acima < 0.45 and _espera_ataque <= 0.0 and not ao_telefone and not no_bote and not jogando \
+				and not (servico and servico.trabalhando() and servico.seguindo()):
 			_ataque = 0.0
 			_ataque_acertou = false
 		if _ataque >= 0.0:
 			_ataque += delta
 			if _ataque >= 0.38 and not _ataque_acertou:
 				_ataque_acertou = true
-				if dist < alcance + 0.35 and mesmo_andar and horda and horda.has_method("ferir_jogador"):
+				if servico and servico.modo != ServicoChicote.Modo.NADA:
+					if dist < alcance + 0.35 and mesmo_andar:
+						servico.bater()
+				elif dist < alcance + 0.35 and mesmo_andar and horda and horda.has_method("ferir_jogador"):
 					var dano := float(DADOS[tipo]["dano"])
 					if sem_bracos():
 						dano *= 0.5  # cabeçada/mordida
@@ -1125,14 +1169,8 @@ func _physics_process(delta: float) -> void:
 					horda.ferir_jogador(dano, self)
 			if _ataque >= 0.8:
 				_ataque = -1.0
-				_espera_ataque = 0.6
+				_espera_ataque = ServicoChicote.ESPERA_GOLPE if na_equipe() else 0.6
 	var vel := velocidade()
-	if grampeado > 0.0:
-		grampeado = maxf(grampeado - delta, 0.0)
-		vel = 0.0  # pé grampeado no chão
-		_preso = 0.0
-		if grampeado <= 0.0 and _x_grampos:
-			_x_grampos.visible = false
 	vel *= ritmo
 	if fixo or _atordoado > 0.0 or no_bote or jogando:
 		vel = 0.0
@@ -1144,6 +1182,8 @@ func _physics_process(delta: float) -> void:
 		vel *= 0.25  # parado dando a patada
 	if dist < (1.2 * _esc if rastejando else 0.75) and acima < 0.4:
 		vel = 0.0  # não empurra o jogador para dentro da parede
+	if na_equipe() and servico.seguindo() and dist < ServicoChicote.PERTO_DO_DONO and absf(acima) < 1.3:
+		vel = 0.0  # esperando serviço ao lado do jogador
 	if _t_desvio > 0.0:
 		_t_desvio -= delta
 		dir = (dir + _desvio * 1.5).normalized()
@@ -1161,7 +1201,7 @@ func _physics_process(delta: float) -> void:
 	var andou := Vector2(global_position.x - antes.x, global_position.z - antes.z).length()
 	_vel_atual = andou / maxf(delta, 0.0001)
 	# o Gotejador vai deixando poças de gosma (deixam o jogador lento)
-	if tipo == Tipo.GOTEJADOR and _vel_atual > 0.3 and is_on_floor():
+	if tipo == Tipo.GOTEJADOR and _vel_atual > 0.3 and is_on_floor() and not na_equipe():
 		_t_poca -= delta
 		if _t_poca <= 0.0:
 			_t_poca = 0.85 + randf() * 0.3

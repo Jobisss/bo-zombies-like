@@ -43,11 +43,11 @@ const TIPOS := {
 	"frascos_copa": {"massa": 0.3},
 	"esponja_copa": {"massa": 0.05},
 	"cilindro_branco_copa": {"massa": 3.0},
-	"samambaia": {"massa": 9.0},
-	"samambaia_refinada": {"massa": 9.0},
-	"espada_sao_jorge": {"massa": 9.0},
-	"costela_adao": {"massa": 9.0},
-	"lirio_paz": {"massa": 9.0},
+	"samambaia": {"massa": 9.0, "vaso": true},
+	"samambaia_refinada": {"massa": 9.0, "vaso": true},
+	"espada_sao_jorge": {"massa": 9.0, "vaso": true},
+	"costela_adao": {"massa": 9.0, "vaso": true},
+	"lirio_paz": {"massa": 9.0, "vaso": true},
 	"garrafa_cafe": {"massa": 1.0},
 	"roteador": {"massa": 0.5},
 	"lixeira_pedal": {"massa": 1.5},
@@ -58,7 +58,10 @@ const TIPOS := {
 	"caixa_suprimentos_salao": {"massa": 2.5},
 	"modem_salao": {"massa": 0.7},
 	"modem_lilas_salao": {"massa": 0.7},
+	"cone_patio": {"massa": 1.6},
 }
+## Dano que o vaso de planta aguenta antes de se despedaçar (a pistola quebra no 2º tiro).
+const VIDA_VASO := 25.0
 ## Portas: abrem quando o jogador empurra (anda contra) ou quando levam tiro; fecham sozinhas.
 const PORTAS := ["porta_vidro", "porta_branca_copa"]
 const PORTA_ABERTA := 100.0  # graus
@@ -74,6 +77,9 @@ var jogador: CharacterBody3D
 var empurradores: Array = []
 ## Sombras falsas: a sombra do objeto que saiu do lugar passa a andar com ele.
 var sombras: Sombras
+
+## Lâmpadas, vidros, geladeira, carros...: o que reage sem sair voando (reacoes.gd).
+var reacoes: Reacoes
 
 var _objetos: Array = []  # [{i, no, corpo, def, acordado, parado, mexeu, quebrou}]
 var _acordados: Array = []
@@ -109,6 +115,7 @@ func preparar(c: Construtor) -> void:
 		if id == "porta_vidro" and float(c.pecas[i].get("sx", 1.0)) > LARGURA_MAX_PORTA:
 			# "porta" esticada (5 m) = divisória de vidro: não abre e não deixa passar
 			_parede_de_vidro(i, no)
+			_rua_atras(no)
 			continue
 		if id == "porta_vidro":
 			piv = _separar_folha(no, _maior_vidro(no))
@@ -139,6 +146,25 @@ func _parede_de_vidro(i: int, no: Node3D) -> void:
 	_refazer[i] = true  # ao sair do teste a peça é refeita sem o corpo
 
 
+## Porta de vidro que não abre: atrás dela aparece a rua de noite (vista_rua.png).
+## A parede do mapa passa no meio da porta: ela sai 5 cm para a rua caber entre a parede e o vidro.
+func _rua_atras(no: Node3D) -> void:
+	no.position += no.global_basis.z.normalized() * 0.05
+	var mi := MeshInstance3D.new()
+	var m := QuadMesh.new()
+	m.size = Vector2(1.84 * no_escala(no), 2.84)
+	mi.mesh = m
+	mi.position = Vector3(0, 1.46, -0.027)
+	mi.material_override = Catalogo.material_vista("vista_rua")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("luz_ignorar_caixa", true)
+	no.add_child(mi)
+
+
+func no_escala(no: Node3D) -> float:
+	return float(construtor.pecas[construtor._nos.find(no)].get("sx", 1.0))
+
+
 ## Chamado DEPOIS de juntar as malhas: cria os corpos (parados) dos objetos e das portas.
 func ligar(j: CharacterBody3D) -> void:
 	jogador = j
@@ -152,6 +178,10 @@ func ligar(j: CharacterBody3D) -> void:
 			continue
 		_objetos.append(_montar_objeto(i, no, id))
 	_montar_manchas()
+	reacoes = Reacoes.new()
+	reacoes.name = "Reacoes"
+	add_child(reacoes)
+	reacoes.ligar(self)
 
 
 ## Sai do teste: apaga os corpos e refaz as peças que mexeram (voltam para o lugar do mapa).
@@ -480,6 +510,7 @@ func levar_tiro(col: Object, ponto: Vector3, dir: Vector3, dano: float) -> bool:
 	if not col.has_meta("objeto"):
 		return false
 	var o: Dictionary = col.get_meta("objeto")
+	reacoes.abalar(ponto, 0.6)
 	_acordar(o)
 	var corpo: RigidBody3D = o["corpo"]
 	# coisa leve voa mais rápido que coisa pesada, mas a pesada também sai do lugar
@@ -490,6 +521,11 @@ func levar_tiro(col: Object, ponto: Vector3, dir: Vector3, dano: float) -> bool:
 		corpo.axis_lock_angular_z = false
 	corpo.apply_impulse(impulso, ponto - corpo.global_position)
 	_limitar(corpo)
+	if o["def"].get("vaso", false) and not o["quebrou"]:
+		o["dano"] = float(o.get("dano", 0.0)) + dano
+		if o["dano"] >= VIDA_VASO:
+			_quebrar_vaso(o, dir)
+		return false
 	if o["def"].get("tela", false) and not o["quebrou"]:
 		o["quebrou"] = true
 		(o["no"] as Node3D).set_meta("tela_apagada", true)  # a luz dela some (telas.gd)
@@ -500,13 +536,35 @@ func levar_tiro(col: Object, ponto: Vector3, dir: Vector3, dano: float) -> bool:
 	return false
 
 
+## O vaso se despedaça e a planta cai no chão. Ela para de ser um corpo: não rola nem segura tiro.
+func _quebrar_vaso(o: Dictionary, dir: Vector3) -> void:
+	_acordar(o)
+	_acordados.erase(o)
+	o["quebrou"] = true
+	o["acordado"] = false
+	var corpo: RigidBody3D = o["corpo"]
+	corpo.freeze = true
+	corpo.collision_layer = 0
+	corpo.collision_mask = 0
+	_objetos.erase(o)
+	corpo.queue_free()
+	_mover_mancha(o, true)
+	reacoes.quebrar_vaso(o["no"], dir)
+
+
 ## Explosão (Biatrix): empurra tudo no raio para longe do centro e abre as portas.
 func explosao(ponto: Vector3, raio: float, dano: float) -> void:
-	for o in _objetos:
+	if reacoes:
+		reacoes.explosao(ponto, raio)
+	for o in _objetos.duplicate():
 		var corpo: RigidBody3D = o["corpo"]
 		var centro: Vector3 = corpo.global_position + Vector3.UP * 0.3
 		var dist := centro.distance_to(ponto)
 		if dist > raio:
+			continue
+		if o["def"].get("vaso", false):
+			if not o["quebrou"]:
+				_quebrar_vaso(o, centro - ponto)
 			continue
 		_acordar(o)
 		var dir := (centro - ponto).normalized() if dist > 0.05 else Vector3.UP

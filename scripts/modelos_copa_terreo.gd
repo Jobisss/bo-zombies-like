@@ -73,19 +73,37 @@ static func _maquina_cafe(p: Callable) -> Array:
 	return a
 
 
+## Geladeira oca: as portas (metas "porta_baixo" e "porta_cima") abrem com tiro ou com o E
+## (reacoes.gd) e mostram o fundo aceso com as prateleiras e a comida.
 static func _geladeira(p: Callable) -> Array:
+	var dentro := Color("#DDF6FF")
 	var a: Array = [
-		p.call(Vector3(0.8, 1.9, 0.68), Vector3(0, 1.0, 0), S.CREME, {"forma": "chanfrado"}),
 		p.call(Vector3(0.76, 0.08, 0.6), Vector3(0, 0.04, -0.02), S.GRAFITE),
-		p.call(Vector3(0.78, 0.025, 0.02), Vector3(0, 1.38, 0.345), S.GRAFITE),  # fresta entre as portas
-		p.call(Vector3(0.035, 0.32, 0.05), Vector3(0.3, 1.58, 0.36), S.GRAFITE),
-		p.call(Vector3(0.035, 0.55, 0.05), Vector3(0.3, 1.08, 0.36), S.GRAFITE),
+		p.call(Vector3(0.8, 1.9, 0.05), Vector3(0, 1.0, -0.315), S.CREME),
+		p.call(Vector3(0.05, 1.9, 0.6), Vector3(-0.375, 1.0, -0.02), S.CREME),
+		p.call(Vector3(0.05, 1.9, 0.6), Vector3(0.375, 1.0, -0.02), S.CREME),
+		p.call(Vector3(0.8, 0.06, 0.62), Vector3(0, 1.92, -0.01), S.CREME),
+		p.call(Vector3(0.8, 0.06, 0.62), Vector3(0, 0.08, -0.01), S.CREME),
+		p.call(Vector3(0.74, 0.06, 0.6), Vector3(0, 1.38, -0.02), S.CREME),
+		p.call(Vector3(0.7, 1.76, 0.01), Vector3(0, 1.0, -0.283), dentro, {"emissivo": true}),
 	]
+	for y in [0.5, 0.92]:
+		a.append(p.call(Vector3(0.7, 0.02, 0.42), Vector3(0, y, -0.07), S.BRANCO))
+	for c in ["prateleiras", "congelador"]:
+		a.append(p.call(Vector3(0.7, 1.7, 0.4), Vector3.ZERO, Color.WHITE, {"forma": "comida", "conjunto": c, "atlas": "comida", "detalhe": true}))
+	var baixo := {"meta": "porta_baixo"}
+	var cima := {"meta": "porta_cima"}
+	a.append(p.call(Vector3(0.7, 1.2, 0.1), Vector3.ZERO, Color.WHITE, baixo.merged({"forma": "comida", "conjunto": "porta", "atlas": "comida", "detalhe": true})))
+	a.append(p.call(Vector3(0.8, 1.28, 0.06), Vector3(0, 0.73, 0.32), S.CREME, baixo.merged({"forma": "chanfrado"})))
+	a.append(p.call(Vector3(0.8, 0.54, 0.06), Vector3(0, 1.67, 0.32), S.CREME, cima.merged({"forma": "chanfrado"})))
+	a.append(p.call(Vector3(0.035, 0.32, 0.05), Vector3(0.3, 1.6, 0.37), S.GRAFITE, cima))
+	a.append(p.call(Vector3(0.035, 0.55, 0.05), Vector3(0.3, 1.04, 0.37), S.GRAFITE, baixo))
 	# ímãs coloridos e um bilhete
 	var imas := [[-0.2, 1.62, S.ROSA], [-0.05, 1.7, S.MENTA], [-0.22, 1.12, S.AMARELO], [0.05, 0.95, S.AZUL], [-0.12, 0.8, S.LILAS]]
 	for im in imas:
-		a.append(p.call(Vector3(0.07, 0.07, 0.02), Vector3(im[0], im[1], 0.35), im[2], {"forma": "cilindro", "giro": Vector3(90, 0, 0), "radiais": 8, "aneis": 0}))
-	a.append(p.call(Vector3(0.16, 0.2, 0.005), Vector3(-0.1, 1.04, 0.343), S.BRANCO, {"giro": Vector3(0, 0, 6)}))
+		a.append(p.call(Vector3(0.07, 0.02, 0.07), Vector3(im[0], im[1], 0.36), im[2],
+			(cima if im[1] > 1.4 else baixo).merged({"forma": "cilindro", "giro": Vector3(90, 0, 0), "radiais": 8, "aneis": 0})))
+	a.append(p.call(Vector3(0.16, 0.2, 0.005), Vector3(-0.1, 1.04, 0.353), S.BRANCO, baixo.merged({"giro": Vector3(0, 0, 6)})))
 	return a
 
 

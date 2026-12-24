@@ -141,7 +141,7 @@ func _escolher() -> Zumbi:
 	for outro: Zumbi in z.horda.vivos:
 		if not is_instance_valid(outro) or outro.morto or outro._nascendo > 0.0 or outro.is_queued_for_deletion():
 			continue
-		if outro.conexao or outro.escudo or outro.has_node("Chefe") or is_instance_valid(outro.protetor) or outro.na_janela != Vector3.INF:
+		if outro.conexao or outro.na_equipe() or outro.escudo or outro.has_node("Chefe") or is_instance_valid(outro.protetor) or outro.na_janela != Vector3.INF:
 			continue
 		var d := z.global_position.distance_to(outro.global_position)
 		if d > ALCANCE:
@@ -162,6 +162,12 @@ func _physics_process(delta: float) -> void:
 			_desenhar(delta)  # o escudo termina de estourar
 		return
 	if z.so_visual or not is_instance_valid(z.horda) or z.horda.pausada:
+		return
+	if z.servico and z.servico.modo != ServicoChicote.Modo.NADA:
+		if bote != Bote.NADA:
+			_parar_bote()
+		if visible:
+			_desenhar(delta)  # trabalhando ou brigando ele só dá patada
 		return
 	if not cara.grudado():
 		_passo_bote(delta)
@@ -372,7 +378,7 @@ func _passo_bote(delta: float) -> void:
 			if h and h.dono and z.has_meta("id_rede"):
 				h.partida.golpe_chefe(z.get_meta("id_rede"), "bote", dir_bote)
 		return
-	if meu and bote == Bote.AVISO and (z._atordoado > 0.0 or z.grampeado > 0.0 or z.na_janela != Vector3.INF):
+	if meu and bote == Bote.AVISO and (z._atordoado > 0.0 or z.na_janela != Vector3.INF):
 		_parar_bote()
 		_espera_bote = 1.0
 		return
@@ -422,7 +428,7 @@ func _ate_alvo() -> Vector3:
 
 
 func _pode_bote() -> bool:
-	if not is_instance_valid(z.alvo) or z.fixo or z._nascendo > 0.0 or z._atordoado > 0.0 or z.grampeado > 0.0:
+	if not is_instance_valid(z.alvo) or z.fixo or z._nascendo > 0.0 or z._atordoado > 0.0:
 		return false
 	if z.na_janela != Vector3.INF or z._escalando >= 0.0 or z._ataque >= 0.0 or not z.is_on_floor():
 		return false

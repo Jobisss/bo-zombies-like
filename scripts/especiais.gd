@@ -15,19 +15,20 @@ const FICHAS := {
 	"escopta": {"nome": "Tambor Sem Fim", "desc": "4 s sem gastar cartucho e cada tiro empurra", "espera": 28.0, "dano": 1.0, "cor": Color("#FF9A3C")},
 	"pingpong": {"nome": "Partida Relâmpago", "desc": "14 raios saltam entre as criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
 	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#FF6B7C")},
-	"grampeador": {"nome": "Tudo Grampeado", "desc": "prende todo mundo em volta", "espera": 25.0, "dano": 4.0, "cor": Color("#A6CCF4")},
+	"lanca_chamas": {"nome": "Sopro do Dragão", "desc": "5 s de fogo azul, mais longe, sem gastar o tanque", "espera": 30.0, "dano": 1.5, "cor": Color("#5BC8FF")},
 	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e deleta", "espera": 25.0, "dano": 8.0, "cor": Color("#C59BE8")},
-	"cafeteira": {"nome": "Bule Cheio", "desc": "6 copos de uma vez", "espera": 25.0, "dano": 1.5, "cor": Color("#DAB38A")},
-	"chicote_rede": {"nome": "Puxão Geral", "desc": "puxa e deixa tonto quem está na frente", "espera": 22.0, "dano": 4.0, "cor": Color("#91CFEB")},
+	"cafeteira": {"nome": "Onda de Café", "desc": "uma onda corre 14 m, leva todo mundo e derruba", "espera": 28.0, "dano": 1.5, "cor": Color("#DAB38A")},
+	"chicote_rede": {"nome": "Briga Geral", "desc": "por 10 s as criaturas em volta se batem entre si", "espera": 35.0, "dano": 0.0, "cor": Color("#91CFEB")},
 	"latencia_zero": {"nome": "Lag Geral", "desc": "congela todo mundo em volta por 4,5 s", "espera": 30.0, "dano": 1.5, "cor": Color("#A7E3CC")},
 	"fibra_laser": {"nome": "Varredura", "desc": "giro de laser que corta as pernas", "espera": 25.0, "dano": 1.7, "cor": Color("#FF94C9")},
 	"teclado_mecanico": {"nome": "Ctrl + Alt + Del", "desc": "3 ondas de choque para a frente", "espera": 22.0, "dano": 1.2, "cor": Color("#B9A6DA")},
 	"carimbo_demitido": {"nome": "Demissão em Massa", "desc": "demite até 12 de uma vez", "espera": 40.0, "dano": 1.0, "cor": Color("#E65761")},
 }
 ## Especiais que ligam um modo por alguns segundos.
-const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0}
+const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "lanca_chamas": 5.0, "chicote_rede": ServicoChicote.TEMPO_BRIGA}
 const CONGELA := 4.5
-const TONTO_PUXAO := 2.5
+## Briga Geral: até onde pega, em volta do jogador (atravessa parede).
+const RAIO_BRIGA := 14.0
 ## Último Adeus: quantos espíritos, até onde (do jogador) caçam e a velocidade do voo.
 const ESPIRITOS := 6
 const ESPIRITO_ALCANCE := 16.0
@@ -114,10 +115,10 @@ func usar() -> bool:
 		"escopta": _tambor(a)
 		"pingpong": saiu = _partida(a)
 		"katana": _onda_de_fibra(a)
-		"grampeador": _grampear_tudo(a)
+		"lanca_chamas": _sopro_do_dragao(a)
 		"mouse_bumerangue": saiu = _selecionar(a)
-		"cafeteira": _bule_cheio(a)
-		"chicote_rede": saiu = _puxao(a)
+		"cafeteira": _onda_de_cafe(a)
+		"chicote_rede": saiu = _briga_geral(a)
 		"latencia_zero": _lag(a)
 		"fibra_laser": _varredura(a)
 		"teclado_mecanico": _ctrl_alt_del(a)
@@ -483,22 +484,13 @@ func _cortar_trecho(a: Dictionary, de: Vector3, ate: Vector3, dir: Vector3, cort
 	atirador.mecanicas.cortou_na_onda(alvos.size())
 
 
-func _grampear_tudo(a: Dictionary) -> void:
-	const RAIO := 11.0
-	var cor: Color = FICHAS["grampeador"]["cor"]
-	_fx("anel", _chao(), Vector3.ZERO, RAIO, cor)
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "TCHAC!")
-	atirador._tchac = 1.0
-	atirador._tocar("grampo", 0.7)
-	var alvos := {}
-	for z in _alvos(RAIO):
-		_somar(alvos, z, _dano(a, z))
-		atirador._soltar_grampo(atirador._cano.global_position, z.global_position + Vector3.UP * 0.1)
-	_sangrar(alvos)
-	_bater(alvos, _olho(), 0.0, "grampeador")
-	for z in alvos:
-		if is_instance_valid(z) and z.has_method("grampear") and not z.morto and not _chefe(z):
-			z.grampear(float(a.get("prende", 1.5)) * 1.8)
+## Fogo azul por alguns segundos (LancaChamas olha se o modo está ligado), e um anel de fogo em volta.
+func _sopro_do_dragao(a: Dictionary) -> void:
+	atirador.municao[atirador.indice]["pente"] = int(a["pente"])
+	_modo("lanca_chamas", "SOPRO DO DRAGÃO!", "dragao_ruge", 1.0)
+	for z in _alvos(4.0):
+		_empurrar(z, z.global_position - atirador.jogador.global_position, 5.0)
+		atirador.lanca.acender(z, float(a["dano"]), 0)
 
 
 func _selecionar(a: Dictionary) -> bool:
@@ -525,40 +517,84 @@ func _selecionar(a: Dictionary) -> bool:
 	return true
 
 
-func _bule_cheio(a: Dictionary) -> void:
-	var olho := _olho()
-	var fim := olho + _frente() * float(a["alcance"])
-	var q := PhysicsRayQueryParameters3D.create(olho, fim, Atirador.MASCARA_TIRO, [atirador.jogador.get_rid()])
+## Uma parede de café corre 14 m pelo chão: carrega quem está na frente, larga caído e deixa poças.
+func _onda_de_cafe(a: Dictionary) -> void:
+	const LONGE := 14.0
+	const DURA := 1.15
+	const PASSO := 0.05
+	var frente := _frente_plana()
+	var lado := frente.cross(Vector3.UP)
+	var de := atirador.jogador.global_position + frente * 1.3 + Vector3.UP * 0.03
+	# para na primeira parede
+	var q := PhysicsRayQueryParameters3D.create(de + Vector3.UP * 0.6 - frente * 1.3, de + Vector3.UP * 0.6 + frente * LONGE,
+		Atirador.MASCARA_GOLPE, [atirador.jogador.get_rid()])
 	var r := atirador.get_world_3d().direct_space_state.intersect_ray(q)
-	var centro: Vector3 = r.get("position", fim)
-	var de := olho + _frente() * 0.4 - Vector3.UP * 0.15
-	_fx("palavra", olho + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS["cafeteira"]["cor"], "SPLASH!")
+	var anda := LONGE
+	if not r.is_empty() and not (r["collider"] as Object).has_meta("boneco"):
+		anda = maxf(de.distance_to(r["position"] - Vector3.UP * 0.6) - 0.5, 0.6)
+	var dura := maxf(DURA * anda / LONGE, 0.3)
+	var ate := de + frente * anda
+	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS["cafeteira"]["cor"], "ONDA DE CAFÉ!")
+	_fx("cafe_onda", de, ate, dura, Color.WHITE)
+	atirador._tocar("cafe_onda")
+	atirador._febre_curta = dura
 	atirador._arremesso_cafe = 1.0
-	atirador._tocar("cafe_apito", 1.2, -8.0)
-	for i in EfeitoCafe.MAX_COPOS:
-		var volta := Vector3.ZERO if i == 0 else Vector3.FORWARD.rotated(Vector3.UP, TAU * i / float(EfeitoCafe.MAX_COPOS - 1)) * 2.1
-		_depois(0.06 * i, func() -> void:
-			atirador._lancar_copo(de, centro + volta, float(a["dano"]) * float(FICHAS["cafeteira"]["dano"]), float(a["queimadura"])))
+	var cafe := atirador._efeito_cafe
+	var lance := cafe.novo_lance(0.0)
+	lance.ate += dura
+	var feridos := {}
+	for i in ceili(dura / PASSO) + 1:
+		_depois(PASSO * i, func() -> void:
+			var meio := de.lerp(ate, minf(PASSO * i / dura, 1.0))
+			var alvos := {}
+			for b in get_tree().get_nodes_in_group("bonecos"):
+				if not _vale(b):
+					continue
+				var d: Vector3 = b.global_position - meio
+				if absf(d.y) > 1.2 or absf(d.dot(lado)) > OndaCafe.LARGURA * 0.5 + 0.2 or d.dot(frente) > 1.1 or d.dot(frente) < -0.9:
+					continue
+				if not _livre(meio + Vector3.UP * 0.6, b.centro()):
+					continue
+				if not _chefe(b) and b is Zumbi and not b.fixo:
+					b.empurrao = frente * 9.0 + lado * d.dot(lado) * 0.6
+				if not feridos.has(b):
+					feridos[b] = true
+					_somar(alvos, b, _dano(a, b), "tronco", meio)
+			_bater(alvos, meio, 0.0, "cafeteira")
+			for b in alvos:
+				if _vale(b):
+					cafe.derrubar(b, meio - frente, false, lance, 1)
+			if i % 6 == 3 and meio.distance_to(de) > 3.0:  # nenhuma embaixo de quem soltou
+				atirador.poca_da_onda(meio))
 
 
-func _puxao(a: Dictionary) -> bool:
-	var lista := _alvos(12.0, 0.4, 8)
-	if lista.is_empty():
+## O cabo dá curto em todo mundo em volta: param de caçar os jogadores e se batem. Quem trabalha para
+## alguém continua trabalhando; chefe não entra na briga, mas apanha.
+func _briga_geral(a: Dictionary) -> bool:
+	var h: Horda = atirador.horda
+	if h == null:
 		return false
+	var meu := atirador.jogador.global_position
+	var lista: Array[Zumbi] = []
+	var chefes := 0
+	for z in h.vivos:
+		if not _vale(z) or z.global_position.distance_to(meu) > RAIO_BRIGA:
+			continue
+		if ServicoChicote.pode(z):
+			lista.append(z)
+		elif _chefe(z):
+			chefes += 1
+	if lista.is_empty() or lista.size() + chefes < 2:
+		return false  # sozinha ela não tem com quem brigar
 	var cor: Color = FICHAS["chicote_rede"]["cor"]
 	var de: Vector3 = atirador._saida_chicote()
-	var alvos := {}
-	for z in lista:
-		_somar(alvos, z, _dano(a, z))
-		_fx("raio", de, alvos[z]["ponto"], 0.05, cor)
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "CONECTA!")
-	atirador._tocar("chicote_estalo", 0.8)
-	atirador._tocar("chicote_plugue", 0.9)
-	_bater(alvos, _olho(), 0.0, "chicote_rede")
-	for z in lista:
-		if _vale(z) and z is Zumbi and not _chefe(z):
-			z.iniciar_puxao_chicote(atirador.jogador)
-			_atordoar(z, TONTO_PUXAO)
+	_modo("chicote_rede", "BRIGA GERAL!", "chicote_estalo", 0.7)
+	_fx("anel", _chao(), Vector3.ZERO, RAIO_BRIGA, ServicoChicote.VERMELHO)
+	atirador._tocar("chicote_plugue", 0.8)
+	for i in lista.size():
+		if i < 8:
+			_fx("cabo", de, lista[i].centro(), 0.0, cor)
+		ServicoChicote.pedir(lista[i], ServicoChicote.Modo.BRIGA, Turbo.nivel(a))
 	return true
 
 

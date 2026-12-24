@@ -17,24 +17,21 @@ Data: 2026-12-16. Lista tirada do doc "Onda Final: qualidade de cada arma e 10 a
 
 ---
 
-## 1. Grampeador Pneumático (comum)
+## 1. Lança-Chamas (rara)
 
-**Ideia:** metralhadora de grampos. Os grampos prendem o pé da criatura no chão por 1,5 s.
+Entrou em 24/12 no lugar do Grampeador, que saiu do jogo.
 
-- **Forma:** um grampeador de mesa gigante, deitado, com uma mangueira de ar enrolada saindo de trás
-  até um tanquinho de ar preso no pulso. A mão direita segura o cabo; a esquerda bate em cima do
-  grampeador a cada tiro.
-- **Cores:** corpo azul-bebê, tampa de cima creme, mangueira amarela em espiral, tanquinho rosa
-  com um manômetro de ponteiro.
-- **Tiro:** a tampa desce e sobe rápido (tchac-tchac). Cada tiro sai com uma lufada de ar branca
-  e um grampo prateado que voa girando.
-- **Recarga:** abre a tampa pra trás, encaixa um pente de grampos novo (barra comprida) e fecha
-  com um tapa.
-- **No zumbi:** o grampo fica cravado no pé, e um X de grampos aparece no chão embaixo dele
-  enquanto está preso. Ele balança o corpo pra frente e pra trás tentando soltar.
-- **HUD:** adesivo azul-bebê, apelido "TCHAC". A fita mostra uma barra de grampos que vai
-  sumindo de um em um.
-- **Som:** "tchac" seco e o chiado do ar.
+**Ideia:** um extintor de incêndio que faz o contrário. Segurar o gatilho solta um jato curto (7,5 m) que
+passa por todo mundo na frente. Quem é pego queima por 3 s e passa o fogo para quem encostar.
+
+- **Forma:** extintor vermelho deitado, com a corneta na ponta, chaminha piloto e manômetro. No rótulo,
+  alguém riscou o APAGA de "APAGA FOGO" e escreveu BOTA (`scripts/modelo_lanca_chamas.gd`).
+- **Tiro:** o tanque dura 10 s (100 de carga). O fogo não atravessa parede nem o escudo do Sargento Rebote.
+- **Recarga:** o tanque vazio cai para trás e a mão encaixa outro; o ponteiro do manômetro sobe.
+- **Fogo:** o jato é feito de bolas; em quem queima, o fogo corre pela pele (shader do `Zumbi`), sobe numa capa
+  atrás do corpo com um contorno só e solta línguas pequenas. Tudo opaco e sem luz, por causa da GT 710
+  (`scripts/fogo.gd`). As regras ficam em `scripts/lanca_chamas.gd`.
+- **HUD:** adesivo laranja, apelido "BOTA", e o gás do tanque na fita.
 
 ## 2. Mouse Bumerangue (comum)
 
@@ -52,41 +49,54 @@ Data: 2026-12-16. Lista tirada do doc "Onda Final: qualidade de cada arma e 10 a
   ou um mouse "fora" com uma setinha indo e voltando.
 - **Som:** "clique-clique" na pegada e um zunido de giro.
 
-## 3. Cafeteira de Pressão (incomum)
+## 3. Xícara Escaldante (incomum, id `cafeteira`)
 
-**Ideia do Jobiss:** chaleira na mão esquerda soltando fumaça, copo de café na direita. 1 bala só:
-a chaleira enche o copo e você joga o copo no zumbi ou na área; ele fica queimando e levando dano.
+**Rework de 24/12**, a pedido do Jobiss (a "Cafeteira de Pressão" era sem graça no visual e na função).
+A ideia dele continua: a cafeteira na esquerda enche a xícara na direita e você joga, uma dose por vez.
 
-- **Forma:** mão esquerda segura uma chaleira redonda, bochechuda, com bico curvo e tampa com
-  bolinha. Mão direita segura um copo de café de papel aberto com uma luva de papelão.
-- **Cores:** chaleira de inox escovado, bico com borda dourada. Copo creme com faixa
-  marrom e o logo da Bitonet. Café marrom-avermelhado. Vapor branco.
-- **Parada:** a chaleira solta fumacinha o tempo todo (3 ou 4 bolinhas de vapor subindo).
-- **Recarga (encher):** a chaleira inclina, cai um fio de café no copo e o nível do café sobe.
-  Leva por volta de 1 s.
-- **Tiro:** a mão direita arremessa o copo por cima, ele vai girando e espirrando gotas.
-- **No chão / no zumbi:** o copo estoura numa poça de café quente com bolhas e vapor. Quem pisa
-  ou é atingido fica com a pele vermelha e saindo fumacinha (queimadura), levando dano por alguns
-  segundos.
-- **HUD:** adesivo marrom-claro, apelido "CAFÉ". A fita é um copinho que vai enchendo durante a
-  recarga e aparece cheio quando pode jogar.
-- **Som:** apito de chaleira baixinho, "glub glub" ao encher, "splash" chiando.
-- **A decidir:** a qualidade e o ponto fraco do doc ainda são os antigos (lentidão e cura).
+**A qualidade dela:** cada xícara é uma escolha, **jogar** (derruba) ou **beber** (acelera você).
+
+- **Forma** (`scripts/louca_cafe.gd`): xícara de gato bege com sono, orelhas na borda, rabo de asa e café
+  escorrendo; na outra mão, uma cafeteira italiana vermelha. 2.440 triângulos.
+- **Clique, jogar** (`scripts/efeito_cafe.gd`): a louça quebra, escalda uma vez só quem está a até 2,1 m
+  (dano cheio no alvo, metade na beira) e todo mundo escorrega e fica 2,2 s de costas no chão. Quem está
+  caído leva 35% a mais de dano de qualquer arma. Não queima aos poucos.
+- **Poça:** fica 5 s; quem pisa escorrega, sem levar dano. Depois de levantar, 2 s de folga.
+- **Botão direito, beber:** cafeína por 8 s: 25% mais veloz, 30% mais cadência e recarga 30% mais rápida, com
+  qualquer arma. A mão treme. O tempo aparece num adesivo à esquerda, em cima das vantagens.
+- **Quem não cai:** chefes, Sargento Rebote e quem está com o escudo do Curto. O Pesado levanta na metade do
+  tempo; o Curto e quem rasteja só ficam tontos.
+- **Recarga:** enche sozinha em 0,9 s, com a cafeteira embaixo da mira.
+- **Ponto fraco:** pouco dano e uma dose por vez.
+- **Sons:** `ferramentas/gerar_sons_cafe.py`.
+- **Multiplayer:** o escorregão do convidado vai para o dono da sala, e de lá para todos.
 
 ## 4. Cabo de Rede Chicote (incomum)
 
-**Ideia:** golpe com cabo de rede; puxa a criatura até você (ou você até uma beirada) a 6 m.
+**Ideia:** o plugue encaixa na criatura e ela passa a trabalhar para você por um tempo (`scripts/servico_chicote.gd`). Numa beirada, o cabo puxa você até lá. Alcance de 6 m.
 
 - **Forma:** um cabo de rede grosso, enrolado na mão, com o plugue RJ45 transparente na ponta.
   Um alicate de crimpar fica preso no cabo como cabo de chicote.
 - **Cores:** cabo azul-celeste, plugue transparente com os fiozinhos coloridos à mostra (laranja,
   verde, azul, marrom), punho do alicate amarelo.
-- **Ataque:** o braço inteiro estala pra frente, o cabo se estica numa curva e o plugue "clica"
-  no zumbi (encaixa como numa porta de rede, com um brilho verde de "conectado").
-- **Puxão:** o cabo fica reto e tenso, a criatura escorrega até você. Se o alvo for uma beirada
-  ou um ponto alto, é você que vai até lá.
+- **Ataque:** chicotada de verdade (`scripts/cabo_chicote.gd`): o braço arma, o cabo vai para trás, a volta corre
+  por ele até a ponta e estala com uma estrelinha, 0,29 s depois do clique. O cabo se enrola na criatura, pulsos
+  verdes de "conectado" correm até ela, e ele volta serpenteando.
+- **Trabalhando:** a criatura põe um capacete amarelo e caça as outras; o tempo que falta aparece em cima
+  dela. Suas armas passam por ela. Quem apanha dela larga o jogador e revida por 3 s. O que ela mata rende os
+  pontos de um abate. No fim do turno ela morre (também conta). Só com a equipe viva, a rodada acaba em 2,5 s.
+
+  | | sem turbo | 1º turbo | 2º turbo |
+  |---|---|---|---|
+  | Ao mesmo tempo | 1 | 2 | 5 (o cabo pluga até 3 de uma vez) |
+  | Tempo | 15 s | 18 s | 20 s |
+  | Golpe dela (vida de uma criatura comum da onda) | 40% | 55% | 80% |
+
+- **Sem vaga, ou num chefe:** a chicotada só machuca, e manda a equipe atacar aquele alvo ("PEGA!"). Chefes e
+  as cópias do Nó Fantasma nunca são plugados; criatura com escudo do Curto ou do Nó também não.
+- **Beirada:** se o alvo for uma beirada ou um ponto alto, o cabo puxa você até lá.
 - **HUD:** adesivo azul-celeste, apelido "CONECTA". A fita mostra um ícone de rede com as
-  barrinhas enchendo enquanto recarrega o puxão.
+  barrinhas enchendo enquanto recarrega, e ao lado há um capacetinho por vaga da equipe.
 - **Som:** estalo de chicote e um "tlec" de plugue entrando.
 
 ## 5. Latência Zero (rara)
@@ -207,10 +217,10 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 | EscoPTa | automática, com tambor de 30 em forma de estrela e um megafone no cano (`scripts/modelo_escopta_turbo.gd`): o tiro sai aos gritos, em ondas de estrela, com estrelinhas no lugar do chumbo (`scripts/grito_estrela.gd`) | Tambor Sem Fim: 4 s sem gastar, cada tiro empurra e solta ondas bem maiores |
 | Ping & Pong | viram duas pistolas de raio, com bobina de cobre, garras na boca e uma torrinha de Tesla (`scripts/modelo_pingpong_turbo.gd`); o raio acerta e salta para outra criatura com 60% do dano (`scripts/raio_saltador.gd`) | Partida Relâmpago: um raio salta 14 vezes entre as criaturas, cada vez mais rápido, e em cada uma outro cai do alto |
 | Katana Fibra | vira uma katana vampira: um morceguinho na guarda e um canal que enche de sangue até o golpe forte (`scripts/modelo_katana_turbo.gd`); 3 de vida por criatura cortada (até 12), com as gotas voando para a lâmina (`scripts/gotas_sangue.gd`) | Onda de Fibra: um morcego cortante voa 16 m, 6 de vida por criatura (até 40) |
-| Grampeador | grampeados dividem 30% do dano; prende 4,5 s | Tudo Grampeado |
+| Lança-Chamas | o extintor vira um dragão (`scripts/modelo_lanca_chamas_turbo.gd`); quem morre em chamas explode e deixa fogo no chão, e o fogo passa mais longe | Sopro do Dragão: 5 s de fogo azul, mais largo e mais longe, sem gastar o tanque, dano x1,5 |
 | Mouse Bumerangue | selecionada sofre 40% a mais de tudo por 5 s | Selecionar Tudo |
-| Cafeteira | pisar na própria poça cura 5/s e dá +25% de velocidade | Bule Cheio |
-| Chicote | o cabo se divide e puxa até 3 | Puxão Geral |
+| Xícara Escaldante | o gato acorda: xícara preta de olho arregalado e cafeteira de cobre com cúpula borbulhando e relógio de pressão (`scripts/modelo_cafeteira_turbo.gd`); quem cai derruba o vizinho e assim por diante, com metade do dano: STRIKE | Onda de Café: uma onda corre 14 m, leva e derruba todo mundo e deixa poças; metade do dano em chefe, que não sai do lugar (`scripts/onda_cafe.gd`) |
+| Chicote | 5 criaturas trabalham para você, e o cabo pluga até 3 de uma vez | Briga Geral: por 10 s, todas as criaturas até 14 m (menos chefes) largam os jogadores e se batem; espera de 35 s |
 | Latência Zero | eco: 60% do dano de novo após 0,9 s | Lag Geral |
 | Fibra Laser | o feixe se divide para mais 2 (50%) | Varredura |
 | Teclado | 3 teclas voam em quem está longe (50%) | Ctrl + Alt + Del |

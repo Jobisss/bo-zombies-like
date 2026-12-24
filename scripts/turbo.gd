@@ -5,7 +5,7 @@ extends RefCounted
 ## funcionar de outro jeito (MecanicasTurbo), ganha ataque especial na tecla G (EspeciaisArmas) e
 ## visual novo (VisualTurbo).
 ## "rajada" = tiros seguidos por aperto; "rpm" continua sendo a média, contando a pausa entre rajadas.
-## "efeito" no dicionário da arma multiplica a duração do que ela faz (poça do café, bônus do
+## "efeito" no dicionário da arma multiplica a duração do que ela faz (poça e cafeína da xícara, bônus do
 ## teclado, tempo do laser antes de esquentar) e encurta a espera do dash da katana.
 
 const NIVEL_MAX := 2
@@ -28,12 +28,12 @@ const MELHORIAS := {
 		"recuo_v": 1.7, "recuo_h": 0.8, "recuperacao": 10, "chute": 0.05, "tremor": 0.22}]],
 	"pingpong": [["a bola atravessa 1 criatura", {}, {"penetracao": 1}], ["o raio salta para outra criatura", {}, {}]],
 	"katana": [["o dash volta mais rápido", {"efeito": 1.4}, {}], ["cada corte devolve vida para você", {}, {}]],
-	"grampeador": [["prende o dobro do tempo", {"prende": 2.0}, {}], ["prende mais tempo e liga os grampeados: ferir um fere os outros", {"prende": 1.5}, {}]],
+	"lanca_chamas": [["o jato vai mais longe", {"alcance": 1.25}, {}], ["vira um dragão: quem morre em chamas explode e deixa fogo no chão", {}, {}]],
 	"mouse_bumerangue": [["vai mais longe", {"alcance": 1.35}, {}], ["seleciona a criatura: ela sofre 40% a mais de qualquer arma", {}, {}]],
-	"cafeteira": [["queima mais forte e por mais tempo", {"efeito": 1.6, "queimadura": 1.5}, {}],
-		["pisar na sua poça cura e acelera você", {"efeito": 1.25}, {}]],
-	"chicote_rede": [["cabo mais longo e volta mais rápido", {"alcance": 1.25, "rpm": 1.5}, {}],
-		["o cabo se divide e puxa até 3 criaturas", {}, {}]],
+	"cafeteira": [["poça maior, e o café dura mais no chão e em você", {"efeito": 1.4, "poca": 1.3}, {}],
+		["strike: quem escorrega derruba os vizinhos", {}, {}]],
+	"chicote_rede": [["2 criaturas trabalham para você; cabo mais longo e volta mais rápido", {"alcance": 1.25, "rpm": 1.5}, {}],
+		["até 5 criaturas trabalham para você, e o cabo pluga 3 de uma vez", {}, {}]],
 	"latencia_zero": [["recarrega mais rápido", {"recarga": 0.7}, {}], ["o tiro tem eco: acerta de novo 1 s depois", {}, {}]],
 	"fibra_laser": [["demora mais para esquentar", {"efeito": 1.5}, {}], ["o feixe se divide para mais 2 criaturas", {}, {}]],
 	"teclado_mecanico": [["a velocidade extra dura mais", {"efeito": 1.6}, {}], ["as teclas voam e acertam quem está longe", {}, {}]],

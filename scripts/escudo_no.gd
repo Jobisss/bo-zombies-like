@@ -50,7 +50,7 @@ static func de(criatura: Zumbi) -> EscudoNo:
 static func candidatos(no: Zumbi, ferido: bool, alcance := ALCANCE) -> Array[Zumbi]:
 	var l: Array[Zumbi] = []
 	for o: Zumbi in no.horda.vivos:
-		if not is_instance_valid(o) or o == no or o.morto or o._nascendo > 0.0 or o.is_queued_for_deletion():
+		if not is_instance_valid(o) or o == no or o.morto or o.na_equipe() or o._nascendo > 0.0 or o.is_queued_for_deletion():
 			continue
 		if no.global_position.distance_to(o.global_position) > alcance:
 			continue

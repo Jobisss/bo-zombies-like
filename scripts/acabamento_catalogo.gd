@@ -35,7 +35,7 @@ static func _material(id: String, cat: String, parte: Dictionary) -> void:
 	var cor: Color = parte["cor"]
 	var t: Vector3 = parte["tam"]
 	var madeira := cor.r > cor.g * 1.08 and cor.g > cor.b * 1.12
-	if parte.has("face") or parte.has("vista") or parte.has("atlas") or parte.get("recorte", false):
+	if parte.has("face") or parte.has("acesa") or parte.has("vista") or parte.has("atlas") or parte.get("recorte", false):
 		return
 	if cor.a < 0.9:
 		if id in VIDROS:

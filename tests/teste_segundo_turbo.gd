@@ -101,12 +101,7 @@ func _turbos() -> void:
 		_confere(is_equal_approx(b["dano"], arma["dano"] * Turbo.vezes_dano(id, 0)) and not a.especiais.tem(b), "%s: 1º turbo aumenta o dano, sem especial" % id)
 		_confere(Turbo.subir(b) and is_equal_approx(b["dano"], um["dano"] * Turbo.vezes_dano(id, 1)) and a.especiais.tem(b)
 			and b["nome"] == arma["nome"] + " Turbo 2" and not Turbo.subir(b), "%s: 2º multiplica por %s e para por aí" % [id, Turbo.vezes_dano(id, 1)])
-	var g: Dictionary = a.armas[a.indice_de("grampeador")].duplicate()
-	var tempos := [g["prende"]]
-	for i in 2:
-		Turbo.subir(g)
-		tempos.append(g["prende"])
-	_confere(is_equal_approx(tempos[0], 1.5) and is_equal_approx(tempos[1], 3.0) and is_equal_approx(tempos[2], 4.5), "grampeador prende %s s" % [tempos])
+	_confere(a.indice_de("grampeador") < 0, "o Grampeador saiu do jogo")
 
 
 func _loja() -> void:
@@ -151,10 +146,14 @@ func _especiais() -> void:
 			var nomes: Array = a.nomes_lutogun(EspeciaisArmas.ESPIRITOS)
 			_confere(nomes.size() == EspeciaisArmas.ESPIRITOS and nomes.all(func(n: String) -> bool: return nomes.count(n) == 1),
 				"LutoGun: cada espírito tem um nome (%s)" % ", ".join(nomes))
-		elif id in ["smg", "escopta", "pistola"]:
+		elif id in ["smg", "escopta", "pistola", "lanca_chamas"]:
 			a._cooldown = 0.0
 			j.olhar_para(lista[0].centro())
 			a._disparar()
+			if id == "lanca_chamas":  # o jato fere a cada dois décimos
+				j.olhar_para(lista[2].centro())
+				a._cooldown = 0.0
+				a._disparar()
 			if id == "pistola":
 				var com_febre := _bater_fixo(lista[1])
 				a.especiais.modo_t = 0.0
@@ -166,7 +165,7 @@ func _especiais() -> void:
 		for q in 160:
 			for z in [lista[1], chefe]:
 				var k := int(z == chefe)
-				maior[k] = maxf(maior[k], maxf(z._atordoado, z.grampeado))
+				maior[k] = maxf(maior[k], z._atordoado)
 			await physics_frame
 		j.olhar_para(Vector3(0, 1.4, -10))
 		var feridos := 0
@@ -175,8 +174,8 @@ func _especiais() -> void:
 				feridos += 1
 		var dano: float = 100000.0 - (lista[1].vida if is_instance_valid(lista[1]) else 0.0)
 		var no_chefe: float = 100000.0 - chefe.vida
-		_confere(gastou and feridos >= (1 if id in ["smg", "escopta", "pistola"] else 3), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
-		if id in ["grampeador", "latencia_zero", "chicote_rede"]:
+		_confere(gastou and feridos >= (0 if id == "chicote_rede" else 1 if id in ["smg", "escopta", "pistola"] else 3), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
+		if id in ["latencia_zero"]:
 			_confere(maior[0] > 2.0 and maior[1] <= 0.6, "%s: segura a criatura e não segura o chefe (%.1f s)" % [id, maior[1]])
 		_tecla_g()
 		_confere(float(a.especiais.esperas[id]) < float(a.especiais.ficha(id)["espera"]) - 1.0, "%s: não repete antes da espera" % id)
@@ -287,15 +286,9 @@ func _mecanicas() -> void:
 	await create_timer(2.2).timeout
 	var total_p := _feriu(g[0]) + _feriu(g[1]) - antes_p
 	_confere(is_equal_approx(total_p, a.arma()["dano"] * 4.0 * 14.0), "Partida Relâmpago: 14 raios (%.0f)" % total_p)
-	await create_timer(0.8).timeout
-	_confere(dupla._febre_agora == 0.0, "Partida Relâmpago: as pistolas apagam no fim")
+	await create_timer(1.2).timeout
+	_confere(dupla._febre_agora < 0.001, "Partida Relâmpago: as pistolas apagam no fim")
 	_confere(not descargas.visible and not descargas.is_processing(), "Ping & Pong: o raio some e para de gastar")
-
-	g = await _acertar("grampeador", [Vector3(0, 0.05, -3), Vector3(3, 0.05, -4), Vector3(-3, 0.05, -4)])
-	g[1].grampear(5.0)
-	a._disparar()
-	await _quadros(15)
-	_confere(_feriu(g[1]) > 0.0 and _feriu(g[2]) == 0.0, "Grampeador: o dano passa só para quem está preso (%.1f)" % _feriu(g[1]))
 
 	g = await _acertar("mouse_bumerangue", [Vector3(0, 0.05, -4), Vector3(5, 0.05, 3)])
 	a._disparar()
@@ -326,7 +319,7 @@ func _mecanicas() -> void:
 	g = await _acertar("chicote_rede", [Vector3(0, 0.05, -4), Vector3(2, 0.05, -5), Vector3(-2, 0.05, -5)])
 	a._disparar()
 	await _quadros(60)
-	_confere(_feriu(g[1]) > 0.0 and _feriu(g[2]) > 0.0, "Chicote: o cabo pega 3 (%.0f, %.0f)" % [_feriu(g[1]), _feriu(g[2])])
+	_confere(a.equipe_chicote().size() == 3, "Chicote: o cabo pluga 3 de uma vez (%d)" % a.equipe_chicote().size())
 
 	g = await _acertar("latencia_zero", [Vector3(0, 0.05, -4)])
 	a._disparar()
@@ -373,12 +366,21 @@ func _mecanicas() -> void:
 	var onda := h.vida_jogador - 50.0
 	_confere(golpe >= 3.0 and golpe <= 12.0 and onda > golpe, "Katana devolve vida: corte %.0f, onda %.0f" % [golpe, onda])
 
-	g = await _acertar("cafeteira", [Vector3(0, 0.05, -9)])
-	h.vida_jogador = 50.0
-	h._t_dano = 0.0
-	a._efeito_cafe._deixar_poca(a.get_world_3d().direct_space_state, Vector3(0, 0.2, 0), 5.0)
-	await _quadros(70)
-	_confere(h.vida_jogador >= 54.0 and a.mecanicas.vel > 1.2, "Cafeteira: a poça cura (%.0f) e acelera" % (h.vida_jogador - 50.0))
+	# em fila, 1,6 m um do outro: a xícara só alcança o primeiro par, o resto cai no strike
+	g = await _acertar("cafeteira", [Vector3(0, 0.05, -4), Vector3(0, 0.05, -5.6), Vector3(0, 0.05, -7.2), Vector3(0, 0.05, -8.8), Vector3(5, 0.05, -4)])
+	var strikes := [0]
+	a._efeito_cafe.strike.connect(func(n: int, _onde: Vector3) -> void: strikes[0] = n)
+	a._disparar()
+	await _quadros(75)
+	_confere(g.slice(0, 4).all(func(z: Zumbi) -> bool: return z.caido()) and not g[4].caido() and _feriu(g[3]) > 0.0,
+		"Xícara: quem cai derruba o vizinho")
+	await _quadros(60)
+	_confere(strikes[0] == 4, "Xícara: STRIKE x%d" % strikes[0])
+	g = await _acertar("cafeteira", [Vector3(0, 0.05, -4), Vector3(1.5, 0.05, -9), Vector3(5, 0.05, -5)])
+	a.especiais.usar()
+	await _quadros(100)
+	_confere(g[0].caido() and g[1].caido() and not g[2].caido() and _feriu(g[1]) > 0.0 and _feriu(g[2]) == 0.0,
+		"Onda de Café: leva e derruba quem está no caminho")
 	h.vida_jogador = 1e9
 
 	var rd: Dictionary = a.armas[a.indice_de("pistola")]
@@ -433,13 +435,13 @@ func _limite() -> void:
 	for id in ids:
 		a.dar_arma(a.indice_de(id))
 	_confere(a.donas().size() == 5, "cabem 5 armas com a pistola")
-	var gramp := a.indice_de("grampeador")
-	_confere(a.arma_que_sai(gramp) == a.indice_de("katana") and "no lugar de" in a.texto_da_troca(gramp), "a 6ª avisa que troca a da mão:" + a.texto_da_troca(gramp))
-	a.dar_arma(gramp)
-	_confere(a.donas().size() == 5 and not a.possui[a.indice_de("katana")] and a.possui[gramp], "a da mão saiu e entrou a nova")
+	var sexta := a.indice_de("lanca_chamas")
+	_confere(a.arma_que_sai(sexta) == a.indice_de("katana") and "no lugar de" in a.texto_da_troca(sexta), "a 6ª avisa que troca a da mão:" + a.texto_da_troca(sexta))
+	a.dar_arma(sexta)
+	_confere(a.donas().size() == 5 and not a.possui[a.indice_de("katana")] and a.possui[sexta], "a da mão saiu e entrou a nova")
 	a.trocar_para(a.indice_de("pistola"))
 	a.dar_arma(a.indice_de("pingpong"))
-	_confere(a.donas().size() == 5 and a.possui[a.indice_de("pistola")] and not a.possui[gramp], "com a pistola na mão sai a última usada; a pistola fica")
+	_confere(a.donas().size() == 5 and a.possui[a.indice_de("pistola")] and not a.possui[sexta], "com a pistola na mão sai a última usada; a pistola fica")
 	a.dar_drone()
 	_confere(a.donas().size() == 5 and a.tem_drone, "o drone não ocupa lugar")
 

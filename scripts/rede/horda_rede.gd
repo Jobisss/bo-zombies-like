@@ -194,6 +194,8 @@ func comecou_onda(n: int, quantas: int) -> void:
 func _escolher_alvos() -> void:
 	var lista := jogadores_vivos()
 	for z in vivos:
+		if z.servico and z.servico.modo != ServicoChicote.Modo.NADA:
+			continue  # o chicote escolhe
 		var melhor: Node3D = null
 		var md := INF
 		for j in lista:
@@ -248,12 +250,12 @@ func _vigiar_travados(dt: float) -> void:
 		return
 	var espaco := get_world_3d().direct_space_state
 	for z in vivos:
-		if z.morto or z._nascendo > 0.0 or not is_instance_valid(z.alvo):
+		if z.morto or z._nascendo > 0.0 or z.na_equipe() or not is_instance_valid(z.alvo):
 			continue
 		var p := z.global_position
 		var d := p.distance_to(z.alvo.global_position)
 		var caiu_do_mapa := p.y < z.alvo.global_position.y - 12.0
-		var ocupada := d < 3.0 or z.grampeado > 0.0 or (z.na_janela != Vector3.INF and d < 25.0)
+		var ocupada := d < 3.0 or (z.na_janela != Vector3.INF and d < 25.0)
 		if ocupada or d < z.melhor_dist - 0.5:
 			z.melhor_dist = d
 			z.sem_avanco = 0.0
@@ -329,6 +331,11 @@ func golpe_de(quem: int, id: int, g: Dictionary) -> void:
 		return
 	var r: JogadorRemoto = partida.remotos.get(quem)
 	var dir := (z.global_position - r.global_position).normalized() if r else z.global_basis.z
+	if g.has("servico"):
+		ServicoChicote.atender(z, quem, int(g["servico"][0]), int(g["servico"][1]))
+		return
+	if z.na_equipe() and not g.has("morto"):
+		return  # tiro que saiu antes de o convidado saber que ela mudou de lado
 	if g.has("escudo_no"):
 		if z.escudo_no:
 			z.escudo_no.absorver(maxf(float(g["escudo_no"]), 0.0))
@@ -344,12 +351,11 @@ func golpe_de(quem: int, id: int, g: Dictionary) -> void:
 		z._flinch = minf(z._flinch + 0.15 + dano * 0.002, 0.5)
 	if g.has("empurrao"):
 		z.empurrao += (g["empurrao"] as Vector3).limit_length(8.0)
-	if g.has("grampo"):
-		# grampear() já corta o tempo do Pesado pela metade, e lá no convidado já cortou
-		z.grampear(float(g["grampo"]) * (2.0 if z.tipo == ModeloZumbi.Tipo.PESADO else 1.0))
 	if g.has("tonto") and "_atordoado" in z:
 		z.set("_atordoado", float(g["tonto"]))
 		z._ataque = -1.0
+	if g.has("caiu"):
+		z.escorregar(clampf(float(g["caiu"]), 0.0, 4.0), Vector3.ZERO, true)  # o tranco vem em "empurrao"
 	if g.has("fone") and z.fone:
 		z.fone.pedido(String(g["fone"][0]), g["fone"][1])
 	if g.has("cara") and z.conexao:

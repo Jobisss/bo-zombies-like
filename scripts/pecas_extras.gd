@@ -681,6 +681,10 @@ static func _veiculos(pecas: Dictionary) -> void:
 		"nome": "Hatch popular com escada no teto", "cat": "Veículos", "solido": true,
 		"variantes": cores_carro, "colisoes": hatch_col, "partes": _hatch(true),
 	}
+	pecas["carro_servico"] = {
+		"nome": "Hatch da equipe de rua (escada no teto, faróis acesos)", "cat": "Veículos", "solido": true,
+		"variantes": cores_carro, "colisoes": hatch_col, "partes": _hatch(true),
+	}
 	pecas["caminhonete_madeira"] = {
 		"nome": "Caminhonete com carroceria de madeira", "cat": "Veículos", "solido": true,
 		"variantes": [
@@ -740,14 +744,13 @@ static func _hatch(com_escada: bool) -> Array:
 	for i in 3:
 		p.append(_p(Vector3(0.68, 0.012, 0.01), Vector3(0, 0.6 + i * 0.03, 1.896), METAL_ESC))
 	for x in [-0.53, 0.53]:
-		p.append(_p(Vector3(0.3, 0.14, 0.03), Vector3(x, 0.64, 1.875), Color("#F5F0D8")))
+		p.append(_p(Vector3(0.36, 0.18, 0.04), Vector3(x, 0.64, 1.88), Color.WHITE, {"forma": "patio", "conjunto": "farol", "atlas": "patio", "detalhe": true}))
 		p.append(_p(Vector3(0.07, 0.07, 0.03), Vector3(x * 1.33, 0.57, 1.865), Color("#F2A64B")))
 	p.append(_p(Vector3(0.34, 0.11, 0.01), Vector3(0, 0.33, 1.935), Color("#E6E8EA")))
 	# traseira
 	p.append(_p(Vector3(1.56, 0.15, 0.12), Vector3(0, 0.34, -1.87), Color("#3A3D42"), {"forma": "chanfrado"}))
 	for x in [-0.6, 0.6]:
-		p.append(_p(Vector3(0.22, 0.18, 0.03), Vector3(x, 0.66, -1.875), Color("#D9453E")))
-		p.append(_p(Vector3(0.22, 0.05, 0.03), Vector3(x, 0.545, -1.875), Color("#F2A64B")))
+		p.append(_p(Vector3(0.28, 0.24, 0.04), Vector3(x, 0.64, -1.88), Color.WHITE, {"forma": "patio", "conjunto": "lanterna", "atlas": "patio", "detalhe": true}))
 	p.append(_p(Vector3(0.34, 0.11, 0.01), Vector3(0, 0.62, -1.89), Color("#E6E8EA")))
 	p.append(_p(Vector3(0.9, 0.012, 0.01), Vector3(0, 0.885, -1.8), Color("#55595F")))  # borda da tampa
 	# rodas
@@ -811,7 +814,7 @@ static func _caminhonete() -> Array:
 		p.append(_p(Vector3(1.28, 0.015, 0.01), Vector3(0, 0.68 + i * 0.06, 2.627), METAL))
 	for x in [-0.58, 0.58]:
 		p.append(_cil_z(0.22, 0.03, Vector3(x, 0.8, 2.625), CROMO, {"radiais": 12}))
-		p.append(_cil_z(0.18, 0.02, Vector3(x, 0.8, 2.64), Color("#F5F0D8"), {"radiais": 12}))
+		p.append(_p(Vector3(0.24, 0.24, 0.03), Vector3(x, 0.8, 2.645), Color.WHITE, {"forma": "patio", "conjunto": "farol_redondo", "atlas": "patio", "detalhe": true}))
 	p.append(_p(Vector3(1.96, 0.16, 0.14), Vector3(0, 0.5, 2.63), CROMO, {"forma": "chanfrado"}))
 	p.append(_p(Vector3(0.34, 0.11, 0.01), Vector3(0, 0.5, 2.705), Color("#E6E8EA")))
 	# chassi e paralamas traseiros
@@ -851,7 +854,7 @@ static func _caminhonete() -> Array:
 		p.append(_p(Vector3(0.025, 0.02, 0.025), Vector3(x, 1.37, -2.65), METAL_ESC))  # trinco
 	p.append(_p(Vector3(1.9, 0.12, 0.12), Vector3(0, 0.64, -2.66), METAL_ESC, {"forma": "chanfrado"}))
 	for x in [-0.82, 0.82]:
-		p.append(_p(Vector3(0.14, 0.1, 0.04), Vector3(x, 0.78, -2.65), Color("#D9453E")))
+		p.append(_p(Vector3(0.2, 0.15, 0.05), Vector3(x, 0.8, -2.66), Color.WHITE, {"forma": "patio", "conjunto": "lanterna", "atlas": "patio", "detalhe": true}))
 	p.append(_p(Vector3(0.34, 0.11, 0.01), Vector3(0, 0.8, -2.645), Color("#E6E8EA")))
 	# rodas
 	for x in [-0.8, 0.8]:

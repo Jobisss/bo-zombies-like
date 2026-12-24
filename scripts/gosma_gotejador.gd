@@ -146,7 +146,8 @@ func _multi(nome: String, malha: Mesh, quantas: int) -> MultiMesh:
 
 ## O Nó Fantasma da história tem os golpes dele (Chefes).
 func ativa() -> bool:
-	return not z.morto and not z.fixo and not z.has_node("Chefe")
+	return not z.morto and not z.fixo and not z.has_node("Chefe") \
+		and not (z.servico and z.servico.modo != ServicoChicote.Modo.NADA)
 
 
 func atacando() -> bool:
@@ -213,7 +214,7 @@ func _atacar(delta: float) -> void:
 	t += delta
 	_espera -= delta
 	var parado := not ativa() or z._atordoado > 0.0 or (_dono() and z.na_janela != Vector3.INF) \
-		or z._escalando >= 0.0 or z._nascendo > 0.0 or z._puxao_chicote_t > 0.0
+		or z._escalando >= 0.0 or z._nascendo > 0.0
 	if parado:
 		if fase != Fase.ANDA:
 			comecar("", Vector3.ZERO)

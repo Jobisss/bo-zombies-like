@@ -9,7 +9,8 @@ const PALETAS := {
 	"biatrix": Color("#B4E88F"), "escopta": Color("#FFAAAA"),
 	# cor transparente = mantém as cores do modelo (as duas pistolas, menta e lilás)
 	"pingpong": Color(0, 0, 0, 0), "katana": Color("#B9B4F2"), "katana_turbo": Color(0, 0, 0, 0), "biatrix_turbo": Color(0, 0, 0, 0), "escopta_turbo": Color(0, 0, 0, 0),
-	"pingpong_turbo": Color(0, 0, 0, 0),
+	"pingpong_turbo": Color(0, 0, 0, 0), "lanca_chamas": Color(0, 0, 0, 0), "lanca_chamas_turbo": Color(0, 0, 0, 0),
+	"cafeteira": Color(0, 0, 0, 0), "cafeteira_turbo": Color(0, 0, 0, 0),
 }
 const CONTORNO := Color("#292433")
 
@@ -91,6 +92,14 @@ func _modelo(id: String) -> Node3D:
 			var dupla := ModeloPingpongTurbo.new()
 			dupla.pistolas[1].position = Vector3(-0.12, 0.075, 0.14)
 			return dupla
+		"lanca_chamas":
+			return ModeloLancaChamas.criar()
+		"lanca_chamas_turbo":
+			return ModeloLancaChamasTurbo.new()
+		"cafeteira":
+			return ModeloCafeteira.criar_mostra()
+		"cafeteira_turbo":
+			return ModeloCafeteiraTurbo.new()
 		"katana_turbo":
 			return ModeloKatanaTurbo.new()
 		"escopta":
@@ -110,7 +119,7 @@ func _modelo(id: String) -> Node3D:
 func _limites(modelo: Node3D) -> AABB:
 	if modelo is MeshInstance3D:
 		return modelo.get_aabb()
-	var malhas := modelo.find_children("*", "MeshInstance3D", true, false)
+	var malhas := modelo.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return m.name != "ChamaPiloto")
 	var caixa := AABB()
 	for malha: MeshInstance3D in malhas:
 		var local := modelo.global_transform.affine_inverse() * malha.global_transform * malha.get_aabb()
