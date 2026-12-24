@@ -49,7 +49,7 @@ static func pecas(p: Callable) -> Dictionary:
 
 static func _planta(p: Callable, nome: String, especie: String) -> Dictionary:
 	return {"nome": nome, "cat": CAT, "solido": false, "partes": [
-		p.call(TAM_VASO, Vector3(0, 0.19, 0), Color("#4A4E57"), {"forma": "vaso_planta", "especie": especie, "atlas": "plantas", "var": true}),
+		p.call(TAM_VASO, Vector3(0, 0.19, 0), Color("#4A4E57"), {"forma": "vaso_planta", "especie": especie, "atlas": "plantas", "var": true, "meta": "vaso"}),
 		p.call(TAM_FOLHAS, Vector3(0, 0.68, 0), Color.WHITE, {"forma": "folhagem", "especie": especie, "atlas": "plantas"}),
 	]}
 

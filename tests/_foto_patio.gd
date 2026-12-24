@@ -1,54 +1,60 @@
 extends SceneTree
-## Fotos do Pátio (etapa 3; não é teste).
-## xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s tests/_foto_patio.gd -- <saida>
+## Fotos do Pátio (não é teste). xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s tests/_foto_patio.gd -- <saida> [só esta vista...]
 const VISTAS := [
-	["p1_saindo_do_galpao", Vector3(54.0, 1.6, 33.5), Vector3(40.0, 1.6, 50.0)],
-	["p2_ilha_trem", Vector3(14.0, 1.6, 40.0), Vector3(32.0, 1.0, 46.0)],
-	["p3_ceu_sul", Vector3(30.0, 1.6, 36.0), Vector3(30.0, 3.0, 60.0)],
-	["p4_pegadas_bau", Vector3(4.5, 1.6, 34.0), Vector3(10.5, 0.3, 42.0)],
-	["p5_cacamba_postes", Vector3(14.0, 1.6, 48.0), Vector3(3.0, 1.2, 54.0)],
-	["p6_portao_arena_fechado", Vector3(57.5, 1.6, 34.0), Vector3(63.7, 1.3, 35.0)],
-	["ENCAIXA"],
-	["p7_modulo_encaixado", Vector3(61.0, 1.6, 33.0), Vector3(63.7, 1.2, 33.8)],
-	["p8_portao_aberto", Vector3(57.5, 1.6, 34.0), Vector3(66.0, 1.6, 36.0)],
+	["41_da_recepcao", Vector3(6.0, 0, 33.0), Vector3(30.0, 1.0, 47.0)],
+	["42_do_galpao", Vector3(54.0, 0, 33.2), Vector3(32.0, 0.8, 47.0)],
+	["43_leste", Vector3(57.0, 0, 46.5), Vector3(30.0, 1.0, 48.0)],
+	["44_oeste", Vector3(3.0, 0, 48.0), Vector3(30.0, 1.0, 46.0)],
+	["45_fachada", Vector3(30.0, 0, 51.5), Vector3(30.0, 1.8, 32.0)],
+	["46_vagas", Vector3(27.0, 0, 42.0), Vector3(36.0, 0.8, 54.0)],
+	["47_alto", Vector3(32.0, 17.0, 62.0), Vector3(32.0, 0.0, 43.0)],
+	["48_farol", Vector3(16.6, 0, 47.6), Vector3(18.8, 0.5, 53.0), "carro"],
+	["49_equipe", Vector3(51.6, 0, 40.2), Vector3(46.5, 0.5, 44.0)],
+	["50_vagas_leste", Vector3(30.0, 0, 47.0), Vector3(41.0, 0.8, 53.0)],
+	["52_toldo", Vector3(10.0, 0, 41.0), Vector3(7.5, 1.6, 32.0)],
+	["51_carga", Vector3(50.0, 0, 42.0), Vector3(57.0, 0.8, 36.0)],
 ]
+
+
 func _initialize() -> void:
-	var saida: String = OS.get_cmdline_user_args()[0]
-	DirAccess.make_dir_recursive_absolute(saida)
+	var a := OS.get_cmdline_user_args()
+	DirAccess.make_dir_recursive_absolute(a[0])
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	main.aplicar_tipo_luz("noite", 0.42)
 	main.carregar("terreo_expandido")
 	await process_frame
 	main._entrar_no_teste()
 	main.horda.ligada = false
-	main.jogador.travado = true
-	main.jogador.set_physics_process(false)
-	main.atirador.visible = false
-	main.missao.definir_energia(true)
-	main.missao._ir_para(6)
-	var cam := Camera3D.new()
-	cam.fov = 80.0
-	cam.near = 0.03
-	root.add_child(cam)
-	var t0 := Time.get_ticks_msec()
-	for k in 30: await process_frame
-	while main.luz_assada.assando() and Time.get_ticks_msec() - t0 < 120000:
+	var j: Jogador = main.jogador
+	j.travado = true
+	j.set_physics_process(false)
+	for p in main.progressao.portas:
+		if not p["aberta"]: main.progressao._abrir(p)
+	if main.missao: main.missao.definir_energia(true)
+	var luz: LuzAssada = main.luz_assada
+	luz.pressa = true
+	var todas: Array = []
+	for z in main.construtor.zonas_vis: todas.append(z["nome"])
+	luz.pedir_zonas(todas)
+	while not luz.zonas_prontas(todas) or is_instance_valid(main._tela_carregando) or luz.assando() or not luz._faltam().is_empty():
 		await process_frame
+	print("LUZ ms=%d vertices=%d" % [luz.ultimo_ms, luz.ultimo_vertices])
+	main.atirador.visible = false
+	var rs := RenderingServer
 	for v in VISTAS:
-		if v.size() == 1:
-			main.missao._mostrar_encaixe(true)
-			main.progressao.abrir_pela_missao(main.progressao.porta_entre("Pátio", "Arena"))
-			var t1 := Time.get_ticks_msec()
-			while Time.get_ticks_msec() - t1 < 2500:
-				await process_frame
-			for k in 10: await process_frame
-			continue
-		main.jogador.global_position = v[1] - Vector3(0, 1.6, 0)
-		main.jogador.look_at(Vector3(v[2].x, main.jogador.global_position.y, v[2].z), Vector3.UP)
-		main.jogador.camera.look_at(v[2])
-		for k in 8: await process_frame
-		root.get_texture().get_image().save_jpg(saida.path_join(v[0] + ".jpg"), 0.85)
-		var rs := RenderingServer
-		print("VISTA %s draws=%d" % [v[0], rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		if a.size() > 1 and not a.slice(1).has(String(v[0]).left(2)): continue
+		j.global_position = v[1]
+		j.olhar_para(v[2])
+		main._atualizar_zonas(false)
+		if main.salas_longe: main.salas_longe.terminar()
+		for k in 10: await process_frame
+		if v.size() > 3:
+			for r in main.interativos.reacoes._todas:
+				if r["tipo"] == "carro" and (r["centro"] as Vector3).distance_to(v[1]) < 6.4:
+					main.interativos.reacoes.reagir(r, r["centro"], Vector3.RIGHT)
+			await create_timer(0.35).timeout
+		root.get_texture().get_image().save_png(a[0].path_join(v[0] + ".png"))
+		print("VISTA %s draws=%d tris=%d" % [v[0], rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	quit()

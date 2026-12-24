@@ -127,6 +127,22 @@ func _initialize() -> void:
 	_confere(absf(por["geladeira_copa"]["portas"][0].rotation.y) < 0.01, "a geladeira fecha")
 	_confere(re._mexendo.is_empty() and (por["impressora_salao"]["no"] as Node3D).transform.is_equal_approx(por["impressora_salao"]["base"]), "a impressora para no lugar")
 
+	print("Vaso de planta")
+	var vaso: Dictionary = {}
+	for o in main.interativos._objetos:
+		if o["def"].get("vaso", false):
+			vaso = o
+	var no_vaso: Node3D = vaso["no"]
+	var onde: Vector3 = vaso["corpo"].global_position + Vector3.UP * 0.25
+	main.interativos.levar_tiro(vaso["corpo"], onde, Vector3.RIGHT, 15.0)
+	_confere(not vaso["quebrou"], "o 1º tiro de pistola só empurra")
+	var filhos := re.get_child_count()
+	main.interativos.levar_tiro(vaso["corpo"], onde, Vector3.RIGHT, 15.0)
+	_confere(vaso["quebrou"] and re.get_child_count() >= filhos + 8, "o 2º despedaça em cacos (%d peças)" % (re.get_child_count() - filhos))
+	await _segundos(1.0)
+	_confere(re.get_child_count() == filhos + 2, "os cacos parados viram uma malha só, mais a terra")
+	_confere(not is_instance_valid(vaso["corpo"]) and no_vaso.global_basis.y.angle_to(Vector3.UP) > 0.6, "a planta tomba e não segura mais tiro")
+
 	print("Explosão")
 	re.explosao(Vector3(0, 2.0, 0), 4.0)
 	_confere(por["luz_quadrada"]["quebrada"], "explosão perto estoura a luminária")

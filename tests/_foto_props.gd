@@ -24,9 +24,16 @@ const VISTAS := [
 	["24_vidro_quebra", Vector3(28.6, 0, 24.6), Vector3(33.0, 1.3, 19.5), ["painel_vidro", Vector3(31, 0, 22), 0.22]],
 	["25_vidro_depois", Vector3(28.6, 0, 24.6), Vector3(33.0, 1.0, 19.5), ["", Vector3.ZERO, 1.5]],
 	["26_geladeira", Vector3(2.9, 0, 8.6), Vector3(0.6, 1.0, 9.8), ["geladeira_copa", Vector3(0.5, 0, 9.8), 0.8]],
-	["27_carro", Vector3(41.6, 0, 48.0), Vector3(37.5, 0.8, 46.0), ["carro_hatch", Vector3(37, 0, 46), 0.3]],
-	["29_cafe", Vector3.ZERO, Vector3.ZERO, ["maquina_cafe_copa", Vector3(12, 0, 0), 0.5]],
+	["31_geladeira_dentro", Vector3(1.75, 0, 9.55), Vector3(0.5, 1.05, 9.8), ["geladeira_copa", Vector3(0.5, 0, 9.8), 0.6]],
+	["32_congelador", Vector3(1.45, 0, 9.75), Vector3(0.5, 1.6, 9.8), ["geladeira_copa", Vector3(0.5, 0, 9.8), 1.0]],
+	["33_frigobar", Vector3.ZERO, Vector3.ZERO, ["frigobar_copa", Vector3(10, 0, 0), 0.7]],
+	["27_carro", Vector3(16.6, 0, 47.6), Vector3(18.8, 0.5, 53.0), ["carro_hatch", Vector3(18.3, 0, 53.5), 0.3]],
+	["29_cafe", Vector3.ZERO, Vector3.ZERO, ["maquina_cafe_copa", Vector3(12, 0, 0), 1.7]],
 	["30_rack", Vector3.ZERO, Vector3.ZERO, ["rack_servidor_fileira", Vector3(60, 0, 8), 0.06]],
+	["36_carpete", Vector3(27.5, 0, 24.2), Vector3(18.0, 0.0, 26.5)],
+	["37_telas", Vector3(27.2, 0, 21.0), Vector3(25.8, 0.9, 18.7)],
+	["34_vaso_quebra", Vector3(36.9, 0, 26.6), Vector3(39.2, 0.4, 25.2), ["vaso", Vector3(39.2, 0, 25.2), 0.16]],
+	["35_vaso_depois", Vector3(36.9, 0, 26.6), Vector3(39.2, 0.4, 25.2), ["", Vector3.ZERO, 1.2]],
 	["28_impressora", Vector3.ZERO, Vector3.ZERO, ["impressora_salao", Vector3(20, 0, 20), 0.6]],
 ]
 
@@ -90,6 +97,11 @@ func _perto(main: Node, id: String, p: Vector3) -> Dictionary:
 
 
 func _agir(main: Node, r: Dictionary, id: String, de: Vector3) -> void:
+	if id == "vaso":
+		for o in main.interativos._objetos.duplicate():
+			if o["def"].get("vaso", false) and de.distance_to((o["no"] as Node3D).global_position) < 4.0:
+				main.interativos._quebrar_vaso(o, (o["no"] as Node3D).global_position - de)
+		return
 	if r.is_empty():
 		return
 	var re: Reacoes = main.interativos.reacoes

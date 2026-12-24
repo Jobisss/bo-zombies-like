@@ -81,9 +81,7 @@ static func _frigobar(p: Callable) -> Array:
 		p.call(Vector3(0.012, 0.676, 0.019), Vector3(0.268, 0.42, 0.275), CINZA, porta),
 		p.call(Vector3(0.026, 0.19, 0.016), Vector3(0.227, 0.59, 0.282), PEDRA, porta),
 	]
-	var cores := [Color("#E8A0A8"), Color("#8FB8E8"), Color("#F7D154"), Color("#A8DCC8")]
-	for k in 8:
-		a.append(p.call(Vector3(0.08, 0.14, 0.08), Vector3(-0.17 + (k % 4) * 0.112, 0.125 + (k / 4) * 0.375, 0.05), cores[(k * 3) % 4], {"detalhe": true}))
+	a.append(p.call(Vector3(0.5, 0.7, 0.4), Vector3.ZERO, Color.WHITE, {"forma": "comida", "conjunto": "frigobar", "atlas": "comida", "detalhe": true}))
 	return a
 
 

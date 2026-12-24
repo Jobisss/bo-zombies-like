@@ -88,14 +88,12 @@ static func _geladeira(p: Callable) -> Array:
 		p.call(Vector3(0.7, 1.76, 0.01), Vector3(0, 1.0, -0.283), dentro, {"emissivo": true}),
 	]
 	for y in [0.5, 0.92]:
-		a.append(p.call(Vector3(0.7, 0.02, 0.5), Vector3(0, y, -0.03), S.BRANCO))
-	# comida: leite, latas, pote, melancia e o gelo em cima
-	for item in [[-0.22, 0.62, 0.1, 0.22, S.BRANCO], [-0.08, 0.59, 0.09, 0.15, S.ROSA], [0.03, 0.59, 0.09, 0.15, S.MENTA],
-			[0.2, 0.6, 0.2, 0.17, S.LILAS], [-0.18, 1.02, 0.2, 0.17, S.AMARELO], [0.1, 1.0, 0.09, 0.13, S.AZUL],
-			[0.22, 1.0, 0.09, 0.13, S.AZUL], [-0.12, 0.24, 0.28, 0.24, S.SALVIA], [0.18, 0.2, 0.18, 0.16, S.CARAMELO], [0.0, 1.5, 0.4, 0.16, S.AZUL]]:
-		a.append(p.call(Vector3(item[2], item[3], 0.12), Vector3(item[0], item[1], 0.02), item[4], {"detalhe": true}))
+		a.append(p.call(Vector3(0.7, 0.02, 0.42), Vector3(0, y, -0.07), S.BRANCO))
+	for c in ["prateleiras", "congelador"]:
+		a.append(p.call(Vector3(0.7, 1.7, 0.4), Vector3.ZERO, Color.WHITE, {"forma": "comida", "conjunto": c, "atlas": "comida", "detalhe": true}))
 	var baixo := {"meta": "porta_baixo"}
 	var cima := {"meta": "porta_cima"}
+	a.append(p.call(Vector3(0.7, 1.2, 0.1), Vector3.ZERO, Color.WHITE, baixo.merged({"forma": "comida", "conjunto": "porta", "atlas": "comida", "detalhe": true})))
 	a.append(p.call(Vector3(0.8, 1.28, 0.06), Vector3(0, 0.73, 0.32), S.CREME, baixo.merged({"forma": "chanfrado"})))
 	a.append(p.call(Vector3(0.8, 0.54, 0.06), Vector3(0, 1.67, 0.32), S.CREME, cima.merged({"forma": "chanfrado"})))
 	a.append(p.call(Vector3(0.035, 0.32, 0.05), Vector3(0.3, 1.6, 0.37), S.GRAFITE, cima))
