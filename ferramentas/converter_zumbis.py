@@ -22,7 +22,8 @@ from pathlib import Path
 
 import numpy as np
 import pymeshlab
-from PIL import Image
+from PIL import Image, ImageDraw
+from scipy.ndimage import binary_dilation, distance_transform_edt
 from scipy.spatial import cKDTree
 
 DESTINO = Path(__file__).resolve().parent.parent / "dados" / "zumbis"
@@ -201,6 +202,105 @@ def converter(nome: str, arquivo: Path, altura: float):
     return salvar(nome, altura, posado, uv, idx, osso, juntas_posadas, tex)
 
 
+def escolher_ossos(vs, uvs, tri, posado, uv, osso):
+    """Osso de cada vértice da malha reduzida.
+
+    Com os braços para a frente, uma mão pode entrar na outra: o vértice original mais perto às
+    vezes é da mão errada, e a pele estica de uma mão até a outra quando os braços se mexem. A
+    posição na textura separa as duas: entre os vizinhos, vale o que está perto nas duas coisas.
+    Depois, ilhas pequenas (até 6 pontos com o osso diferente de tudo em volta) seguem a vizinhança."""
+    dist, perto = cKDTree(posado).query(vs, k=48)
+    duv = np.linalg.norm(uv[perto] - uvs[:, None, :], axis=2)
+    osso_v = osso[perto[np.arange(len(vs)), (dist + duv * 1.5).argmin(1)]].copy()
+    _, g = np.unique(np.round(vs, 5), axis=0, return_inverse=True)
+    g = g.reshape(-1)
+    n = g.max() + 1
+    # o mesmo ponto em duas partes da textura: um osso só, senão a costura abre
+    votos = np.zeros((n, 8))
+    np.add.at(votos, (g, osso_v), 1)
+    pt = votos.argmax(1)
+    viz = [set() for _ in range(n)]
+    for a, b, c in g[tri]:
+        viz[a] |= {b, c}
+        viz[b] |= {a, c}
+        viz[c] |= {a, b}
+    for _ in range(4):
+        visto = np.zeros(n, bool)
+        mudou = False
+        for i in range(n):
+            if visto[i]:
+                continue
+            ilha, fila = [i], [i]
+            visto[i] = True
+            fora = []
+            while fila:
+                for q in viz[fila.pop()]:
+                    if pt[q] != pt[i]:
+                        fora.append(pt[q])
+                    elif not visto[q]:
+                        visto[q] = True
+                        ilha.append(q)
+                        fila.append(q)
+            if len(ilha) <= 6 and fora:
+                pt[ilha] = np.bincount(fora).argmax()
+                mudou = True
+        if not mudou:
+            break
+    # pedaço de "braço" colado só na cabeça é mecha de cabelo: não pode balançar com o braço
+    visto = np.zeros(n, bool)
+    for i in range(n):
+        if visto[i] or pt[i] not in (3, 4):
+            continue
+        ilha, fila = [i], [i]
+        visto[i] = True
+        fora = set()
+        while fila:
+            for q in viz[fila.pop()]:
+                if pt[q] != pt[i]:
+                    fora.add(int(pt[q]))
+                elif not visto[q]:
+                    visto[q] = True
+                    ilha.append(q)
+                    fila.append(q)
+        if fora == {2}:
+            pt[ilha] = 2
+    return pt[g]
+
+
+def estender_cores(tex, uv, idx, uvs, tri):
+    """Pinta o fundo preto entre os retalhos da textura com a cor do retalho mais perto.
+
+    A malha reduzida passa um pouco da borda dos retalhos (e a textura menor mistura a borda com o
+    fundo): sem isto aparecem rasguinhos pretos na roupa e na pele."""
+    im = np.asarray(tex.convert("RGB"))
+    h, w = im.shape[:2]
+    usado = Image.new("L", (w, h), 0)
+    lapis = ImageDraw.Draw(usado)
+    for t in uv[idx] * [w, h]:
+        lapis.polygon([tuple(q) for q in t], fill=255)
+    fundo = np.asarray(usado) == 0
+    # a borda do retalho já vem misturada com o preto
+    fundo |= binary_dilation(fundo, iterations=3) & (im.sum(2) < 60)
+    if fundo.all():
+        return tex
+    ij = distance_transform_edt(fundo, return_distances=False, return_indices=True)
+    cheio = im[ij[0], ij[1]].copy()
+    # onde um triângulo da malha reduzida pega o fundo, vale a cor dele mesmo, não a do vizinho
+    for t in uvs[tri] * [w, h]:
+        x0, y0 = np.maximum(np.floor(t.min(0)).astype(int) - 2, 0)
+        x1, y1 = np.minimum(np.ceil(t.max(0)).astype(int) + 3, [w, h])
+        if x1 <= x0 or y1 <= y0:
+            continue
+        area = Image.new("L", (int(x1 - x0), int(y1 - y0)), 0)
+        ImageDraw.Draw(area).polygon([tuple(q) for q in t - [x0, y0]], fill=255, outline=255, width=3)
+        dentro = np.asarray(area) > 0
+        vazio = dentro & fundo[y0:y1, x0:x1]
+        bom = dentro & ~fundo[y0:y1, x0:x1]
+        if vazio.any() and bom.any():
+            cheio[y0:y1, x0:x1][vazio] = np.median(im[y0:y1, x0:x1][bom], axis=0)
+    return Image.fromarray(cheio)
+
+
 def salvar(nome, altura, posado, uv, idx, osso, juntas_posadas, tex):
     # reduz mantendo a UV por canto de triângulo (o filtro com textura precisa de malha
     # carregada de arquivo com material: vai por um OBJ temporário, com as costuras soldadas)
@@ -243,10 +343,7 @@ def salvar(nome, altura, posado, uv, idx, osso, juntas_posadas, tex):
     vs = np.array(vs)
     uvs = np.array(uvs)
     tri = np.array(novo_idx).reshape(-1, 3)
-    # osso: o do vértice original mais perto
-    arvore = cKDTree(posado)
-    _, perto = arvore.query(vs)
-    osso_v = osso[perto]
+    osso_v = escolher_ossos(vs, uvs, tri, posado, uv, osso)
     # normais lisas por posição (sem costura de UV)
     nrm = np.zeros_like(vs)
     fn = np.cross(vs[tri[:, 1]] - vs[tri[:, 0]], vs[tri[:, 2]] - vs[tri[:, 0]])
@@ -269,7 +366,7 @@ def salvar(nome, altura, posado, uv, idx, osso, juntas_posadas, tex):
         arq.write(uvs.astype("<f4").tobytes())
         arq.write(osso_v.astype(np.uint8).tobytes())
         arq.write(tri.astype("<u4").tobytes())
-    tex.resize((TEXTURA, TEXTURA), Image.LANCZOS).save(DESTINO / f"{nome}.png", optimize=True)
+    estender_cores(tex, uv, idx, uvs, tri).resize((TEXTURA, TEXTURA), Image.LANCZOS).save(DESTINO / f"{nome}.png", optimize=True)
 
     jp = juntas_posadas
     cab = vs[osso_v == 2]

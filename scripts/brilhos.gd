@@ -3,6 +3,8 @@ extends MeshInstance3D
 ## Brilhos falsos das luminárias (clima "noite"): o cone de luz que sai do painel e do spot,
 ## e um halo virado para a câmera em cada luminária. Nada de luz de verdade: é uma malha só,
 ## transparente e somando cor (1 draw call para o mapa inteiro, custo quase zero na GT 710).
+## Também na mesma malha: o clarão no teto em volta do painel e o reflexo da luminária no piso, que
+## anda com a câmera (a conta do espelho é feita no vértice: 1 quadrado por luminária).
 
 const ESPERA := 0.4
 ## Cone do painel: quanto desce e o quanto abre embaixo (metros).
@@ -12,11 +14,19 @@ const CONE_ABRE := 0.48
 const SPOT_COMPRIMENTO := 1.15
 const SPOT_RAIO := 0.29
 ## Força do brilho no topo do cone e do halo.
-const FORCA_CONE := 0.032
+const FORCA_CONE := 0.06
 const FORCA_SPOT := 0.022
-const HALO_PAINEL := 0.55
+const HALO_PAINEL := 0.8
 const HALO_SPOT := 0.19
 const FORCA_HALO := 0.35
+## Clarão no teto em volta do painel: raio (m) e força.
+const CLARAO_RAIO := 1.7
+const FORCA_CLARAO := 0.20
+## Reflexo no piso: força no piso liso e no carpete (quase nada).
+const FORCA_REFLEXO := 0.30
+const FORCA_REFLEXO_CARPETE := 0.07
+## Poste e luminária alta: o facho desce e abre mais.
+const ALTURA_POSTE := 3.6
 ## Halo das telas (monitores): menor e mais fraco que o da luminária.
 const HALO_TELA := 0.6
 const FORCA_TELA := 0.3
@@ -26,20 +36,42 @@ shader_type spatial;
 render_mode unshaded, skip_vertex_transform, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 varying float v_halo;
 varying vec2 v_canto;
+varying float v_some;
 void vertex() {
 	v_halo = UV2.x;
 	v_canto = UV;
+	v_some = 1.0;
+	if (UV2.x > 1.5 && UV2.x < 2.5) {
+		// reflexo no piso: VERTEX = luminária, UV2.y = altura do piso, CUSTOM0 = retângulo do piso
+		vec3 cam = CAMERA_POSITION_WORLD;
+		float h = VERTEX.y - UV2.y;
+		float olho = max(cam.y - UV2.y, 0.05);
+		vec2 ate = cam.xz - VERTEX.xz;
+		float dist = length(ate);
+		vec2 dir = dist > 0.01 ? ate / dist : vec2(0.0, 1.0);
+		vec2 p = VERTEX.xz + ate * (h / (h + olho));
+		// some fora do piso da própria sala, longe demais e bem embaixo dos pés
+		vec2 dentro = min(p - CUSTOM0.xy, CUSTOM0.zw - p);
+		v_some = smoothstep(0.1, 0.9, min(dentro.x, dentro.y)) * smoothstep(20.0, 11.0, dist) * mix(0.45, 1.0, smoothstep(1.0, 6.0, dist));
+		p += vec2(-dir.y, dir.x) * UV.x * (0.55 + dist * 0.02) + dir * UV.y * (0.8 + dist * 0.11);
+		VERTEX = vec3(p.x, UV2.y + 0.015, p.y);
+	}
 	// tudo em espaço de câmera (skip_vertex_transform): o halo se abre de frente para a câmera
 	VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	if (UV2.x > 0.5) {
+	if (UV2.x > 1.5) {
+		VERTEX.z += 0.015;
+	} else if (UV2.x > 0.5) {
 		VERTEX.xy += UV * UV2.y;
 		VERTEX.z += 0.05;
 	}
 }
 void fragment() {
-	float a = COLOR.a;
-	if (v_halo > 0.5) {
+	float a = COLOR.a * v_some;
+	if (v_halo > 1.5) {
+		float r = 1.0 - clamp(length(v_canto), 0.0, 1.0);
+		a *= r * r * (3.0 - 2.0 * r);
+	} else if (v_halo > 0.5) {
 		float r = 1.0 - clamp(length(v_canto), 0.0, 1.0);
 		a *= 0.45 * r * r;
 	} else {
@@ -53,7 +85,7 @@ void fragment() {
 """
 
 var construtor: Construtor
-var cor := Color(1.0, 0.78, 0.48)
+var cor := Color(1.0, 0.84, 0.58)
 var _versao := -1
 var _maior_halo := 0.0
 var _espera := -1.0
@@ -91,6 +123,9 @@ func ligar(sim: bool) -> void:
 func reconstruir() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom(0, Color(0, 0, 0, 0))
+	var pisos := _pisos()
 	var n := 0
 	_maior_halo = 0.0
 	for i in construtor._nos.size():
@@ -111,8 +146,14 @@ func reconstruir() -> void:
 				_cone_spot(st, t.origin, (-t.basis.z).normalized())
 				_halo(st, t.origin, HALO_SPOT)
 			else:
-				_cone_painel(st, t.origin)
-				_halo(st, t.origin + Vector3.DOWN * 0.2, HALO_PAINEL)
+				var piso := _piso_embaixo(pisos, t.origin)
+				var alto: bool = not piso.is_empty() and t.origin.y - float(piso["y"]) > ALTURA_POSTE
+				_cone_painel(st, t.origin, 2.4 if alto else 1.0)
+				_halo(st, t.origin + Vector3.DOWN * 0.2, HALO_PAINEL * (1.7 if alto else 1.0))
+				if def.get("no_teto", false) and not alto:
+					_clarao(st, t.origin + Vector3.UP * 0.09)
+				if not piso.is_empty():
+					_reflexo(st, t.origin, piso)
 			n += 1
 	if n == 0:
 		mesh = null
@@ -135,11 +176,11 @@ func _vert(st: SurfaceTool, p: Vector3, nrm: Vector3, a: float, uv := Vector2.ZE
 
 
 ## Tronco de pirâmide de 4 lados, do painel até perto do chão, sumindo para baixo.
-func _cone_painel(st: SurfaceTool, topo: Vector3) -> void:
+func _cone_painel(st: SurfaceTool, topo: Vector3, esc := 1.0) -> void:
 	var h0 := 0.28
-	var h1 := h0 + CONE_ABRE
+	var h1 := h0 + CONE_ABRE * esc
 	var y0 := topo.y - 0.03
-	var y1 := y0 - CONE_ALTURA
+	var y1 := y0 - CONE_ALTURA * esc
 	var cantos := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 	for k in 4:
 		var a: Vector2 = cantos[k]
@@ -180,3 +221,43 @@ func _halo(st: SurfaceTool, c: Vector3, tam: float, cor_h := Color(-1, 0, 0), fo
 	var q := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]
 	for uv in q:
 		_vert(st, c, Vector3.BACK, forca, uv, Vector2(1.0, tam), cor_h)
+
+
+## Pisos do mapa: retângulo, altura do topo e quanto espelha.
+func _pisos() -> Array:
+	var lista: Array = []
+	for i in construtor._nos.size():
+		var no := construtor._nos[i]
+		if String(construtor.pecas[i]["id"]) != "chao" or not is_instance_valid(no) or not no.is_inside_tree():
+			continue
+		var carpete := String(construtor.pecas[i].get("textura", "")).contains("carpete")
+		for filho in no.find_children("*", "MeshInstance3D", true, false):
+			var c: AABB = (filho as MeshInstance3D).global_transform * (filho as MeshInstance3D).get_aabb()
+			lista.append({"r": Rect2(c.position.x, c.position.z, c.size.x, c.size.z), "y": c.end.y,
+				"forca": FORCA_REFLEXO_CARPETE if carpete else FORCA_REFLEXO})
+	return lista
+
+
+## O piso mais alto embaixo da luminária ({} = nenhum).
+func _piso_embaixo(pisos: Array, p: Vector3) -> Dictionary:
+	var melhor := {}
+	for c in pisos:
+		if float(c["y"]) < p.y and p.y - float(c["y"]) < 9.0 and (c["r"] as Rect2).has_point(Vector2(p.x, p.z)) \
+				and (melhor.is_empty() or float(c["y"]) > float(melhor["y"])):
+			melhor = c
+	return melhor
+
+
+## Clarão macio no teto (quadrado deitado, UV2.x = 3).
+func _clarao(st: SurfaceTool, c: Vector3) -> void:
+	for uv: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_vert(st, c + Vector3(uv.x, 0, uv.y) * CLARAO_RAIO, Vector3.DOWN, FORCA_CLARAO, uv, Vector2(3.0, 0.0))
+
+
+## Reflexo da luminária no piso (UV2.x = 2): o shader acha o ponto do espelho a cada quadro.
+func _reflexo(st: SurfaceTool, p: Vector3, piso: Dictionary) -> void:
+	var r: Rect2 = piso["r"]
+	st.set_custom(0, Color(r.position.x, r.position.y, r.end.x, r.end.y))
+	for uv: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_vert(st, p, Vector3.UP, piso["forca"], uv, Vector2(2.0, piso["y"]))
+	st.set_custom(0, Color(0, 0, 0, 0))

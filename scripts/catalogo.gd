@@ -1759,7 +1759,8 @@ vec3 luz_cel(vec3 l, vec3 p, vec3 n) {
 	float k = clamp(fwidth(e), 0.04, 0.5);
 	float t = exp2((fl + smoothstep(0.5 - k, 0.5 + k, e - fl)) * 0.5);
 	vec3 lc = l * (t / y);
-	return mix(l, lc, cel);
+	// só parte do degrau: o tom de HQ aparece, mas a poça de luz some macia
+	return mix(l, lc, cel * 0.55);
 }
 
 vec4 triplanar(vec3 p, vec3 n) {

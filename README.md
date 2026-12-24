@@ -350,7 +350,11 @@ Como a luz funciona (leve para a GT 710): **luz assada por vértice** (Gouraud, 
   nasce uma luz fraca que clareia os cantos e a sala ao lado, inclusive através do vidro. A cortina acende por trás.
   Para ajustar: `CLIMAS["noite"]` em `scripts/luz_assada.gd` (`forca`, `alcance`, `meia` = onde a luz cai pela metade, `rebote`).
   Tem ainda brilhos falsos: um cone transparente saindo de cada painel e spot, e um halo virado para a câmera.
-  Todos os brilhos do mapa são uma malha só (1 draw call).
+  O painel ainda clareia o teto em volta dele e aparece refletido no piso (fraco no carpete); o reflexo anda com a câmera.
+  Todos os brilhos do mapa são uma malha só (1 draw call). Forças no topo de `scripts/brilhos.gd`.
+  É o tipo de luz padrão desde 24/12. Antes de a energia voltar, a luz fica em 80% (`BRILHO_SEM_ENERGIA` em `missao.gd`).
+- **Acabamento de cor** (`acabar` em `scripts/tela_ps1.gd`): contraste, cor mais viva, sombras violeta e cantos da tela
+  um pouco mais escuros, no mesmo passe que já existia (nenhuma leitura de textura a mais).
 - **Clássica (luz do Godot)**: o sistema antigo (luz por vértice do Godot, brilho no chão, luzes reais opcionais).
   Trocar de tipo refaz as peças na hora.
 

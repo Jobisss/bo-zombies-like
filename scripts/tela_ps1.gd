@@ -10,11 +10,25 @@ const COR_PALETIZADA := """
 shader_type canvas_item;
 render_mode unshaded;
 
+// Acabamento de cor: curva de contraste, cor mais viva, sombra puxada para o violeta e cantos da
+// tela um pouco mais escuros. São só contas (nenhuma leitura de textura a mais).
+
+vec3 acabar(vec3 c, vec2 uv) {
+	float y = dot(c, vec3(0.3, 0.59, 0.11));
+	vec3 v = max(mix(vec3(y), c, 1.16), 0.0);
+	v = mix(v, v * v * (3.0 - 2.0 * v), 0.35);
+	v += vec3(0.020, 0.008, 0.042) * (1.0 - y) * (1.0 - y);
+	vec2 d = uv - 0.5;
+	// o que já é claro (luminária acesa no canto) quase não escurece
+	v *= 1.0 - 0.34 * (1.0 - 0.7 * y) * smoothstep(0.18, 0.62, dot(d, d) * 1.25);
+	return v;
+}
+
 void fragment() {
 	vec2 pixel = floor(UV / TEXTURE_PIXEL_SIZE);
 	vec2 grade = mod(pixel, 2.0);
 	float limiar = (2.0 * grade.x + 3.0 * grade.y - 4.0 * grade.x * grade.y) * 0.25 - 0.375;
-	vec3 cor = texture(TEXTURE, UV).rgb;
+	vec3 cor = acabar(texture(TEXTURE, UV).rgb, UV);
 	COLOR = vec4(clamp(floor(cor * 31.0 + 0.5 + limiar), 0.0, 31.0) / 31.0, 1.0);
 }
 """

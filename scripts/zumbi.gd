@@ -203,7 +203,7 @@ void fragment() {
 	}
 	vec3 cor = min(c, base * 1.12 + 0.03);
 	if (usa_pele) {
-		cor += vec3(0.13, 0.105, 0.16) * v_recorte;
+		cor += vec3(0.20, 0.16, 0.26) * v_recorte;
 	}
 	cor = mix(cor, cor * vec3(0.8, 0.32, 0.27) + vec3(0.31, 0.045, 0.035), queimando * 0.68);
 	if (furia_rebote) {
@@ -892,7 +892,7 @@ static func aplicar_luz(mat: ShaderMaterial, ponto: Vector3) -> void:
 	var md := maxf(dc.x, maxf(dc.y, dc.z))
 	if md > 0.001:
 		dc = dc / md * minf(md, 1.6) * 0.3
-	mat.set_shader_parameter("luz_amb", amb.max(Vector3(0.35, 0.35, 0.38)))
+	mat.set_shader_parameter("luz_amb", amb.max(Vector3(0.52, 0.50, 0.58)))
 	mat.set_shader_parameter("luz_cor", dc)
 	var d: Vector3 = a["dir"]
 	if d.length() > 0.01:

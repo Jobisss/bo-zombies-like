@@ -66,7 +66,7 @@ const PONTOS_ESTANDE := 200000
 func _ready() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
-	tipo_luz = _tipo_valido(cfg.get_value("luz3", "tipo", "assada"))
+	tipo_luz = _tipo_valido(cfg.get_value("luz4", "tipo", "noite"))
 	TelaPS1.altura = int(cfg.get_value("tela", "altura", 720))
 	estilo_contorno = cfg.get_value("estilo", "contorno", true)
 	estilo_cel = cfg.get_value("estilo", "cel", true)
@@ -174,7 +174,8 @@ func _ready() -> void:
 	painel.pediu_tipo_luz.connect(func(t: String, amb: float) -> void:
 		aplicar_tipo_luz(t, amb)
 		_salvar_opcoes())
-	aplicar_tipo_luz(tipo_luz, cfg.get_value("luz3", "ambiente", 0.42))
+	# "luz4": a luz nova (24/12) começa do padrão; o ambiente baixo salvo antes deixaria tudo escuro
+	aplicar_tipo_luz(tipo_luz, cfg.get_value("luz4", "ambiente", 0.42))
 	construtor.estado_mudou.connect(_atualizar_painel)
 
 	_atualizar_painel()
@@ -442,8 +443,8 @@ func _salvar_opcoes() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
 	cfg.set_value("luz2", "por_pixel", Catalogo.por_pixel)
-	cfg.set_value("luz3", "tipo", tipo_luz)
-	cfg.set_value("luz3", "ambiente", luz_assada.ambiente)
+	cfg.set_value("luz4", "tipo", tipo_luz)
+	cfg.set_value("luz4", "ambiente", luz_assada.ambiente)
 	cfg.set_value("luz2", "reais", iluminacao.reais)
 	cfg.set_value("luz2", "circulos", iluminacao.circulos)
 	cfg.set_value("sombras", "contato", sombras.contato)
