@@ -7,6 +7,9 @@ const COR_PISTOLA := "#517B61"
 const NOME_METRALHAPING := "Metralhaping"
 const COR_METRALHAPING := "#355E9B"
 const DADOS_PADRAO := "res://dados/armas.json"
+## Armas que saíram do jogo mas podem estar no armas.json salvo pelo jogador: o drone virou upgrade
+## (DroneEntrega) e o grampeador deu lugar ao lança-chamas.
+const FORA_DO_JOGO := ["drone_entrega", "grampeador"]
 
 ## [chave, nome no painel, mínimo, máximo, passo]
 const AJUSTAVEIS: Array = [
@@ -54,7 +57,7 @@ static func _ler(caminho: String) -> Array:
 	var lista: Array = []
 	if dados is Array:
 		for a in dados:
-			if a is Dictionary and a.get("id", "") != "drone_entrega":  # virou upgrade (DroneEntrega)
+			if a is Dictionary and a.get("id", "") not in FORA_DO_JOGO:
 				lista.append(_completar(a))
 	return lista
 
@@ -62,7 +65,7 @@ static func _ler(caminho: String) -> Array:
 static func _acrescentar_armas_novas(lista: Array) -> void:
 	var ids := lista.map(func(a: Dictionary) -> String: return a["id"])
 	for arma in _ler(DADOS_PADRAO):
-		if arma["id"] in ["lutogun", "biatrix", "escopta", "pingpong", "katana", "grampeador",
+		if arma["id"] in ["lutogun", "biatrix", "escopta", "pingpong", "katana", "lanca_chamas",
 				"mouse_bumerangue", "cafeteira", "chicote_rede", "latencia_zero", "fibra_laser",
 				"teclado_mecanico", "carimbo_demitido"] and not ids.has(arma["id"]):
 			lista.append(arma)

@@ -372,7 +372,7 @@ func _passo_bote(delta: float) -> void:
 			if h and h.dono and z.has_meta("id_rede"):
 				h.partida.golpe_chefe(z.get_meta("id_rede"), "bote", dir_bote)
 		return
-	if meu and bote == Bote.AVISO and (z._atordoado > 0.0 or z.grampeado > 0.0 or z.na_janela != Vector3.INF):
+	if meu and bote == Bote.AVISO and (z._atordoado > 0.0 or z.na_janela != Vector3.INF):
 		_parar_bote()
 		_espera_bote = 1.0
 		return
@@ -422,7 +422,7 @@ func _ate_alvo() -> Vector3:
 
 
 func _pode_bote() -> bool:
-	if not is_instance_valid(z.alvo) or z.fixo or z._nascendo > 0.0 or z._atordoado > 0.0 or z.grampeado > 0.0:
+	if not is_instance_valid(z.alvo) or z.fixo or z._nascendo > 0.0 or z._atordoado > 0.0:
 		return false
 	if z.na_janela != Vector3.INF or z._escalando >= 0.0 or z._ataque >= 0.0 or not z.is_on_floor():
 		return false

@@ -247,8 +247,6 @@ static func modelo_da_arma(id: String) -> Node3D:
 			raiz.add_child(a)
 			raiz.add_child(b)
 			return raiz
-		"grampeador":
-			raiz.add_child(ModeloGrampeador.criar())
 			return raiz
 		"katana":
 			var k := ModeloKatana.criar()

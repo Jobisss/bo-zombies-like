@@ -2,7 +2,7 @@ class_name ZumbiRemoto
 extends Zumbi
 ## Criatura vista no PC de um convidado. Quem pensa e anda é a criatura do PC do dono; esta segue a
 ## posição que chega pela rede. O tiro é resolvido aqui na hora (sem esperar a rede): as armas mexem
-## nela como em qualquer Zumbi, e a cada quadro o que mudou (vida, membros, empurrão, grampo...)
+## nela como em qualquer Zumbi, e a cada quadro o que mudou (vida, membros, empurrão...)
 ## vai para o dono. Assim toda arma funciona no multiplayer sem código próprio, inclusive as novas.
 
 const SUAVE := 12.0
@@ -16,7 +16,6 @@ var _alvo_giro := 0.0
 var _vel := Vector3.ZERO
 var _vida_antes := 0.0
 var _soltos_antes := 0
-var _grampo_antes := 0.0
 var _tonto_antes := 0.0
 var _avisou_morte := false
 var _t_puxao := 0.0
@@ -124,8 +123,6 @@ func _mandar_golpes() -> void:
 		g["membros"] = membros
 	if empurrao.length() > 0.3:
 		g["empurrao"] = empurrao
-	if grampeado > _grampo_antes + 0.01:
-		g["grampo"] = grampeado
 	if tonto > _tonto_antes + 0.01:
 		g["tonto"] = tonto
 	if morto:
@@ -134,7 +131,6 @@ func _mandar_golpes() -> void:
 	empurrao = Vector3.ZERO
 	_vida_antes = vida
 	_soltos_antes = membros
-	_grampo_antes = grampeado
 	_tonto_antes = tonto
 	if not g.is_empty():
 		partida.golpe(id, g)
@@ -154,11 +150,6 @@ func _physics_process(delta: float) -> void:
 	if "_atordoado" in self:
 		set("_atordoado", maxf(0.0, float(get("_atordoado")) - delta))
 		_tonto_antes = float(get("_atordoado"))
-	if grampeado > 0.0:
-		grampeado = maxf(grampeado - delta, 0.0)
-		_grampo_antes = grampeado
-		if grampeado <= 0.0 and _x_grampos:
-			_x_grampos.visible = false
 	# Chicote de Rede: quem puxa é este PC, e o dono é que segue a posição daqui
 	if has_method("_mover_puxao_chicote") and call("_mover_puxao_chicote", delta):
 		_alvo_pos = global_position

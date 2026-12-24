@@ -15,7 +15,7 @@ const FICHAS := {
 	"escopta": {"nome": "Tambor Sem Fim", "desc": "4 s sem gastar cartucho e cada tiro empurra", "espera": 28.0, "dano": 1.0, "cor": Color("#FF9A3C")},
 	"pingpong": {"nome": "Partida Relâmpago", "desc": "14 raios saltam entre as criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
 	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#FF6B7C")},
-	"grampeador": {"nome": "Tudo Grampeado", "desc": "prende todo mundo em volta", "espera": 25.0, "dano": 4.0, "cor": Color("#A6CCF4")},
+	"lanca_chamas": {"nome": "Sopro do Dragão", "desc": "5 s de fogo azul, mais longe, sem gastar o tanque", "espera": 30.0, "dano": 1.5, "cor": Color("#5BC8FF")},
 	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e deleta", "espera": 25.0, "dano": 8.0, "cor": Color("#C59BE8")},
 	"cafeteira": {"nome": "Bule Cheio", "desc": "6 copos de uma vez", "espera": 25.0, "dano": 1.5, "cor": Color("#DAB38A")},
 	"chicote_rede": {"nome": "Puxão Geral", "desc": "puxa e deixa tonto quem está na frente", "espera": 22.0, "dano": 4.0, "cor": Color("#91CFEB")},
@@ -25,7 +25,7 @@ const FICHAS := {
 	"carimbo_demitido": {"nome": "Demissão em Massa", "desc": "demite até 12 de uma vez", "espera": 40.0, "dano": 1.0, "cor": Color("#E65761")},
 }
 ## Especiais que ligam um modo por alguns segundos.
-const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0}
+const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "lanca_chamas": 5.0}
 const CONGELA := 4.5
 const TONTO_PUXAO := 2.5
 ## Último Adeus: quantos espíritos, até onde (do jogador) caçam e a velocidade do voo.
@@ -114,7 +114,7 @@ func usar() -> bool:
 		"escopta": _tambor(a)
 		"pingpong": saiu = _partida(a)
 		"katana": _onda_de_fibra(a)
-		"grampeador": _grampear_tudo(a)
+		"lanca_chamas": _sopro_do_dragao(a)
 		"mouse_bumerangue": saiu = _selecionar(a)
 		"cafeteira": _bule_cheio(a)
 		"chicote_rede": saiu = _puxao(a)
@@ -483,22 +483,13 @@ func _cortar_trecho(a: Dictionary, de: Vector3, ate: Vector3, dir: Vector3, cort
 	atirador.mecanicas.cortou_na_onda(alvos.size())
 
 
-func _grampear_tudo(a: Dictionary) -> void:
-	const RAIO := 11.0
-	var cor: Color = FICHAS["grampeador"]["cor"]
-	_fx("anel", _chao(), Vector3.ZERO, RAIO, cor)
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, cor, "TCHAC!")
-	atirador._tchac = 1.0
-	atirador._tocar("grampo", 0.7)
-	var alvos := {}
-	for z in _alvos(RAIO):
-		_somar(alvos, z, _dano(a, z))
-		atirador._soltar_grampo(atirador._cano.global_position, z.global_position + Vector3.UP * 0.1)
-	_sangrar(alvos)
-	_bater(alvos, _olho(), 0.0, "grampeador")
-	for z in alvos:
-		if is_instance_valid(z) and z.has_method("grampear") and not z.morto and not _chefe(z):
-			z.grampear(float(a.get("prende", 1.5)) * 1.8)
+## Fogo azul por alguns segundos (LancaChamas olha se o modo está ligado), e um anel de fogo em volta.
+func _sopro_do_dragao(a: Dictionary) -> void:
+	atirador.municao[atirador.indice]["pente"] = int(a["pente"])
+	_modo("lanca_chamas", "SOPRO DO DRAGÃO!", "dragao_ruge", 1.0)
+	for z in _alvos(4.0):
+		_empurrar(z, z.global_position - atirador.jogador.global_position, 5.0)
+		atirador.lanca.acender(z, float(a["dano"]), 0)
 
 
 func _selecionar(a: Dictionary) -> bool:

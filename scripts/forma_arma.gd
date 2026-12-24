@@ -285,3 +285,46 @@ func bola(c: Vector3, raio: float, tipo: int, lados := 8, andares := 4, ate := 9
 				var te := TAU * float(q[1]) / lados
 				n.append(Vector3(sin(fi) * cos(te), cos(fi), sin(fi) * sin(te)))
 			quad(n.map(func(v: Vector3) -> Vector3: return c + v * raio), n, tipo)
+
+
+## Casco redondo ao longo de Z (cabeça, focinho, barriga). Cada corte é [z, meia largura, y baixo, y alto],
+## da frente para trás. quina: 1 = oval, menor = mais quadrado. tipos: [em cima, dos lados, embaixo].
+func casco(cortes: Array, quina: float, tipos: Array, regiao := "", lados := 16) -> void:
+	var ponto := func(s: int, k: int) -> Vector3:
+		var c: Array = cortes[clampi(s, 0, cortes.size() - 1)]
+		var a := TAU * (k + 0.5) / lados
+		return Vector3(signf(cos(a)) * pow(absf(cos(a)), quina) * float(c[1]),
+			(float(c[2]) + float(c[3])) * 0.5 + signf(sin(a)) * pow(absf(sin(a)), quina) * (float(c[3]) - float(c[2])) * 0.5, c[0])
+	var normal := func(s: int, k: int) -> Vector3:
+		var volta: Vector3 = ponto.call(s, k + 1) - ponto.call(s, k - 1)
+		var anda: Vector3 = ponto.call(s + 1, k) - ponto.call(s - 1, k)
+		return volta.cross(anda).normalized()
+	for s in cortes.size() - 1:
+		for k in lados:
+			var alto := sin(TAU * (k + 1.0) / lados)
+			var tipo: int = tipos[0] if alto > 0.72 else (tipos[2] if alto < -0.72 else tipos[1])
+			var v: Array = []
+			var n: Array = []
+			var p: Array = []
+			for q: Array in [[s, k], [s, k + 1], [s + 1, k + 1], [s + 1, k]]:
+				var onde: Vector3 = ponto.call(q[0], q[1])
+				v.append(onde)
+				n.append(normal.call(q[0], q[1]))
+				p.append(uv(regiao, onde.z, onde.y, signf(onde.x)))
+			quad(v, n, tipo, p)
+	for s: int in [0, cortes.size() - 1]:
+		var fora := Vector3(0, 0, -1.0 if s == 0 else 1.0)
+		for k in range(1, lados - 1):
+			tri([ponto.call(s, 0), ponto.call(s, k), ponto.call(s, k + 1)], [fora, fora, fora], tipos[1])
+
+
+## Dente ou espinho: pirâmide de base quadrada em "p", com a ponta em "ponta".
+func espinho(p: Vector3, ponta: Vector3, meia: float, tipo: int) -> void:
+	var rumo := (ponta - p).normalized()
+	var x := rumo.cross(Vector3.BACK if absf(rumo.z) < 0.9 else Vector3.UP).normalized() * meia
+	var z := rumo.cross(x)
+	for i in 4:
+		var a: Vector3 = [x + z, x - z, -x - z, -x + z][i]
+		var b: Vector3 = [x - z, -x - z, -x + z, x + z][i]
+		var n := ((a + b).normalized() + rumo * meia / p.distance_to(ponta)).normalized()
+		tri([p + a, p + b, ponta], [n, n, n], tipo)

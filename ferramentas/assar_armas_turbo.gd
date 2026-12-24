@@ -6,8 +6,11 @@ extends SceneTree
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ModeloTurbo.PASTA))
+	# o Lança-Chamas já nasce com essa pintura, sem esperar o turbo
+	var modelos: Array[ModeloTurbo] = [ModeloLancaChamas.criar()]
 	for id: String in VisualTurbo.MODELOS:
-		var modelo := VisualTurbo.modelo_novo(id)
+		modelos.append(VisualTurbo.modelo_novo(id))
+	for modelo in modelos:
 		var pacote := modelo.assar()
 		var caminho := "%s/%s.res" % [ModeloTurbo.PASTA, modelo.name]
 		var erro := ResourceSaver.save(pacote, caminho, ResourceSaver.FLAG_COMPRESS)

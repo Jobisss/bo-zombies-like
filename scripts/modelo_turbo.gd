@@ -15,6 +15,7 @@ uniform sampler2D gravura : filter_linear_mipmap;
 uniform sampler2D paleta : filter_nearest, repeat_disable;
 uniform float febre = 0.0;
 uniform float medidor = 0.0; // tanque que enche (canal da katana)
+uniform float sinal = 0.0; // outro liga e desliga da arma (o fogo azul do dragão)
 varying vec3 p;
 varying vec4 tom; // tom, faixa do reflexo, brilho que varre, lustre da quina
 varying vec3 r;

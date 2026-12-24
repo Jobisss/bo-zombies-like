@@ -33,7 +33,7 @@ func _initialize() -> void:
 	if ids.has("maquina"):
 		j.global_position = Vector3(4.2, 0.05, -7.3)
 		j.olhar_para(Vector3(5.6, 1.2, -7.5))
-		at.trocar_para(at.indice_de("grampeador"))
+		at.trocar_para(at.indice_de("lanca_chamas"))
 		await create_timer(0.8).timeout
 		root.get_texture().get_image().save_png(args[0].path_join("maquina_1.png"))
 		Turbo.subir(at.armas[at.indice])

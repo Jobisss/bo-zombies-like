@@ -28,7 +28,7 @@ const MELHORIAS := {
 		"recuo_v": 1.7, "recuo_h": 0.8, "recuperacao": 10, "chute": 0.05, "tremor": 0.22}]],
 	"pingpong": [["a bola atravessa 1 criatura", {}, {"penetracao": 1}], ["o raio salta para outra criatura", {}, {}]],
 	"katana": [["o dash volta mais rápido", {"efeito": 1.4}, {}], ["cada corte devolve vida para você", {}, {}]],
-	"grampeador": [["prende o dobro do tempo", {"prende": 2.0}, {}], ["prende mais tempo e liga os grampeados: ferir um fere os outros", {"prende": 1.5}, {}]],
+	"lanca_chamas": [["o jato vai mais longe", {"alcance": 1.25}, {}], ["vira um dragão: quem morre em chamas explode e deixa fogo no chão", {}, {}]],
 	"mouse_bumerangue": [["vai mais longe", {"alcance": 1.35}, {}], ["seleciona a criatura: ela sofre 40% a mais de qualquer arma", {}, {}]],
 	"cafeteira": [["queima mais forte e por mais tempo", {"efeito": 1.6, "queimadura": 1.5}, {}],
 		["pisar na sua poça cura e acelera você", {"efeito": 1.25}, {}]],

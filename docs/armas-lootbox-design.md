@@ -17,24 +17,20 @@ Data: 2026-12-16. Lista tirada do doc "Onda Final: qualidade de cada arma e 10 a
 
 ---
 
-## 1. Grampeador Pneumático (comum)
+## 1. Lança-Chamas (rara)
 
-**Ideia:** metralhadora de grampos. Os grampos prendem o pé da criatura no chão por 1,5 s.
+Entrou em 24/12 no lugar do Grampeador, que saiu do jogo.
 
-- **Forma:** um grampeador de mesa gigante, deitado, com uma mangueira de ar enrolada saindo de trás
-  até um tanquinho de ar preso no pulso. A mão direita segura o cabo; a esquerda bate em cima do
-  grampeador a cada tiro.
-- **Cores:** corpo azul-bebê, tampa de cima creme, mangueira amarela em espiral, tanquinho rosa
-  com um manômetro de ponteiro.
-- **Tiro:** a tampa desce e sobe rápido (tchac-tchac). Cada tiro sai com uma lufada de ar branca
-  e um grampo prateado que voa girando.
-- **Recarga:** abre a tampa pra trás, encaixa um pente de grampos novo (barra comprida) e fecha
-  com um tapa.
-- **No zumbi:** o grampo fica cravado no pé, e um X de grampos aparece no chão embaixo dele
-  enquanto está preso. Ele balança o corpo pra frente e pra trás tentando soltar.
-- **HUD:** adesivo azul-bebê, apelido "TCHAC". A fita mostra uma barra de grampos que vai
-  sumindo de um em um.
-- **Som:** "tchac" seco e o chiado do ar.
+**Ideia:** um extintor de incêndio que faz o contrário. Segurar o gatilho solta um jato curto (7,5 m) que
+passa por todo mundo na frente. Quem é pego queima por 3 s e passa o fogo para quem encostar.
+
+- **Forma:** extintor vermelho deitado, com a corneta na ponta, chaminha piloto e manômetro. No rótulo,
+  alguém riscou o APAGA de "APAGA FOGO" e escreveu BOTA (`scripts/modelo_lanca_chamas.gd`).
+- **Tiro:** o tanque dura 10 s (100 de carga). O fogo não atravessa parede nem o escudo do Sargento Rebote.
+- **Recarga:** o tanque vazio cai para trás e a mão encaixa outro; o ponteiro do manômetro sobe.
+- **Fogo:** bolas e labaredas opacas em duas malhas repetidas, sem luz nem transparência, por causa da GT 710
+  (`scripts/fogo.gd`). As regras ficam em `scripts/lanca_chamas.gd`.
+- **HUD:** adesivo laranja, apelido "BOTA", e o gás do tanque na fita.
 
 ## 2. Mouse Bumerangue (comum)
 
@@ -207,7 +203,7 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 | EscoPTa | automática, com tambor de 30 em forma de estrela e um megafone no cano (`scripts/modelo_escopta_turbo.gd`): o tiro sai aos gritos, em ondas de estrela, com estrelinhas no lugar do chumbo (`scripts/grito_estrela.gd`) | Tambor Sem Fim: 4 s sem gastar, cada tiro empurra e solta ondas bem maiores |
 | Ping & Pong | viram duas pistolas de raio, com bobina de cobre, garras na boca e uma torrinha de Tesla (`scripts/modelo_pingpong_turbo.gd`); o raio acerta e salta para outra criatura com 60% do dano (`scripts/raio_saltador.gd`) | Partida Relâmpago: um raio salta 14 vezes entre as criaturas, cada vez mais rápido, e em cada uma outro cai do alto |
 | Katana Fibra | vira uma katana vampira: um morceguinho na guarda e um canal que enche de sangue até o golpe forte (`scripts/modelo_katana_turbo.gd`); 3 de vida por criatura cortada (até 12), com as gotas voando para a lâmina (`scripts/gotas_sangue.gd`) | Onda de Fibra: um morcego cortante voa 16 m, 6 de vida por criatura (até 40) |
-| Grampeador | grampeados dividem 30% do dano; prende 4,5 s | Tudo Grampeado |
+| Lança-Chamas | o extintor vira um dragão (`scripts/modelo_lanca_chamas_turbo.gd`); quem morre em chamas explode e deixa fogo no chão, e o fogo passa mais longe | Sopro do Dragão: 5 s de fogo azul, mais largo e mais longe, sem gastar o tanque, dano x1,5 |
 | Mouse Bumerangue | selecionada sofre 40% a mais de tudo por 5 s | Selecionar Tudo |
 | Cafeteira | pisar na própria poça cura 5/s e dá +25% de velocidade | Bule Cheio |
 | Chicote | o cabo se divide e puxa até 3 | Puxão Geral |

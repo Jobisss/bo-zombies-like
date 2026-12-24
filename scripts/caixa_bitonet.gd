@@ -20,8 +20,8 @@ const PESO_REPETIDA := 0.3
 ## Chance de cada raridade (a soma não precisa dar 100).
 const CHANCES := {"comum": 45.0, "incomum": 30.0, "rara": 20.0, "lendaria": 5.0}
 ## Raridade de quem não tem "raridade" no armas.json (ex.: armas.json antigo salvo no usuário).
-const RARIDADE_PADRAO := {"smg": "comum", "lutogun": "comum", "grampeador": "comum",
-	"escopta": "incomum", "pingpong": "incomum", "mouse_bumerangue": "incomum", "cafeteira": "incomum", "katana": "rara",
+const RARIDADE_PADRAO := {"smg": "comum", "lutogun": "comum",
+	"escopta": "incomum", "pingpong": "incomum", "mouse_bumerangue": "incomum", "cafeteira": "incomum", "katana": "rara", "lanca_chamas": "rara",
 	"chicote_rede": "incomum", "latencia_zero": "rara", "fibra_laser": "rara", "teclado_mecanico": "comum",
 	"carimbo_demitido": "incomum",
 	"biatrix": "lendaria"}

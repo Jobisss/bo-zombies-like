@@ -75,8 +75,8 @@ func _initialize() -> void:
 	_confere(conta.get("lendaria", 0) > 100 and conta.get("lendaria", 0) < 330, "lendária perto de 5%")
 	_confere(conta.get("comum", 0) > 1600, "comum perto de 45%")
 
-	var ig := a.indice_de("grampeador")
-	a.possui[ig] = false
+	var nova := a.indice_de("lanca_chamas")
+	a.possui[nova] = false
 	var antes := prog.pontos
 	_confere(loja.usar(loja._perto), "E abre a caixa")
 	_confere(prog.pontos == antes - 950 and cx.estado == "girando", "pagou 950 e começou a girar")
@@ -85,10 +85,10 @@ func _initialize() -> void:
 		cx._process(0.1)
 	_confere(cx.estado == "esperando" and cx.sorteada in cx.sorteio, "parou em %s" % a.armas[cx.sorteada]["nome"])
 	_confere(cx._etiqueta.visible, "etiqueta com nome e raridade")
-	cx.sorteada = ig  # testa pegar uma arma que ainda não tem
-	_confere(String(loja.texto_do_aviso(loja._perto)[0]).contains("pegar Grampeador"), "aviso: pegar a arma")
+	cx.sorteada = nova  # testa pegar uma arma que ainda não tem
+	_confere(String(loja.texto_do_aviso(loja._perto)[0]).contains("pegar Lança-Chamas"), "aviso: pegar a arma")
 	_confere(loja.usar(loja._perto), "E pega a arma")
-	_confere(a.possui[ig] and a.indice == ig, "Grampeador na mão")
+	_confere(a.possui[nova] and a.indice == nova, "Lança-Chamas na mão")
 	for k in 10:
 		cx._process(0.1)
 	_confere(cx.estado == "pronta", "a caixa fecha e fica pronta de novo")

@@ -161,7 +161,7 @@ func _escolher(delta: float) -> void:
 	if qual == "no_fantasma" and _ajudar(delta, j):
 		return
 	if _espera > 0.0 or j == null or z._nascendo > 0.0 or z._ataque >= 0.0 or z._escalando >= 0.0 \
-			or z.na_janela != Vector3.INF or z.grampeado > 0.0:
+			or z.na_janela != Vector3.INF:
 		return
 	var d := j.global_position - z.global_position
 	if absf(d.y) > 1.3 or not ve(z.centro(), j.global_position):
@@ -193,7 +193,7 @@ func _ajudar(delta: float, j: Node3D) -> bool:
 	_t_apoio -= delta
 	_t_copias -= delta
 	_t_olhar -= delta
-	if z._nascendo > 0.0 or z._ataque >= 0.0 or z._escalando >= 0.0 or z.na_janela != Vector3.INF or z.grampeado > 0.0:
+	if z._nascendo > 0.0 or z._ataque >= 0.0 or z._escalando >= 0.0 or z.na_janela != Vector3.INF:
 		return false
 	var vendo := false
 	if _t_olhar <= 0.0:  # um raio de visão a cada 0,25 s basta

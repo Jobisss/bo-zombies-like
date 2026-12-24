@@ -171,9 +171,6 @@ func _dono(pela_net: bool) -> void:
 	await la(a, "z[%d].levar_dano_regioes({'braco_e': 45.0}, Vector3(0,0,1), 1.0)" % id)
 	await segundos(0.4)
 	conferir("membro solto pelo convidado solta em todos", z.soltos.has("braco_e") and await la(b, "z[%d].soltos.has('braco_e')" % id) == true)
-	await la(a, "z[%d].grampear(3.0)" % id)
-	await segundos(0.3)
-	conferir("grampo do convidado segura a criatura do dono", z.grampeado > 1.5, z.grampeado)
 	await la(a, "z[%d].levar_dano(9999.0)" % id)
 	await segundos(0.4)
 	conferir("morte dada pelo convidado vale para todos", not h.zumbis.has(id) and await la(b, "z.has(%d)" % id) == false)
@@ -427,7 +424,7 @@ func _tiro(p: Partida, a: int) -> bool:
 ## Cada arma: o convidado usa de verdade, e aqui aparece o que ela mostra (Atirador._avisar).
 const MOSTRA := {"pistola": ["clarao", "som"], "smg": ["clarao", "som"], "lutogun": ["clarao", "som"],
 	"biatrix": ["clarao", "traco", "estilhacos", "som"], "escopta": ["clarao", "traco", "som"], "pingpong": ["clarao", "som"],
-	"katana": ["golpe", "som"], "grampeador": ["clarao", "grampo", "som"], "mouse_bumerangue": ["mouse", "mouse_volta", "som"],
+	"katana": ["golpe", "som"], "lanca_chamas": ["fogo", "som"], "mouse_bumerangue": ["mouse", "mouse_volta", "som"],
 	"cafeteira": ["cafe", "som"], "chicote_rede": ["chicote", "chicote_solta", "som"], "latencia_zero": ["clarao", "traco", "som"],
 	"fibra_laser": ["laser"], "teclado_mecanico": ["golpe", "som"], "carimbo_demitido": ["golpe", "som"]}
 
@@ -473,7 +470,7 @@ func _armas(p: Partida, a: int, b: int) -> void:
 	if is_instance_valid(z) and not z.morto:
 		z.levar_dano(99999.0)
 	# --- ataques especiais do convidado (2º turbo)
-	for id: String in ["smg", "latencia_zero", "grampeador"]:
+	for id: String in ["smg", "latencia_zero", "lanca_chamas"]:
 		z = h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
 		var i: int = p.main.atirador.indice_de(id)
 		await la(a, "m.atirador.armas[%d].merge({'turbo': 2}, true)" % i)
@@ -486,8 +483,10 @@ func _armas(p: Partida, a: int, b: int) -> void:
 		conferir("%s: o amigo vê o especial" % id, await esperar(func() -> bool: return fx.vistos.has("_fx_especial"), 3.0))
 		if id == "latencia_zero":
 			conferir("e congela a criatura do dono", await esperar(func() -> bool: return z._atordoado > 1.0 and z.vida < vida, 3.0), [z._atordoado, z.vida])
-		elif id == "grampeador":
-			conferir("e prende a criatura do dono", await esperar(func() -> bool: return z.grampeado > 1.0 and z.vida < vida, 3.0), [z.grampeado, z.vida])
+		elif id == "lanca_chamas":
+			await la(a, "m.atirador.lanca.acender(z[%d], 20.0, 0)" % int(h.zumbis.find_key(z)))
+			conferir("e queima a criatura do dono", await esperar(func() -> bool: return z.vida < vida, 3.0), z.vida)
+			conferir("e o dono vê a chama nela", await esperar(func() -> bool: return fx.vistos.has("_fx_fogo"), 3.0))
 		if is_instance_valid(z) and not z.morto:
 			z.levar_dano(99999.0)
 

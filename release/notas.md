@@ -20,6 +20,10 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - BIATRIX: um canhão que lança um buraco negro, puxa todo mundo em caracol e estoura. Na tecla **G**, um bem maior, que dura 6 segundos.
 - EscoPTa: um megafone no cano que atira aos gritos, com as 30 balas num tambor em estrela.
 
+**Lança-Chamas, arma nova**
+- Um extintor de incêndio que cospe fogo, no lugar do Grampeador. Quem queima passa o fogo para quem encostar.
+- No segundo turbo ele vira um dragão: quem morre em chamas explode. Na tecla **G**, fogo azul por 5 segundos.
+
 **Jogo**
 - As vantagens só se perdem quando você morre de vez. Cair e ser levantado não tira mais nenhuma.
 - Um círculo no centro da tela mostra a recarga da arma.

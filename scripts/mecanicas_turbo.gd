@@ -17,8 +17,6 @@ const ALMA_ALCANCE := 11.0
 const ALMA_DANO := 4.0
 const QUIQUE_ALCANCE := 7.0
 const QUIQUE_DANO := 0.6
-const ELO_ALCANCE := 12.0
-const ELO_DANO := 0.3
 const ECO_ATRASO := 0.9
 const ECO_DANO := 0.6
 const FEIXE_ALCANCE := 6.0
@@ -41,7 +39,6 @@ var extra := false
 var vel := 1.0
 var _marcados := {}  # criatura -> segundos que faltam
 var _t := 0.0
-var _t_elo := 0.0
 var _t_poca := 0.0
 var _almas := 0
 var _cura_onda := 0.0
@@ -108,7 +105,6 @@ func depois(id: String, alvos: Dictionary, mortes: Array) -> void:
 			_beber(alvos)
 			_roubar_vida(minf(VIDA_POR_CORTE * alvos.size(), VIDA_MAX_CORTE))
 		"pingpong": _quicar(alvos)
-		"grampeador": _elo(alvos)
 		"chicote_rede": _dividir_cabo(alvos)
 		"latencia_zero": _eco(alvos)
 		"fibra_laser": _dividir_feixe(alvos)
@@ -249,24 +245,6 @@ func _quicar(alvos: Dictionary) -> void:
 		_fx("descarga", ponto, alvo.centro() + Vector3.UP * 0.2, 0.0, Color.WHITE, "%d|1" % qual)
 		atirador._tocar("pp_salto", 0.9 if qual else 1.1, -4.0)
 		bater("pingpong", alvo, dano, ponto, 1.0))
-
-
-## Grampeador: quem está preso divide o dano com os outros presos.
-func _elo(alvos: Dictionary) -> void:
-	for z in alvos:
-		var ponto: Vector3 = alvos[z]["ponto"]
-		var n := 0
-		for b in get_tree().get_nodes_in_group("zumbis"):
-			if n >= 4:
-				break
-			if alvos.has(b) or not EspeciaisArmas._vale(b) or b.grampeado <= 0.0 or b.centro().distance_to(ponto) > ELO_ALCANCE:
-				continue
-			n += 1
-			if _t >= _t_elo:
-				_fx("raio", ponto, b.centro(), 0.025, Color("#D8DCE6"))
-			bater("grampeador", b, float(alvos[z]["dano"]) * ELO_DANO, ponto)
-		if n > 0 and _t >= _t_elo:
-			_t_elo = _t + 0.2
 
 
 ## Chicote: o cabo se divide em mais dois.

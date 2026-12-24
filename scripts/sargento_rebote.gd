@@ -269,7 +269,7 @@ func _escolher(delta: float) -> void:
 	chefe._espera -= delta
 	var j := chefe._jogador()
 	if j == null or z._nascendo > 0 or z._ataque >= 0 or z._escalando >= 0 or z._atordoado > 0 \
-			or z.grampeado > 0 or z._puxao_chicote_t > 0 or z.na_janela != Vector3.INF:
+			or z._puxao_chicote_t > 0 or z.na_janela != Vector3.INF:
 		return
 	if furia and not _rugiu:
 		_rugiu = true
@@ -416,14 +416,11 @@ func mover(delta: float) -> void:
 	z._vel_atual = 0.0
 	z.empurrao = Vector3.ZERO
 	z._atordoado = maxf(z._atordoado - delta, 0)
-	z.grampeado = maxf(z.grampeado - delta, 0)
-	if z.grampeado <= 0.0 and z._x_grampos:
-		z._x_grampos.visible = false
 	var t := chefe.t_golpe
 	var j := chefe._jogador()
-	# tonto ou com o pé grampeado: perde a guarda, a mira ou o salto que ainda não saiu do chão
+	# tonto: perde a guarda, a mira ou o salto que ainda não saiu do chão
 	if (z._atordoado > 0 and chefe.golpe in ["guarda", "mira"]) \
-			or (chefe.golpe == "salto" and t < AVISO and (z._atordoado > 0 or z.grampeado > 0)):
+			or (chefe.golpe == "salto" and t < AVISO and z._atordoado > 0):
 		chefe._mandar("")
 		return
 	if j and not z.fixo:
@@ -436,7 +433,7 @@ func mover(delta: float) -> void:
 	z.rotation.y = lerp_angle(z.rotation.y, _giro, 1.0 - exp(-14.0 * delta))
 	if chefe.golpe != "salto":
 		var passo := Vector3.ZERO
-		if chefe.golpe == "guarda" and t > GUARDA and t < GUARDA + DEFESA and j and not z.fixo and z.grampeado <= 0 \
+		if chefe.golpe == "guarda" and t > GUARDA and t < GUARDA + DEFESA and j and not z.fixo \
 				and Vector2(j.global_position.x - z.global_position.x, j.global_position.z - z.global_position.z).length() > 1.7:
 			passo = -z.global_basis.z * PASSO_GUARDA * z.ritmo
 		z.velocity = Vector3(passo.x, z.velocity.y - Zumbi.GRAVIDADE * delta if not z.is_on_floor() else 0.0, passo.z)

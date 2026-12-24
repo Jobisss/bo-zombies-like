@@ -253,7 +253,7 @@ func _vigiar_travados(dt: float) -> void:
 		var p := z.global_position
 		var d := p.distance_to(z.alvo.global_position)
 		var caiu_do_mapa := p.y < z.alvo.global_position.y - 12.0
-		var ocupada := d < 3.0 or z.grampeado > 0.0 or (z.na_janela != Vector3.INF and d < 25.0)
+		var ocupada := d < 3.0 or (z.na_janela != Vector3.INF and d < 25.0)
 		if ocupada or d < z.melhor_dist - 0.5:
 			z.melhor_dist = d
 			z.sem_avanco = 0.0
@@ -344,9 +344,6 @@ func golpe_de(quem: int, id: int, g: Dictionary) -> void:
 		z._flinch = minf(z._flinch + 0.15 + dano * 0.002, 0.5)
 	if g.has("empurrao"):
 		z.empurrao += (g["empurrao"] as Vector3).limit_length(8.0)
-	if g.has("grampo"):
-		# grampear() já corta o tempo do Pesado pela metade, e lá no convidado já cortou
-		z.grampear(float(g["grampo"]) * (2.0 if z.tipo == ModeloZumbi.Tipo.PESADO else 1.0))
 	if g.has("tonto") and "_atordoado" in z:
 		z.set("_atordoado", float(g["tonto"]))
 		z._ataque = -1.0

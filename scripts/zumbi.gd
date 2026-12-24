@@ -81,8 +81,6 @@ var sem_avanco := 0.0
 ## ... e onde estava quando a Horda olhou, e há quanto tempo não sai de perto dali.
 var ancora := Vector3.INF
 var parada := 0.0
-## Pé grampeado no chão (Grampeador Pneumático): segundos que ainda faltam; 0 = solto.
-var grampeado := 0.0
 
 var _visual: Node3D
 var _esq: Skeleton3D
@@ -128,7 +126,6 @@ var _escalando := -1.0
 var _esc_de := Vector3.ZERO
 var _esc_ate := Vector3.ZERO
 var _t_escalar := 0.0
-var _x_grampos: MeshInstance3D
 var _t_malha := 0.0
 var _volta_malha := Vector3.ZERO
 ## Duração do pulo: parte fixa + um tanto por metro subido (mesa ~0,4 s, teto da caminhonete ~0,5 s).
@@ -162,6 +159,7 @@ uniform float flash = 0.0;
 uniform bool furia_rebote = false;
 varying float altura_rebote;
 uniform float queimando = 0.0;
+uniform float tostado = 0.0; // Lança-Chamas: a pele vai virando carvão
 uniform float pressao_carimbo = 0.0;
 uniform float sumir = 0.0;
 // estilo HQ: luz em 2 tons (lado iluminado e lado da sombra), corte curto e liso
@@ -206,6 +204,7 @@ void fragment() {
 		cor += vec3(0.20, 0.16, 0.26) * v_recorte;
 	}
 	cor = mix(cor, cor * vec3(0.8, 0.32, 0.27) + vec3(0.31, 0.045, 0.035), queimando * 0.68);
+	cor = mix(cor, cor * vec3(0.26, 0.17, 0.17) + vec3(0.035, 0.008, 0.004), tostado);
 	if (furia_rebote) {
 		float pisca = 0.5 + 0.5 * sin(TIME * 16.0);
 		cor += vec3(0.32, 0.015, 0.0) * v_recorte;
@@ -410,6 +409,14 @@ func visual_queimadura(ativo: bool) -> void:
 	_mat.set_shader_parameter("queimando", 1.0 if ativo else 0.0)
 
 
+## 0 = normal, 1 = carvão (Lança-Chamas).
+func tostar(quanto: float) -> void:
+	if quanto > tostado:
+		tostado = quanto
+		_mat.set_shader_parameter("tostado", quanto)
+
+
+var tostado := 0.0
 ## Chefe com escudo (Nó Fantasma até ligar os relés R1 e R2 da Arena): não leva dano.
 var escudo := false
 ## Chefes (scripts/chefes.gd): multiplica a velocidade (investida do Encarregado) e "fixo" não sai do
@@ -463,24 +470,6 @@ func pulso_sonoro(origem: Vector3) -> bool:
 	return true
 
 
-## Grampo no pé: fica parada no lugar (ainda dá patada em quem chegar perto) e aparece um X de
-## grampos no chão. O Pesado se solta na metade do tempo.
-func grampear(segundos: float) -> void:
-	if morto or so_visual:
-		return
-	if tipo == Tipo.PESADO:
-		segundos *= 0.5
-	grampeado = maxf(grampeado, segundos)
-	if _x_grampos == null:
-		_x_grampos = MeshInstance3D.new()
-		_x_grampos.name = "XDeGrampos"
-		_x_grampos.mesh = _malha_x_grampos()
-		_x_grampos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_x_grampos.position.y = 0.07  # as pernas do grampo entram no chão
-		add_child(_x_grampos)
-	_x_grampos.visible = true
-
-
 ## Volta a nascer em outro lugar (empacou longe do jogador): zera rota, escalada e janela.
 func reposicionar(pos: Vector3) -> void:
 	_atordoado = 0.0
@@ -499,24 +488,6 @@ func reposicionar(pos: Vector3) -> void:
 	sem_avanco = 0.0
 	ancora = Vector3.INF
 	parada = 0.0
-
-
-static var _malha_x: ArrayMesh
-
-
-## Dois grampos grandes cruzados, deitados no chão.
-static func _malha_x_grampos() -> ArrayMesh:
-	if _malha_x:
-		return _malha_x
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var g := ModeloGrampeador.malha_grampo()
-	for ang in [PI * 0.25, -PI * 0.25]:
-		var b := Basis(Vector3.UP, ang) * Basis.from_scale(Vector3(10, 6, 24))
-		st.append_from(g, 0, Transform3D(b, Vector3.ZERO))
-	_malha_x = st.commit()
-	_malha_x.surface_set_material(0, g.surface_get_material(0))
-	return _malha_x
 
 
 func corpos_rids() -> Array[RID]:
@@ -824,9 +795,6 @@ func _morrer() -> void:
 	remove_from_group("bonecos")
 	if fone:
 		fone.morreu()
-	grampeado = 0.0
-	if _x_grampos:
-		_x_grampos.visible = false
 	if horda and horda.has_method("criatura_morreu"):
 		horda.criatura_morreu(self)
 	# cai para trás (pivô no pé), fica um pouco e afunda no chão; rastejando, só deita de cara
@@ -926,9 +894,7 @@ func _animar(delta: float) -> void:
 	var incl := 0.08 + (0.26 if corre else 0.0) + (0.35 if _escalando >= 0.0 else 0.0)
 	if _ataque >= 0.0 and sem_bracos():
 		incl += 0.55 * sin(clampf(_ataque / 0.6, 0.0, 1.0) * PI)  # sem braços: dá uma cabeçada
-	# pé grampeado: puxa o pé preso, balançando para a frente e para trás
-	var puxa := sin(_t * 9.0) * 0.22 if grampeado > 0.0 else 0.0
-	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch + puxa, 0, -s * balanco * 0.55 * anda))
+	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-incl * maxf(anda, 0.3) + _flinch, 0, -s * balanco * 0.55 * anda))
 	if gosma and gosma.atacando():
 		_pose(Osso.TRONCO, Vector3.ZERO, Vector3(gosma.tronco() + _flinch, 0, 0))
 	# cabeça mole
@@ -1007,7 +973,7 @@ func pose_teste(qual: String) -> void:
 
 # ------------------------------------------------------------------ andar e atacar
 func iniciar_puxao_chicote(puxador: Jogador) -> bool:
-	if morto or so_visual or grampeado > 0.0 or _nascendo > 0.0 or _escalando >= 0.0:
+	if morto or so_visual or _nascendo > 0.0 or _escalando >= 0.0:
 		return false
 	_puxador_chicote = puxador
 	_puxao_chicote_t = 0.68
@@ -1034,7 +1000,7 @@ func _mover_puxao_chicote(delta: float) -> bool:
 		return false
 	var frente := (_puxador_chicote.global_position - global_position) * Vector3(1, 0, 1)
 	var falta := frente.length() - 1.15
-	if falta <= 0.03 or grampeado > 0.0 or _puxador_chicote.travado:
+	if falta <= 0.03 or _puxador_chicote.travado:
 		cancelar_puxao_chicote(_puxador_chicote)
 		return false
 	var antes := global_position
@@ -1127,12 +1093,6 @@ func _physics_process(delta: float) -> void:
 				_ataque = -1.0
 				_espera_ataque = 0.6
 	var vel := velocidade()
-	if grampeado > 0.0:
-		grampeado = maxf(grampeado - delta, 0.0)
-		vel = 0.0  # pé grampeado no chão
-		_preso = 0.0
-		if grampeado <= 0.0 and _x_grampos:
-			_x_grampos.visible = false
 	vel *= ritmo
 	if fixo or _atordoado > 0.0 or no_bote or jogando:
 		vel = 0.0

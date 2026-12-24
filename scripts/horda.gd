@@ -446,7 +446,7 @@ func _vigiar_travados(dt: float) -> void:
 		var p := z.global_position
 		var d := p.distance_to(jogador.global_position)
 		var caiu := p.y < jogador.global_position.y - 12.0
-		var ocupada := d < 3.0 or z.grampeado > 0.0 or (z.na_janela != Vector3.INF and d < 25.0)
+		var ocupada := d < 3.0 or (z.na_janela != Vector3.INF and d < 25.0)
 		if ocupada or d < z.melhor_dist - 0.5:
 			z.melhor_dist = d
 			z.sem_avanco = 0.0

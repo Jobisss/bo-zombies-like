@@ -77,7 +77,7 @@ func _estudio(saida: String) -> void:
 	sol.rotation = Vector3(-0.8, 0.6, 0)
 	sol.light_energy = 0.45
 	root.add_child(sol)
-	var arma := VisualTurbo.modelo_novo(id)
+	var arma: ModeloTurbo = ModeloLancaChamas.criar() if id == "lanca_chamas_base" else VisualTurbo.modelo_novo(id)
 	root.add_child(arma)
 	var cam := Camera3D.new()
 	cam.fov = 17.0
@@ -88,6 +88,8 @@ func _estudio(saida: String) -> void:
 	await process_frame
 	var caixa := AABB(arma.boca(), Vector3.ZERO)
 	for m: MeshInstance3D in arma.find_children("*", "MeshInstance3D", true, false):
+		if m.name == "ChamaPiloto":
+			continue
 		caixa = caixa.merge(m.transform * m.get_aabb())
 	var meio := caixa.get_center()
 	var longe := maxf(caixa.size.z, caixa.size.y * 1.6) / 0.445  # a pistola é a medida das distâncias

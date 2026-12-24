@@ -54,9 +54,9 @@ func _dono(_net: bool) -> void:
 	await segundos(2.6)
 	for z in h.vivos:
 		z.vida = 99999.0
-		z.grampeado = 9999.0
+		z.fixo = true
 	await _foto("cartoes")
-	for arma: Array in [["biatrix", 1], ["grampeador", 1], ["latencia_zero", 1], ["mouse_bumerangue", 6], ["cafeteira", 7],
+	for arma: Array in [["biatrix", 1], ["lanca_chamas", 1], ["latencia_zero", 1], ["mouse_bumerangue", 6], ["cafeteira", 7],
 			["chicote_rede", 8], ["katana", 4], ["carimbo_demitido", 40], ["fibra_laser", 3]]:
 		var i: int = m.atirador.indice_de(arma[0])
 		await la(a, "m.atirador.dar_arma(%d)" % i)
