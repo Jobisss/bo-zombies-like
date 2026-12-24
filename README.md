@@ -54,6 +54,19 @@ Chefe só do Endless, da onda 25 em diante. Divide as vagas de chefe com o Nó F
 
 Teste: `tests/teste_rebote.gd` (3 cópias do jogo). Fotos: `tests/_foto_rebote.gd` (poses) e `tests/_foto_rebote_mapa.gd` (cada golpe no térreo).
 
+## Objetos que reagem
+
+Tiro, facada, explosão e o E dos utilitários mexem com os objetos do mapa (`scripts/reacoes.gd`):
+
+- **Luminária**: quebra e a luz dela some do chão e das paredes; as pendentes balançam (2 tiros). Voltam todas na onda seguinte.
+- **Vidro**: trinca onde o tiro pegou e estoura com 85 de dano ou explosão. O tiro passa por cima do que sobrou; quem anda ainda esbarra. A porta da Recepção só trinca.
+- **Geladeira e frigobar** abrem acesos, a **impressora** cospe papel, a **cafeteira** solta vapor, os **racks** soltam faísca, os **carros** disparam o alarme com os faróis; armário, caixa e sofá balançam.
+- **Plantas** desviam do jogador e os **monitores** mostram o Bit olhando para quem chega perto (nos shaders: `V_PLANTA` em `catalogo.gd` e `telas_vivas.gd`).
+
+A luz sai dos objetos: `scripts/luz_objetos.gd` tem a cor e o alcance de cada um (assada, sem custo por quadro).
+No multiplayer cada PC vê as próprias quebras. Sons: `ferramentas/gerar_sons_props.py`; desenhos: `ferramentas/textura_luminaria.py`.
+Teste: `godot --headless --path . -s tests/teste_reacoes.gd`; fotos: `tests/_foto_props.gd`.
+
 ## Multiplayer Endless
 
 Até **4 jogadores** no térreo novo (`terreo_expandido`), sem história: ondas até todo mundo cair.

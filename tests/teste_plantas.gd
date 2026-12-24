@@ -27,7 +27,9 @@ func _initialize() -> void:
 		var normais_ok := true
 		for mi: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
 			tris += mi.mesh.get_faces().size() / 3
-			paletas[Catalogo.material_paleta(mi.material_override)] = true
+			# a folhagem balança no shader: tem material próprio, igual para todas as espécies
+			var mat := mi.material_override
+			paletas[Catalogo.material_paleta(mat) if mat.has_meta("paleta_cor") else mat] = true
 			caixa = caixa.merge(mi.transform * mi.mesh.get_aabb())
 			var arr := mi.mesh.surface_get_arrays(0)
 			for n: Vector3 in arr[Mesh.ARRAY_NORMAL]:
@@ -39,6 +41,6 @@ func _initialize() -> void:
 		_confere(raio <= RAIO and caixa.position.y > -0.01 and caixa.end.y < 1.45, "%s: raio %.2f m, de %.2f a %.2f m" % [id, raio, caixa.position.y, caixa.end.y])
 		_confere((no.get_child(0) as MeshInstance3D).material_override.get_meta("paleta_cor") == Color("#EDABC2"), "%s: o vaso pega a cor da peça" % id)
 		no.free()
-	_confere(paletas.size() == 1, "todas dividem um material só no lote (%d)" % paletas.size())
+	_confere(paletas.size() == 2, "todas dividem um material para os vasos e um para as folhas (%d)" % paletas.size())
 	print("FALHAS: ", _falhas)
 	quit(_falhas)

@@ -65,15 +65,26 @@ static func _mesa(p: Callable) -> Array:
 	return partes
 
 
+## Frigobar oco: a porta (meta "porta_baixo") abre com tiro ou com o E (reacoes.gd).
 static func _frigobar(p: Callable) -> Array:
-	return [
-		p.call(Vector3(0.575, 0.79, 0.49), Vector3(0, 0.406, -0.019), GRAFITE),
-		p.call(Vector3(0.568, 0.764, 0.045), Vector3(0, 0.411, 0.247), AMEIXA, {"forma": "chanfrado"}),
-		p.call(Vector3(0.54, 0.70, 0.008), Vector3(-0.008, 0.415, 0.27), GRAFITE, {"forma": "chanfrado"}),
-		p.call(Vector3(0.012, 0.676, 0.019), Vector3(0.268, 0.42, 0.275), CINZA),
-		p.call(Vector3(0.026, 0.19, 0.016), Vector3(0.227, 0.59, 0.282), PEDRA),
-		p.call(Vector3(0.525, 0.024, 0.44), Vector3(0, 0.012, -0.028), AMEIXA),
+	var porta := {"meta": "porta_baixo"}
+	var a := [
+		p.call(Vector3(0.575, 0.79, 0.04), Vector3(0, 0.406, -0.244), GRAFITE),
+		p.call(Vector3(0.04, 0.79, 0.45), Vector3(-0.2675, 0.406, -0.0), GRAFITE),
+		p.call(Vector3(0.04, 0.79, 0.45), Vector3(0.2675, 0.406, -0.0), GRAFITE),
+		p.call(Vector3(0.575, 0.04, 0.45), Vector3(0, 0.781, -0.0), GRAFITE),
+		p.call(Vector3(0.525, 0.05, 0.44), Vector3(0, 0.025, -0.028), AMEIXA),
+		p.call(Vector3(0.49, 0.7, 0.01), Vector3(0, 0.41, -0.218), Color("#DDF6FF"), {"emissivo": true}),
+		p.call(Vector3(0.49, 0.015, 0.4), Vector3(0, 0.42, -0.01), CINZA),
+		p.call(Vector3(0.568, 0.764, 0.045), Vector3(0, 0.411, 0.247), AMEIXA, porta.merged({"forma": "chanfrado"})),
+		p.call(Vector3(0.54, 0.70, 0.008), Vector3(-0.008, 0.415, 0.27), GRAFITE, porta.merged({"forma": "chanfrado"})),
+		p.call(Vector3(0.012, 0.676, 0.019), Vector3(0.268, 0.42, 0.275), CINZA, porta),
+		p.call(Vector3(0.026, 0.19, 0.016), Vector3(0.227, 0.59, 0.282), PEDRA, porta),
 	]
+	var cores := [Color("#E8A0A8"), Color("#8FB8E8"), Color("#F7D154"), Color("#A8DCC8")]
+	for k in 8:
+		a.append(p.call(Vector3(0.08, 0.14, 0.08), Vector3(-0.17 + (k % 4) * 0.112, 0.125 + (k / 4) * 0.375, 0.05), cores[(k * 3) % 4], {"detalhe": true}))
+	return a
 
 
 static func _gaveteiro(p: Callable) -> Array:

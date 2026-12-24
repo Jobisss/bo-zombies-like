@@ -398,10 +398,12 @@ static func _montar() -> void:
 		"nome": "Luminária quadrada 60×60 (teto)", "cat": "Iluminação", "solido": false, "no_teto": true,
 		"variantes": [{"nome": "Moldura branca", "cor": branco}, {"nome": "Moldura preta", "cor": preto}],
 		"partes": [
-			_p(Vector3(0.62, 0.03, 0.62), Vector3(0, 2.785, 0), branco, {"var": true}),
-			_p(Vector3(0.56, 0.01, 0.56), Vector3(0, 2.766, 0), Color("#FFF6E8"), {"emissivo": true}),
+			# moldura saltada do teto e, dentro dela, o difusor com os dois tubos acesos
+			_p(Vector3(0.66, 0.055, 0.66), Vector3(0, 2.7725, 0), branco, {"var": true}),
+			_p(Vector3(0.58, 0.58, 0.001), Vector3(0, 2.744, 0), Color.WHITE,
+				{"forma": "quadro", "giro": Vector3(90, 0, 0), "emissivo": true, "acesa": "luminaria", "detalhe": true}),
 		],
-		"luzes": [{"pos": Vector3(0, 2.7, 0), "tipo": "omni", "alcance": 5.5, "energia": 1.6, "cor": luz_quente}],
+		"luzes": [{"pos": Vector3(0, 2.7, 0), "tipo": "omni", "alcance": 5.5, "energia": 1.6, "cor": luz_quente, "placa": 0.29}],
 	}
 	_pecas["luz_redonda"] = {
 		"nome": "Luminária redonda (spot de teto)", "cat": "Iluminação", "solido": false, "no_teto": true,
@@ -571,6 +573,7 @@ static func _montar() -> void:
 	}
 	_montar_cena()
 	AcabamentoCatalogo.aplicar(_pecas)
+	LuzObjetos.aplicar(_pecas)
 
 
 ## Peças de cena (cenas.gd): o rótulo de cada uma é o nome do diálogo, um arquivo
@@ -1484,6 +1487,8 @@ static func material_atlas(nome: String, cor: Color) -> Material:
 		return material(cor)
 	if luz_assada:
 		var defs: Array[String] = ["TEX_UV", "DOIS_LADOS"]
+		if nome == "plantas" and cor == Color.WHITE:
+			defs.append("PLANTA")  # só as folhas (o vaso tem cor própria e não balança)
 		_materiais[chave] = material_assado(defs, cor, tex)
 		return _materiais[chave]
 	var m := StandardMaterial3D.new()
@@ -1681,6 +1686,8 @@ global uniform vec3 telas_min;
 global uniform vec3 telas_max;
 // estilo HQ (Contorno): 0 = luz macia de antes; 1 = luz em 3 tons com pontinhos de meio-tom na sombra
 global uniform float cel;
+// último tranco no mapa (tiro, explosão): lugar e força (reacoes.gd)
+global uniform vec4 abalo;
 // salas distantes escurecem e perdem o foco (salas_longe.gd): 1 ponto por metro, R = antes, G = depois
 global uniform sampler2D salas_mapa : filter_nearest, repeat_disable;
 global uniform vec4 salas_ret;
@@ -1705,6 +1712,24 @@ varying vec3 v_cor;
 #endif
 
 void vertex() {
+#ifdef V_PLANTA
+	// folha viva: balança sozinha, abre caminho para quem passa perto (a câmera) e treme com tiro e
+	// explosão. UV2.x = quanto este ponto mexe (0 no vaso, 1 na ponta da folha)
+	{
+		vec3 raiz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		float fase = dot(raiz.xz, vec2(1.7, 2.3));
+		vec3 anda = vec3(sin(TIME * 1.3 + fase), 0.0, cos(TIME * 1.1 + fase * 1.3)) * 0.012;
+		vec2 fuga = raiz.xz - CAMERA_POSITION_WORLD.xz;
+		float dc = length(fuga);
+		float perto = smoothstep(1.15, 0.35, dc) * step(abs(raiz.y - CAMERA_POSITION_WORLD.y), 2.2);
+		anda.xz += fuga / max(dc, 0.05) * perto * 0.3;
+		anda.y -= perto * 0.09;
+		vec3 da = raiz - abalo.xyz;
+		float t = abalo.w * smoothstep(2.4, 0.2, length(da));
+		anda += vec3(sin(TIME * 31.0 + fase * 3.0), 0.35 * sin(TIME * 37.0 + fase), cos(TIME * 27.0 + fase * 2.0)) * t * 0.09;
+		VERTEX += (inverse(mat3(MODEL_MATRIX)) * anda) * UV2.x;
+	}
+#endif
 #ifdef V_PALETA
 	v_cor = vec3(floor(UV2.x) / 255.0, floor(fract(UV2.x) * 256.0 + 0.5) / 255.0, UV2.y);
 #endif
@@ -1739,7 +1764,8 @@ void vertex() {
 		q = c.a > 0.5 ? q * q : q;
 		float cone = clamp((-dot(l, b.xyz) - b.w + 0.1) / 0.2, 0.0, 1.0);
 		// sombra barata: a tela não ilumina o que está bem abaixo dela (chão debaixo da mesa)
-		float baixo = clamp((0.85 - (a.y - v_mundo.y)) / 0.25, 0.0, 1.0);
+		// (cos menor que -1,5 = luz para todo lado: porta da geladeira, farol, luz da porta, faísca)
+		float baixo = b.w < -1.5 ? 1.0 : clamp((0.85 - (a.y - v_mundo.y)) / 0.25, 0.0, 1.0);
 		v_luz += c.rgb * (q * lamb * cone * baixo) * luz_brilho;
 	}
 #endif
@@ -1807,9 +1833,35 @@ void fragment() {
 #endif
 	ALBEDO = mix(rgb, salas_cor, v_escuro);
 #ifdef V_ALPHA
-	// vidro: de frente quase some (dá para ver a luz do outro lado), de lado reflete mais
-	float lado = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
-	ALPHA = c.a < 0.5 ? c.a * mix(0.3, 1.5, lado * lado * lado) : c.a;
+	ALPHA = c.a;
+#ifndef V_EMISSIVO
+	if (c.a < 0.5) {
+		// vidro de HQ: corpo azulado que dá para ver, reflexos diagonais que escorregam quando a câmera
+		// anda, borda clara e mais espelho de lado. Continua dando para ver as criaturas do outro lado.
+		vec3 nv = normalize(v_n);
+		bool em_pe = abs(nv.y) < 0.7;
+		vec3 tg = em_pe ? normalize(vec3(-nv.z, 0.0, nv.x)) : vec3(1.0, 0.0, 0.0);
+		vec2 q = vec2(dot(v_mundo, tg), em_pe ? v_mundo.y : v_mundo.z);
+		float s = (q.x + q.y * 0.62 + dot(CAMERA_POSITION_WORLD, tg) * 0.4) / 2.3;
+		float x = fract(s);
+		float aa = max(fwidth(s), 0.0015);
+		float faixa = smoothstep(0.10 - aa, 0.10 + aa, x) - smoothstep(0.25 - aa, 0.25 + aa, x);
+		faixa += 0.7 * (smoothstep(0.30 - aa, 0.30 + aa, x) - smoothstep(0.345 - aa, 0.345 + aa, x));
+		// some devagar para baixo: reflexo de luz que vem do teto
+		faixa *= em_pe ? smoothstep(0.1, 2.4, q.y) * 0.75 + 0.25 : 1.0;
+		vec2 uvf = fract(UV * vec2(3.0, 2.0));
+		vec2 pb = min(uvf, 1.0 - uvf) / max(fwidth(uvf), vec2(1e-5));
+		float borda = 1.0 - smoothstep(1.5, 3.5, min(pb.x, pb.y));
+		float lado = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
+		float espelho = lado * lado * lado;
+		float claro = clamp(dot(v_luz, vec3(0.3, 0.59, 0.11)) * 1.1 + 0.18, 0.2, 1.0);
+		vec3 corpo = vec3(0.40, 0.72, 0.82) * claro;
+		vec3 brilho_v = vec3(0.86, 0.97, 1.0) * claro;
+		float k = clamp(faixa * 0.8 + borda * 0.9 + espelho * 0.45, 0.0, 1.0);
+		ALBEDO = mix(mix(corpo, brilho_v, k), salas_cor, v_escuro);
+		ALPHA = clamp(0.2 + c.a * 0.25 + faixa * 0.2 + borda * 0.4 + espelho * 0.38, 0.0, 0.8);
+	}
+#endif
 #endif
 #ifdef V_RECORTE
 	ALPHA = c.a;
@@ -1842,7 +1894,7 @@ static func material_assado(defs: Array[String], cor: Color, textura: Texture2D 
 	if textura:
 		m.set_shader_parameter("tex", textura)
 	m.set_shader_parameter("escala", escala)
-	if not defs.has("ALPHA") and not defs.has("PALETA"):
+	if not defs.has("ALPHA") and not defs.has("PALETA") and not defs.has("PLANTA"):
 		# nos lotes, peças com o mesmo shader e a mesma textura dividem um material só; a cor
 		# (que aqui é o "cor" do material) vai no UV2 de cada vértice (ver Construtor.agrupar_malhas)
 		m.set_meta("paleta_cor", cor)
@@ -1880,6 +1932,7 @@ static func registrar_globais_luz() -> void:
 	RenderingServer.global_shader_parameter_add("luz_brilho", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	RenderingServer.global_shader_parameter_add("luz_jogador", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.85, 0.85, 0.85))
 	RenderingServer.global_shader_parameter_add("cel", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+	RenderingServer.global_shader_parameter_add("abalo", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, -100, 0, 0))
 	Telas.registrar()
 	SalasLonge.registrar()
 
@@ -1972,15 +2025,32 @@ static func material_vista(nome: String) -> Material:
 		var sm := ShaderMaterial.new()
 		sm.shader = sh
 		sm.set_shader_parameter("foto", tex)
-		sm.set_shader_parameter("distancia", VISTA_DISTANCIA)
-		sm.set_shader_parameter("largura", VISTA_LARGURA)
-		sm.set_shader_parameter("altura", VISTA_LARGURA * float(tex.get_height()) / float(tex.get_width()))
+		var rua := nome == "vista_rua"  # logo ali em frente, não a cidade lá embaixo
+		var larg := 24.0 if rua else VISTA_LARGURA
+		sm.set_shader_parameter("distancia", 10.0 if rua else VISTA_DISTANCIA)
+		sm.set_shader_parameter("largura", larg)
+		if rua:
+			sm.set_shader_parameter("horizonte", 0.52)
+		sm.set_shader_parameter("altura", larg * float(tex.get_height()) / float(tex.get_width()))
 		m = sm
 	_materiais[chave] = m
 	return m
 
 
-static func _material_face(nome: String) -> StandardMaterial3D:
+## Difusor de luminária: desenho aceso (dados/texturas_pecas), sem receber luz.
+static func material_aceso(nome: String, cor: Color) -> Material:
+	var chave := "aceso_%s_%s" % [nome, cor.to_html(true)]
+	if _materiais.has(chave):
+		return _materiais[chave]
+	var tex := com_mipmap(imagem(PASTA_TEXTURAS_PECAS, nome))
+	if tex == null or not luz_assada:
+		return material(cor, true)
+	var defs: Array[String] = ["TEX_UV", "EMISSIVO"]
+	_materiais[chave] = material_assado(defs, cor, tex)
+	return _materiais[chave]
+
+
+static func _material_face(nome: String) -> Material:
 	var chave := "face_" + nome
 	if _materiais.has(chave):
 		return _materiais[chave]
@@ -2057,6 +2127,9 @@ static func _material_face(nome: String) -> StandardMaterial3D:
 			imagem_face.fill_rect(Rect2i(66 + coluna * 18, 122 - altura, 10, altura), linha_cor.darkened(0.14))
 	imagem_face.generate_mipmaps()
 	m.albedo_texture = ImageTexture.create_from_image(imagem_face)
+	if TelasVivas.SHADERS.has(nome):
+		_materiais[chave] = TelasVivas.material(nome, m.albedo_texture)
+		return _materiais[chave]
 	m.roughness = 1.0
 	m.texture_repeat = false
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
@@ -2721,6 +2794,8 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 			mi.scale = esc_mi
 		if textura != "" and parte.get("var", false):
 			mi.material_override = material_textura(textura, cor if cor_livre != null else Color.WHITE)
+		elif parte.has("acesa"):
+			mi.material_override = material_aceso(parte["acesa"], cor)
 		elif parte.has("face"):
 			mi.material_override = _material_face(parte["face"])
 		elif parte.has("vista"):
@@ -2738,14 +2813,15 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		raiz.add_child(mi)
 	# pontos de luz: quem acende é a Iluminacao (luz de verdade nas mais perto + círculo no chão)
-	for l in luzes:
+	# "luz_objeto": brilho colorido que sai do próprio objeto (rack, placa, tela): só na luz assada
+	for l in luzes + (def.get("luz_objeto", []) as Array):
 		var marca := Node3D.new()
 		marca.name = "Luz%d" % raiz.get_child_count()
 		marca.position = (l["pos"] as Vector3) * esc_partes
 		var dir: Vector3 = l.get("dir", Vector3.DOWN)
 		# a luz aponta para -Z do nó
 		marca.basis = Basis.looking_at(dir.normalized(), Vector3.FORWARD if absf(dir.y) > 0.99 else Vector3.UP)
-		for k in ["tipo", "alcance", "energia", "cor", "angulo", "tam"]:
+		for k in ["tipo", "alcance", "energia", "cor", "angulo", "tam", "placa", "parede"]:
 			if l.has(k):
 				marca.set_meta(k, l[k])
 		raiz.add_child(marca)
