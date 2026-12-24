@@ -18,6 +18,7 @@ const ICONES_TURBO := {
 	"katana": preload("res://dados/hud/katana_turbo.png"),
 	"biatrix": preload("res://dados/hud/biatrix_turbo.png"),
 	"escopta": preload("res://dados/hud/escopta_turbo.png"),
+	"pingpong": preload("res://dados/hud/pingpong_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -241,7 +242,7 @@ func _desenhar_pingpong(arma: Dictionary) -> void:
 	var tam := Vector2(84, 32)
 	# Pong (esquerda) e Ping (direita), como nas mãos
 	var lugares := [base + Vector2(-tam.x * 0.5, -18), base + Vector2(-tam.x * 1.5 - 8, -18)]
-	var cores := [MENTA, LILAS]
+	var cores := [MENTA, LILAS] if not Turbo.no_maximo(arma) else [Color("#5CF2D0"), Color("#C79BFF")]  # a energia do núcleo
 	var titulos := ["PING", "PONG"]
 	for i in [1, 0]:
 		var b: int = balas[i]
@@ -256,7 +257,7 @@ func _desenhar_pingpong(arma: Dictionary) -> void:
 	var nome: String = arma["nome"]
 	var pos_nome := base - Vector2(_largura_texto(nome, 15), 46)
 	_texto(nome, pos_nome, 15)
-	var icone: Texture2D = ICONES.get(arma["id"])
+	var icone: Texture2D = _do_turbo(arma, ICONES_TURBO, ICONES.get(arma["id"]))
 	if icone:
 		draw_texture_rect(icone, Rect2(pos_nome - Vector2(TAMANHO_ICONE.x + 8, 20), TAMANHO_ICONE), false)
 	var status := ""

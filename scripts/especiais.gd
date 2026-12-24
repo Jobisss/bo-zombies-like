@@ -13,7 +13,7 @@ const FICHAS := {
 	"lutogun": {"nome": "Último Adeus", "desc": "por 10 s, 6 espíritos caçam as criaturas em volta", "espera": 30.0, "dano": 2.0, "cor": Color("#CDBFE0")},
 	"biatrix": {"nome": "Buraco Verde", "desc": "abre um buraco negro que suga todos por 6 s e explode", "espera": 35.0, "dano": 0.9, "cor": Color("#74FF38")},
 	"escopta": {"nome": "Tambor Sem Fim", "desc": "4 s sem gastar cartucho e cada tiro empurra", "espera": 28.0, "dano": 1.0, "cor": Color("#FF9A3C")},
-	"pingpong": {"nome": "Partida Relâmpago", "desc": "a bola quica em 14 criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
+	"pingpong": {"nome": "Partida Relâmpago", "desc": "14 raios saltam entre as criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
 	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#FF6B7C")},
 	"grampeador": {"nome": "Tudo Grampeado", "desc": "prende todo mundo em volta", "espera": 25.0, "dano": 4.0, "cor": Color("#A6CCF4")},
 	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e deleta", "espera": 25.0, "dano": 8.0, "cor": Color("#C59BE8")},
@@ -367,28 +367,60 @@ func _buraco(a: Dictionary) -> void:
 		_explodir(centro, 5.0, float(a["dano"]) * float(FICHAS["biatrix"]["dano"]), cor, "biatrix"))
 
 
+## Partida Relâmpago: um raio salta entre as criaturas e, em cada uma, outro cai do alto.
 func _partida(a: Dictionary) -> bool:
 	var lista := _alvos(18.0, 0.2, 1)
 	if lista.is_empty():
 		return false
-	_quicar(a, atirador._cano.global_position, lista[0], 0, {})
+	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS["pingpong"]["cor"], "PARTIDA RELÂMPAGO!")
+	atirador._tocar("pp_carga", 1.0, -3.0)
+	atirador._febre_curta = 0.6
+	_depois(0.22, func() -> void: _saltar(a, atirador._cano.global_position, lista[0], 0, {}))
 	return true
 
 
-## A bola vai para a criatura menos acertada por perto; sem outra por perto, volta para a raquete e bate de novo.
-func _quicar(a: Dictionary, de: Vector3, alvo: Variant, n: int, vezes: Dictionary) -> void:
-	if n >= 14:
-		return
-	var cor := Color("#74D4AA") if n % 2 == 0 else Color("#C8A2EA")
-	var ponto := _olho() + _frente() * 0.6 - Vector3.UP * 0.2
-	if _vale(alvo):
+## O raio vai para a criatura menos acertada por perto; sem outra por perto, volta para as pistolas e
+## salta de novo. n = quantos saltos já deu. A tempestade começa calma e acelera.
+func _saltar(a: Dictionary, de: Vector3, alvo: Variant, n: int, vezes: Dictionary) -> void:
+	const SALTOS := 14
+	var pistolas := atirador._turbinada as ModeloPingpongTurbo
+	var qual := n % 2
+	var acertou := _vale(alvo)
+	var ultima := n == SALTOS - 1
+	var ponto: Vector3 = alvo.centro() + Vector3.UP * 0.2 if acertou else _olho() + _frente() * 0.6 - Vector3.UP * 0.2
+	atirador._febre_curta = 0.6
+	_fx("descarga", de, ponto, 0.0, Color.WHITE, "%d|1" % qual)
+	if pistolas:
+		pistolas.descarregar(qual)
+		# as duas pistolas trocam uma faísca; só quem joga vê
+		if atirador._fx:
+			atirador._fx.mostrar("descarga", pistolas.pistolas[qual].to_global(pistolas.boca()),
+				pistolas.pistolas[1 - qual].to_global(pistolas.boca()), 0.0, Color.WHITE, "%d|3" % qual)
+	atirador._tocar("pp_raio_ping" if qual == 0 else "pp_raio_pong", 0.95 + 0.03 * n, -6.0)
+	if acertou:
+		_fx("descarga", _teto(ponto), ponto, 0.0, Color.WHITE, "%d|2" % qual)
+		atirador._tocar("pp_trovao", 0.8 if ultima else randf_range(1.0, 1.25), 0.0 if ultima else -7.0)
 		var alvos := {}
 		_somar(alvos, alvo, _dano(a, alvo), "tronco", de)
-		ponto = alvos[alvo]["ponto"]
 		_bater(alvos, de, 1.0, "pingpong")
 		vezes[alvo.get_instance_id()] = int(vezes.get(alvo.get_instance_id(), 0)) + 1
-	_fx("raio", de, ponto, 0.06, cor)
-	atirador._tocar("pistola", 1.5 if n % 2 == 0 else 1.25, -3.0)
+		atirador._trauma = minf(atirador._trauma + (0.3 if ultima else 0.08), 0.6)
+		if ultima:
+			_fx("anel", ponto, Vector3.ZERO, 2.4, Color("#C9FFF0"))
+	if not ultima:
+		_depois(lerpf(0.26, 0.11, float(n) / (SALTOS - 1)), func() -> void:
+			_saltar(a, ponto, _proximo_do_raio(alvo, ponto, vezes), n + 1, vezes))
+
+
+## De onde o raio cai: 9 m acima, ou o teto se houver um antes.
+func _teto(ponto: Vector3) -> Vector3:
+	var alto := ponto + Vector3(randf_range(-1.2, 1.2), 9.0, randf_range(-1.2, 1.2))
+	var q := PhysicsRayQueryParameters3D.create(ponto + Vector3.UP * 1.0, alto, 1)
+	var r := atirador.get_world_3d().direct_space_state.intersect_ray(q)
+	return alto if r.is_empty() or (r["collider"] as Object).has_meta("boneco") else r["position"]
+
+
+func _proximo_do_raio(alvo: Variant, ponto: Vector3, vezes: Dictionary) -> Variant:
 	var melhor: Variant = null
 	var md := INF
 	for b in get_tree().get_nodes_in_group("bonecos"):
@@ -401,7 +433,7 @@ func _quicar(a: Dictionary, de: Vector3, alvo: Variant, n: int, vezes: Dictionar
 		if d < md and _livre(ponto, b.centro() + Vector3.UP * 0.2):
 			md = d
 			melhor = b
-	_depois(0.09, func() -> void: _quicar(a, ponto, melhor, n + 1, vezes))
+	return melhor
 
 
 func _onda_de_fibra(a: Dictionary) -> void:

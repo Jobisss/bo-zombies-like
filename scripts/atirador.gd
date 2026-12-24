@@ -697,8 +697,10 @@ func _disparar() -> void:
 	var mao := mao_da_vez()
 	if pingpong:
 		# o tiro sai da pistola da vez (Ping na direita, Pong na esquerda)
-		_cano.position = _pp[mao].position + ModeloPingPong.BOCA
+		_cano.position = _pp[mao].position + (_turbinada.boca() if _turbinada else ModeloPingPong.BOCA)
 		_pp_kick[mao] = 1.0
+		if _turbinada:
+			_turbinada.vez(mao)
 	if especiais.ativo("smg") and a["id"] == "smg":
 		_cooldown *= 0.7  # Flood de Ping: atira mais rápido e não gasta bala
 	elif not (especiais.ativo("escopta") and a["id"] == "escopta"):
@@ -731,6 +733,8 @@ func _disparar() -> void:
 			batidas.append(ponto)
 		elif grampeador:
 			_soltar_grampo(_cano.global_position, ponto)
+		elif pingpong and _turbinada:
+			_mostrar_a_todos("_fx_especial", ["descarga", _cano.global_position, ponto, 0.0, Color.WHITE, "%d|0" % mao])
 		elif latencia:
 			var boca := _cano.global_position
 			if (boca - origem).dot(dir) >= (ponto - origem).dot(dir):
@@ -769,7 +773,7 @@ func _disparar() -> void:
 	_kick += float(a["chute"]) * (0.4 if pingpong else 1.0)
 	_kick_lado = (1.0 if mao == 0 else -1.0) if pingpong else randf_range(-1.0, 1.0)
 	_trauma = minf(_trauma + float(a["tremor"]) * lerpf(1.0, 0.6, mira_t), 1.0)
-	_flash_t = 0.09 if biatrix else (0.0 if grampeador else 0.04)
+	_flash_t = 0.09 if biatrix else (0.0 if grampeador or (pingpong and _turbinada) else 0.04)
 	var clarao := COR_BIATRIX if biatrix else (Color("#BDF0FF") if latencia else Color.WHITE)
 	_avisar("clarao", [clarao, _flash_t])
 	(_flash.material_override as StandardMaterial3D).albedo_color = clarao
@@ -784,12 +788,12 @@ func _disparar() -> void:
 	elif grampeador:
 		# sem cápsula: a tampa desce (tchac) e o grampo sai voando
 		_tchac = 1.0
-	elif not latencia:
+	elif not latencia and not (pingpong and _turbinada):  # raio não tem cápsula
 		var de := _modelo.global_transform
 		if pingpong:
 			de = de * _pp[mao].transform
 		_estojos.ejetar("pistola" if pingpong else String(a["id"]), de, base)
-	_tocar(String(a["som"]), randf_range(0.95, 1.05))
+	_tocar(["pp_raio_ping", "pp_raio_pong"][mao] if pingpong and _turbinada else String(a["som"]), randf_range(0.95, 1.05))
 
 
 ## O último raio bateu no escudo do Sargento Rebote (e voltou).
@@ -1186,6 +1190,8 @@ func _montar_modelo() -> void:
 		if _turbinada is ModeloKatanaTurbo:
 			_turbinada.sujar_com(_mat_sangue_katana)
 			pos_cano = _pivo_katana.transform * pos_cano
+		if _turbinada is ModeloPingpongTurbo:
+			_pp.assign(_turbinada.pistolas)
 		if not _turbinada.visores().is_empty():
 			_visores_lutogun = _turbinada.visores().duplicate()
 			_atualizar_visores_lutogun()

@@ -26,7 +26,7 @@ const MELHORIAS := {
 	"escopta": [["+2 bagos por tiro", {}, {"bagos": 2}], ["vira automática, com tambor de 30 cartuchos", {}, {},
 		{"modo": "auto", "som": "grito_tiro", "rpm": 270, "pente": 30, "reserva": 180, "por_cartucho": false, "recarga": 2.6,
 		"recuo_v": 1.7, "recuo_h": 0.8, "recuperacao": 10, "chute": 0.05, "tremor": 0.22}]],
-	"pingpong": [["a bola atravessa 1 criatura", {}, {"penetracao": 1}], ["a bola quica para outra criatura", {}, {}]],
+	"pingpong": [["a bola atravessa 1 criatura", {}, {"penetracao": 1}], ["o raio salta para outra criatura", {}, {}]],
 	"katana": [["o dash volta mais rápido", {"efeito": 1.4}, {}], ["cada corte devolve vida para você", {}, {}]],
 	"grampeador": [["prende o dobro do tempo", {"prende": 2.0}, {}], ["prende mais tempo e liga os grampeados: ferir um fere os outros", {"prende": 1.5}, {}]],
 	"mouse_bumerangue": [["vai mais longe", {"alcance": 1.35}, {}], ["seleciona a criatura: ela sofre 40% a mais de qualquer arma", {}, {}]],
