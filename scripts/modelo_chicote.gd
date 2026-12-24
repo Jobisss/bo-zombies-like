@@ -43,24 +43,6 @@ static func criar_plugue() -> Node3D:
 	return no
 
 
-static func criar_cabo_estendido(segmentos: int) -> MultiMeshInstance3D:
-	var cilindro := CylinderMesh.new()
-	cilindro.top_radius = RAIO_CABO
-	cilindro.bottom_radius = RAIO_CABO
-	cilindro.height = 1.0
-	cilindro.radial_segments = 6
-	cilindro.rings = 0
-	cilindro.material = Catalogo.material(AZUL, true)
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = cilindro
-	multi.instance_count = segmentos
-	var no := MultiMeshInstance3D.new()
-	no.multimesh = multi
-	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return no
-
-
 static func _instancia(nome: String, malha: Mesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = nome

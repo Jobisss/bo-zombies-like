@@ -567,7 +567,7 @@ func _briga_geral(a: Dictionary) -> bool:
 	atirador._tocar("chicote_plugue", 0.8)
 	for i in lista.size():
 		if i < 8:
-			_fx("raio", de, lista[i].centro(), 0.025, cor)
+			_fx("cabo", de, lista[i].centro(), 0.0, cor)
 		ServicoChicote.pedir(lista[i], ServicoChicote.Modo.BRIGA, Turbo.nivel(a))
 	return true
 

@@ -100,9 +100,20 @@ func _initialize() -> void:
 	var inicio := z.global_position
 	a._disparar()
 	_confere(chicote.fase == ChicoteRede.Fase.ESTALO and z.vida == 200.0, "cabo estala antes de acertar")
-	await _quadros(14)
+	await _quadros(12)
+	var atras := 0.0
+	for ponto in chicote._pontos:
+		atras = maxf(atras, ponto.y - j.camera.global_position.y)
+	_confere(atras > 0.3 and z.vida == 200.0 and not z.na_equipe(), "a volta do cabo passa por cima antes de chegar (%.2f m)" % atras)
+	await _quadros(9)
 	_confere(chicote.fase == ChicoteRede.Fase.ZUMBI and chicote._luz.visible and z.na_equipe(), "plugue verde engata e a criatura passa a trabalhar")
 	_confere(is_equal_approx(z.vida, 200.0), "contratar não machuca")
+	await _quadros(9)
+	var lados := [0, 0]
+	for ponto in chicote._pontos:
+		if Vector2(ponto.x - z.global_position.x, ponto.z - z.global_position.z).length() < 0.8:
+			lados[0 if ponto.z > z.global_position.z else 1] += 1
+	_confere(lados[0] > 3 and lados[1] > 3, "o cabo dá a volta no corpo (%s)" % [lados])
 	a._disparar()
 	await _quadros(42)
 	_confere(not chicote.ativo() and z.global_position.distance_to(inicio) < 3.2, "o cabo solta e não arrasta a criatura")
@@ -135,7 +146,7 @@ func _initialize() -> void:
 	parede.queue_free()
 	await _quadros(102)
 	a._disparar()
-	await _quadros(15)
+	await _quadros(21)
 	a.trocar_para(a.indice_de("pistola"))
 	_confere(not chicote.ativo() and a.carga_chicote() < 1.0,
 		"trocar de arma recolhe o cabo e preserva a recarga")
@@ -158,10 +169,10 @@ func _initialize() -> void:
 	await _quadros(103)
 	j.set_physics_process(true)
 	a._disparar()
-	await _quadros(14)
+	await _quadros(21)
 	_confere(chicote.fase == ChicoteRede.Fase.BEIRADA and j.em_puxao_chicote() and not j.invulneravel(),
 		"uma beirada livre engata e inicia a subida com colisão normal")
-	await _quadros(47)
+	await _quadros(52)
 	_confere(j.global_position.y >= 2.25 and j.global_position.z < -3.5 and j.is_on_floor(),
 		"puxão termina com o jogador de pé sobre a plataforma (posição %s)" % j.global_position)
 	_confere(not j.em_puxao_chicote() and not chicote.ativo(), "chegar à beirada recolhe o cabo")

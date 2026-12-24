@@ -41,7 +41,7 @@ func _ready() -> void:
 
 
 ## tipo: "buraco" (BuracoNegro que voa de b e abre em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
-## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" e "morcego" (de a até b em
+## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "cabo" (chicotada de a até b), "onda" e "morcego" (de a até b em
 ## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "descarga" (RaioSaltador da Ping & Pong de a até b, daqui a valor segundos), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	match tipo:
@@ -49,6 +49,8 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 			_mostrar_anel(a, valor, cor)
 		"raio":
 			_mostrar_raio(a, b, valor, cor)
+		"cabo":
+			_mostrar_cabo(a, b)
 		"onda":
 			_mostrar_onda(_onda, a, b, valor, cor)
 		"morcego":
@@ -134,6 +136,36 @@ func _mostrar_anel(centro: Vector3, raio: float, cor: Color) -> void:
 		tw.tween_property(mi, "scale", Vector3(fim, 3.0 if k == 0 else 2.0, fim), 0.34).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(mi.material_override, "albedo_color:a", 0.0, 0.2).set_delay(0.2)
 		tw.tween_callback(mi.queue_free)
+
+
+## Um cabo extra do Chicote: bate como o da mão, segura um instante e volta.
+func _mostrar_cabo(de: Vector3, ate: Vector3) -> void:
+	if de.distance_to(ate) < 0.2:
+		return
+	var cabo := CaboChicote.new()
+	add_child(cabo)
+	var pontos := CaboChicote.fila()
+	var antes: Array[PackedVector3Array] = [CaboChicote.fila()]
+	var tempo := [0.0]
+	var mover := func(t: float) -> void:
+		var dt: float = t - tempo[0]
+		tempo[0] = t
+		if t < 0.18:
+			var k := t / 0.18
+			CaboChicote.bater(pontos, de, ate, k * k, 1.0, t - 0.18)
+			antes[0] = pontos.duplicate()
+		elif t < 0.40:
+			CaboChicote.preso(pontos, CaboChicote.PONTOS - 1, de, ate, t - 0.18, 0.15)
+			cabo.pulso = 1.0
+			antes[0] = pontos.duplicate()
+		else:
+			cabo.pulso = 0.0
+			CaboChicote.voltar(pontos, antes[0], de, ate, (t - 0.40) / 0.22)
+		cabo.desenhar(pontos, dt)
+	mover.call(0.0)
+	var tw := cabo.create_tween()
+	tw.tween_method(mover, 0.0, 0.62, 0.62)
+	tw.tween_callback(cabo.queue_free)
 
 
 func _mostrar_raio(de: Vector3, ate: Vector3, largura: float, cor: Color) -> void:
