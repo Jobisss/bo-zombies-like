@@ -13,11 +13,13 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - **Curto** mais rápido e em zigue-zague. O escudo que ele dá só cai quando ele morre, e às vezes ele gruda na sua cara: aperte **E** várias vezes para arrancar.
 - **Nó Fantasma** mais difícil: golpes mais rápidos e largos, escudo e cura para os outros monstros, e cópias dele mesmo.
 - **Ramal** puxa mais rápido e acerta uma área maior.
+- Corrigidos a pele esticada entre as mãos e os rasgos pretos na roupa e no cabelo de vários monstros.
 
 **Armas no segundo turbo**
 - Pistola RD de ouro: segure para atirar em rajadas de 3.
 - Katana vampira: um morceguinho na guarda e a lâmina que bebe o sangue e devolve vida.
 - BIATRIX: um canhão que lança um buraco negro, puxa todo mundo em caracol e estoura. Na tecla **G**, um bem maior, que dura 6 segundos.
+- Ping & Pong: duas pistolas de raio, e o raio salta de um monstro para o outro. Na tecla **G**, ele salta 14 vezes.
 - EscoPTa: um megafone no cano que atira aos gritos, com as 30 balas num tambor em estrela.
 
 **Lança-Chamas, arma nova**
@@ -32,9 +34,15 @@ Para **Windows 64 bits**. Em desenvolvimento.
 **Xícara Escaldante, no lugar da Cafeteira de Pressão**
 - Uma xícara de gato que você joga (todo mundo escorrega e cai de costas) ou bebe com o botão direito (você corre, atira e recarrega mais rápido por 8 segundos). No segundo turbo, quem cai derruba o vizinho, e a tecla **G** solta uma Onda de Café.
 
+**O prédio reage a você**
+- Lâmpadas quebram e a luz delas some até a onda seguinte. Vidros trincam e estouram, vasos quebram, plantas desviam e carros disparam o alarme.
+- A geladeira abre, a impressora cospe papel, a cafeteira solta vapor e cada monitor mostra um programa diferente.
+- O Pátio virou um estacionamento, com vagas pintadas, canteiros e faróis acesos. O Salão ganhou carpete novo.
+
 **Jogo**
+- Iluminação nova: a luz sai das lâmpadas, dos faróis e das telas, com poças quentes no chão e sombras violeta.
 - As vantagens só se perdem quando você morre de vez. Cair e ser levantado não tira mais nenhuma.
-- Um círculo no centro da tela mostra a recarga da arma.
+- Um círculo no centro da tela mostra a recarga da arma, e o aviso de abates em série foi para o canto, longe da mira.
 - Nuvens novas no céu, com volume e luz de pôr do sol.
 
 Teclas no `LEIA-ME.txt` dentro do ZIP.
