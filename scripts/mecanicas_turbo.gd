@@ -93,8 +93,6 @@ func depois(id: String, alvos: Dictionary, mortes: Array) -> void:
 		if not mortes.is_empty():
 			atirador._tocar("moedas", randf_range(0.95, 1.08), -5.0)
 		return
-	if id == "pingpong" and atirador._turbinada is ModeloPingpongTurbo and not mortes.is_empty():
-		atirador._turbinada.pontuar(mortes.size())
 	if id == "lutogun":
 		if not extra:
 			for p in mortes:
@@ -234,7 +232,7 @@ func cortou_na_onda(quantas: int) -> void:
 	_roubar_vida(qtd)
 
 
-## Ping & Pong: a bola que acertou quica em arco para outra criatura.
+## Ping & Pong: a bola que acertou segue para outra criatura.
 func _quicar(alvos: Dictionary) -> void:
 	var z: Variant = alvos.keys()[-1]
 	var info: Dictionary = alvos[z]
@@ -244,15 +242,8 @@ func _quicar(alvos: Dictionary) -> void:
 		return
 	var alvo: Variant = lista[0]
 	var dano: float = float(atirador.arma()["dano"]) * QUIQUE_DANO
-	var qual := 1 - atirador.mao_da_vez()  # quem atirou; a vez já passou para a outra
-	var chega := atirador._cano.global_position.distance_to(ponto) / BolaQuique.VELOCIDADE
-	atirador.especiais._depois(chega, func() -> void:
-		if not EspeciaisArmas._vale(alvo):
-			return
-		var voo := clampf(ponto.distance_to(alvo.centro()) * 0.035, 0.09, 0.2)
-		_fx("quique", ponto, alvo.centro() + Vector3.UP * 0.2, voo, Color.WHITE, "%d|0|%.2f|%d|0.3" % [qual, voo * 2.5, qual])
-		atirador._tocar("pp_quica", 0.9 if qual else 1.1, -5.0)
-		atirador.especiais._depois(voo, func() -> void: bater("pingpong", alvo, dano, ponto, 1.0)))
+	_fx("bola", ponto, alvo.centro() + Vector3.UP * 0.2, 0.1, Color("#FFF7E6"))
+	atirador.especiais._depois(0.1, func() -> void: bater("pingpong", alvo, dano, ponto, 1.0))
 
 
 ## Grampeador: quem está preso divide o dano com os outros presos.

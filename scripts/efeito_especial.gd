@@ -17,7 +17,6 @@ var _moedas: Moedas
 var _espiritos: EspiritosLuto
 var _gotas: GotasSangue
 var _grito: GritoEstrela
-var _quique: BolaQuique
 
 
 func _ready() -> void:
@@ -42,7 +41,7 @@ func _ready() -> void:
 
 ## tipo: "buraco" (BuracoNegro que voa de b e abre em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
 ## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" e "morcego" (de a até b em
-## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "quique" (bolinha da Ping & Pong de a até b em valor segundos, 0 = na velocidade do tiro), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
+## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	match tipo:
 		"anel":
@@ -83,14 +82,6 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 				var longe := a.distance_to(b)
 				pontos.append(b + base * Vector3(randf_range(-0.07, 0.07), randf_range(-0.07, 0.07), 0) * longe)
 			gritar(a, pontos, valor > 1.5)
-		"quique":  # texto = "0 Ping, 1 Pong|forte|altura do arco|letreiro no fim (-1 = nenhum)|altura dele"
-			if not is_instance_valid(_quique) or _quique.is_queued_for_deletion():
-				_quique = BolaQuique.new()
-				add_child(_quique)
-			var q := texto.split("|")
-			var voo := _quique.lancar(a, b, clampi(int(q[0]), 0, 1), q[1] == "1", minf(valor, 1.0), clampf(float(q[2]), 0.0, 3.0))
-			if int(q[3]) >= 0:
-				_quique.escrever(b + Vector3.UP * 0.8, clampi(int(q[3]), 0, BolaQuique.PONTO + 14), clampf(float(q[4]), 0.1, 1.0), 0.55, voo)
 		"alma", "bola", "tecla":
 			_mostrar_voo(tipo, a, b, valor, cor, texto)
 

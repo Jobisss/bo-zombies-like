@@ -371,48 +371,24 @@ func _partida(a: Dictionary) -> bool:
 	var lista := _alvos(18.0, 0.2, 1)
 	if lista.is_empty():
 		return false
-	_fx("palavra", _olho() + _frente() * 3.0 + Vector3.UP * 0.85, Vector3.ZERO, 1.0, FICHAS["pingpong"]["cor"], "PARTIDA RELÂMPAGO!")
-	atirador._tocar("pp_apito", 1.0, -4.0)
-	_quicar(a, atirador._cano.global_position, lista[0], 0, 0, {})
+	_quicar(a, atirador._cano.global_position, lista[0], 0, {})
 	return true
 
 
-## A bola vai para a criatura menos acertada por perto; sem outra por perto, volta para a raquete e
-## bate de novo. n = quantas viagens já fez, pontos = quantas acertaram. A troca começa calma e acelera.
-func _quicar(a: Dictionary, de: Vector3, alvo: Variant, n: int, pontos: int, vezes: Dictionary) -> void:
-	const VIAGENS := 14
-	var pistolas := atirador._turbinada as ModeloPingpongTurbo
-	var qual := n % 2
-	var na_raquete := not _vale(alvo)
-	var ponto: Vector3 = alvo.centro() + Vector3.UP * 0.2 if not na_raquete else _olho() + _frente() * 0.6 - Vector3.UP * 0.2
-	var voo := lerpf(0.26, 0.11, float(n) / (VIAGENS - 1))
-	var ultima := n == VIAGENS - 1
-	atirador._febre_curta = 0.6
-	if pistolas:
-		pistolas.raquetada(qual)
-	atirador._tocar("pp_ping" if qual == 0 else "pp_pong", 1.0 + 0.03 * n, -4.0)
-	var letra := -1 if na_raquete else (BolaQuique.PONTO if ultima else BolaQuique.PONTO + pontos + 1)
-	_fx("quique", de, ponto, voo, Color.WHITE, "%d|1|%.2f|%d|%.2f" % [qual, clampf(de.distance_to(ponto) * 0.12, 0.15, 0.7), letra, 0.7 if ultima else 0.42])
-	_depois(voo, func() -> void:
-		if _vale(alvo):
-			var alvos := {}
-			_somar(alvos, alvo, _dano(a, alvo), "tronco", de)
-			_bater(alvos, de, 1.0, "pingpong")
-			vezes[alvo.get_instance_id()] = int(vezes.get(alvo.get_instance_id(), 0)) + 1
-			pontos += 1
-			atirador._trauma = minf(atirador._trauma + 0.10, 0.5)
-		var agora := atirador._turbinada as ModeloPingpongTurbo
-		if agora:
-			agora.contar(0 if ultima else pontos)
-		if ultima:
-			if not na_raquete:
-				_fx("anel", ponto, Vector3.ZERO, 2.2, Color("#FFC83A"))
-				atirador._tocar("pp_ponto", 1.0, -2.0)
-			return
-		_quicar(a, ponto, _proximo_da_bola(alvo, ponto, vezes), n + 1, pontos, vezes))
-
-
-func _proximo_da_bola(alvo: Variant, ponto: Vector3, vezes: Dictionary) -> Variant:
+## A bola vai para a criatura menos acertada por perto; sem outra por perto, volta para a raquete e bate de novo.
+func _quicar(a: Dictionary, de: Vector3, alvo: Variant, n: int, vezes: Dictionary) -> void:
+	if n >= 14:
+		return
+	var cor := Color("#74D4AA") if n % 2 == 0 else Color("#C8A2EA")
+	var ponto := _olho() + _frente() * 0.6 - Vector3.UP * 0.2
+	if _vale(alvo):
+		var alvos := {}
+		_somar(alvos, alvo, _dano(a, alvo), "tronco", de)
+		ponto = alvos[alvo]["ponto"]
+		_bater(alvos, de, 1.0, "pingpong")
+		vezes[alvo.get_instance_id()] = int(vezes.get(alvo.get_instance_id(), 0)) + 1
+	_fx("raio", de, ponto, 0.06, cor)
+	atirador._tocar("pistola", 1.5 if n % 2 == 0 else 1.25, -3.0)
 	var melhor: Variant = null
 	var md := INF
 	for b in get_tree().get_nodes_in_group("bonecos"):
@@ -425,7 +401,7 @@ func _proximo_da_bola(alvo: Variant, ponto: Vector3, vezes: Dictionary) -> Varia
 		if d < md and _livre(ponto, b.centro() + Vector3.UP * 0.2):
 			md = d
 			melhor = b
-	return melhor
+	_depois(0.09, func() -> void: _quicar(a, ponto, melhor, n + 1, vezes))
 
 
 func _onda_de_fibra(a: Dictionary) -> void:
