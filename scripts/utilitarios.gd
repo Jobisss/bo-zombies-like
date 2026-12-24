@@ -164,6 +164,9 @@ func usar(item: Dictionary) -> bool:
 			_atirador._poeira(centro + item.no.global_basis.z * 0.55, Vector3.UP, Color("#FFF0CF"), 8)
 			_atualizar_placar()
 	item.t = RECARGA[tipo]
+	var vivos: Node = get_tree().get_first_node_in_group("reacoes")
+	if vivos:
+		vivos.usar(item.no)  # a geladeira abre, a impressora cospe papel, a caixa de som pula
 	return true
 
 

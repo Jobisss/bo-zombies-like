@@ -44,7 +44,7 @@ static func pecas(p: Callable) -> Dictionary:
 			"partes": _pedestal(p)},
 		"arandela_arena": {"nome": "Arandela de muro (luz quente)", "cat": CAT, "solido": false,
 			"partes": _arandela(p),
-			"luzes": [{"pos": Vector3(0, 1.9, 0.5), "tipo": "omni", "alcance": 6.5, "energia": 1.3, "cor": LUZ_QUENTE}]},
+			"luzes": [{"pos": Vector3(0, 1.9, 0.5), "tipo": "omni", "alcance": 6.5, "energia": 1.3, "cor": LUZ_QUENTE, "parede": true}]},
 	}
 
 
@@ -207,6 +207,11 @@ static func _pedestal(p: Callable) -> Array:
 ## Arandela de muro: caixa grafite com difusor quente virado para baixo (fundo em z = 0).
 static func _arandela(p: Callable) -> Array:
 	return [
-		p.call(Vector3(0.5, 0.22, 0.3), Vector3(0, 2.05, 0.15), S.GRAFITE, {"forma": "chanfrado"}),
-		p.call(Vector3(0.42, 0.04, 0.24), Vector3(0, 1.93, 0.17), LUZ_QUENTE, {"emissivo": true}),
+		# chapa na parede, chapéu e o bojo de vidro aceso com a gradinha na frente
+		p.call(Vector3(0.62, 0.5, 0.05), Vector3(0, 2.02, 0.025), S.AMEIXA, {"forma": "chanfrado"}),
+		p.call(Vector3(0.58, 0.09, 0.34), Vector3(0, 2.2, 0.17), S.GRAFITE, {"forma": "chanfrado"}),
+		p.call(Vector3(0.44, 0.25, 0.22), Vector3(0, 2.03, 0.15), LUZ_QUENTE, {"emissivo": true, "forma": "chanfrado"}),
+		p.call(Vector3(0.5, 0.035, 0.27), Vector3(0, 1.9, 0.15), S.GRAFITE),
+		p.call(Vector3(0.03, 0.28, 0.03), Vector3(-0.11, 2.03, 0.27), S.GRAFITE),
+		p.call(Vector3(0.03, 0.28, 0.03), Vector3(0.11, 2.03, 0.27), S.GRAFITE),
 	]

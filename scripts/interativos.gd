@@ -75,6 +75,9 @@ var empurradores: Array = []
 ## Sombras falsas: a sombra do objeto que saiu do lugar passa a andar com ele.
 var sombras: Sombras
 
+## Lâmpadas, vidros, geladeira, carros...: o que reage sem sair voando (reacoes.gd).
+var reacoes: Reacoes
+
 var _objetos: Array = []  # [{i, no, corpo, def, acordado, parado, mexeu, quebrou}]
 var _acordados: Array = []
 var _portas: Array = []  # [{i, no, piv, corpo, s, largura, ang, alvo, longe, solta}]
@@ -109,6 +112,7 @@ func preparar(c: Construtor) -> void:
 		if id == "porta_vidro" and float(c.pecas[i].get("sx", 1.0)) > LARGURA_MAX_PORTA:
 			# "porta" esticada (5 m) = divisória de vidro: não abre e não deixa passar
 			_parede_de_vidro(i, no)
+			_rua_atras(no)
 			continue
 		if id == "porta_vidro":
 			piv = _separar_folha(no, _maior_vidro(no))
@@ -139,6 +143,25 @@ func _parede_de_vidro(i: int, no: Node3D) -> void:
 	_refazer[i] = true  # ao sair do teste a peça é refeita sem o corpo
 
 
+## Porta de vidro que não abre: atrás dela aparece a rua de noite (vista_rua.png).
+## A parede do mapa passa no meio da porta: ela sai 5 cm para a rua caber entre a parede e o vidro.
+func _rua_atras(no: Node3D) -> void:
+	no.position += no.global_basis.z.normalized() * 0.05
+	var mi := MeshInstance3D.new()
+	var m := QuadMesh.new()
+	m.size = Vector2(1.84 * no_escala(no), 2.84)
+	mi.mesh = m
+	mi.position = Vector3(0, 1.46, -0.027)
+	mi.material_override = Catalogo.material_vista("vista_rua")
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("luz_ignorar_caixa", true)
+	no.add_child(mi)
+
+
+func no_escala(no: Node3D) -> float:
+	return float(construtor.pecas[construtor._nos.find(no)].get("sx", 1.0))
+
+
 ## Chamado DEPOIS de juntar as malhas: cria os corpos (parados) dos objetos e das portas.
 func ligar(j: CharacterBody3D) -> void:
 	jogador = j
@@ -152,6 +175,10 @@ func ligar(j: CharacterBody3D) -> void:
 			continue
 		_objetos.append(_montar_objeto(i, no, id))
 	_montar_manchas()
+	reacoes = Reacoes.new()
+	reacoes.name = "Reacoes"
+	add_child(reacoes)
+	reacoes.ligar(self)
 
 
 ## Sai do teste: apaga os corpos e refaz as peças que mexeram (voltam para o lugar do mapa).
@@ -480,6 +507,7 @@ func levar_tiro(col: Object, ponto: Vector3, dir: Vector3, dano: float) -> bool:
 	if not col.has_meta("objeto"):
 		return false
 	var o: Dictionary = col.get_meta("objeto")
+	reacoes.abalar(ponto, 0.6)
 	_acordar(o)
 	var corpo: RigidBody3D = o["corpo"]
 	# coisa leve voa mais rápido que coisa pesada, mas a pesada também sai do lugar
@@ -502,6 +530,8 @@ func levar_tiro(col: Object, ponto: Vector3, dir: Vector3, dano: float) -> bool:
 
 ## Explosão (Biatrix): empurra tudo no raio para longe do centro e abre as portas.
 func explosao(ponto: Vector3, raio: float, dano: float) -> void:
+	if reacoes:
+		reacoes.explosao(ponto, raio)
 	for o in _objetos:
 		var corpo: RigidBody3D = o["corpo"]
 		var centro: Vector3 = corpo.global_position + Vector3.UP * 0.3

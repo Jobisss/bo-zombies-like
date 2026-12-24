@@ -16,6 +16,14 @@ const INTERVALO := 0.1
 const HALO_TELA := 0.47
 const FORCA_TELA := 0.15
 
+## Luzes passageiras ou que mudam jogando (reacoes.gd): geladeira aberta, farol, faísca...
+## chave -> {pos, cor, alcance, energia, [dir, angulo]}. Sem "angulo" ilumina para todo lado.
+var vivas: Dictionary = {}
+## Luz em cima das portas: a cor é a da própria lâmpada (âmbar trancada, ciano aberta).
+const ALCANCE_PORTA := 1.9
+const ENERGIA_PORTA := 0.38
+var _portas: Array[int] = []
+
 var construtor: Construtor
 var luz_assada: LuzAssada
 var brilhos: Brilhos
@@ -58,7 +66,7 @@ func _montar_halos() -> void:
 	# mesmo shader dos brilhos das luminárias (quadrado aberto de frente para a câmera)
 	var m := ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = Brilhos._SHADER
+	sh.code = Brilhos.codigo()
 	m.shader = sh
 	_halos = MeshInstance3D.new()
 	_halos.name = "HalosTelas"
@@ -83,7 +91,10 @@ func telas_acesas() -> Array:
 	if construtor.versao != _versao or _pecas.size() > construtor._nos.size():
 		_versao = construtor.versao
 		_pecas.clear()
+		_portas.clear()
 		for i in construtor.pecas.size():
+			if Catalogo.pecas()[construtor.pecas[i]["id"]].get("luz_porta", false):
+				_portas.append(i)
 			if Catalogo.pecas()[construtor.pecas[i]["id"]].has("luz_tela"):
 				_pecas.append(i)
 	var cam := get_viewport().get_camera_3d()
@@ -104,6 +115,26 @@ func telas_acesas() -> Array:
 					"alcance": float(filho.get_meta("alcance", 1.25)), "energia": float(filho.get_meta("energia", 0.6)),
 					"angulo": float(filho.get_meta("angulo", 64.0)), "cor": filho.get_meta("cor", Color("#A6D7FF")),
 					"tam": float(filho.get_meta("tam", 1.0))})
+	for i in _portas:
+		if i >= construtor._nos.size() or not is_instance_valid(construtor._nos[i]):
+			continue
+		var no := construtor._nos[i]
+		var p := no.to_global(Vector3(0, 3.02, 0.22))
+		var d := p.distance_to(olho)
+		if d > ALCANCE_VISTA:
+			continue
+		for mi in no.find_children("*", "MeshInstance3D", true, false):
+			if mi.has_meta("tela") and (mi as MeshInstance3D).material_override is ShaderMaterial:
+				var cor: Variant = ((mi as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("cor")
+				if cor is Color:
+					# conta como mais longe: com muita coisa acesa, a tela na frente do jogador vem antes
+					lista.append({"pos": p, "dir": Vector3.DOWN, "dist": d + 4.0, "alcance": ALCANCE_PORTA,
+						"energia": ENERGIA_PORTA, "angulo": -1.0, "cor": cor, "tam": 0.0})
+				break
+	for v: Dictionary in vivas.values():
+		var p: Vector3 = v["pos"]
+		lista.append({"pos": p, "dir": v.get("dir", Vector3.DOWN), "dist": p.distance_to(olho) * 0.5, "alcance": v["alcance"],
+			"energia": v["energia"], "angulo": v.get("angulo", -1.0), "cor": v["cor"], "tam": v.get("tam", 0.0)})
 	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["dist"] < b["dist"])
 	return lista.slice(0, MAX)
 
@@ -123,7 +154,7 @@ func atualizar() -> void:
 		caixa = volume if k == 0 else caixa.merge(volume)
 		var c: Color = l["cor"] * (float(l["energia"]) * forca)
 		_img.set_pixel(0, k, Color(p.x, p.y, p.z, r))
-		_img.set_pixel(1, k, Color(d.x, d.y, d.z, cos(deg_to_rad(float(l["angulo"])))))
+		_img.set_pixel(1, k, Color(d.x, d.y, d.z, cos(deg_to_rad(float(l["angulo"]))) if float(l["angulo"]) > 0.0 else -2.0))
 		_img.set_pixel(2, k, Color(c.r, c.g, c.b, 1.0 if natural else 0.0))
 	if not lista.is_empty():
 		_tex.update(_img)
@@ -139,6 +170,8 @@ func atualizar() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var maior := 0.0
 	for l in lista:
+		if float(l["tam"]) <= 0.0:
+			continue
 		var tam: float = HALO_TELA * float(l["tam"])
 		maior = maxf(maior, tam)
 		var c: Vector3 = (l["pos"] as Vector3) + (l["dir"] as Vector3) * 0.08
@@ -150,5 +183,8 @@ func atualizar() -> void:
 			st.set_uv2(Vector2(1.0, tam))
 			st.add_vertex(c)
 	var am := st.commit()
+	if am == null or am.get_surface_count() == 0:
+		_halos.mesh = null
+		return
 	am.custom_aabb = am.get_aabb().grow(maior + 0.1)
 	_halos.mesh = am
