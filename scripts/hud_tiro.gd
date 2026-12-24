@@ -149,7 +149,7 @@ func _draw() -> void:
 		var alfa := smoothstep(0.0, 0.35, _janela)
 		var texto := "%d EM SÉRIE" % _sequencia
 		var w := _largura_texto(texto, 15) + 22.0
-		var centro := c + Vector2(0, -minf(82.0, size.y * 0.11))
+		var centro := _lugar_serie(w)
 		var pop := 1.0 + 0.17 * smoothstep(JANELA_ABATES - 0.16, JANELA_ABATES, _janela)
 		draw_set_transform(centro, -0.055, Vector2.ONE * pop)
 		draw_rect(Rect2(-w * 0.5, -13, w, 26), Color(CONTORNO, alfa))
@@ -161,6 +161,17 @@ func _draw() -> void:
 	_desenhar_especial()
 	if atirador.tem_drone:
 		_desenhar_drone((size - Vector2(MARGEM, MARGEM)).round() - Vector2(0, 126))
+
+
+## Centro da fita "EM SÉRIE": canto de baixo à direita, em cima da pilha da arma (especial e drone),
+## para não tampar a mira nem os pontos do acerto.
+func _lugar_serie(larg: float) -> Vector2:
+	var sobe := 114.0
+	if atirador.tem_drone:
+		sobe = 210.0
+	elif atirador.especiais.tem(atirador.arma()):
+		sobe = 148.0
+	return (size - Vector2(MARGEM + larg * 0.5, MARGEM + sobe)).round()
 
 
 func _alfa_luneta() -> float:
