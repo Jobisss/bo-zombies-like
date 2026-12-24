@@ -373,12 +373,21 @@ func _mecanicas() -> void:
 	var onda := h.vida_jogador - 50.0
 	_confere(golpe >= 3.0 and golpe <= 12.0 and onda > golpe, "Katana devolve vida: corte %.0f, onda %.0f" % [golpe, onda])
 
-	g = await _acertar("cafeteira", [Vector3(0, 0.05, -9)])
-	h.vida_jogador = 50.0
-	h._t_dano = 0.0
-	a._efeito_cafe._deixar_poca(a.get_world_3d().direct_space_state, Vector3(0, 0.2, 0), 5.0)
-	await _quadros(70)
-	_confere(h.vida_jogador >= 54.0 and a.mecanicas.vel > 1.2, "Cafeteira: a poça cura (%.0f) e acelera" % (h.vida_jogador - 50.0))
+	# em fila, 1,6 m um do outro: a xícara só alcança o primeiro par, o resto cai no strike
+	g = await _acertar("cafeteira", [Vector3(0, 0.05, -4), Vector3(0, 0.05, -5.6), Vector3(0, 0.05, -7.2), Vector3(0, 0.05, -8.8), Vector3(5, 0.05, -4)])
+	var strikes := [0]
+	a._efeito_cafe.strike.connect(func(n: int, _onde: Vector3) -> void: strikes[0] = n)
+	a._disparar()
+	await _quadros(75)
+	_confere(g.slice(0, 4).all(func(z: Zumbi) -> bool: return z.caido()) and not g[4].caido() and _feriu(g[3]) > 0.0,
+		"Xícara: quem cai derruba o vizinho")
+	await _quadros(60)
+	_confere(strikes[0] == 4, "Xícara: STRIKE x%d" % strikes[0])
+	g = await _acertar("cafeteira", [Vector3(0, 0.05, -4), Vector3(1.5, 0.05, -9), Vector3(5, 0.05, -5)])
+	a.especiais.usar()
+	await _quadros(100)
+	_confere(g[0].caido() and g[1].caido() and not g[2].caido() and _feriu(g[1]) > 0.0 and _feriu(g[2]) == 0.0,
+		"Onda de Café: leva e derruba quem está no caminho")
 	h.vida_jogador = 1e9
 
 	var rd: Dictionary = a.armas[a.indice_de("pistola")]

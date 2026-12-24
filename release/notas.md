@@ -20,6 +20,9 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - BIATRIX: um canhão que lança um buraco negro, puxa todo mundo em caracol e estoura. Na tecla **G**, um bem maior, que dura 6 segundos.
 - EscoPTa: um megafone no cano que atira aos gritos, com as 30 balas num tambor em estrela.
 
+**Armas**
+- **Xícara Escaldante** no lugar da Cafeteira de Pressão: uma xícara de gato que você joga (todo mundo escorrega e cai de costas) ou bebe com o botão direito (você corre, atira e recarrega mais rápido por 8 segundos). No segundo turbo, quem cai derruba o vizinho, e a tecla **G** solta uma Onda de Café.
+
 **Jogo**
 - As vantagens só se perdem quando você morre de vez. Cair e ser levantado não tira mais nenhuma.
 - Um círculo no centro da tela mostra a recarga da arma.

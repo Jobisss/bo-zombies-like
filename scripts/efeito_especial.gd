@@ -42,7 +42,7 @@ func _ready() -> void:
 
 ## tipo: "buraco" (BuracoNegro que voa de b e abre em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
 ## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "onda" e "morcego" (de a até b em
-## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "descarga" (RaioSaltador da Ping & Pong de a até b, daqui a valor segundos), "espirito" (voa de a até b em valor s) ou "palavra" (texto em cima de a).
+## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "descarga" (RaioSaltador da Ping & Pong de a até b, daqui a valor segundos), "espirito" (voa de a até b em valor s), "cafe_onda" (OndaCafe de a até b em valor s) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	match tipo:
 		"anel":
@@ -76,6 +76,8 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 		"buraco":  # a = meio, b = cano, texto = "segundos aberto|chão em relação ao meio|tamanho da bola"
 			var p := texto.split("|")
 			add_child(BuracoNegro.new(b, a, minf(valor, 7.0), clampf(float(p[0]), 0.1, 8.0), float(p[1]), clampf(float(p[2]), 0.1, 1.5)))
+		"cafe_onda":  # Onda de Café de a até b em valor segundos
+			add_child(OndaCafe.new(a, b, clampf(valor, 0.1, 3.0)))
 		"grito":  # tiro da EscoPTa turbinada de um amigo: b = onde a mira bateu, valor 2 = Tambor Sem Fim
 			var pontos := PackedVector3Array([b])
 			var base := Basis.looking_at(b - a, Vector3.UP if absf((b - a).normalized().y) < 0.98 else Vector3.RIGHT) if a.distance_to(b) > 0.1 else Basis.IDENTITY

@@ -9,7 +9,7 @@ const PALETAS := {
 	"biatrix": Color("#B4E88F"), "escopta": Color("#FFAAAA"),
 	# cor transparente = mantém as cores do modelo (as duas pistolas, menta e lilás)
 	"pingpong": Color(0, 0, 0, 0), "katana": Color("#B9B4F2"), "katana_turbo": Color(0, 0, 0, 0), "biatrix_turbo": Color(0, 0, 0, 0), "escopta_turbo": Color(0, 0, 0, 0),
-	"pingpong_turbo": Color(0, 0, 0, 0),
+	"pingpong_turbo": Color(0, 0, 0, 0), "cafeteira": Color(0, 0, 0, 0), "cafeteira_turbo": Color(0, 0, 0, 0),
 }
 const CONTORNO := Color("#292433")
 
@@ -91,6 +91,10 @@ func _modelo(id: String) -> Node3D:
 			var dupla := ModeloPingpongTurbo.new()
 			dupla.pistolas[1].position = Vector3(-0.12, 0.075, 0.14)
 			return dupla
+		"cafeteira":
+			return ModeloCafeteira.criar_mostra()
+		"cafeteira_turbo":
+			return ModeloCafeteiraTurbo.new()
 		"katana_turbo":
 			return ModeloKatanaTurbo.new()
 		"escopta":

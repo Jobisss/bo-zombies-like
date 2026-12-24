@@ -454,9 +454,17 @@ func _armas(p: Partida, a: int, b: int) -> void:
 		conferir("%s: o amigo vê e ouve" % id, await esperar(func() -> bool: return falta.call().is_empty(), 4.0), falta.call())
 	conferir("o outro convidado também", int((await la(b, "m.get_node('Jogador_%d').efeitos.vistos" % a)).size()) > 8)
 	conferir("e o efeito não volta para quem atirou", (await la(a, "m.get_node('Jogador_1').efeitos.vistos")).is_empty())
-	# --- drone do convidado: acha caminho, atira e tira vida da criatura do dono
 	var h: HordaRede = p.horda
 	var j: Vector3 = await la(a, "m.jogador.global_position")
+	# --- café do convidado: quem escorrega lá cai aqui e no PC do outro
+	var liso := h.nascer(0, false, j + Vector3(2.5, 0.1, 1.5))
+	var li := int(liso.get_meta("id_rede"))
+	await segundos(1.6)
+	await la(a, "m.atirador.poca_da_onda(z[%d].global_position)" % li)
+	conferir("café do convidado derruba a criatura do dono", await esperar(func() -> bool: return liso.caido(), 3.0))
+	conferir("e o outro convidado também vê ela no chão", await esperar_la(b, "z[%d].caido()" % li, 1.6))
+	liso.levar_dano(99999.0)
+	# --- drone do convidado: acha caminho, atira e tira vida da criatura do dono
 	var z := h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
 	await segundos(1.6)
 	var vida := z.vida

@@ -481,8 +481,90 @@ func grampear(segundos: float) -> void:
 	_x_grampos.visible = true
 
 
+# ------------------------------------------------------------------ escorregão
+const TOMBO_DESCE := 0.34
+const TOMBO_SOBE := 0.45
+## Depois de levantar, este tempo sem escorregar de novo: a poça atrasa, mas não prende para sempre.
+const TOMBO_FOLGA := 2.0
+var _tombo := -1.0  # tempo desde que escorregou (-1 = em pé)
+var _tombo_dura := 0.0
+var _firme := 0.0
+var _altura_em_pe := 0.0
+var _tombo_y := 0.0
+
+
+func caido() -> bool:
+	return _tombo >= 0.0
+
+
+## Escorregou no café: cai de costas esperneando e levanta. O Pesado levanta na metade do tempo; quem
+## rasteja e o Curto não tombam, só ficam tontos. Chefe não escorrega. Devolve se caiu.
+## copia = a xícara é de um amigo: o tranco e o aviso ao dono da sala saem do PC dele.
+func escorregar(segundos: float, tranco := Vector3.ZERO, copia := false) -> bool:
+	if morto or so_visual or fixo or escudo or _nascendo > 0.0 or _tombo >= 0.0 or _firme > 0.0 or rebote or has_node("Chefe") \
+			or na_janela != Vector3.INF or _escalando >= 0.0 or is_instance_valid(protetor):
+		return false
+	if tipo == Tipo.PESADO:
+		segundos *= 0.5
+	_firme = segundos + TOMBO_FOLGA
+	_atordoado = maxf(_atordoado, segundos)
+	_ataque = -1.0
+	_flash = 0.05
+	if not copia:
+		empurrao = tranco * (0.5 if tipo == Tipo.PESADO else 1.0)
+	if rastejando or conexao:
+		return true
+	_tombo = 0.0
+	_tombo_dura = segundos
+	var cap := _forma.shape as CapsuleShape3D
+	_altura_em_pe = cap.height
+	cap.height = cap.radius * 2.0 + 0.05
+	_forma.position.y = cap.height * 0.5
+	return true
+
+
+func _animar_tombo(delta: float) -> void:
+	_tombo += delta
+	var desce := clampf(_tombo / TOMBO_DESCE, 0.0, 1.0)
+	var sobe := smoothstep(_tombo_dura - TOMBO_SOBE, _tombo_dura, _tombo)
+	var k := (1.0 - pow(1.0 - desce, 3.0)) * (1.0 - sobe)
+	# pés para cima, um pulinho no ar, baque e quica
+	var quica := absf(sin(clampf((_tombo - TOMBO_DESCE) / 0.24, 0.0, 1.0) * PI)) * 0.10
+	var y := (sin(desce * PI) * 0.42 + quica + 0.10 * k) * _esc
+	_visual.rotation.x = PI * 0.49 * k + sin(desce * PI) * 0.35
+	_visual.position.z = -0.48 * _esc * k  # o corpo deitado fica no meio da sombra e da cápsula
+	_visual.position.y += y - _tombo_y
+	_tombo_y = y
+	var s := sin(_t * 17.0)
+	var c := cos(_t * 14.0)
+	_pose(Osso.RAIZ, Vector3.ZERO, Vector3(0, 0, s * 0.10 * k))
+	_pose(Osso.TRONCO, Vector3.ZERO, Vector3(-0.20 * k + _flinch, 0, -s * 0.10 * k))
+	_pose(Osso.CABECA, Vector3.ZERO, Vector3(-0.35 * k, sin(_t * 9.0) * 0.35 * k, 0))
+	_pose(Osso.PERNA_E, Vector3.ZERO, Vector3((1.05 + s * 0.55) * k, 0, 0.18 * k))
+	_pose(Osso.PERNA_D, Vector3.ZERO, Vector3((1.05 - s * 0.55) * k, 0, -0.18 * k))
+	_pose(Osso.BRACO_E, Vector3.ZERO, Vector3(0.3 + c * 0.6 * k, 0.5 * k, 0.9 * k))
+	_pose(Osso.BRACO_D, Vector3.ZERO, Vector3(0.3 - c * 0.6 * k, -0.5 * k, -0.9 * k))
+	if _tombo >= _tombo_dura:
+		_acabar_tombo()
+
+
+func _acabar_tombo(em_pe := true) -> void:
+	if _tombo < 0.0:
+		return
+	_tombo = -1.0
+	_visual.position.y -= _tombo_y
+	_tombo_y = 0.0
+	_visual.position.z = 0.0
+	if em_pe:
+		_visual.rotation.x = 0.0
+		var cap := _forma.shape as CapsuleShape3D
+		cap.height = _altura_em_pe
+		_forma.position.y = _altura_em_pe * 0.5
+
+
 ## Volta a nascer em outro lugar (empacou longe do jogador): zera rota, escalada e janela.
 func reposicionar(pos: Vector3) -> void:
+	_acabar_tombo()
 	_atordoado = 0.0
 	_puxador_chicote = null
 	_puxao_chicote_t = 0.0
@@ -706,6 +788,7 @@ func sem_bracos() -> bool:
 
 
 func _comecar_rastejo() -> void:
+	_acabar_tombo(false)
 	rastejando = true
 	_ataque = -1.0
 	_escalando = -1.0
@@ -905,8 +988,12 @@ func _animar(delta: float) -> void:
 	var anda := clampf(_vel_atual / maxf(velocidade(), 0.1), 0.0, 1.0)
 	if so_visual:
 		anda = 1.0
+	_firme = maxf(_firme - delta, 0.0)
 	if rastejando:
 		_animar_rastejo(delta, anda)
+		return
+	if _tombo >= 0.0:
+		_animar_tombo(delta)
 		return
 	var corre := correndo
 	var ritmo: float = DADOS[tipo]["passo"] * (1.0 if not (corre and tipo == Tipo.ERRANTE) else 2.1)

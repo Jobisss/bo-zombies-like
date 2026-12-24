@@ -28,8 +28,13 @@ const TECLA_DANO := 0.5
 ## O buraco negro da BIATRIX fica aberto isto antes de estourar, puxando a cada SUCCAO_PASSO.
 const SUCCAO_ATRASO := 0.75
 const SUCCAO_PASSO := 0.15
-const POCA_CURA := 5.0
-const POCA_VEL := 1.25
+## Cafezinho (botão direito na Xícara Escaldante): vale com qualquer arma na mão.
+const CAFEINA_DURA := 8.0
+const CAFEINA_VEL := 1.25
+const CAFEINA_CADENCIA := 1.3
+const CAFEINA_RECARGA := 0.7
+## Quem escorregou no café está com a guarda aberta para qualquer arma.
+const CAIDO_VEZES := 1.35
 ## Demissão mata na hora: poucos por carimbada para não limpar a sala.
 const MAX_CONTAGIO := 2
 const LETRAS := ["W", "A", "S", "D", "Q", "E", "R", "F"]
@@ -37,18 +42,20 @@ const LETRAS := ["W", "A", "S", "D", "Q", "E", "R", "F"]
 var atirador: Atirador
 ## Dano que veio de uma mecânica ou de um especial: não gera mais efeitos.
 var extra := false
-## Multiplicador de velocidade por pisar no próprio café.
+## Cafeína que falta (s), quanto valeu o último gole e o multiplicador de velocidade dela.
+var cafeina := 0.0
+var cafeina_cheia := CAFEINA_DURA
 var vel := 1.0
 var _marcados := {}  # criatura -> segundos que faltam
 var _t := 0.0
 var _t_elo := 0.0
-var _t_poca := 0.0
 var _almas := 0
 var _cura_onda := 0.0
 
 
 func limpar() -> void:
 	_marcados.clear()
+	cafeina = 0.0
 	vel = 1.0
 	_almas = 0
 
@@ -64,7 +71,21 @@ func _process(dt: float) -> void:
 		_marcados[z] -= dt
 		if _marcados[z] <= 0.0 or not is_instance_valid(z):
 			_marcados.erase(z)
-	_no_cafe(dt)
+	cafeina = maxf(cafeina - dt, 0.0)
+	vel = CAFEINA_VEL if cafeina > 0.0 else 1.0
+
+
+func beber(segundos: float) -> void:
+	cafeina = segundos
+	cafeina_cheia = segundos
+
+
+func cadencia() -> float:
+	return CAFEINA_CADENCIA if cafeina > 0.0 else 1.0
+
+
+func recarga() -> float:
+	return CAFEINA_RECARGA if cafeina > 0.0 else 1.0
 
 
 static func _vezes(info: Dictionary, v: float) -> void:
@@ -81,6 +102,8 @@ func antes(id: String, alvos: Dictionary) -> void:
 			_vezes(alvos[z], FEBRE_VEZES)
 		if _marcados.has(z):
 			_vezes(alvos[z], MARCA_VEZES)
+		if z is Zumbi and z.caido():
+			_vezes(alvos[z], CAIDO_VEZES)
 
 
 ## mortes: pontos de quem morreu neste golpe.
@@ -375,19 +398,3 @@ func contagiar(alvos: Dictionary, dano: float, raio: float) -> void:
 		if n < MAX_CONTAGIO and EspeciaisArmas._vale(z) and z is Zumbi and not EspeciaisArmas._chefe(z) \
 				and atirador.demitir(z, z.centro() + Vector3.UP * 0.2, Vector3.UP, "tronco", dano, raio, 0.1 * n - 0.8, false):
 			n += 1
-
-
-## Cafeteira: em cima da própria poça você se cura e corre mais.
-func _no_cafe(dt: float) -> void:
-	vel = 1.0
-	var cafe: EfeitoCafe = atirador._efeito_cafe
-	if cafe == null or atirador.horda == null or not _tem(Atirador.ID_CAFE):
-		return
-	if not cafe.pisando(atirador.jogador.global_position):
-		_t_poca = 0.0
-		return
-	vel = POCA_VEL
-	_t_poca += dt
-	if _t_poca >= 1.0:
-		_t_poca -= 1.0
-		_roubar_vida(POCA_CURA)
