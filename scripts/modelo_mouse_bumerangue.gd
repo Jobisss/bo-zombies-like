@@ -48,6 +48,8 @@ var _laco: Node3D
 var _clique := [0.0, 0.0]
 var _gira := 0.0
 var _espera := 2.0
+## Com corda de verdade ele fica escondido, também depois que o turbo troca a roupa.
+var com_laco := true
 
 
 func _init() -> void:
@@ -96,6 +98,7 @@ func rumo_do_fio() -> Vector3:
 
 ## O laço de enfeite só aparece quando não há corda de verdade.
 func mostrar_laco(sim: bool) -> void:
+	com_laco = sim
 	_laco.visible = sim
 
 

@@ -172,9 +172,13 @@ static func _trocar_modelo(raiz: Node3D, id: String, ligada: bool) -> bool:
 			parte.visible = not ligada
 			# raios da BIATRIX: escondidos, não precisam ser refeitos
 			parte.process_mode = Node.PROCESS_MODE_DISABLED if ligada else Node.PROCESS_MODE_INHERIT
+	if velho is ModeloMouseBumerangue and not velho.com_laco:
+		velho.mostrar_laco(false)  # quem tem corda de verdade não mostra o laço de enfeite
 	if ligada:
 		var novo := modelo_novo(id)
 		novo.name = "RoupaTurbo"
+		if novo is ModeloMouseBumerangue:
+			novo.mostrar_laco(velho.com_laco)
 		velho.add_child(novo)
 	return ligada
 

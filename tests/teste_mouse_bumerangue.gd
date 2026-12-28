@@ -94,7 +94,7 @@ func _initialize() -> void:
 	await _quadros(25)
 
 	var voo := a._voo_mouse
-	_confere(voo.corda.visible, "o fio aparece na mão")
+	_confere(voo.corda.visible and not a._mouse_mao._laco.visible, "o fio aparece na mão, sem o laço de enfeite")
 	var golpes: Array[bool] = []
 	voo.atingiu.connect(func(_alvo, _colisao, _ponto, _normal, _direcao, _dano) -> void:
 		golpes.append(voo.voltando))

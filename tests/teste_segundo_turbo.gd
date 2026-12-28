@@ -299,6 +299,7 @@ func _mecanicas() -> void:
 	var tela := SelecaoMouse.de(a)
 	_confere(tela.visible and tela._presas.has(g[0]) and not tela._presas.has(g[1]), "Mouse: a caixa de seleção fica só em quem foi acertado")
 	_confere(a._mouse_vista() is ModeloMouseTurbo and a._voo_mouse._modelo() is ModeloMouseTurbo, "Mouse: é o rato na mão e no ar")
+	_confere(not a._mouse_vista()._laco.visible and not a._voo_mouse._modelo()._laco.visible, "Mouse: um rabo só, sem o de enfeite")
 	await _quadros(60)
 	a.trocar_para(a.indice_de("pistola"))
 	await _quadros(45)

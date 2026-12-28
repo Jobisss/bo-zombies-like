@@ -16,7 +16,7 @@ const FICHAS := {
 	"pingpong": {"nome": "Partida Relâmpago", "desc": "14 raios saltam entre as criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
 	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#FF6B7C")},
 	"lanca_chamas": {"nome": "Sopro do Dragão", "desc": "5 s de fogo azul, mais longe, sem gastar o tanque", "espera": 30.0, "dano": 1.5, "cor": Color("#5BC8FF")},
-	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e deleta", "espera": 25.0, "dano": 8.0, "cor": Color("#C59BE8")},
+	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e exclui os mais fracos", "espera": 25.0, "dano": 4.0, "cor": Color("#C59BE8")},
 	"cafeteira": {"nome": "Onda de Café", "desc": "uma onda corre 14 m, leva todo mundo e derruba", "espera": 28.0, "dano": 1.5, "cor": Color("#DAB38A")},
 	"chicote_rede": {"nome": "Briga Geral", "desc": "por 10 s as criaturas em volta se batem entre si", "espera": 35.0, "dano": 0.0, "cor": Color("#91CFEB")},
 	"latencia_zero": {"nome": "Lag Geral", "desc": "congela todo mundo em volta por 4,5 s", "espera": 30.0, "dano": 1.5, "cor": Color("#A7E3CC")},
