@@ -150,6 +150,8 @@ static func shader() -> Shader:
 		_shader.code = """
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_opaque;
+// marca onde a criatura está à vista: o raio X não pinta por cima (RaioX)
+stencil_mode write, compare_always, 7;
 // luz por vértice (como a luz assada do mapa): ambiente + direta numa direção
 uniform vec3 luz_amb = vec3(0.82);
 uniform vec3 luz_cor = vec3(0.32);
@@ -1358,6 +1360,15 @@ func _rumo(alvo_p: Vector3, delta: float) -> Vector3:
 	var r := alvo_p - global_position
 	r.y = 0.0
 	return r.normalized() if r.length() > 0.01 else Vector3.ZERO
+
+
+## Segunda pintura por cima da pele (o raio X da Latência Zero); null tira.
+func pintar_por_cima(tinta: Material) -> void:
+	_malha.material_overlay = tinta
+
+
+func tem_pintura_por_cima() -> bool:
+	return _malha.material_overlay != null
 
 
 ## Direção para voltar para a navmesh do lado certo da parede (ZERO = está na malha).

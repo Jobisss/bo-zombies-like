@@ -17,8 +17,6 @@ const ALMA_ALCANCE := 11.0
 const ALMA_DANO := 4.0
 const QUIQUE_ALCANCE := 7.0
 const QUIQUE_DANO := 0.6
-const ECO_ATRASO := 0.9
-const ECO_DANO := 0.6
 const FEIXE_ALCANCE := 6.0
 const FEIXE_DANO := 0.5
 const TECLA_ALCANCE := 14.0
@@ -128,7 +126,6 @@ func depois(id: String, alvos: Dictionary, mortes: Array) -> void:
 			_beber(alvos)
 			_roubar_vida(minf(VIDA_POR_CORTE * alvos.size(), VIDA_MAX_CORTE))
 		"pingpong": _quicar(alvos)
-		"latencia_zero": _eco(alvos)
 		"fibra_laser": _dividir_feixe(alvos)
 
 
@@ -264,23 +261,6 @@ func dividir_cabo(alvo: Node3D, ponto: Vector3, vagas: int) -> Array:
 	for z: Zumbi in lista:
 		_fx("cabo", ponto, z.centro(), 0.0, _cor("chicote_rede"))
 	return lista
-
-
-## Latência Zero: o pacote perdido chega de novo.
-func _eco(alvos: Dictionary) -> void:
-	for alvo in alvos:
-		if not EspeciaisArmas._vale(alvo):
-			continue
-		var z: Variant = alvo
-		var info: Dictionary = alvos[z]
-		var dano: float = float(info["dano"]) * ECO_DANO
-		var de: Vector3 = info["ponto"] - info["dir"]
-		atirador.especiais._depois(ECO_ATRASO, func() -> void:
-			if EspeciaisArmas._vale(z):
-				var c: Vector3 = z.centro() + Vector3.UP * 0.2
-				_fx("raio", c - (info["dir"] as Vector3) * 2.5, c, 0.06, _cor("latencia_zero"))
-				_fx("palavra", c + Vector3.UP * 0.6, Vector3.ZERO, 1.0, _cor("latencia_zero"), "ECO")
-				bater("latencia_zero", z, dano, de, 1.0))
 
 
 ## Fibra Laser: o prisma manda o feixe para mais duas criaturas.

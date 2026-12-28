@@ -25,7 +25,7 @@ const ROUPAS := {
 	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "CascoMouse"},  # nível 2: MODELOS
 	"cafeteira": {"base": Color(0.4, 0.2, 0.12, 0.45), "brilho": Color("#FFD27A"), "padrao": BOLINHAS, "malha": "Xicara"},  # nível 2: MODELOS
 	"chicote_rede": {"base": Color(0.08, 0.16, 0.2, 0.5), "brilho": Color("#92F898"), "padrao": CIRCUITO, "malha": "Alicate"},
-	"latencia_zero": {"base": Color(0.1, 0.3, 0.42, 0.45), "brilho": Color("#A8FFF0"), "padrao": HOLOGRAMA, "malha": "Carcaca"},
+	"latencia_zero": {"base": Color(0.1, 0.3, 0.42, 0.45), "brilho": Color("#A8FFF0"), "padrao": HOLOGRAMA, "malha": "Carcaca"},  # nível 2: MODELOS
 	"fibra_laser": {"base": Color(0.27, 0.08, 0.3, 0.5), "brilho": Color("#FF62AD"), "padrao": CIRCUITO, "malha": "Ponteira"},
 	"teclado_mecanico": {"base": Color(0.2, 0.14, 0.3, 0.62), "brilho": Color("#FF9A3C"), "padrao": RGB, "malha": "CarcacaETeclas"},
 	"carimbo_demitido": {"base": Color(0.28, 0.05, 0.12, 0.45), "brilho": Color("#FFD35C"), "padrao": BOLINHAS, "malha": "CaboEMatriz"},
@@ -42,6 +42,7 @@ const MODELOS := {
 	"lanca_chamas": preload("res://scripts/modelo_lanca_chamas_turbo.gd"),
 	"cafeteira": preload("res://scripts/modelo_cafeteira_turbo.gd"),
 	"mouse_bumerangue": preload("res://scripts/modelo_mouse_turbo.gd"),
+	"latencia_zero": preload("res://scripts/modelo_latencia_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
@@ -205,6 +206,8 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(ModeloLancaChamas.criar())
 	ponto.add_child(ModeloMouseBumerangue.criar())
 	ponto.add_child(SelecaoMouse.amostra())
+	ponto.add_child(ModeloLatencia.criar())
+	ponto.add_child(RaioX.amostra())
 	ponto.add_child(OndaCafe.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
@@ -312,13 +315,6 @@ static func _pecas(id: String, p: Node3D) -> void:
 			var anel := _girar(p, Vector3(0, 0.005, -0.02), Vector3.FORWARD, 2.0)
 			_mi(anel, _aro(0.050, 0.008), Vector3.ZERO, luz, true, deitado)
 			_mi(anel, _bloco(0.018, 0.018, 0.018), Vector3(0, 0.048, 0), Color("#FFFFFF"), true)
-		"latencia_zero":  # relógio de ecos: três aros no cano e uma antena parabólica
-			for i in 3:
-				_mi(p, _aro(0.040 + i * 0.011, 0.007), Vector3(0, 0.034, -0.56 - i * 0.065), luz.lerp(Color("#B593DF"), i * 0.5), true, deitado)
-			_mi(p, _tubo(0.010, 0.05, 6), Vector3(-0.068, 0.10, -0.03), METAL)
-			var prato := _girar(p, Vector3(-0.068, 0.135, -0.03), Vector3.UP, 1.5)
-			_mi(prato, _tubo(0.012, 0.022, 12, 0.042), Vector3(0, 0, -0.012), Color("#F5FAFB"), false, Vector3(-PI * 0.42, 0, 0))
-			_mi(prato, _bola(0.009), Vector3(0, 0.006, -0.036), Color("#FF9CCE"), true)
 		"fibra_laser":  # prisma que gira na ponta e três fibras coloridas
 			var prisma := _girar(p, Vector3(0, 0.062, -0.215), Vector3.UP, 2.6)
 			var tri := PrismMesh.new()

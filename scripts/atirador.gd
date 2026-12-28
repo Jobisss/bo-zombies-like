@@ -87,6 +87,10 @@ const POS_LATENCIA := Vector3(0.245, -0.228, -0.45)
 const POS_MIRA_LATENCIA := Vector3(0, -0.187, -0.44)
 const FOV_LATENCIA := 41.0
 const TRACO_LATENCIA := 0.20
+## 2º turbo da Latência Zero: o tiro só enxerga criatura (parede não segura) e vai de ponta a ponta do mapa.
+const MASCARA_SATELITE := Zumbi.CAMADA | Zumbi.CAMADA_ACERTO
+const ALCANCE_SATELITE := 160.0
+const FOV_SATELITE := 30.0
 const MAX_PACOTES := 15
 const VIDA_PACOTE := 0.63
 const POS_CAFE := Vector3(0.23, -0.205, -0.47)
@@ -238,6 +242,8 @@ var _gole := -1.0  # bebendo o cafezinho: 0 a 1 (-1 = não)
 var _vista_chicote: Node3D
 var _chicote: ChicoteRede
 var _latencia: ModeloLatencia
+var _raio_x := RaioX.new()  # 2º turbo
+var _mat_traco_satelite: StandardMaterial3D
 var _mat_traco_latencia: StandardMaterial3D
 var _pacotes: Array[Label3D] = []
 var _pacotes_t: Array[float] = []
@@ -303,6 +309,7 @@ func _ready() -> void:
 	lanca.name = "LancaChamas"
 	lanca.atirador = self
 	add_child(lanca)
+	add_child(_raio_x)
 	_montar_modelo()
 	VisualTurbo.aquecer(self)
 
@@ -587,6 +594,8 @@ func _process(delta: float) -> void:
 	_trocando = maxf(_trocando - delta, 0.0)
 	bloom = move_toward(bloom, 0.0, delta * 5.0)
 
+	_raio_x.passo(real, ve_atraves())
+
 	var a := arma()
 	var laser: bool = a["id"] == ID_LASER
 	var ativo := not bloqueado and not maos_ocupadas and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -639,7 +648,7 @@ func _process(delta: float) -> void:
 	# mira
 	mira_t = move_toward(mira_t, 1.0 if mirar and not recarregando else 0.0, delta / TEMPO_MIRA)
 	var suave := mira_t * mira_t * (3.0 - 2.0 * mira_t)
-	jogador.camera.fov = lerpf(FOV_NORMAL, FOV_LATENCIA if a["id"] == ID_LATENCIA else FOV_MIRA, suave)
+	jogador.camera.fov = lerpf(FOV_NORMAL, (FOV_SATELITE if Turbo.no_maximo(a) else FOV_LATENCIA) if a["id"] == ID_LATENCIA else FOV_MIRA, suave)
 	jogador.mult_vel = lerpf(1.0, 0.6, mira_t) * (1.0 + TECLADO_BONUS_POR_ABATE * bonus_teclado()) * mecanicas.vel
 
 	# recuo volta sozinho
@@ -722,6 +731,7 @@ func _disparar() -> void:
 	var bagos := 1 if latencia else maxi(int(a["bagos"]), 1)
 	var penetra := clampi(int(a["penetracao"]), 0, 4) if latencia else int(a["penetracao"])
 	var gira := randf() * TAU
+	var satelite := latencia and Turbo.no_maximo(a)
 	var grito: bool = a["id"] == "escopta" and Turbo.no_maximo(a)
 	var batidas := PackedVector3Array()
 	for b in bagos:
@@ -729,8 +739,11 @@ func _disparar() -> void:
 		var ang := sqrt((b + randf()) / bagos) * disp
 		var phi := gira + b * 2.39996
 		var dir := (base * Vector3(sin(ang) * cos(phi), sin(ang) * sin(phi), -cos(ang))).normalized()
-		var ponto := _raio(origem, dir, float(a["alcance"]), float(a["dano"]), penetra, alvos, b < 4,
-			biatrix or latencia, 4.0 if latencia else 2.0, 1.0 if latencia else 0.5)
+		var ponto := _raio(origem, dir, ALCANCE_SATELITE if satelite else float(a["alcance"]), float(a["dano"]), penetra, alvos, b < 4,
+			biatrix or latencia, 4.0 if latencia else 2.0, 1.0 if latencia else 0.5,
+			MASCARA_SATELITE if satelite else MASCARA_TIRO)
+		if satelite:
+			_furar_paredes(origem, dir, ponto)
 		if primeiro_ponto == null:
 			primeiro_ponto = ponto
 			primeiro_refletido = _raio_refletido
@@ -742,7 +755,9 @@ func _disparar() -> void:
 			var boca := _cano.global_position
 			if (boca - origem).dot(dir) >= (ponto - origem).dot(dir):
 				boca = origem + dir * 0.04
-			_traco(boca, ponto, false, true)
+			elif mira_t > 0.5:  # na luneta o traço nasce mais longe, para não tapar a mira
+				boca += dir * minf(3.0, boca.distance_to(ponto) * 0.5)
+			_traco(boca, ponto, false, 2 if satelite else 1)
 		elif b == 0 and (biatrix or _tiro_n % 3 == 1 or bagos > 1):
 			_traco(_cano.global_position, ponto, biatrix)
 
@@ -780,6 +795,8 @@ func _disparar() -> void:
 	_flash.scale = Vector3.ONE * clampf(esc, 0.7, 2.2) * randf_range(0.85, 1.15)
 	if _turbinada:
 		_turbinada.disparar()
+	elif latencia:
+		_latencia.disparar()
 	if biatrix:
 		_energia_biatrix.disparar()
 	elif not latencia and not (pingpong and _turbinada):  # raio não tem cápsula
@@ -794,17 +811,36 @@ func _disparar() -> void:
 var _raio_refletido := false
 
 
+## Marca as paredes que o tiro do satélite atravessou, na entrada; porta, monitor e cadeira levam o empurrão.
+func _furar_paredes(origem: Vector3, dir: Vector3, fim: Vector3) -> void:
+	const PAREDES := 4
+	var q := PhysicsRayQueryParameters3D.create(origem, fim, MASCARA_TIRO & ~MASCARA_SATELITE, [jogador.get_rid()])
+	for i in PAREDES:
+		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		if r.is_empty():
+			return
+		var ponto: Vector3 = r["position"]
+		var col: Object = r["collider"]
+		if col and col.has_meta("interativo"):
+			col.get_meta("interativo").levar_tiro(col, ponto, dir, 10.0)
+			q.exclude = q.exclude + [r["rid"]]
+		else:
+			_marca(ponto, r["normal"])
+		_poeira(ponto, r["normal"], Color("#A8FFF0"), 6)
+		q.from = ponto + dir * 0.4  # passa da parede e procura a próxima
+
+
 ## Lança um raio. Devolve o ponto final. Acertos em bonecos vão para "alvos".
 func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: int,
 		alvos: Dictionary, com_efeito: bool, parar_no_alvo := false,
-		bonus_cabeca := 2.0, retencao := 0.5) -> Vector3:
+		bonus_cabeca := 2.0, retencao := 0.5, mascara := MASCARA_TIRO) -> Vector3:
 	var atirou_de := origem
 	_raio_refletido = false
 	var espaco := get_world_3d().direct_space_state
 	var excluir: Array[RID] = [jogador.get_rid()]
 	var fim := origem + dir * alcance
 	for passo in penetra + 1:
-		var q := PhysicsRayQueryParameters3D.create(origem, fim, MASCARA_TIRO, excluir)
+		var q := PhysicsRayQueryParameters3D.create(origem, fim, mascara, excluir)
 		var r := espaco.intersect_ray(q)
 		if r.is_empty():
 			return fim
@@ -1037,6 +1073,15 @@ func vestir_turbo() -> void:
 		_montar_modelo()
 
 
+func ping_latencia() -> int:
+	return _latencia.ping() if _latencia else 0
+
+
+## Raio X ligado: a Latência Zero do 2º turbo está na mão.
+func ve_atraves() -> bool:
+	return arma()["id"] == ID_LATENCIA and Turbo.no_maximo(arma())
+
+
 func _montar_modelo() -> void:
 	if _chicote:
 		_chicote.cancelar()
@@ -1186,6 +1231,8 @@ func _montar_modelo() -> void:
 			pos_cano = _pivo_katana.transform * pos_cano
 		if _turbinada is ModeloPingpongTurbo:
 			_pp.assign(_turbinada.pistolas)
+		if _turbinada is ModeloLatencia:
+			_latencia = _turbinada
 		if _turbinada is ModeloLancaChamas:
 			_lanca_mao = _turbinada
 		if not _turbinada.visores().is_empty():
@@ -2590,6 +2637,11 @@ func _criar_efeitos() -> void:
 	_mat_traco_latencia = _mat_traco.duplicate()
 	_mat_traco_latencia.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	_mat_traco_latencia.albedo_color = Color(0.72, 0.95, 1.0, 0.97)
+	# o do satélite aparece através das paredes
+	_mat_traco_satelite = _mat_traco_latencia.duplicate()
+	_mat_traco_satelite.albedo_color = Color(0.55, 1.0, 0.86, 0.85)
+	_mat_traco_satelite.no_depth_test = true
+	_mat_traco_satelite.render_priority = 102
 	var caixa_t := BoxMesh.new()
 	caixa_t.size = Vector3(0.012, 0.012, 1.0)
 	for i in 6:
@@ -2704,7 +2756,8 @@ func _gritar(de: Vector3, batidas: PackedVector3Array, forte: bool) -> void:
 	_fx.gritar(de, batidas, forte)
 
 
-func _traco(de: Vector3, ate: Vector3, biatrix := false, latencia := false) -> void:
+## latencia: 0 = outra arma, 1 = Latência Zero, 2 = a do 2º turbo.
+func _traco(de: Vector3, ate: Vector3, biatrix := false, latencia := 0) -> void:
 	_avisar("traco", [ate, biatrix, latencia])
 	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
 		return
@@ -2718,7 +2771,7 @@ func _traco(de: Vector3, ate: Vector3, biatrix := false, latencia := false) -> v
 	var cima := Vector3.RIGHT if absf((ate - de).normalized().y) > 0.99 else Vector3.UP
 	t.global_transform = Transform3D(Basis.looking_at(ate - de, cima), meio)
 	var largura := 1.7 if latencia else (1.65 if biatrix else 1.0)
-	t.material_override = _mat_traco_latencia if latencia else (_mat_traco_biatrix if biatrix else _mat_traco)
+	t.material_override = _mat_traco_satelite if latencia == 2 else _mat_traco_latencia if latencia else (_mat_traco_biatrix if biatrix else _mat_traco)
 	t.scale = Vector3(largura, largura, comp)
 	t.visible = true
 

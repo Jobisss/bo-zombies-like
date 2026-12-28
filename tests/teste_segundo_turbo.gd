@@ -344,9 +344,7 @@ func _mecanicas() -> void:
 	g = await _acertar("latencia_zero", [Vector3(0, 0.05, -4)])
 	a._disparar()
 	await _quadros(35)
-	antes = _feriu(g[0])
-	await _quadros(60)
-	_confere(antes > 0.0 and _feriu(g[0]) > antes * 1.5, "Latência Zero: o eco acerta de novo (%.0f, depois %.0f)" % [antes, _feriu(g[0])])
+	_confere(_feriu(g[0]) > 0.0 and a._raio_x.quantos() > 0, "Latência Zero: acerta e mostra a criatura no raio X (%.0f)" % _feriu(g[0]))
 
 	g = await _acertar("fibra_laser", [Vector3(0, 0.05, -4), Vector3(2, 0.05, -5), Vector3(-2, 0.05, -5)])
 	for k in 20:  # o botão do mouse não prende sem janela: aponta o feixe direto

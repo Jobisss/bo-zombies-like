@@ -60,7 +60,7 @@ func _initialize() -> void:
 	var tri := 0
 	for mi: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
 		tri += mi.mesh.get_faces().size() / 3
-	_confere(tri > 500 and tri <= 1500, "modelo com visor, antena e SIM fica em %d triângulos" % tri)
+	_confere(tri > 500 and tri <= 5000, "modelo com visor, antena e SIM fica em %d triângulos" % tri)
 	_confere(ResourceLoader.exists("res://dados/sons/latencia_piu.wav") and
 		ResourceLoader.exists("res://dados/sons/latencia_sim.wav"), "sons de disparo e troca de SIM disponíveis")
 
@@ -86,6 +86,7 @@ func _initialize() -> void:
 	_confere(linha[5].vida == Boneco.VIDA_MAX, "a sexta criatura fica fora do feixe")
 	_confere(a._pacotes_t.count(Atirador.VIDA_PACOTE) == 5, "cada acerto emite um +1 de pacote entregue")
 	_confere(a._tracos[traco].visible and is_equal_approx(a._tracos_t[traco], 0.20), "feixe azul-claro dura 0,20 s")
+	_confere(a.ping_latencia() > 900, "o ping estoura no visor logo depois do tiro (%d ms)" % a.ping_latencia())
 	await _quadros(5)
 	_confere(a._tracos[traco].visible, "traço continua visível depois do disparo")
 	await _quadros(12)
@@ -106,6 +107,45 @@ func _initialize() -> void:
 	a._disparar()
 	_confere(linha[0].vida == 102.0 and linha.slice(1).all(func(b: Boneco) -> bool: return b.vida == Boneco.VIDA_MAX),
 		"uma parede interrompe o feixe depois do primeiro alvo")
+	_confere(a._raio_x.quantos() == 0 and not a.ve_atraves(), "sem o 2º turbo não tem raio X")
+	await _quadros(55)
+	_confere(a.ping_latencia() == 0, "o ping volta a 0 ms quando dá para atirar de novo")
+
+	# 2º turbo: raio X e tiro que atravessa parede
+	var normal: Dictionary = a.armas[id].duplicate(true)
+	for n in 2:
+		Turbo.subir(a.armas[id])
+	a.vestir_turbo()
+	_confere(a._latencia is ModeloLatenciaTurbo and a._latencia.tampa != null, "no 2º turbo o rifle vira o satélite espião")
+	for b in linha:
+		b.global_position.y = -50.0
+	var atras: Array[Zumbi] = []
+	for i in 3:
+		var alvo: Zumbi = main.horda.nascer(ModeloZumbi.Tipo.ERRANTE, false, Vector3(0, 0.05, -6.0 - i * 2.0))
+		alvo._nascendo = 0.0
+		alvo._visual.position.y = 0.0
+		alvo.alvo = null
+		alvo.set_physics_process(false)
+		alvo.vida = 5000.0
+		atras.append(alvo)
+	j.olhar_para(Vector3(0, 0.85, -12.0))
+	j.recuo = Vector2.ZERO
+	await _quadros(20)
+	_confere(a._raio_x.quantos() == 3 and atras.all(func(b: Zumbi) -> bool: return b.tem_pintura_por_cima()),
+		"o raio X pinta as 3 criaturas atrás da parede")
+	j.recuo = Vector2.ZERO
+	a._disparar()
+	_confere(atras.all(func(b: Zumbi) -> bool: return b.vida < 5000.0), "o tiro do satélite atravessa a parede e acerta as 3")
+	a.trocar_para(a.indice_de("pistola"))
+	await _quadros(30)
+	_confere(a._raio_x.quantos() == 0 and not atras[2].tem_pintura_por_cima(), "guardar a arma apaga o raio X")
+	for b in atras:
+		main.horda.vivos.erase(b)
+		b.queue_free()
+	a.armas[id] = normal
+	a.trocar_para(id)
+	await _quadros(30)
+	modelo = a._latencia
 	parede.queue_free()
 	for b in linha:
 		b.queue_free()

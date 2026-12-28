@@ -12,6 +12,7 @@ const PALETAS := {
 	"pingpong_turbo": Color(0, 0, 0, 0), "lanca_chamas": Color(0, 0, 0, 0), "lanca_chamas_turbo": Color(0, 0, 0, 0),
 	"cafeteira": Color(0, 0, 0, 0), "cafeteira_turbo": Color(0, 0, 0, 0),
 	"mouse_bumerangue": Color(0, 0, 0, 0), "mouse_bumerangue_turbo": Color(0, 0, 0, 0),
+	"latencia_zero": Color(0, 0, 0, 0), "latencia_zero_turbo": Color(0, 0, 0, 0),
 }
 const CONTORNO := Color("#292433")
 
@@ -105,6 +106,10 @@ func _modelo(id: String) -> Node3D:
 			return ModeloMouseBumerangue.criar()
 		"mouse_bumerangue_turbo":
 			return ModeloMouseTurbo.new()
+		"latencia_zero":
+			return ModeloLatencia.criar()
+		"latencia_zero_turbo":
+			return ModeloLatenciaTurbo.new()
 		"katana_turbo":
 			return ModeloKatanaTurbo.new()
 		"escopta":

@@ -105,8 +105,11 @@ A ideia dele continua: a cafeteira na esquerda enche a xícara na direita e voc�
 
 **Ideia:** rifle de precisão; atravessa 5 criaturas em linha, tiro na cabeça vale 4 vezes.
 
-- **Forma:** rifle longo e fino, com o cano feito de uma antena de roteador comprida e a luneta
-  sendo um medidor de ping redondo (mostra "0 ms"). Coronha de borracha arredondada.
+- **Forma** (`scripts/modelo_latencia.gd`): rifle gordinho com cara de roteador. O cano é uma antena
+  em gomos, duas anteninhas saem dos lados, há luzes que piscam e a luneta é um medidor de ping redondo
+  virado para o jogador. Coronha de borracha arredondada.
+- **No tiro:** o cano entra na luva, as anteninhas balançam e o ping estoura em 999 ms; ele volta a 0
+  bem na hora em que dá para atirar de novo (na mão e na luneta).
 - **Cores:** corpo menta, cano branco, luneta lilás com o visor creme, detalhes dourados.
 - **Mira:** botão direito aproxima, a tela ganha uma moldura redonda com o "0 ms" piscando.
 - **Tiro:** um traço reto e brilhante, branco-azulado, que fica no ar por 0,2 s atravessando
@@ -223,7 +226,7 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 | Mouse Bumerangue | o mouse vira um rato: focinho, dentes de ouro, orelhas que mexem, neon que corre e o fio como rabo (`scripts/modelo_mouse_turbo.gd`); no voo deixa um rastro de ponteiros, e a acertada fica numa caixa de seleção e sofre 40% a mais de tudo por 5 s (`scripts/selecao_mouse.gd`) | Selecionar Tudo: o ponteiro arrasta um retângulo sobre a horda, a janela pergunta "Excluir seleção?" e ele clica em "Sim"; quem morre se desfaz em arquivos |
 | Xícara Escaldante | o gato acorda: xícara preta de olho arregalado e cafeteira de cobre com cúpula borbulhando e relógio de pressão (`scripts/modelo_cafeteira_turbo.gd`); quem cai derruba o vizinho e assim por diante, com metade do dano: STRIKE | Onda de Café: uma onda corre 14 m, leva e derruba todo mundo e deixa poças; metade do dano em chefe, que não sai do lugar (`scripts/onda_cafe.gd`) |
 | Chicote | 5 criaturas trabalham para você, e o cabo pluga até 3 de uma vez | Briga Geral: por 10 s, todas as criaturas até 14 m (menos chefes) largam os jogadores e se batem; espera de 35 s |
-| Latência Zero | eco: 60% do dano de novo após 0,9 s | Lag Geral |
+| Latência Zero | vira um satélite espião: folha dourada, parabólica no cano, painéis solares e visor de radar (`scripts/modelo_latencia_turbo.gd`); com ela na mão as criaturas atrás das paredes aparecem acesas no mapa inteiro (`scripts/raio_x.gd`), o tiro atravessa qualquer parede e a luneta aproxima mais | Lag Geral |
 | Fibra Laser | o feixe se divide para mais 2 (50%) | Varredura |
 | Teclado | 3 teclas voam em quem está longe (50%) | Ctrl + Alt + Del |
 | Carimbo | a explosão demite mais 2 que sobraram | Demissão em Massa |

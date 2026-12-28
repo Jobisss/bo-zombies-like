@@ -22,6 +22,7 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - Ping & Pong: duas pistolas de raio, e o raio salta de um monstro para o outro. Na tecla **G**, ele salta 14 vezes.
 - EscoPTa: um megafone no cano que atira aos gritos, com as 30 balas num tambor em estrela.
 - Mouse Bumerangue: um rato de verdade, com o fio de rabo. Quem ele acerta fica selecionado e sofre mais dano. Na tecla **G**, ele seleciona a horda e clica em "Excluir".
+- Latência Zero: um satélite espião. Com ele na mão você vê os monstros através das paredes, no mapa inteiro, e o tiro atravessa tudo.
 
 **Lança-Chamas, arma nova**
 - Um extintor de incêndio que cospe fogo, no lugar do Grampeador. Quem queima passa o fogo para quem encostar.
@@ -37,6 +38,9 @@ Para **Windows 64 bits**. Em desenvolvimento.
 
 **Mouse Bumerangue refeito**
 - Botões e rodinha novos, e um fio mole que balança na mão e sai em espiral no arremesso.
+
+**Latência Zero refeita**
+- Rifle novo, com cano de antena e visor de ping: o número estoura no tiro e volta a 0 ms quando dá para atirar de novo.
 
 **O prédio reage a você**
 - Lâmpadas quebram e a luz delas some até a onda seguinte. Vidros trincam e estouram, vasos quebram, plantas desviam e carros disparam o alarme.
