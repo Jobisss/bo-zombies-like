@@ -37,7 +37,7 @@ const TEMPO_CAIDO := 3.0
 const MAX_POCAS := 40
 const VIDA_POCA := 8.0
 const RAIO_POCA := 0.42
-const LENTO_POCA := 3.0
+const LENTO_POCA := 1.2  # depois de sair da poça
 
 var construtor: Construtor
 var jogador: Jogador
@@ -81,6 +81,7 @@ var _hud_onda: HudOnda
 var _vinheta: TextureRect
 var _hud_vida: HudVida
 var _hud_gosma: HudGosma
+var _t_gosma := 0.0
 var _fonte := SystemFont.new()
 var _t_vigia := 0.0
 ## Quantas criaturas a rede de segurança já trouxe de volta (para os testes).
@@ -531,6 +532,7 @@ func _vida_e_tela(delta: float) -> void:
 		if _caido <= 0.0:
 			_levantar()
 	_t_dano += delta
+	_t_gosma = maxf(_t_gosma - delta, 0.0)
 	if _t_dano > REGEN_ESPERA and vida_jogador < REGEN_ATE and _caido <= 0.0:
 		vida_jogador = minf(vida_jogador + REGEN_VEL * delta, REGEN_ATE)
 	_flash_dano = maxf(_flash_dano - delta * 2.5, 0.0)
@@ -567,8 +569,12 @@ func soltar_poca(pos: Vector3, esc: float) -> void:
 	pocas.append({"pos": pos + Vector3(0, 0.025, 0), "t": VIDA_POCA, "esc": esc * randf_range(0.85, 1.2), "giro": randf() * TAU})
 
 
-## Uma bola de gosma me acertou: respinga na tela.
-func sujar_tela() -> void:
+## Uma bola de gosma me acertou: passo lento e respingo na tela, com um fôlego até poder de novo.
+func gosma_acertou(lento: float, folego: float) -> void:
+	if _t_gosma > 0.0:
+		return
+	_t_gosma = lento + folego
+	jogador.lento = maxf(jogador.lento, lento)
 	if is_instance_valid(_hud_gosma):
 		_hud_gosma.sujar()
 

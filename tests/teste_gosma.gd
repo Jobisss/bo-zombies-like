@@ -39,6 +39,7 @@ func _novo(dist: float) -> Zumbi:
 	j.lento = 0.0
 	h.vida_jogador = 100.0
 	h._t_dano = 99.0
+	h._t_gosma = 0.0
 	var z := h.nascer(ModeloZumbi.Tipo.GOTEJADOR, false, Vector3(0, 0.05, dist * 0.5))
 	z.global_position = Vector3(0, 0.05, dist * 0.5)
 	z._nascendo = 0.0
@@ -96,9 +97,9 @@ func _initialize() -> void:
 	await _quadros(1)
 	_confere(g._mm_aneis.visible_instance_count == 1, "um círculo no chão")
 	await _ate(func() -> bool: return h.vida_jogador < 100.0, 1.5)
-	_confere(is_equal_approx(h.vida_jogador, 100.0 - GosmaGotejador.DANO), "parado leva 18 (vida %.0f)" % h.vida_jogador)
-	_confere(j.lento > 2.0 and h._hud_gosma.visible, "fica lento e com gosma na tela")
-	_confere(h.pocas.any(func(p: Dictionary) -> bool: return p["esc"] > 1.8), "deixa uma poça grande")
+	_confere(is_equal_approx(h.vida_jogador, 100.0 - GosmaGotejador.DANO), "parado leva pouco dano (vida %.0f)" % h.vida_jogador)
+	_confere(j.lento > 1.0 and h._hud_gosma.visible, "fica lento e com gosma na tela")
+	_confere(not h.pocas.any(func(p: Dictionary) -> bool: return p["pos"].distance_to(j.global_position) < 1.0), "deixa nada embaixo de quem levou")
 
 	# ---- desvio
 	const ANDA := Jogador.VEL_ANDAR
@@ -137,6 +138,26 @@ func _initialize() -> void:
 	z.gosma.comecar("bola", j.global_position)
 	await _quadros(80)
 	_confere(h.vida_jogador == 100.0 and z.gosma.bolas.is_empty(), "jogada contra a parede, estoura nela")
+
+	# ---- em bando: se revezam, e a segunda bola não renova o passo lento
+	z = await _novo(7.0)
+	var outra := h.nascer(ModeloZumbi.Tipo.GOTEJADOR, false, Vector3(3, 0.05, 3.5))
+	outra._nascendo = 0.0
+	outra.gosma._espera = 0.0
+	await _ate(func() -> bool: return z.gosma.atacando() or outra.gosma.atacando(), 2.0)
+	await _quadros(20)
+	_confere(z.gosma.atacando() != outra.gosma.atacando(), "duas delas: uma espera a outra jogar")
+	var turma: Array[Zumbi] = [z, outra]
+	for x: float in [-3.0, 6.0]:
+		turma.append(h.nascer(ModeloZumbi.Tipo.GOTEJADOR, false, Vector3(x, 0.05, 3.5)))
+	await _quadros(720)
+	_confere(turma.all(func(q: Zumbi) -> bool: return q.gosma._ataques >= 1), "em turma, todas têm a vez (%s)" % [turma.map(func(q: Zumbi) -> int: return q.gosma._ataques)])
+	h._t_gosma = 0.0
+	j.lento = 0.0
+	h.gosma_acertou(1.5, 2.0)
+	j.lento = 0.0
+	h.gosma_acertou(1.5, 2.0)
+	_confere(j.lento == 0.0, "logo depois de um passo lento, a próxima bola só machuca")
 
 	# ---- janela com tábuas: só arranca se não vê o jogador
 	var jan: Dictionary = {"tabuas": 4, "xf": Transform3D(Basis(), Vector3(0, 0, 3.6)), "w": 1.4}

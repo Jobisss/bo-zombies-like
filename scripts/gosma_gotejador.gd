@@ -3,7 +3,7 @@ extends Node3D
 ## O ataque de longe do Gotejador (a menina da gosma): ela mantém distância, anda de lado e joga bolas
 ## de gosma em arco.
 ##   - Bola: mira onde a pessoa VAI estar e marca o lugar com um círculo no chão. Pegou: dano e passo
-##     lento por alguns segundos. Onde cai fica uma poça grande.
+##     lento por um instante. Se erra, fica uma poça grande onde caiu.
 ##   - A cada LEQUE_CADA ataques joga 3 de uma vez, em leque: sair de lado não basta, tem que ir para a
 ##     frente ou para trás.
 ## Desvio: mudar de direção quando o círculo aparece, ou parede no meio. Tonta, ela para o ataque.
@@ -34,9 +34,15 @@ const VOO_MAX := 1.15
 const MIRA_VEL_MAX := 7.0  # mais rápido que isto (vantagem de velocidade) ela não acompanha
 const RAIO := 1.2
 const RAIO_CORPO := 0.45
-const DANO := 18.0
-const LENTO := 2.5
-const POCA := 2.4  # tamanho da poça, em poças comuns
+const DANO := 4.0  # pouco: na horda vêm 5 ou 6 delas juntas (28/12)
+const LENTO := 1.5
+## Depois de um passo lento, a próxima bola só machuca: sempre sobra um tempo para fugir.
+const FOLEGO := 2.0
+## Elas disputam a vez: entre as que estão neste raio (ou miram na mesma pessoa), uma só levanta a
+## bola depois deste tempo da anterior. O ritmo de cada uma sozinha é ESPERA.
+const ESPERA_ENTRE := 1.2
+const RAIO_VEZ := 12.0
+const POCA := 1.8  # tamanho da poça, em poças comuns
 
 const TAM_BOLA := 0.2
 const GOTAS := 8
@@ -57,6 +63,7 @@ var _pegou_grupo := -1
 var _grupo := 0
 var _ataques := 0
 var _espera := 1.2
+var _desde := randf_range(50.0, 99.0)  # há quanto tempo levantei a última bola
 var _ve := false
 var _t_ve := 0.0
 var _lado := 1.0
@@ -213,6 +220,7 @@ func _process(delta: float) -> void:
 func _atacar(delta: float) -> void:
 	t += delta
 	_espera -= delta
+	_desde += delta
 	var parado := not ativa() or z._atordoado > 0.0 or (_dono() and z.na_janela != Vector3.INF) \
 		or z._escalando >= 0.0 or z._nascendo > 0.0
 	if parado:
@@ -232,14 +240,32 @@ func _atacar(delta: float) -> void:
 		_ve = is_instance_valid(z.alvo) and linha_livre(z.alvo.global_position)
 	match fase:
 		Fase.ANDA:
-			var d := _ate_alvo().length()
-			if _espera <= 0.0 and _ve and z._ataque < 0.0 and d > Zumbi.ALCANCE_PATADA + 0.4 and d < ALCANCE \
-					and absf(z.alvo.global_position.y - z.global_position.y) < DESNIVEL:
+			if _pronta() and _minha_vez():
 				_mandar("mira", Vector3.ZERO)
 		Fase.MIRA:
 			if t >= T_MIRA and is_instance_valid(z.alvo):
 				_ataques += 1
 				_mandar("leque" if _ataques % LEQUE_CADA == 0 else "bola", _mira())
+
+
+## Dá para jogar uma bola agora (sem contar a vez das outras)?
+func _pronta() -> bool:
+	if fase != Fase.ANDA or _espera > 0.0 or not ve_alvo() or z._ataque >= 0.0 or z._atordoado > 0.0 or not is_instance_valid(z.alvo):
+		return false
+	var d := _ate_alvo().length()
+	return d > Zumbi.ALCANCE_PATADA + 0.4 and d < ALCANCE and absf(z.alvo.global_position.y - z.global_position.y) < DESNIVEL
+
+
+## É a minha vez entre as concorrentes? Ninguém acabou de jogar, e ninguém pronta espera há mais tempo.
+func _minha_vez() -> bool:
+	for outra: Zumbi in z.horda.vivos:
+		if not is_instance_valid(outra) or outra == z or outra.gosma == null or not outra.gosma.ativa():
+			continue
+		if outra.alvo != z.alvo and outra.global_position.distance_to(z.global_position) > RAIO_VEZ:
+			continue
+		if outra.gosma._desde < ESPERA_ENTRE or (outra.gosma._desde > _desde and outra.gosma._pronta()):
+			return false
+	return true
 
 
 func _entrar(f: Fase) -> void:
@@ -255,6 +281,7 @@ func comecar(nome: String, v: Vector3) -> void:
 			_espera = maxf(_espera, 0.8)
 		"mira":
 			_entrar(Fase.MIRA)
+			_desde = 0.0
 			_tocar("cafe_encher", 1.6)
 		"bola", "leque":
 			_entrar(Fase.JOGA)
@@ -399,6 +426,7 @@ func _estourar(b: Dictionary, pos: Vector3, normal: Vector3) -> void:
 		return
 	_tocar("cafe_impacto", 0.75)
 	var meio := pos + normal * 0.2
+	var acertou := false
 	if _vivo_aqui() and _pegou_grupo != b["grupo"]:
 		var j: Jogador = z.horda.jogador
 		var d := j.global_position - pos
@@ -406,13 +434,15 @@ func _estourar(b: Dictionary, pos: Vector3, normal: Vector3) -> void:
 		if Vector2(d.x, d.z).length() < RAIO and d.y < 0.7 and d.y > -2.0 and not j.invulneravel() \
 				and _raio(meio, j.global_position + Vector3.UP * 0.6).is_empty():
 			_pegou_grupo = b["grupo"]
-			j.lento = maxf(j.lento, LENTO)
-			z.horda.sujar_tela()
+			acertou = true
+			z.horda.gosma_acertou(LENTO, FOLEGO)
 			# no multiplayer é direto em mim: ferir_jogador() mandaria para o alvo da criatura
 			if z.horda is HordaRede:
 				(z.horda as HordaRede).levar(DANO, z)
 			else:
 				z.horda.ferir_jogador(DANO, z)
+	if acertou:
+		return  # sem poça embaixo de quem levou: ela renovaria o passo lento
 	var chao := _raio(meio, meio + Vector3.DOWN * 3.5)
 	if not chao.is_empty() and (chao["normal"] as Vector3).y > 0.7:
 		z.horda.soltar_poca(chao["position"], POCA)
