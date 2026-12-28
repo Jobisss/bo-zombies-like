@@ -10,6 +10,7 @@ extends Node
 const PASSO := 0.15
 const LIGA := 0.25  # segundos para acender ou apagar
 const COMUM := Color("#1FFFD0")
+const FORTE := Color("#FFC21F")  # no especial (G)
 const CHEFE := Color("#FF3D8F")
 
 const SHADER := """shader_type spatial;
@@ -49,6 +50,7 @@ static var _chefe: ShaderMaterial
 
 var forca := 0.0
 var _espera := 0.0
+var _forte := false
 var _pintados: Array[Zumbi] = []
 
 
@@ -76,8 +78,11 @@ func _init() -> void:
 	_registrar()
 
 
-## Chamado a cada quadro por quem segura a arma.
-func passo(dt: float, ligado: bool) -> void:
+## Chamado a cada quadro por quem segura a arma. forte: o especial (G) está ligado.
+func passo(dt: float, ligado: bool, forte := false) -> void:
+	if forte != _forte:
+		_forte = forte
+		_comum.set_shader_parameter("cor", FORTE if forte else COMUM)
 	if not ligado and forca <= 0.0:
 		return
 	forca = move_toward(forca, 1.0 if ligado else 0.0, dt / LIGA)
@@ -121,6 +126,7 @@ func quantos() -> int:
 
 
 func _exit_tree() -> void:
+	_comum.set_shader_parameter("cor", COMUM)
 	apagar()
 
 

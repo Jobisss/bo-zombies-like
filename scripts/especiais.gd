@@ -3,7 +3,7 @@ extends Node
 ## Ataques especiais (tecla G): cada arma com o 2º turbo tem o seu, com espera própria.
 ## O dano passa sempre pelo Atirador (_aplicar_alvos), então pontos, sangue e multiplayer valem
 ## como em qualquer tiro. O desenho passa por Atirador._mostrar_a_todos("_fx_especial", ...).
-## Chefes levam DANO_CHEFE do dano e não são presos, puxados nem congelados.
+## Chefes levam DANO_CHEFE do dano e não são presos nem puxados.
 
 const DANO_CHEFE := 0.5
 ## Quanto do dano da arma cada golpe do especial dá, a espera (s) e o que ele faz.
@@ -19,14 +19,13 @@ const FICHAS := {
 	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e exclui os mais fracos", "espera": 25.0, "dano": 4.0, "cor": Color("#C59BE8")},
 	"cafeteira": {"nome": "Onda de Café", "desc": "uma onda corre 14 m, leva todo mundo e derruba", "espera": 28.0, "dano": 1.5, "cor": Color("#DAB38A")},
 	"chicote_rede": {"nome": "Briga Geral", "desc": "por 10 s as criaturas em volta se batem entre si", "espera": 35.0, "dano": 0.0, "cor": Color("#91CFEB")},
-	"latencia_zero": {"nome": "Lag Geral", "desc": "congela todo mundo em volta por 4,5 s", "espera": 30.0, "dano": 1.5, "cor": Color("#A7E3CC")},
+	"latencia_zero": {"nome": "Sinal Total", "desc": "por 10 s o tiro atravessa paredes com 100% do dano", "espera": 30.0, "dano": 1.0, "cor": Color("#FFC94D")},
 	"fibra_laser": {"nome": "Varredura", "desc": "giro de laser que corta as pernas", "espera": 25.0, "dano": 1.7, "cor": Color("#FF94C9")},
 	"teclado_mecanico": {"nome": "Ctrl + Alt + Del", "desc": "3 ondas de choque para a frente", "espera": 22.0, "dano": 1.2, "cor": Color("#B9A6DA")},
 	"carimbo_demitido": {"nome": "Demissão em Massa", "desc": "demite até 12 de uma vez", "espera": 40.0, "dano": 1.0, "cor": Color("#E65761")},
 }
 ## Especiais que ligam um modo por alguns segundos.
-const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "lanca_chamas": 5.0, "chicote_rede": ServicoChicote.TEMPO_BRIGA}
-const CONGELA := 4.5
+const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "latencia_zero": 10.0, "lanca_chamas": 5.0, "chicote_rede": ServicoChicote.TEMPO_BRIGA}
 ## Briga Geral: até onde pega, em volta do jogador (atravessa parede).
 const RAIO_BRIGA := 14.0
 ## Último Adeus: quantos espíritos, até onde (do jogador) caçam e a velocidade do voo.
@@ -119,7 +118,7 @@ func usar() -> bool:
 		"mouse_bumerangue": saiu = _selecionar(a)
 		"cafeteira": _onda_de_cafe(a)
 		"chicote_rede": saiu = _briga_geral(a)
-		"latencia_zero": _lag(a)
+		"latencia_zero": _modo("latencia_zero", "SINAL TOTAL!", "latencia_piu", 0.45)
 		"fibra_laser": _varredura(a)
 		"teclado_mecanico": _ctrl_alt_del(a)
 		"carimbo_demitido": saiu = _demissao(a)
@@ -215,13 +214,6 @@ func _sangrar(alvos: Dictionary) -> void:
 	var olho := _olho()
 	for z in alvos:
 		atirador._sangue(olho, alvos[z]["ponto"], 1.5, false, false, z)
-
-
-## Congela ou deixa tonto. O multiplayer leva o _atordoado para o dono da sala.
-static func _atordoar(z: Node3D, segundos: float) -> void:
-	if z is Zumbi and not _chefe(z):
-		z._atordoado = maxf(z._atordoado, segundos)
-		z._ataque = -1.0
 
 
 # ------------------------------------------------------------------ um por arma
@@ -613,20 +605,6 @@ func _briga_geral(a: Dictionary) -> bool:
 			_fx("cabo", de, lista[i].centro(), 0.0, cor)
 		ServicoChicote.pedir(lista[i], ServicoChicote.Modo.BRIGA, Turbo.nivel(a))
 	return true
-
-
-func _lag(a: Dictionary) -> void:
-	const RAIO := 14.0
-	var cor: Color = FICHAS["latencia_zero"]["cor"]
-	_fx("anel", _chao() + Vector3.UP * 0.5, Vector3.ZERO, RAIO, cor)
-	atirador._tocar("latencia_piu", 0.45)
-	var alvos := {}
-	for z in _alvos(RAIO):
-		_somar(alvos, z, _dano(a, z))
-		_atordoar(z, CONGELA)
-		if not _chefe(z):
-			_fx("palavra", z.centro() + Vector3.UP * 0.75, Vector3.ZERO, 1.0, cor, "LAG")
-	_bater(alvos, _olho(), 0.0, "latencia_zero")
 
 
 func _varredura(a: Dictionary) -> void:

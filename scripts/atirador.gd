@@ -90,6 +90,8 @@ const TRACO_LATENCIA := 0.20
 ## 2º turbo da Latência Zero: o tiro só enxerga criatura (parede não segura) e vai de ponta a ponta do mapa.
 const MASCARA_SATELITE := Zumbi.CAMADA | Zumbi.CAMADA_ACERTO
 const ALCANCE_SATELITE := 160.0
+## Quanto do dano chega em quem está atrás de uma parede; no especial (G) chega tudo.
+const DANO_ATRAS_DA_PAREDE := 0.5
 const FOV_SATELITE := 30.0
 const MAX_PACOTES := 15
 const VIDA_PACOTE := 0.63
@@ -594,7 +596,7 @@ func _process(delta: float) -> void:
 	_trocando = maxf(_trocando - delta, 0.0)
 	bloom = move_toward(bloom, 0.0, delta * 5.0)
 
-	_raio_x.passo(real, ve_atraves())
+	_raio_x.passo(real, ve_atraves(), especiais.ativo(ID_LATENCIA))
 
 	var a := arma()
 	var laser: bool = a["id"] == ID_LASER
@@ -743,7 +745,9 @@ func _disparar() -> void:
 			biatrix or latencia, 4.0 if latencia else 2.0, 1.0 if latencia else 0.5,
 			MASCARA_SATELITE if satelite else MASCARA_TIRO)
 		if satelite:
-			_furar_paredes(origem, dir, ponto)
+			var parede := _furar_paredes(origem, dir, ponto)
+			if not especiais.ativo(ID_LATENCIA):
+				_enfraquecer_atras(alvos, origem, parede)
 		if primeiro_ponto == null:
 			primeiro_ponto = ponto
 			primeiro_refletido = _raio_refletido
@@ -812,13 +816,15 @@ var _raio_refletido := false
 
 
 ## Marca as paredes que o tiro do satélite atravessou, na entrada; porta, monitor e cadeira levam o empurrão.
-func _furar_paredes(origem: Vector3, dir: Vector3, fim: Vector3) -> void:
-	const PAREDES := 4
+## Devolve a distância da primeira parede (INF se não há).
+func _furar_paredes(origem: Vector3, dir: Vector3, fim: Vector3) -> float:
+	const PAREDES := 8
+	var primeira := INF
 	var q := PhysicsRayQueryParameters3D.create(origem, fim, MASCARA_TIRO & ~MASCARA_SATELITE, [jogador.get_rid()])
 	for i in PAREDES:
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
 		if r.is_empty():
-			return
+			break
 		var ponto: Vector3 = r["position"]
 		var col: Object = r["collider"]
 		if col and col.has_meta("interativo"):
@@ -826,8 +832,19 @@ func _furar_paredes(origem: Vector3, dir: Vector3, fim: Vector3) -> void:
 			q.exclude = q.exclude + [r["rid"]]
 		else:
 			_marca(ponto, r["normal"])
+			primeira = minf(primeira, origem.distance_to(ponto))
 		_poeira(ponto, r["normal"], Color("#A8FFF0"), 6)
 		q.from = ponto + dir * 0.4  # passa da parede e procura a próxima
+	return primeira
+
+
+func _enfraquecer_atras(alvos: Dictionary, origem: Vector3, parede: float) -> void:
+	for info: Dictionary in alvos.values():
+		if origem.distance_to(info["ponto"]) < parede:
+			continue
+		info["dano"] *= DANO_ATRAS_DA_PAREDE
+		for regiao in info["regioes"]:
+			info["regioes"][regiao] *= DANO_ATRAS_DA_PAREDE
 
 
 ## Lança um raio. Devolve o ponto final. Acertos em bonecos vão para "alvos".

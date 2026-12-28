@@ -133,9 +133,27 @@ func _initialize() -> void:
 	await _quadros(20)
 	_confere(a._raio_x.quantos() == 3 and atras.all(func(b: Zumbi) -> bool: return b.tem_pintura_por_cima()),
 		"o raio X pinta as 3 criaturas atrás da parede")
-	j.recuo = Vector2.ZERO
-	a._disparar()
-	_confere(atras.all(func(b: Zumbi) -> bool: return b.vida < 5000.0), "o tiro do satélite atravessa a parede e acerta as 3")
+	var tiro := func() -> void:
+		await _quadros(25)  # o coice do tiro anterior assenta
+		j.recuo = Vector2.ZERO
+		j.olhar_para(Vector3(0, 0.85, -12.0))
+		await _quadros(2)
+		for b in atras:
+			b.vida = 5000.0
+		a._disparar()
+	await tiro.call()
+	var feriu: Array = atras.map(func(b: Zumbi) -> float: return 5000.0 - b.vida)
+	_confere(feriu.min() > 0.0, "o tiro do satélite atravessa a parede e acerta as 3")
+	a.especiais.esperas.clear()
+	_confere(a.especiais.usar() and a.especiais.ativo(Atirador.ID_LATENCIA), "o G liga o Sinal Total")
+	await tiro.call()
+	for k in 3:
+		var agora := 5000.0 - atras[k].vida
+		_confere(is_equal_approx(agora, feriu[k] * 2.0), "atrás da parede: metade do dano; no G, 100%% (%.0f e %.0f)" % [feriu[k], agora])
+	a.especiais.limpar()
+	parede.global_position.y = -50.0
+	await tiro.call()
+	_confere(is_equal_approx(5000.0 - atras[0].vida, feriu[0] * 2.0), "sem parede no caminho o dano é sempre inteiro (%.0f)" % (5000.0 - atras[0].vida))
 	a.trocar_para(a.indice_de("pistola"))
 	await _quadros(30)
 	_confere(a._raio_x.quantos() == 0 and not atras[2].tem_pintura_por_cima(), "guardar a arma apaga o raio X")
