@@ -32,9 +32,16 @@ conferir "$saida/abrir.log"
 echo "Exportando para Windows..."
 godot --headless --path . --export-release Windows "$saida/OndaFinal/OndaFinal.exe" > "$saida/exportar.log" 2>&1 || { tail -30 "$saida/exportar.log" >&2; exit 1; }
 conferir "$saida/exportar.log"
-# O modelo vazio do Godot tem uns 100 MB: menor que isso, faltou o jogo dentro.
-tamanho=$(stat -c %s "$saida/OndaFinal/OndaFinal.exe")
-(( tamanho > 120000000 )) || { echo "OndaFinal.exe saiu pequeno demais ($tamanho bytes)" >&2; exit 1; }
+# O jogo vai em um OndaFinal.pck ao lado: dentro do .exe, antivírus acusa vírus à toa. Assim o .exe
+# fica igual, byte a byte, ao que o Godot publica.
+modelo=$(ls "${XDG_DATA_HOME:-$HOME/.local/share}"/godot/export_templates/4.7*/windows_release_x86_64.exe | head -1)
+cmp "$modelo" "$saida/OndaFinal/OndaFinal.exe" || { echo "OndaFinal.exe saiu diferente do oficial do Godot" >&2; exit 1; }
+tamanho=$(stat -c %s "$saida/OndaFinal/OndaFinal.pck")
+(( tamanho > 30000000 )) || { echo "OndaFinal.pck saiu pequeno demais ($tamanho bytes)" >&2; exit 1; }
+
+echo "Abrindo o jogo exportado por alguns quadros..."
+(cd "$saida" && timeout 120 godot --headless --main-pack OndaFinal/OndaFinal.pck --quit-after 120) > "$saida/abrir_pck.log" 2>&1 || { tail -30 "$saida/abrir_pck.log" >&2; exit 1; }
+conferir "$saida/abrir_pck.log"
 
 sed "s/@VERSAO@/$versao/g" release/LEIA-ME.txt > "$saida/OndaFinal/LEIA-ME.txt"
 sed "s/@VERSAO@/$versao/g" release/notas.md > "$saida/notas.md"

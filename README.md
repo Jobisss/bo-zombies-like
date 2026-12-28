@@ -39,7 +39,7 @@ Testes: `tests/teste_ramal.gd`, `tests/teste_desmembrar.gd` e `tests/teste_multi
 
 ## Gerar o jogo para baixar
 
-O `export_presets.cfg` já tem o Windows pronto: no Godot, **Projeto > Exportar > Windows > Exportar projeto** (na primeira vez ele baixa os modelos de exportação). Sai um `OndaFinal.exe` sozinho, com mapas e falas dentro. Pelo terminal: `godot --headless --path . --export-release Windows OndaFinal.exe`.
+O `export_presets.cfg` já tem o Windows pronto: no Godot, **Projeto > Exportar > Windows > Exportar projeto** (na primeira vez ele baixa os modelos de exportação). Saem dois arquivos que andam juntos: `OndaFinal.exe` (o motor) e `OndaFinal.pck` (o jogo, com mapas e falas dentro). O jogo não vai dentro do `.exe` porque isso faz antivírus acusar vírus à toa. Pelo terminal: `godot --headless --path . --export-release Windows OndaFinal.exe`.
 
 Quem joga junto precisa da mesma versão: mudou mapa, arma ou rede, publique outra.
 
