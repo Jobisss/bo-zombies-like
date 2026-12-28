@@ -1,6 +1,7 @@
 ﻿ONDA FINAL (@VERSAO@, em desenvolvimento)
 
-Extraia o ZIP e abra OndaFinal.exe. Não precisa instalar nada.
+Extraia o ZIP inteiro e abra OndaFinal.exe. Não precisa instalar nada.
+Deixe o OndaFinal.pck na mesma pasta: o jogo está dentro dele.
 Se o Windows mostrar "O Windows protegeu o computador", é porque o jogo não tem
 assinatura paga: clique em "Mais informações" e "Executar assim mesmo".
 
