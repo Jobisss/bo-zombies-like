@@ -37,11 +37,13 @@ passa por todo mundo na frente. Quem é pego queima por 3 s e passa o fogo para 
 
 **Ideia:** mouse com fio que você arremessa; acerta na ida e na volta e sempre volta (munição infinita).
 
-- **Forma:** um mouse antigo gordinho, de dois botões e rodinha, com o fio enrolado no pulso. Na
-  mão parece um yo-yo.
+- **Forma** (`scripts/modelo_mouse_bumerangue.gd`): um mouse antigo gordinho. Os botões são duas cunhas
+  grandes encaixadas no casco, com o vão escuro em volta, e afundam no clique; a rodinha gira.
+- **Fio** (`scripts/corda_mouse.gd`): corda mole de poucos pontos, a mesma na mão e no ar. Faz uma volta e
+  balança na mão, sai em espiral no arremesso e cai no chão na volta.
 - **Cores:** mouse lilás, botões creme, rodinha menta, fio cinza-claro.
 - **Tiro:** o braço faz um arremesso lateral e o mouse vai girando, com o fio esticando atrás
-  (uma linha fina do pulso até ele). O mouse faz uma curva e volta.
+  em espiral. O mouse faz uma curva e volta.
 - **Volta:** a mão abre e pega o mouse com um "clique" (o botão do mouse aperta ao pegar). Se
   ricochetear numa parede, ele volta torto e mais devagar.
 - **No zumbi:** cada acerto deixa a marca de um cursorzinho de seta na pele por um instante.
@@ -218,7 +220,7 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 | Ping & Pong | viram duas pistolas de raio, com bobina de cobre, garras na boca e uma torrinha de Tesla (`scripts/modelo_pingpong_turbo.gd`); o raio acerta e salta para outra criatura com 60% do dano (`scripts/raio_saltador.gd`) | Partida Relâmpago: um raio salta 14 vezes entre as criaturas, cada vez mais rápido, e em cada uma outro cai do alto |
 | Katana Fibra | vira uma katana vampira: um morceguinho na guarda e um canal que enche de sangue até o golpe forte (`scripts/modelo_katana_turbo.gd`); 3 de vida por criatura cortada (até 12), com as gotas voando para a lâmina (`scripts/gotas_sangue.gd`) | Onda de Fibra: um morcego cortante voa 16 m, 6 de vida por criatura (até 40) |
 | Lança-Chamas | o extintor vira um dragão (`scripts/modelo_lanca_chamas_turbo.gd`); quem morre em chamas explode e deixa fogo no chão, e o fogo passa mais longe | Sopro do Dragão: 5 s de fogo azul, mais largo e mais longe, sem gastar o tanque, dano x1,5 |
-| Mouse Bumerangue | selecionada sofre 40% a mais de tudo por 5 s | Selecionar Tudo |
+| Mouse Bumerangue | o mouse vira um rato: focinho, dentes de ouro, orelhas que mexem, neon que corre e o fio como rabo (`scripts/modelo_mouse_turbo.gd`); no voo deixa um rastro de ponteiros, e a acertada fica numa caixa de seleção e sofre 40% a mais de tudo por 5 s (`scripts/selecao_mouse.gd`) | Selecionar Tudo: o ponteiro arrasta um retângulo sobre a horda, a janela pergunta "Excluir seleção?" e ele clica em "Sim"; quem morre se desfaz em arquivos |
 | Xícara Escaldante | o gato acorda: xícara preta de olho arregalado e cafeteira de cobre com cúpula borbulhando e relógio de pressão (`scripts/modelo_cafeteira_turbo.gd`); quem cai derruba o vizinho e assim por diante, com metade do dano: STRIKE | Onda de Café: uma onda corre 14 m, leva e derruba todo mundo e deixa poças; metade do dano em chefe, que não sai do lugar (`scripts/onda_cafe.gd`) |
 | Chicote | 5 criaturas trabalham para você, e o cabo pluga até 3 de uma vez | Briga Geral: por 10 s, todas as criaturas até 14 m (menos chefes) largam os jogadores e se batem; espera de 35 s |
 | Latência Zero | eco: 60% do dano de novo após 0,9 s | Lag Geral |

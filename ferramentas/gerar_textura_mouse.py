@@ -48,3 +48,30 @@ def seta(t, x, z, tam):
 t = Tela()
 seta(t, 0.0, .062, .046)
 t.salvar("mouse_bumerangue.png")
+
+
+def trilha(t, pts, largura=.0030):
+    """Trilha de circuito, dos dois lados, com um ponto na ponta."""
+    for lado in (-1, 1):
+        linha = [p(x * lado, z) for x, z in pts]
+        w = largura / .20 * LARG * S
+        d = t.d[0]
+        d.line(linha, fill=255, width=round(w), joint="curve")
+        x, y = linha[-1]
+        d.ellipse((x - w * 1.5, y - w * 1.5, x + w * 1.5, y + w * 1.5), fill=255)
+
+
+# rato: circuito aceso nas costas (vermelho = neon) e o ponteiro branco no meio (verde)
+t = Tela()
+trilha(t, [(.012, .016), (.012, .030), (.034, .050), (.034, .074)])
+trilha(t, [(.026, .014), (.026, .026), (.052, .048), (.052, .062)])
+trilha(t, [(.042, .012), (.066, .032), (.066, .044)])
+trilha(t, [(.010, .104), (.010, .092), (.024, .084)])
+pts = [((a - 5) / 19 * .044, .062 + (b - 9) / 19 * .044) for a, b in SETA]
+t.contorno(2, pts, .0085)
+t.forma(1, pts)
+# marcas de unha no botão esquerdo
+for k in range(3):
+    x = -.062 + k * .0115
+    t.forma(2, [(x, -.070 + k * .004), (x + .0032, -.068 + k * .004), (x + .0125, -.030 + k * .004), (x + .0095, -.028 + k * .004)])
+t.salvar("mouse_turbo.png")

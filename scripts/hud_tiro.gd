@@ -21,6 +21,7 @@ const ICONES_TURBO := {
 	"pingpong": preload("res://dados/hud/pingpong_turbo.png"),
 	"lanca_chamas": preload("res://dados/hud/lanca_chamas_turbo.png"),
 	"cafeteira": preload("res://dados/hud/cafeteira_turbo.png"),
+	"mouse_bumerangue": preload("res://dados/hud/mouse_bumerangue_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -32,6 +33,7 @@ const ICONES := {
 	"katana": preload("res://dados/hud/katana.png"),
 	"lanca_chamas": preload("res://dados/hud/lanca_chamas.png"),
 	"cafeteira": preload("res://dados/hud/cafeteira.png"),
+	"mouse_bumerangue": preload("res://dados/hud/mouse_bumerangue.png"),
 }
 ## Adesivos das Ping & Pong (cor de cada pistola) e da katana.
 const MENTA := Color("#74D4AA")
@@ -303,6 +305,7 @@ const TEMAS_TURBO := {
 	"escopta": {"fundo": Color("#FF6A5A"), "titulo": "GRITA", "fita": "cartuchos", "giro": -0.06},
 	"lanca_chamas": {"fundo": Color("#FF8A4C"), "titulo": "BAFO", "fita": "tanque", "giro": 0.05},
 	"cafeteira": {"fundo": Color("#FFB347"), "titulo": "ACORDA", "fita": "cafe", "giro": -0.04},
+	"mouse_bumerangue": {"fundo": Color("#FF7DBB"), "titulo": "ROEDOR", "giro": -0.05},
 }
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},
@@ -751,7 +754,7 @@ func _desenhar_fibra(arma: Dictionary) -> void:
 
 
 func _desenhar_mouse(arma: Dictionary) -> void:
-	var tema: Dictionary = TEMAS[Atirador.ID_MOUSE]
+	var tema: Dictionary = _do_turbo(arma, TEMAS_TURBO, TEMAS[Atirador.ID_MOUSE])
 	var base := (size - Vector2(MARGEM, MARGEM)).round()
 	var na_mao := atirador.mouse_na_mao()
 	var fundo: Color = tema["fundo"]

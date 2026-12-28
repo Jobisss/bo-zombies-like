@@ -21,6 +21,7 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - BIATRIX: um canhão que lança um buraco negro, puxa todo mundo em caracol e estoura. Na tecla **G**, um bem maior, que dura 6 segundos.
 - Ping & Pong: duas pistolas de raio, e o raio salta de um monstro para o outro. Na tecla **G**, ele salta 14 vezes.
 - EscoPTa: um megafone no cano que atira aos gritos, com as 30 balas num tambor em estrela.
+- Mouse Bumerangue: um rato de verdade, com o fio de rabo. Quem ele acerta fica selecionado e sofre mais dano. Na tecla **G**, ele seleciona a horda e clica em "Excluir".
 
 **Lança-Chamas, arma nova**
 - Um extintor de incêndio que cospe fogo, no lugar do Grampeador. Quem queima passa o fogo para quem encostar.
@@ -33,6 +34,9 @@ Para **Windows 64 bits**. Em desenvolvimento.
 
 **Xícara Escaldante, no lugar da Cafeteira de Pressão**
 - Uma xícara de gato que você joga (todo mundo escorrega e cai de costas) ou bebe com o botão direito (você corre, atira e recarrega mais rápido por 8 segundos). No segundo turbo, quem cai derruba o vizinho, e a tecla **G** solta uma Onda de Café.
+
+**Mouse Bumerangue refeito**
+- Botões e rodinha novos, e um fio mole que balança na mão e sai em espiral no arremesso.
 
 **O prédio reage a você**
 - Lâmpadas quebram e a luz delas some até a onda seguinte. Vidros trincam e estouram, vasos quebram, plantas desviam e carros disparam o alarme.

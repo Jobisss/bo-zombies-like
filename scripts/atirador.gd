@@ -1498,7 +1498,7 @@ func _arremessar_mouse(a: Dictionary) -> void:
 	_mouse_gesto = 1.0
 	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
 	_voo_mouse.lancar(origem, direcao, alcance, float(a["dano"]), _mouse_mao.global_rotation.y, Turbo.nivel(a))
-	_avisar("mouse", [direcao, alcance])
+	_avisar("mouse", [direcao, alcance, Turbo.nivel(a)])
 	_tocar(String(a["som"]))
 
 
@@ -1517,6 +1517,9 @@ func _mouse_acertou(alvo: Node3D, colisao: Object, ponto: Vector3, normal: Vecto
 	var regiao := regiao_de(alvo, colisao, ponto)
 	var alvos: Dictionary = {}
 	_somar_alvo(alvos, alvo, regiao, dano * (2.0 if regiao == "cabeca" else 1.0), ponto, direcao)
+	if _mouse_vista() is ModeloMouseTurbo:
+		_aplicar_alvos(alvos, ponto - direcao, 0.0, ID_MOUSE)
+		return  # a caixa de seleção já mostra quem foi clicado
 	var cursor := Label3D.new()
 	cursor.text = "➤"
 	cursor.font_size = 52
@@ -2477,6 +2480,24 @@ func _fx_fogo(tipo: String, z: Variant, ponto: Vector3, valor: float, azul: bool
 			lanca.desenho().estourar(ponto, valor, azul)
 		"chao":
 			lanca.desenho().no_chao(ponto + Vector3.UP * 0.03, LancaChamas.CHAO_RAIO, valor, azul)
+
+
+## Efeitos do rato (SelecaoMouse): "marca" (em z, por medida.x s), "arrasta" (meia largura e meia altura),
+## "janela" (largura medida.x) e "apaga".
+func _fx_mouse(tipo: String, z: Variant, ponto: Vector3, medida: Vector3) -> void:
+	if not is_inside_tree():
+		return
+	var tela := SelecaoMouse.de(self)
+	match tipo:
+		"marca":
+			if is_instance_valid(z):
+				tela.marcar(z, medida.x)
+		"arrasta":
+			tela.arrastar(ponto, Vector2(medida.x, medida.y))
+		"janela":
+			tela.abrir_janela(ponto, medida.x)
+		"apaga":
+			tela.apagar(z, ponto)
 
 
 # --------------------------------------------------------------- efeitos

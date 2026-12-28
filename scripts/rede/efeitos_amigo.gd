@@ -114,7 +114,7 @@ func _mostrar(nome: String, d: Array) -> void:
 		"golpe":
 			amigo.avatar.golpear(d[0], d[1])
 		"mouse":
-			_lancar_mouse(d[0], d[1])
+			_lancar_mouse(d[0], d[1], d[2])
 		"mouse_volta":
 			if mouse:
 				mouse.recolher()
@@ -158,14 +158,14 @@ func _mostrar(nome: String, d: Array) -> void:
 				info["pof"] = 0.5  # a notícia da morte pode chegar um pouco depois do estouro
 
 
-func _lancar_mouse(direcao: Vector3, alcance: float) -> void:
+func _lancar_mouse(direcao: Vector3, alcance: float, turbo: int) -> void:
 	if mouse == null:
 		mouse = VooMouse.new()
 		add_child(mouse)
 		# o corpo do amigo não colide; o meu é que não pode rebater o mouse dele
 		mouse.configurar(amigo.avatar.cano, amigo.avatar.cano, partida.jogador.get_rid(), Atirador.MASCARA_TIRO)
 	amigo.avatar.coice()
-	mouse.lancar(amigo.avatar.cano(), direcao, alcance, 0.0)
+	mouse.lancar(amigo.avatar.cano(), direcao, alcance, 0.0, 0.0, turbo)
 
 
 func _ligar_cafe(duracao: float, tamanho: float, nobre: bool) -> void:

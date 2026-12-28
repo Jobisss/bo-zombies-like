@@ -2,7 +2,7 @@ extends SceneTree
 ## Fotos do Mouse Bumerangue no jogo (não é teste): parado, arremesso quadro a quadro, espera e pegada.
 ## xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
 ##   -s tests/_foto_mouse.gd -- <pasta> [arma]
-## Com [arma], tira só uma foto dela parada (para conferir as mãos das outras armas).
+## Com [arma], tira só uma foto dela parada (para conferir as mãos das outras armas); "turbo" = o do 2º turbo.
 
 var _pasta := ""
 
@@ -32,7 +32,11 @@ func _initialize() -> void:
 	j.set_physics_process(false)
 	j.global_position = Vector3(0.0, 0.05, 0.0)
 	j.olhar_para(Vector3(0.0, 1.35, -6.0))
-	if args.size() > 1:
+	if args.has("turbo"):
+		var i := a.indice_de(Atirador.ID_MOUSE)
+		for n in 2:
+			Turbo.subir(a.armas[i])
+	elif args.size() > 1:
 		for id in args[1].split(","):
 			a.trocar_para(a.indice_de(id))
 			await _quadros(45)

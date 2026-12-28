@@ -296,6 +296,9 @@ func _mecanicas() -> void:
 		await physics_frame
 		if _feriu(g[0]) > 0.0:
 			break
+	var tela := SelecaoMouse.de(a)
+	_confere(tela.visible and tela._presas.has(g[0]) and not tela._presas.has(g[1]), "Mouse: a caixa de seleção fica só em quem foi acertado")
+	_confere(a._mouse_vista() is ModeloMouseTurbo and a._voo_mouse._modelo() is ModeloMouseTurbo, "Mouse: é o rato na mão e no ar")
 	await _quadros(60)
 	a.trocar_para(a.indice_de("pistola"))
 	await _quadros(45)
@@ -303,6 +306,22 @@ func _mecanicas() -> void:
 	var normal := _bater_fixo(g[1])
 	var marcada := _bater_fixo(g[0])
 	_confere(antes > 0.0 and normal > 0.0 and is_equal_approx(marcada, normal * 1.4), "Mouse: a selecionada sofre 40%% a mais da pistola (%.1f, normal %.1f)" % [marcada, normal])
+
+	a.trocar_para(a.indice_de("mouse_bumerangue"))
+	await _quadros(45)
+	var fraca := _zumbi(Vector3(0.8, 0.05, -5), 5.0)
+	a.especiais.esperas.clear()
+	antes = _feriu(g[0])
+	a.especiais.usar()
+	await _quadros(30)
+	_confere(_feriu(g[0]) == antes and tela._presas.has(fraca), "Selecionar Tudo: a janela pergunta antes de ferir")
+	await _quadros(30)
+	_confere(_feriu(g[0]) > antes and is_instance_valid(fraca) and fraca.morto and not fraca.visible, "Selecionar Tudo: quem morre some, excluído")
+	_confere(not tela._presas.has(fraca), "Selecionar Tudo: a caixa solta quem morreu")
+	await _quadros(320)
+	_confere(not tela.visible and not tela.is_processing() and tela._livres.size() == SelecaoMouse.CAIXAS, "Mouse: os efeitos param de gastar no fim")
+	a.trocar_para(a.indice_de("pistola"))
+	await _quadros(45)
 
 	_bater_fixo(g[1])
 	_confere(_moedas_no_ar() == 0, "Pistola RD: acertar sem matar não solta moeda")

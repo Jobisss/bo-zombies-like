@@ -18,6 +18,8 @@ const ESCALA_VOO := 1.15
 const RAIO_ACERTO := 0.45
 const FIO_GROSSO := 0.0058
 const FIO_GROSSO_NO_AR := 0.0085
+## No 2º turbo ele deixa um ponteiro para trás a cada tanto (m).
+const RASTRO := 0.62
 
 ## O fio, para todos: quem segura o mouse chama segurar() a cada quadro.
 var corda: CordaMouse
@@ -44,6 +46,7 @@ var _mouse: ModeloMouseBumerangue
 var _turbo := 0
 var _chao := -INF
 var _tempo := 0.0
+var _ultimo_rastro := Vector3.ZERO
 var _esfera := SphereShape3D.new()
 
 
@@ -70,6 +73,8 @@ func _vestir(turbo: int) -> void:
 	add_child(_mouse)
 	VisualTurbo.vestir(_mouse, "mouse_bumerangue", turbo)
 	corda.pintar(turbo >= Turbo.NIVEL_MAX)
+	if _modelo() is ModeloMouseTurbo:
+		_modelo().voando = true
 
 
 ## Na mão, a cada quadro: o fio pendurado entre o punho e o mouse. barriga = para onde a volta abre.
@@ -112,6 +117,7 @@ func lancar(origem: Vector3, direcao: Vector3, alcance: float, dano: float, giro
 	_reflexo_t = 0.0
 	_giro = giro
 	_tempo = 0.0
+	_ultimo_rastro = origem
 	_atingidos.clear()
 	voltando = false
 	ricocheteou = false
@@ -176,6 +182,9 @@ func _physics_process(delta: float) -> void:
 		global_position = destino
 		if not voltando and _percorreu >= _alcance:
 			_iniciar_volta()
+	if _turbo >= Turbo.NIVEL_MAX and global_position.distance_to(_ultimo_rastro) > RASTRO:
+		SelecaoMouse.de(self).rastro(_ultimo_rastro, _mao.call())
+		_ultimo_rastro = global_position
 	_atualizar_visual(delta)
 
 
@@ -256,8 +265,8 @@ func _atualizar_visual(delta: float) -> void:
 	var escala := lerpf(ESCALA_MAO, ESCALA_VOO, smoothstep(0.3, 2.2, global_position.distance_to(origem)))
 	_mouse.rotation = Vector3(sin(_giro) * 0.24, _giro, 0.19) * Vector3(solto, 1.0, solto)
 	_mouse.scale = Vector3.ONE * escala
-	_mouse.girar_roda(delta * 14.0)
 	var modelo := _modelo()
+	modelo.girar_roda(delta * 14.0)
 	var ponta := modelo.to_global(modelo.saida())
 	var longe := origem.distance_to(ponta)
 	# na ida o fio cede pouco; na volta ele sobra e cai

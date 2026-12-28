@@ -200,21 +200,9 @@ func _marcar(alvos: Dictionary) -> void:
 	for z in alvos:
 		if not EspeciaisArmas._vale(z):
 			continue
-		if not _marcados.has(z):
-			_fx("palavra", z.centro() + Vector3.UP * 0.85, Vector3.ZERO, 1.0, _cor("mouse_bumerangue"), "☑")
-			var l := Label3D.new()
-			l.name = "Selecionada"
-			l.text = "[     ]"
-			l.font_size = 96
-			l.outline_size = 20
-			l.pixel_size = 0.0055
-			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			l.no_depth_test = true
-			l.modulate = Color("#FF66C4")
-			l.outline_modulate = EfeitoEspecial.TINTA
-			z.add_child(l)
-			l.global_position = z.centro() + Vector3.UP * 0.15
-			l.create_tween().tween_interval(MARCA_TEMPO).finished.connect(l.queue_free)
+		# a rajada de acertos no mesmo instante não precisa avisar de novo
+		if _marcados.get(z, 0.0) < MARCA_TEMPO - 0.3:
+			atirador._mostrar_a_todos("_fx_mouse", ["marca", z, Vector3.ZERO, Vector3(MARCA_TEMPO, 0, 0)])
 		_marcados[z] = MARCA_TEMPO
 
 

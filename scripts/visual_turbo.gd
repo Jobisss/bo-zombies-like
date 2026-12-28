@@ -22,7 +22,7 @@ const ROUPAS := {
 	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},  # nível 2: MODELOS
 	"katana": {"base": Color(0.86, 0.09, 0.2, 0.72), "brilho": Color("#FFB3BD"), "padrao": VEIAS, "malha": "KatanaFibra"},  # nível 2: MODELOS
 	"lanca_chamas": {"base": Color(0.30, 0.05, 0.10, 0.35), "brilho": Color("#FFC24A"), "padrao": CHAMAS, "malha": "Extintor"},  # nível 2: MODELOS
-	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "CascoMouse"},
+	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "CascoMouse"},  # nível 2: MODELOS
 	"cafeteira": {"base": Color(0.4, 0.2, 0.12, 0.45), "brilho": Color("#FFD27A"), "padrao": BOLINHAS, "malha": "Xicara"},  # nível 2: MODELOS
 	"chicote_rede": {"base": Color(0.08, 0.16, 0.2, 0.5), "brilho": Color("#92F898"), "padrao": CIRCUITO, "malha": "Alicate"},
 	"latencia_zero": {"base": Color(0.1, 0.3, 0.42, 0.45), "brilho": Color("#A8FFF0"), "padrao": HOLOGRAMA, "malha": "Carcaca"},
@@ -41,6 +41,7 @@ const MODELOS := {
 	"pingpong": preload("res://scripts/modelo_pingpong_turbo.gd"),
 	"lanca_chamas": preload("res://scripts/modelo_lanca_chamas_turbo.gd"),
 	"cafeteira": preload("res://scripts/modelo_cafeteira_turbo.gd"),
+	"mouse_bumerangue": preload("res://scripts/modelo_mouse_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
@@ -199,6 +200,7 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(Fogo.amostra())
 	ponto.add_child(ModeloLancaChamas.criar())
 	ponto.add_child(ModeloMouseBumerangue.criar())
+	ponto.add_child(SelecaoMouse.amostra())
 	ponto.add_child(OndaCafe.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
@@ -298,15 +300,6 @@ static func _pecas(id: String, p: Node3D) -> void:
 	var deitado := Vector3(PI * 0.5, 0, 0)
 	var luz: Color = ROUPAS[id]["brilho"]
 	match id:
-		"mouse_bumerangue":  # cantos de seleção girando em volta e duas aletas
-			var sel := _girar(p, Vector3(0, 0.02, -0.01), Vector3.UP, 1.2)
-			for i in 4:
-				var b := Basis(Vector3.UP, TAU * i / 4.0)
-				for eixo in 2:
-					var peca := _mi(sel, _bloco(0.052, 0.009, 0.009), b * (Vector3(0.112, 0, 0.138) if eixo == 0 else Vector3(0.134, 0, 0.116)), luz, true)
-					peca.basis = b * Basis(Vector3.UP, 0.0 if eixo == 0 else PI * 0.5)
-			for lado in [-1.0, 1.0]:
-				_mi(p, _bloco(0.008, 0.034, 0.095), Vector3(lado * 0.070, 0.045, 0.02), Color("#FF8FD3"), false, Vector3(0.3, lado * 0.2, -lado * 0.5))
 		"chicote_rede":  # mais dois plugues na ponta e um anel de luz
 			for lado in [-1.0, 1.0]:
 				_mi(p, _bloco(0.026, 0.022, 0.055), Vector3(lado * 0.074, 0.018, -0.105), Color("#BFE9FF"), false, Vector3(0, -lado * 0.35, 0))

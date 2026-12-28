@@ -493,24 +493,41 @@ func _sopro_do_dragao(a: Dictionary) -> void:
 		atirador.lanca.acender(z, float(a["dano"]), 0)
 
 
+## O ponteiro arrasta um retângulo sobre a horda, a janela pergunta "Excluir seleção?" e ele clica em "Sim".
 func _selecionar(a: Dictionary) -> bool:
 	var lista := _alvos(20.0, 0.45, 12)
 	if lista.is_empty():
 		return false
-	var cor: Color = FICHAS["mouse_bumerangue"]["cor"]
+	atirador._febre_curta = 1.2
+	# o retângulo cobre todos os escolhidos, visto daqui
+	var cam := atirador.jogador.camera.global_transform
+	var caixa := AABB(cam.affine_inverse() * lista[0].centro(), Vector3.ZERO)
+	for z in lista:
+		caixa = caixa.expand(cam.affine_inverse() * z.centro())
+	var meio := cam * caixa.get_center()
+	var longe := maxf(-caixa.get_center().z, 1.5)
+	var medida := Vector3(minf(caixa.size.x * 0.5 + 0.7, longe * 0.85), minf(caixa.size.y * 0.5 + 1.1, longe * 0.45), 0)
+	atirador._mostrar_a_todos("_fx_mouse", ["arrasta", null, meio, medida])
+	atirador._tocar("mouse_clique", 0.8, -3.0)
 	for i in lista.size():
 		var alvo: Variant = lista[i]
-		_depois(0.04 * i, func() -> void:
+		_depois(0.06 + 0.022 * i, func() -> void:
 			if _vale(alvo):
-				_fx("palavra", alvo.centro() + Vector3.UP * 0.7, Vector3.ZERO, 1.0, cor, "✓")
-				atirador._tocar("mouse_clique", 1.0 + 0.04 * i, -4.0))
-	_depois(0.75, func() -> void:
+				atirador._mostrar_a_todos("_fx_mouse", ["marca", alvo, Vector3.ZERO, Vector3(1.0, 0, 0)])
+				atirador._tocar("mouse_clique", 1.0 + 0.04 * i, -7.0))
+	_depois(SelecaoMouse.ABRE_JANELA, func() -> void:
+		# acima da mira, na distância da horda
+		var olho := atirador.jogador.camera.global_transform
+		var perto := clampf(longe, 2.5, 9.0)
+		atirador._mostrar_a_todos("_fx_mouse", ["janela", null, olho * Vector3(0, perto * 0.27, -perto), Vector3(perto * 0.44, 0, 0)])
+		atirador._tocar("latencia_sim", 1.25, -8.0))
+	_depois(SelecaoMouse.CLICA, func() -> void: atirador._tocar("mouse_clique", 1.25, 1.0))
+	_depois(SelecaoMouse.EXCLUI, func() -> void:
 		var alvos := {}
 		for z in lista:
 			if _vale(z):
 				_somar(alvos, z, _dano(a, z))
-				_fx("raio", alvos[z]["ponto"] + Vector3.UP * 2.5, alvos[z]["ponto"], 0.09, cor)
-		_fx("palavra", _olho() + _frente() * 4.0 + Vector3.UP * 1.1, Vector3.ZERO, 1.0, Color("#FF8E97"), "DELETE!")
+				atirador._mostrar_a_todos("_fx_mouse", ["apaga", z, z.centro() + Vector3.UP * 0.1, Vector3.ZERO])
 		atirador._tocar("explosao", 1.5, -5.0)
 		_sangrar(alvos)
 		_bater(alvos, _olho(), 0.0, "mouse_bumerangue"))

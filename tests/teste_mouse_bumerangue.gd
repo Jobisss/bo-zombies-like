@@ -24,6 +24,15 @@ func _ate_voltar(voo: VooMouse) -> void:
 	await process_frame
 
 
+## Algum ponto do fio fica longe da reta entre o punho e o mouse.
+func _fio_torto(corda: CordaMouse) -> bool:
+	var pontos := corda._agora
+	for p in pontos:
+		if Geometry3D.get_closest_point_to_segment(p, pontos[0], pontos[-1]).distance_to(p) > 0.02:
+			return true
+	return false
+
+
 func _peca(id: String, x: float, z: float, rotulo := "", preco := 0) -> Dictionary:
 	return {"id": id, "x": x, "y": 0.0, "z": z, "giro": 0.0, "sx": 1.0, "sy": 1.0, "sz": 1.0,
 		"variante": 0, "cor": "", "textura": "", "rotulo": rotulo, "preco": preco, "degraus": 12}
@@ -62,8 +71,10 @@ func _initialize() -> void:
 	_confere(a.infinita() and not a.precisa_municao(id), "sem consumo nem compra de munição")
 	_confere(loja.texto_do_aviso(loja.postos[0]) == ["Mouse Bumerangue: já é sua", false],
 		"o posto reconhece a compra e não oferece munição")
-	var malha := a._mouse_mao.mesh as ArrayMesh
-	_confere(malha.get_faces().size() < 3 * 1500, "modelo abaixo de 1.500 triângulos")
+	var triangulos := 0
+	for parte: MeshInstance3D in a._mouse_mao.find_children("*", "MeshInstance3D", true, false):
+		triangulos += parte.mesh.get_faces().size() / 3
+	_confere(triangulos > 0 and triangulos < 3000, "modelo abaixo de 3.000 triângulos (%d)" % triangulos)
 	var mao := a._maos.mao_mouse as MaoMouse
 	_confere(mao != null and mao.mesh.get_faces().size() < 3 * 1500, "mão abaixo de 1.500 triângulos")
 	var segurando := mao.mesh
@@ -83,22 +94,24 @@ func _initialize() -> void:
 	await _quadros(25)
 
 	var voo := a._voo_mouse
+	_confere(voo.corda.visible, "o fio aparece na mão")
 	var golpes: Array[bool] = []
 	voo.atingiu.connect(func(_alvo, _colisao, _ponto, _normal, _direcao, _dano) -> void:
 		golpes.append(voo.voltando))
 	var pente := a.pente()
 	a._disparar()
-	_confere(voo.em_voo and not a._mouse_mao.visible and voo._fio.visible, "arremesso sai da mão com o fio preso")
+	_confere(voo.em_voo and not a._mouse_mao.visible and voo.corda.visible, "arremesso sai da mão com o fio preso")
 	_confere(boneco.vida == Boneco.VIDA_MAX, "dano só ocorre quando o projétil alcança o alvo")
 	await _quadros(4)
 	_confere(mao.mesh != segurando, "a mão abre no arremesso")
 	var posicao := voo.global_position
 	a._disparar()
 	_confere(voo.global_position == posicao, "um segundo clique durante o voo não gera outro mouse")
+	_confere(_fio_torto(voo.corda), "o fio faz curva no ar, não fica esticado")
 	await _ate_voltar(voo)
 	_confere(golpes == [false, true] and is_equal_approx(boneco.vida, Boneco.VIDA_MAX - 2.0 * float(a.arma()["dano"])),
 		"mesmo alvo atingido uma vez na ida e uma vez na volta (%s, vida %.0f)" % [golpes, boneco.vida])
-	_confere(a.mouse_na_mao() and a._mouse_mao.visible and a._mouse_fio_mao.visible and a.pente() == pente,
+	_confere(a.mouse_na_mao() and a._mouse_mao.visible and voo.corda.visible and a.pente() == pente,
 		"volta para a mão com o fio recolhido e sem gastar munição")
 	await _quadros(20)
 	_confere(mao.mesh == segurando, "a mão fecha de volta no mouse")
