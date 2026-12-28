@@ -36,7 +36,9 @@ func _initialize() -> void:
 	at.trocar_para(arma)
 	for q in 110:
 		await process_frame
-	h.vida_jogador = 1e9
+	for z in h.vivos.duplicate():
+		h.vivos.erase(z)
+		z.queue_free()
 	j.global_position = Vector3(18.0, 0.0, 27.0)
 	j.olhar_para(centro + Vector3.UP * 1.2)
 	for i in 24:  # de 6 a 60 m, em leque
@@ -100,6 +102,13 @@ func _initialize() -> void:
 	for q in 60:
 		await process_frame
 	await _foto("5_parede")
+	at.set_process(false)
+	at.mira_t = 1.0
+	j.camera.fov = Atirador.FOV_SATELITE
+	for k in 40:
+		at._animar_modelo(0.03, 1.0)
+	await process_frame
+	await _foto("6_parede_mira")
 	print("raio x em %d criaturas" % at._raio_x.quantos())
 	quit()
 
