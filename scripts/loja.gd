@@ -174,7 +174,7 @@ func _montar_posto(i: int) -> void:
 		"centro": no.global_transform * Vector3(0, 1.3, 0.1)})
 
 
-func _modelo_arma(id: String) -> Node3D:
+static func _modelo_arma(id: String) -> Node3D:
 	if id == "escopta":
 		return ModeloEscopta.criar()
 	if id == "katana":

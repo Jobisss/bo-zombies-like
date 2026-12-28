@@ -96,6 +96,18 @@ func _initialize() -> void:
 	_tecla(r, true)
 	_checar(r.pagina == 1 and r.da_pagina() == at.donas().slice(8, 16), "arsenal completo reabre na página da arma equipada")
 	_tecla(r, false)
+	# toda arma do jogo tem foto de verdade (sem modelo ela viraria uma caixa cinza)
+	var sem_foto: Array[String] = []
+	for a in Armas.carregar():
+		var modelo := RadialArmas.modelo_da_arma(String(a["id"]))
+		var tri := 0
+		for mi: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh:
+				tri += mi.mesh.get_faces().size() / 3
+		if tri < 50:
+			sem_foto.append(String(a["id"]))
+		modelo.free()
+	_checar(sem_foto.is_empty(), "todas as armas têm foto no radial %s" % [sem_foto])
 	print("\n%d ok, %d falhas" % [_ok, _falhas])
 	print("PASSOU" if _falhas == 0 else "FALHOU")
 	quit(1 if _falhas else 0)

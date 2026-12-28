@@ -229,8 +229,8 @@ static func _transf_ate(no: Node3D, raiz: Node3D) -> Transform3D:
 	return t
 
 
-## O mesmo modelo que o Atirador põe na mão, sem mãos nem efeitos. Arma nova com uma classe
-## Modelo<Nome> (ex.: ModeloMouseBumerangue) que tenha criar() também entra sozinha.
+## O mesmo modelo que o Atirador põe na mão, sem mãos nem efeitos. As que não têm um jeito
+## próprio aqui usam o modelo da loja e da Caixa da Bitonet.
 static func modelo_da_arma(id: String) -> Node3D:
 	var raiz := Node3D.new()
 	if Atirador.MODELOS.has(id):
@@ -247,27 +247,11 @@ static func modelo_da_arma(id: String) -> Node3D:
 			raiz.add_child(a)
 			raiz.add_child(b)
 			return raiz
-			return raiz
 		"katana":
 			var k := ModeloKatana.criar()
 			raiz.add_child(k)
 			return raiz
-	# procura uma classe Modelo<Nome> com criar()
-	var nome := "Modelo" + id.to_pascal_case()
-	for c in ProjectSettings.get_global_class_list():
-		if String(c["class"]) == nome:
-			var scr: Script = load(String(c["path"]))
-			for f in ["criar"]:
-				if scr and scr.has_method(f):
-					var n = scr.call(f)
-					if n is Node3D:
-						raiz.add_child(n)
-						return raiz
-	var cx := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.06, 0.1, 0.32)
-	cx.mesh = bm
-	raiz.add_child(cx)
+	raiz.add_child(Loja._modelo_arma(id))
 	return raiz
 
 
