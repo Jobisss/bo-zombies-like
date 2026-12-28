@@ -516,7 +516,8 @@ func _armas(p: Partida, a: int, b: int) -> void:
 	if is_instance_valid(z) and not z.morto:
 		z.levar_dano(99999.0)
 	# --- ataques especiais do convidado (2º turbo)
-	for id: String in ["smg", "latencia_zero", "lanca_chamas", "fibra_laser"]:
+	# o lança-chamas por último: o fogo que ele deixa no chão mataria a criatura do teste seguinte
+	for id: String in ["smg", "latencia_zero", "fibra_laser", "lanca_chamas"]:
 		z = h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
 		var i: int = p.main.atirador.indice_de(id)
 		await la(a, "m.atirador.armas[%d].merge({'turbo': 2}, true)" % i)
