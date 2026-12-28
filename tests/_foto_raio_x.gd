@@ -36,12 +36,17 @@ func _initialize() -> void:
 	at.trocar_para(arma)
 	for q in 110:
 		await process_frame
+	h.vida_jogador = 1e9
+	j.global_position = Vector3(18.0, 0.0, 27.0)
+	j.olhar_para(centro + Vector3.UP * 1.2)
 	for i in 24:  # de 6 a 60 m, em leque
 		var frente := (centro - j.global_position).normalized().rotated(Vector3.UP, sin(i * 2.4) * 0.55)
 		var z := h.nascer(i % 5, i == 9, j.global_position + frente * (6.0 + i * 2.3) + Vector3.UP * 0.05)
 		z._nascendo = 0.01
 		z.set_physics_process(false)
 		z.rotation.y = i * 1.3
+		z._visual.position.y = 0.0
+		z.process_mode = Node.PROCESS_MODE_DISABLED
 	for q in 60:
 		await process_frame
 	RenderingServer.render_loop_enabled = true
@@ -69,6 +74,32 @@ func _initialize() -> void:
 		at._animar_modelo(0.03, 1.0)
 	at._latencia.posar_tiro(false)
 	await _foto("4_turbo_mira")
+	# de cara para uma parede, com as criaturas do outro lado
+	for z in h.vivos.duplicate():
+		h.vivos.erase(z)
+		z.queue_free()
+	at.mira_t = 0.0
+	at.set_process(true)
+	var olho := j.camera.global_position
+	for g in 36:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * g / 36.0)
+		var r := j.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(olho, olho + d * 40.0, 1))
+		if r.is_empty() or absf((r["normal"] as Vector3).dot(d)) < 0.98:
+			continue
+		var parede: Vector3 = r["position"]
+		j.global_position = Vector3(parede.x, 0.0, parede.z) - d * 4.0
+		j.olhar_para(parede)
+		for k in 9:
+			var z := h.nascer(k % 5, k == 4, j.global_position + d * (6.0 + (k % 3) * 3.0) + d.cross(Vector3.UP) * (k - 4) * 1.3)
+			z._nascendo = 0.01
+			z.set_physics_process(false)
+			z.rotation.y = k * 0.7
+			z._visual.position.y = 0.0
+			z.process_mode = Node.PROCESS_MODE_DISABLED
+		break
+	for q in 60:
+		await process_frame
+	await _foto("5_parede")
 	print("raio x em %d criaturas" % at._raio_x.quantos())
 	quit()
 
