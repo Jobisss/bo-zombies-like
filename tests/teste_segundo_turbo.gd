@@ -163,6 +163,9 @@ func _especiais() -> void:
 			if id == "escopta":
 				_confere(lista[0].empurrao.length() > 3.0 and chefe.empurrao.length() < 0.1, "Tambor Sem Fim empurra a criatura, não o chefe")
 		for q in 160:
+			if id == "fibra_laser":  # a mira varre a horda de um lado para o outro
+				var lado := sin(q * 0.05) * 6.0
+				j.olhar_para(Vector3(lado, 1.0, j.global_position.z - 5.0))
 			for z in [lista[1], chefe]:
 				var k := int(z == chefe)
 				maior[k] = maxf(maior[k], z._atordoado)
@@ -174,9 +177,9 @@ func _especiais() -> void:
 				feridos += 1
 		var dano: float = 100000.0 - (lista[1].vida if is_instance_valid(lista[1]) else 0.0)
 		var no_chefe: float = 100000.0 - chefe.vida
-		_confere(gastou and feridos >= (0 if id == "chicote_rede" else 1 if id in ["smg", "escopta", "pistola"] else 3), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
-		if id in ["latencia_zero"]:
-			_confere(maior[0] > 2.0 and maior[1] <= 0.6, "%s: segura a criatura e não segura o chefe (%.1f s)" % [id, maior[1]])
+		_confere(gastou and feridos >= (0 if id in ["chicote_rede", "latencia_zero"] else 1 if id in ["smg", "escopta", "pistola"] else 3), "%s: %s feriu %d de 3 (dano %.0f, chefe %.0f, preso %.1f s)" % [id, a.especiais.ficha(id)["nome"], feridos, dano, no_chefe, maior[0]])
+		if id == "latencia_zero":
+			_confere(a.especiais.ativo(id), "Latência Zero: o Sinal Total fica ligado")
 		_tecla_g()
 		_confere(float(a.especiais.esperas[id]) < float(a.especiais.ficha(id)["espera"]) - 1.0, "%s: não repete antes da espera" % id)
 	await _limpar()
@@ -296,6 +299,10 @@ func _mecanicas() -> void:
 		await physics_frame
 		if _feriu(g[0]) > 0.0:
 			break
+	var tela := SelecaoMouse.de(a)
+	_confere(tela.visible and tela._presas.has(g[0]) and not tela._presas.has(g[1]), "Mouse: a caixa de seleção fica só em quem foi acertado")
+	_confere(a._mouse_vista() is ModeloMouseTurbo and a._voo_mouse._modelo() is ModeloMouseTurbo, "Mouse: é o rato na mão e no ar")
+	_confere(not a._mouse_vista()._laco.visible and not a._voo_mouse._modelo()._laco.visible, "Mouse: um rabo só, sem o de enfeite")
 	await _quadros(60)
 	a.trocar_para(a.indice_de("pistola"))
 	await _quadros(45)
@@ -303,6 +310,22 @@ func _mecanicas() -> void:
 	var normal := _bater_fixo(g[1])
 	var marcada := _bater_fixo(g[0])
 	_confere(antes > 0.0 and normal > 0.0 and is_equal_approx(marcada, normal * 1.4), "Mouse: a selecionada sofre 40%% a mais da pistola (%.1f, normal %.1f)" % [marcada, normal])
+
+	a.trocar_para(a.indice_de("mouse_bumerangue"))
+	await _quadros(45)
+	var fraca := _zumbi(Vector3(0.8, 0.05, -5), 5.0)
+	a.especiais.esperas.clear()
+	antes = _feriu(g[0])
+	a.especiais.usar()
+	await _quadros(30)
+	_confere(_feriu(g[0]) == antes and tela._presas.has(fraca), "Selecionar Tudo: a janela pergunta antes de ferir")
+	await _quadros(30)
+	_confere(_feriu(g[0]) > antes and is_instance_valid(fraca) and fraca.morto and not fraca.visible, "Selecionar Tudo: quem morre some, excluído")
+	_confere(not tela._presas.has(fraca), "Selecionar Tudo: a caixa solta quem morreu")
+	await _quadros(320)
+	_confere(not tela.visible and not tela.is_processing() and tela._livres.size() == SelecaoMouse.CAIXAS, "Mouse: os efeitos param de gastar no fim")
+	a.trocar_para(a.indice_de("pistola"))
+	await _quadros(45)
 
 	_bater_fixo(g[1])
 	_confere(_moedas_no_ar() == 0, "Pistola RD: acertar sem matar não solta moeda")
@@ -324,9 +347,7 @@ func _mecanicas() -> void:
 	g = await _acertar("latencia_zero", [Vector3(0, 0.05, -4)])
 	a._disparar()
 	await _quadros(35)
-	antes = _feriu(g[0])
-	await _quadros(60)
-	_confere(antes > 0.0 and _feriu(g[0]) > antes * 1.5, "Latência Zero: o eco acerta de novo (%.0f, depois %.0f)" % [antes, _feriu(g[0])])
+	_confere(_feriu(g[0]) > 0.0 and a._raio_x.quantos() > 0, "Latência Zero: acerta e mostra a criatura no raio X (%.0f)" % _feriu(g[0]))
 
 	g = await _acertar("fibra_laser", [Vector3(0, 0.05, -4), Vector3(2, 0.05, -5), Vector3(-2, 0.05, -5)])
 	for k in 20:  # o botão do mouse não prende sem janela: aponta o feixe direto

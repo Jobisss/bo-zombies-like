@@ -1937,6 +1937,7 @@ func agrupar_malhas(ligar: bool) -> void:
 ## mexer: os vértices dela no lote viram um ponto (somem) e a malha própria volta a aparecer, levando
 ## a luz assada que estava no lote. Os lotes mexidos são refeitos uma vez só, no fim do quadro.
 func soltar_malhas(no: Node3D) -> void:
+	var cores_lote := {}  # ler a malha do lote é caro (vem da placa de vídeo): uma vez por lote, não por pedacinho
 	for filho in no.find_children("*", "MeshInstance3D", true, false):
 		var mi := filho as MeshInstance3D
 		if not mi.has_meta("agrupada"):
@@ -1957,7 +1958,9 @@ func soltar_malhas(no: Node3D) -> void:
 			lote.set_meta("faixas_ocultas", ocultas)
 			_lotes_sujos[lote] = true
 			# a luz assada do lote vai junto para a malha da peça
-			var cores: Variant = lote.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			if not cores_lote.has(lote):
+				cores_lote[lote] = lote.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			var cores: Variant = cores_lote[lote]
 			if s < mi.mesh.get_surface_count() and cores is PackedColorArray and (cores as PackedColorArray).size() >= ini + qtd:
 				if nova == null:
 					nova = ArrayMesh.new()

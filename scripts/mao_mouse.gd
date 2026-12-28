@@ -103,8 +103,17 @@ static func punho() -> ArrayMesh:
 				linha.append(Vector3(cos(ang) * 0.056, -0.006 - volta * 0.0135 + sin(ang + volta) * 0.003, sin(ang) * 0.048))
 			m.tubo(linha, 0.0070, 6, ModeloMouseBumerangue.CINZA.darkened(volta * 0.08), true)
 		_punho = m.fechar()
-		_punho.surface_set_material(0, ModeloMouseBumerangue.material())
+		_punho.surface_set_material(0, _pintura())
 	return _punho
+
+
+static func _pintura() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.roughness = 1.0
+	return m
 
 
 static func _pose(a: Pose, b: Pose, passo: int) -> ArrayMesh:
@@ -136,7 +145,7 @@ static func _montar(a: Dictionary, b: Dictionary, t: float) -> ArrayMesh:
 	_dedo(m, RAIZ_POLEGAR, polegar, dentro, FALANGES_POLEGAR, [0.0, dobra, dobra * 0.9], 0.0190)
 	var malha := m.fechar()
 	if _mat == null:
-		_mat = ModeloMouseBumerangue.material().duplicate()
+		_mat = _pintura()
 		# mesma luzinha própria das outras luvas, para a mão não sumir no escuro
 		_mat.emission_enabled = true
 		_mat.emission = LUVA

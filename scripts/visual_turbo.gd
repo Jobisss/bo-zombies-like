@@ -22,11 +22,11 @@ const ROUPAS := {
 	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},  # nível 2: MODELOS
 	"katana": {"base": Color(0.86, 0.09, 0.2, 0.72), "brilho": Color("#FFB3BD"), "padrao": VEIAS, "malha": "KatanaFibra"},  # nível 2: MODELOS
 	"lanca_chamas": {"base": Color(0.30, 0.05, 0.10, 0.35), "brilho": Color("#FFC24A"), "padrao": CHAMAS, "malha": "Extintor"},  # nível 2: MODELOS
-	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "MouseBumerangue"},
+	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "CascoMouse"},  # nível 2: MODELOS
 	"cafeteira": {"base": Color(0.4, 0.2, 0.12, 0.45), "brilho": Color("#FFD27A"), "padrao": BOLINHAS, "malha": "Xicara"},  # nível 2: MODELOS
 	"chicote_rede": {"base": Color(0.08, 0.16, 0.2, 0.5), "brilho": Color("#92F898"), "padrao": CIRCUITO, "malha": "Alicate"},
-	"latencia_zero": {"base": Color(0.1, 0.3, 0.42, 0.45), "brilho": Color("#A8FFF0"), "padrao": HOLOGRAMA, "malha": "Carcaca"},
-	"fibra_laser": {"base": Color(0.27, 0.08, 0.3, 0.5), "brilho": Color("#FF62AD"), "padrao": CIRCUITO, "malha": "Ponteira"},
+	"latencia_zero": {"base": Color(0.1, 0.3, 0.42, 0.45), "brilho": Color("#A8FFF0"), "padrao": HOLOGRAMA, "malha": "Carcaca"},  # nível 2: MODELOS
+	"fibra_laser": {"base": Color(0.27, 0.08, 0.3, 0.5), "brilho": Color("#FF62AD"), "padrao": CIRCUITO, "malha": "Ponteira"},  # nível 2: MODELOS
 	"teclado_mecanico": {"base": Color(0.2, 0.14, 0.3, 0.62), "brilho": Color("#FF9A3C"), "padrao": RGB, "malha": "CarcacaETeclas"},
 	"carimbo_demitido": {"base": Color(0.28, 0.05, 0.12, 0.45), "brilho": Color("#FFD35C"), "padrao": BOLINHAS, "malha": "CaboEMatriz"},
 }
@@ -41,10 +41,13 @@ const MODELOS := {
 	"pingpong": preload("res://scripts/modelo_pingpong_turbo.gd"),
 	"lanca_chamas": preload("res://scripts/modelo_lanca_chamas_turbo.gd"),
 	"cafeteira": preload("res://scripts/modelo_cafeteira_turbo.gd"),
+	"mouse_bumerangue": preload("res://scripts/modelo_mouse_turbo.gd"),
+	"latencia_zero": preload("res://scripts/modelo_latencia_turbo.gd"),
+	"fibra_laser": preload("res://scripts/modelo_fibra_laser_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
-	"RastroCorte", "Liquido", "CafeDaChaleira", "Bitonet", "BordaRGB", "Nucleo", "Halo", "PulsoDeLuz", "Lente",
+	"RastroCorte", "Liquido", "CafeDaChaleira", "Bitonet", "BordaRGB", "Fio",
 	"CascaTranslucida", "Tinta", "ChamaPiloto"]
 
 const SHADER := """shader_type spatial;
@@ -171,9 +174,13 @@ static func _trocar_modelo(raiz: Node3D, id: String, ligada: bool) -> bool:
 			parte.visible = not ligada
 			# raios da BIATRIX: escondidos, não precisam ser refeitos
 			parte.process_mode = Node.PROCESS_MODE_DISABLED if ligada else Node.PROCESS_MODE_INHERIT
+	if velho is ModeloMouseBumerangue and not velho.com_laco:
+		velho.mostrar_laco(false)  # quem tem corda de verdade não mostra o laço de enfeite
 	if ligada:
 		var novo := modelo_novo(id)
 		novo.name = "RoupaTurbo"
+		if novo is ModeloMouseBumerangue:
+			novo.mostrar_laco(velho.com_laco)
 		velho.add_child(novo)
 	return ligada
 
@@ -198,6 +205,12 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(RaioSaltador.amostra())
 	ponto.add_child(Fogo.amostra())
 	ponto.add_child(ModeloLancaChamas.criar())
+	ponto.add_child(ModeloMouseBumerangue.criar())
+	ponto.add_child(SelecaoMouse.amostra())
+	ponto.add_child(CorteLaser.amostra())
+	ponto.add_child(ModeloLatencia.criar())
+	ponto.add_child(ModeloFibraLaser.criar())
+	ponto.add_child(RaioX.amostra())
 	ponto.add_child(OndaCafe.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])
@@ -297,15 +310,6 @@ static func _pecas(id: String, p: Node3D) -> void:
 	var deitado := Vector3(PI * 0.5, 0, 0)
 	var luz: Color = ROUPAS[id]["brilho"]
 	match id:
-		"mouse_bumerangue":  # cantos de seleção girando em volta e duas aletas
-			var sel := _girar(p, Vector3(0, 0.02, -0.01), Vector3.UP, 1.2)
-			for i in 4:
-				var b := Basis(Vector3.UP, TAU * i / 4.0)
-				for eixo in 2:
-					var peca := _mi(sel, _bloco(0.052, 0.009, 0.009), b * (Vector3(0.112, 0, 0.138) if eixo == 0 else Vector3(0.134, 0, 0.116)), luz, true)
-					peca.basis = b * Basis(Vector3.UP, 0.0 if eixo == 0 else PI * 0.5)
-			for lado in [-1.0, 1.0]:
-				_mi(p, _bloco(0.008, 0.034, 0.095), Vector3(lado * 0.070, 0.045, 0.02), Color("#FF8FD3"), false, Vector3(0.3, lado * 0.2, -lado * 0.5))
 		"chicote_rede":  # mais dois plugues na ponta e um anel de luz
 			for lado in [-1.0, 1.0]:
 				_mi(p, _bloco(0.026, 0.022, 0.055), Vector3(lado * 0.074, 0.018, -0.105), Color("#BFE9FF"), false, Vector3(0, -lado * 0.35, 0))
@@ -314,22 +318,6 @@ static func _pecas(id: String, p: Node3D) -> void:
 			var anel := _girar(p, Vector3(0, 0.005, -0.02), Vector3.FORWARD, 2.0)
 			_mi(anel, _aro(0.050, 0.008), Vector3.ZERO, luz, true, deitado)
 			_mi(anel, _bloco(0.018, 0.018, 0.018), Vector3(0, 0.048, 0), Color("#FFFFFF"), true)
-		"latencia_zero":  # relógio de ecos: três aros no cano e uma antena parabólica
-			for i in 3:
-				_mi(p, _aro(0.040 + i * 0.011, 0.007), Vector3(0, 0.034, -0.56 - i * 0.065), luz.lerp(Color("#B593DF"), i * 0.5), true, deitado)
-			_mi(p, _tubo(0.010, 0.05, 6), Vector3(-0.068, 0.10, -0.03), METAL)
-			var prato := _girar(p, Vector3(-0.068, 0.135, -0.03), Vector3.UP, 1.5)
-			_mi(prato, _tubo(0.012, 0.022, 12, 0.042), Vector3(0, 0, -0.012), Color("#F5FAFB"), false, Vector3(-PI * 0.42, 0, 0))
-			_mi(prato, _bola(0.009), Vector3(0, 0.006, -0.036), Color("#FF9CCE"), true)
-		"fibra_laser":  # prisma que gira na ponta e três fibras coloridas
-			var prisma := _girar(p, Vector3(0, 0.062, -0.215), Vector3.UP, 2.6)
-			var tri := PrismMesh.new()
-			tri.size = Vector3(0.056, 0.052, 0.030)
-			_mi(prisma, tri, Vector3.ZERO, Color("#E9FBFF"), true)
-			_mi(prisma, _bloco(0.060, 0.007, 0.034), Vector3(0, -0.028, 0), Color("#7A3FA0"))
-			for i in 3:
-				_mi(p, _tubo(0.0055, 0.19, 6), Vector3(-0.026 + i * 0.026, 0.030 if i == 1 else 0.022, -0.115),
-					[Color("#FF5D7E"), Color("#FFE06B"), Color("#63E6FF")][i], true, deitado)
 		"teclado_mecanico":  # dois escapamentos e as teclas G A M E em chamas, mais altas
 			for lado in [-1.0, 1.0]:
 				_mi(p, _tubo(0.021, 0.30, 10), Vector3(lado * 0.170, -0.010, -0.30), METAL, false, deitado)

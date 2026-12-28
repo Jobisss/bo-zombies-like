@@ -83,10 +83,18 @@ const POS_FIBRA := Vector3(0.213, -0.145, -0.48)
 const FIBRA_TEMPO_QUENTE := 3.0
 const FIBRA_TRAVA := 2.0
 const FIBRA_PASSO := 0.10
+## De quanto em quanto tempo o feixe parado num objeto empurra e estraga ele (s).
+const FIBRA_EMPURRA := 0.35
 const POS_LATENCIA := Vector3(0.245, -0.228, -0.45)
 const POS_MIRA_LATENCIA := Vector3(0, -0.187, -0.44)
 const FOV_LATENCIA := 41.0
 const TRACO_LATENCIA := 0.20
+## 2º turbo da Latência Zero: o tiro só enxerga criatura (parede não segura) e vai de ponta a ponta do mapa.
+const MASCARA_SATELITE := Zumbi.CAMADA | Zumbi.CAMADA_ACERTO
+const ALCANCE_SATELITE := 160.0
+## Quanto do dano chega em quem está atrás de uma parede; no especial (G) chega tudo.
+const DANO_ATRAS_DA_PAREDE := 0.5
+const FOV_SATELITE := 30.0
 const MAX_PACOTES := 15
 const VIDA_PACOTE := 0.63
 const POS_CAFE := Vector3(0.23, -0.205, -0.47)
@@ -228,8 +236,7 @@ var _sons: Array[AudioStreamPlayer] = []
 var _som_i := 0
 var _streams: Dictionary = {}
 var _voo_mouse: VooMouse
-var _mouse_mao: MeshInstance3D
-var _mouse_fio_mao: MeshInstance3D
+var _mouse_mao: ModeloMouseBumerangue
 var _mouse_gesto := 0.0
 var _mouse_pega := 0.0
 var _vista_cafe: ModeloCafeteira
@@ -239,6 +246,8 @@ var _gole := -1.0  # bebendo o cafezinho: 0 a 1 (-1 = não)
 var _vista_chicote: Node3D
 var _chicote: ChicoteRede
 var _latencia: ModeloLatencia
+var _raio_x := RaioX.new()  # 2º turbo
+var _mat_traco_satelite: StandardMaterial3D
 var _mat_traco_latencia: StandardMaterial3D
 var _pacotes: Array[Label3D] = []
 var _pacotes_t: Array[float] = []
@@ -248,8 +257,12 @@ var resfriamento_fibra := 0.0
 var _fibra: ModeloFibraLaser
 var _som_fibra: AudioStreamPlayer
 var _fibra_tick := 0.0
-var _fibra_alvo := 0
-var _fibra_ponto := Vector3.ZERO
+var _fibra_passo := 0
+var _fibra_objeto: Object
+var _fibra_objeto_t := 0.0
+var _fibra_cortava := false
+var _feixe_fibra: FeixeLaser
+var corte_real := CorteReal.new(self)
 ## Lança-Chamas: as regras e quem está pegando fogo; o modelo na mão (normal ou dragão).
 var lanca: LancaChamas
 var _lanca_mao: ModeloLancaChamas
@@ -304,6 +317,7 @@ func _ready() -> void:
 	lanca.name = "LancaChamas"
 	lanca.atirador = self
 	add_child(lanca)
+	add_child(_raio_x)
 	_montar_modelo()
 	VisualTurbo.aquecer(self)
 
@@ -588,6 +602,8 @@ func _process(delta: float) -> void:
 	_trocando = maxf(_trocando - delta, 0.0)
 	bloom = move_toward(bloom, 0.0, delta * 5.0)
 
+	_raio_x.passo(real, ve_atraves(), especiais.ativo(ID_LATENCIA))
+
 	var a := arma()
 	var laser: bool = a["id"] == ID_LASER
 	var ativo := not bloqueado and not maos_ocupadas and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -640,13 +656,14 @@ func _process(delta: float) -> void:
 	# mira
 	mira_t = move_toward(mira_t, 1.0 if mirar and not recarregando else 0.0, delta / TEMPO_MIRA)
 	var suave := mira_t * mira_t * (3.0 - 2.0 * mira_t)
-	jogador.camera.fov = lerpf(FOV_NORMAL, FOV_LATENCIA if a["id"] == ID_LATENCIA else FOV_MIRA, suave)
+	jogador.camera.fov = lerpf(FOV_NORMAL, (FOV_SATELITE if Turbo.no_maximo(a) else FOV_LATENCIA) if a["id"] == ID_LATENCIA else FOV_MIRA, suave)
 	jogador.mult_vel = lerpf(1.0, 0.6, mira_t) * (1.0 + TECLADO_BONUS_POR_ABATE * bonus_teclado()) * mecanicas.vel
 
 	# recuo volta sozinho
 	jogador.recuo = jogador.recuo.lerp(Vector2.ZERO, 1.0 - exp(-float(a["recuperacao"]) * delta))
 
 	_animar_modelo(real, suave)
+	_balancar_fio(real)
 	_processar_fibra(delta, laser and gatilho and _trocando <= 0.0)
 	_atualizar_tremor(real)
 	_atualizar_efeitos(real)
@@ -722,6 +739,7 @@ func _disparar() -> void:
 	var bagos := 1 if latencia else maxi(int(a["bagos"]), 1)
 	var penetra := clampi(int(a["penetracao"]), 0, 4) if latencia else int(a["penetracao"])
 	var gira := randf() * TAU
+	var satelite := latencia and Turbo.no_maximo(a)
 	var grito: bool = a["id"] == "escopta" and Turbo.no_maximo(a)
 	var batidas := PackedVector3Array()
 	for b in bagos:
@@ -729,8 +747,13 @@ func _disparar() -> void:
 		var ang := sqrt((b + randf()) / bagos) * disp
 		var phi := gira + b * 2.39996
 		var dir := (base * Vector3(sin(ang) * cos(phi), sin(ang) * sin(phi), -cos(ang))).normalized()
-		var ponto := _raio(origem, dir, float(a["alcance"]), float(a["dano"]), penetra, alvos, b < 4,
-			biatrix or latencia, 4.0 if latencia else 2.0, 1.0 if latencia else 0.5)
+		var ponto := _raio(origem, dir, ALCANCE_SATELITE if satelite else float(a["alcance"]), float(a["dano"]), penetra, alvos, b < 4,
+			biatrix or latencia, 4.0 if latencia else 2.0, 1.0 if latencia else 0.5,
+			MASCARA_SATELITE if satelite else MASCARA_TIRO)
+		if satelite:
+			var parede := _furar_paredes(origem, dir, ponto)
+			if not especiais.ativo(ID_LATENCIA):
+				_enfraquecer_atras(alvos, origem, parede)
 		if primeiro_ponto == null:
 			primeiro_ponto = ponto
 			primeiro_refletido = _raio_refletido
@@ -742,7 +765,9 @@ func _disparar() -> void:
 			var boca := _cano.global_position
 			if (boca - origem).dot(dir) >= (ponto - origem).dot(dir):
 				boca = origem + dir * 0.04
-			_traco(boca, ponto, false, true)
+			elif mira_t > 0.5:  # na luneta o traço nasce mais longe, para não tapar a mira
+				boca += dir * minf(3.0, boca.distance_to(ponto) * 0.5)
+			_traco(boca, ponto, false, 2 if satelite else 1)
 		elif b == 0 and (biatrix or _tiro_n % 3 == 1 or bagos > 1):
 			_traco(_cano.global_position, ponto, biatrix)
 
@@ -780,6 +805,8 @@ func _disparar() -> void:
 	_flash.scale = Vector3.ONE * clampf(esc, 0.7, 2.2) * randf_range(0.85, 1.15)
 	if _turbinada:
 		_turbinada.disparar()
+	elif latencia:
+		_latencia.disparar()
 	if biatrix:
 		_energia_biatrix.disparar()
 	elif not latencia and not (pingpong and _turbinada):  # raio não tem cápsula
@@ -794,17 +821,49 @@ func _disparar() -> void:
 var _raio_refletido := false
 
 
+## Marca as paredes que o tiro do satélite atravessou, na entrada; porta, monitor e cadeira levam o empurrão.
+## Devolve a distância da primeira parede (INF se não há).
+func _furar_paredes(origem: Vector3, dir: Vector3, fim: Vector3) -> float:
+	const PAREDES := 8
+	var primeira := INF
+	var q := PhysicsRayQueryParameters3D.create(origem, fim, MASCARA_TIRO & ~MASCARA_SATELITE, [jogador.get_rid()])
+	for i in PAREDES:
+		var r := get_world_3d().direct_space_state.intersect_ray(q)
+		if r.is_empty():
+			break
+		var ponto: Vector3 = r["position"]
+		var col: Object = r["collider"]
+		if col and col.has_meta("interativo"):
+			col.get_meta("interativo").levar_tiro(col, ponto, dir, 10.0)
+			q.exclude = q.exclude + [r["rid"]]
+		else:
+			_marca(ponto, r["normal"])
+			primeira = minf(primeira, origem.distance_to(ponto))
+		_poeira(ponto, r["normal"], Color("#A8FFF0"), 6)
+		q.from = ponto + dir * 0.4  # passa da parede e procura a próxima
+	return primeira
+
+
+func _enfraquecer_atras(alvos: Dictionary, origem: Vector3, parede: float) -> void:
+	for info: Dictionary in alvos.values():
+		if origem.distance_to(info["ponto"]) < parede:
+			continue
+		info["dano"] *= DANO_ATRAS_DA_PAREDE
+		for regiao in info["regioes"]:
+			info["regioes"][regiao] *= DANO_ATRAS_DA_PAREDE
+
+
 ## Lança um raio. Devolve o ponto final. Acertos em bonecos vão para "alvos".
 func _raio(origem: Vector3, dir: Vector3, alcance: float, dano: float, penetra: int,
 		alvos: Dictionary, com_efeito: bool, parar_no_alvo := false,
-		bonus_cabeca := 2.0, retencao := 0.5) -> Vector3:
+		bonus_cabeca := 2.0, retencao := 0.5, mascara := MASCARA_TIRO) -> Vector3:
 	var atirou_de := origem
 	_raio_refletido = false
 	var espaco := get_world_3d().direct_space_state
 	var excluir: Array[RID] = [jogador.get_rid()]
 	var fim := origem + dir * alcance
 	for passo in penetra + 1:
-		var q := PhysicsRayQueryParameters3D.create(origem, fim, MASCARA_TIRO, excluir)
+		var q := PhysicsRayQueryParameters3D.create(origem, fim, mascara, excluir)
 		var r := espaco.intersect_ray(q)
 		if r.is_empty():
 			return fim
@@ -892,6 +951,7 @@ func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.
 				reg = {"tronco": dano}
 			if id == ID_LASER and boneco is Zumbi:
 				matou = boneco.levar_dano_regioes(reg, info["dir"], bonus_membro, ModeloFibraLaser.CORTE)
+				boneco._flash = 0.0  # quem mostra o golpe é a queimadura; ficaria branca o tempo todo
 			else:
 				matou = boneco.levar_dano_regioes(reg, info.get("dir", Vector3.ZERO), bonus_membro)
 			_efeito_soltos(boneco, origem, ModeloFibraLaser.CORTE if id == ID_LASER else Color("#D9B8F0"))
@@ -1037,6 +1097,15 @@ func vestir_turbo() -> void:
 		_montar_modelo()
 
 
+func ping_latencia() -> int:
+	return _latencia.ping() if _latencia else 0
+
+
+## Raio X ligado: a Latência Zero do 2º turbo está na mão.
+func ve_atraves() -> bool:
+	return arma()["id"] == ID_LATENCIA and Turbo.no_maximo(arma())
+
+
 func _montar_modelo() -> void:
 	if _chicote:
 		_chicote.cancelar()
@@ -1061,7 +1130,6 @@ func _montar_modelo() -> void:
 	_turbinada = null
 	_febre_curta = 0.0
 	_mouse_mao = null
-	_mouse_fio_mao = null
 	_mouse_gesto = 0.0
 	_mouse_pega = 0.0
 	_vista_cafe = null
@@ -1127,7 +1195,7 @@ func _montar_modelo() -> void:
 			_fibra = ModeloFibraLaser.criar(true)
 			_fibra.name = "FibraLaser"
 			_modelo.add_child(_fibra)
-			pos_cano = ModeloFibraLaser.PONTA
+			pos_cano = _fibra.boca()
 			if _som_fibra.stream == null:
 				var wav := load("res://dados/sons/fibra_zumbido.wav") as AudioStreamWAV
 				if wav:
@@ -1187,8 +1255,12 @@ func _montar_modelo() -> void:
 			pos_cano = _pivo_katana.transform * pos_cano
 		if _turbinada is ModeloPingpongTurbo:
 			_pp.assign(_turbinada.pistolas)
+		if _turbinada is ModeloLatencia:
+			_latencia = _turbinada
 		if _turbinada is ModeloLancaChamas:
 			_lanca_mao = _turbinada
+		if _turbinada is ModeloFibraLaser:
+			_fibra = _turbinada
 		if not _turbinada.visores().is_empty():
 			_visores_lutogun = _turbinada.visores().duplicate()
 			_atualizar_visores_lutogun()
@@ -1199,8 +1271,6 @@ func _montar_modelo() -> void:
 	_modelo.add_child(_maos)
 	_maos.pivo_direita = _carimbo
 	_maos.montar(id, apoio_movel)
-	if _mouse_mao:
-		_ligar_fio_na_mao()
 	if _almofada_carimbo:
 		_almofada_carimbo.transform = _maos.montagem_almofada()
 	if _fibra:
@@ -1404,37 +1474,35 @@ func mouse_na_mao() -> bool:
 func _montar_mouse() -> void:
 	_mouse_mao = ModeloMouseBumerangue.criar()
 	_mouse_mao.basis = Basis(Vector3.RIGHT, GIRO_MOUSE.x) * Basis(Vector3.UP, GIRO_MOUSE.y) * Basis.from_scale(Vector3.ONE * 0.94)
-	_mouse_fio_mao = MeshInstance3D.new()
-	_mouse_fio_mao.name = "FioNaMao"
-	_mouse_fio_mao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mouse_mao.mostrar_laco(false)
 	_modelo.add_child(_mouse_mao)
-	_modelo.add_child(_mouse_fio_mao)
 	_mouse_mao.visible = mouse_na_mao()
-	_mouse_fio_mao.visible = _mouse_mao.visible
 	if _voo_mouse == null and jogador:
 		_voo_mouse = VooMouse.new()
 		_voo_mouse.name = "VooMouse"
+		_voo_mouse.fio_na_mao = true
 		add_child(_voo_mouse)
 		_voo_mouse.configurar(_destino_mouse, _pulso_mouse, jogador.get_rid(), MASCARA_TIRO)
 		_voo_mouse.atingiu.connect(_mouse_acertou)
 		_voo_mouse.pegou.connect(_pegar_mouse)
 
 
-## O fio parado: sai da frente do mouse, faz a barriga e dá a volta no punho.
-func _ligar_fio_na_mao() -> void:
-	var antes := _modelo.transform
-	_modelo.transform = Transform3D(Basis.from_scale(_modelo.scale), POS_MOUSE)
-	_maos.atualizar(0.0, false, 0.0)
-	var pulso := _maos.no_do_fio()
-	_modelo.transform = antes
-	var saida := _mouse_mao.transform * ModeloMouseBumerangue.SAIDA_CABO
-	var frente := -_mouse_mao.basis.z.normalized()
-	var curva := Curve3D.new()
-	curva.bake_interval = 0.02
-	curva.add_point(saida, Vector3.ZERO, frente * 0.055)
-	curva.add_point(saida.lerp(pulso, 0.45) + Vector3(-0.060, -0.050, 0.0), Vector3(-0.012, 0.050, -0.006), Vector3(0.012, -0.050, 0.006))
-	curva.add_point(pulso, Vector3(-0.075, -0.035, 0.0), Vector3.ZERO)
-	_mouse_fio_mao.mesh = ModeloMouseBumerangue.malha_fio(curva.get_baked_points())
+## O modelo à vista: no 2º turbo é o rato, que mora dentro do mouse normal.
+func _mouse_vista() -> ModeloMouseBumerangue:
+	return _turbinada as ModeloMouseBumerangue if _turbinada is ModeloMouseBumerangue else _mouse_mao
+
+
+## O fio na mão, depois que a arma já está no lugar deste quadro.
+func _balancar_fio(dt: float) -> void:
+	if _voo_mouse == null or _voo_mouse.em_voo:
+		return
+	if not is_instance_valid(_mouse_mao) or not _mouse_mao.is_visible_in_tree():
+		_voo_mouse.soltar_fio()
+		return
+	var vista := _mouse_vista()
+	var cam := jogador.camera.global_basis
+	_voo_mouse.segurar(dt, _pulso_mouse(), vista.to_global(vista.saida()), (vista.global_basis * vista.rumo_do_fio()).normalized(),
+		cam.x * -0.115 - cam.y * 0.030, Turbo.nivel(arma()))
 
 
 ## Mão do Mouse Bumerangue. Devolve [deslocamento, giro] da arma inteira.
@@ -1500,11 +1568,10 @@ func _arremessar_mouse(a: Dictionary) -> void:
 		origem = (obstaculo["position"] as Vector3).move_toward(cam.global_position, 0.05)
 	var direcao := (alvo - origem).normalized() if alvo.distance_squared_to(origem) > 0.09 else frente
 	_mouse_mao.hide()
-	_mouse_fio_mao.hide()
 	_mouse_gesto = 1.0
 	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
-	_voo_mouse.lancar(origem, direcao, alcance, float(a["dano"]), _mouse_mao.global_rotation.y)
-	_avisar("mouse", [direcao, alcance])
+	_voo_mouse.lancar(origem, direcao, alcance, float(a["dano"]), _mouse_mao.global_rotation.y, Turbo.nivel(a))
+	_avisar("mouse", [direcao, alcance, Turbo.nivel(a)])
 	_tocar(String(a["som"]))
 
 
@@ -1512,7 +1579,8 @@ func _pegar_mouse() -> void:
 	_avisar("mouse_volta", [])
 	if is_instance_valid(_mouse_mao):
 		_mouse_mao.show()
-		_mouse_fio_mao.show()
+		_mouse_vista().clicar(0)
+		_mouse_vista().clicar(1)
 		_mouse_pega = 1.0
 	_tocar("mouse_clique")
 
@@ -1522,6 +1590,9 @@ func _mouse_acertou(alvo: Node3D, colisao: Object, ponto: Vector3, normal: Vecto
 	var regiao := regiao_de(alvo, colisao, ponto)
 	var alvos: Dictionary = {}
 	_somar_alvo(alvos, alvo, regiao, dano * (2.0 if regiao == "cabeca" else 1.0), ponto, direcao)
+	if _mouse_vista() is ModeloMouseTurbo:
+		_aplicar_alvos(alvos, ponto - direcao, 0.0, ID_MOUSE)
+		return  # a caixa de seleção já mostra quem foi clicado
 	var cursor := Label3D.new()
 	cursor.text = "➤"
 	cursor.font_size = 52
@@ -1747,13 +1818,29 @@ func _processar_fibra(delta: float, gatilho: bool) -> void:
 	var ef := _efeito(ID_LASER)
 	var quente := FIBRA_TEMPO_QUENTE * ef
 	var trava := FIBRA_TRAVA / ef
-	if resfriamento_fibra > 0.0:
+	var corta: bool = _fibra != null and _trocando <= 0.0 and especiais.ativo(ID_LASER)
+	if corta:
+		# Corte Real: sempre ligado, sem esquentar
+		if not _fibra_cortava:
+			corte_real.comecar()
+		calor_fibra = 0.0
+		resfriamento_fibra = 0.0
+		ligado = true
+		var fim := corte_real.passo(delta, arma())
+		_desenhar_feixe(_fibra.to_global(_fibra.boca()), fim, true)
+		_fibra_tick += delta
+		if _fibra_tick >= FIBRA_PASSO:
+			_fibra_tick = 0.0
+			_avisar("laser", [fim, true])
+	elif resfriamento_fibra > 0.0:
 		resfriamento_fibra = maxf(0.0, resfriamento_fibra - delta)
 		if is_zero_approx(resfriamento_fibra):
 			resfriamento_fibra = 0.0
 		calor_fibra = minf(resfriamento_fibra / trava, 1.0)
 	elif _fibra and gatilho:
 		var ativo := minf(delta, (1.0 - calor_fibra) * quente)
+		if not _feixe_ligado():
+			_tocar("laser_liga", randf_range(0.96, 1.06), -6.0)
 		_fibra_tick += ativo
 		var passos := int((_fibra_tick + 0.000001) / FIBRA_PASSO)
 		_fibra_tick = maxf(0.0, _fibra_tick - passos * FIBRA_PASSO)
@@ -1766,19 +1853,27 @@ func _processar_fibra(delta: float, gatilho: bool) -> void:
 			ligado = true
 	else:
 		calor_fibra = move_toward(calor_fibra, 0.0, delta * 0.65)
+	_fibra_cortava = corta
 	if _fibra:
 		_fibra.atualizar(delta, calor_fibra, resfriamento_fibra > 0.0, ligado)
 		if ligado:
-			_som_fibra.pitch_scale = lerpf(0.8, 1.55, calor_fibra)
+			_som_fibra.pitch_scale = 1.75 if corta else lerpf(0.8, 1.55, calor_fibra)
 			if _som_fibra.stream and not _som_fibra.playing:
 				_som_fibra.play()
 		else:
 			_parar_fibra()
 
 
+func _feixe_ligado() -> bool:
+	return _feixe_fibra != null and _feixe_fibra.visible
+
+
 func _parar_fibra() -> void:
-	_fibra_alvo = 0
 	_fibra_tick = 0.0
+	_fibra_objeto = null
+	if _feixe_ligado():
+		_feixe_fibra.apagar()
+		CorteLaser.de(self).levantar(self)
 	if _som_fibra.playing:
 		_som_fibra.stop()
 
@@ -1789,7 +1884,7 @@ func _apontar_fibra(tempo_dano: float) -> void:
 	var origem := cam.global_position
 	var dir := -cam.global_basis.z
 	var fim := origem + dir * float(a["alcance"])
-	var fonte := _fibra.to_global(ModeloFibraLaser.PONTA)
+	var fonte := _fibra.to_global(_fibra.boca())
 	var excluir: Array[RID] = [jogador.get_rid()]
 	var espaco := get_world_3d().direct_space_state
 	var consulta := PhysicsRayQueryParameters3D.create(origem, fim, MASCARA_TIRO, excluir)
@@ -1801,40 +1896,98 @@ func _apontar_fibra(tempo_dano: float) -> void:
 		consulta.from = fonte
 		consulta.to = fim
 		var obstrucao := espaco.intersect_ray(consulta)
-		if not obstrucao.is_empty():
+		# a mesma criatura vista da ponteira daria outro ponto da pele, e a marca sairia tremida
+		if not obstrucao.is_empty() and (hit.is_empty() or not _mesmo_corpo(obstrucao["collider"], hit["collider"])):
 			hit = obstrucao
 			fim = hit["position"]
-	_fibra.mostrar_feixe(fim)
+	_desenhar_feixe(fonte, fim, false)
 	if tempo_dano > 0.0:
-		_avisar("laser", [fim])
+		_avisar("laser", [fim, false])
+	var marcas := CorteLaser.de(self)
+	var col: Object = hit.get("collider")
+	var alvo: Node3D = col.get_meta("boneco") if col and col.has_meta("boneco") else null
+	if col and alvo == null and not col.has_meta("rebote"):
+		_queimar_cenario(marcas, col, hit, dir, tempo_dano)
+	else:
+		marcas.levantar(self)
+		_fibra_objeto = null
+	if is_instance_valid(alvo) and not alvo.morto:
+		marcas.queimar(alvo, fim, dir)
 	if tempo_dano <= 0.0:
 		return
-	if hit.is_empty():
-		_fibra_alvo = 0
+	_fibra_passo = (_fibra_passo + 1) % 3
+	if col == null:
 		return
-	var col: Object = hit["collider"]
-	_poeira(fim, hit["normal"], ModeloFibraLaser.CORTE, 4)
+	marcas.faiscar(fim, hit["normal"], 2, 1.0, 1 if _fibra_passo == 0 else 0)
 	if col.has_meta("rebote"):
 		(col.get_meta("rebote") as SargentoRebote).refletir(fim, origem, float(a["dano"]) * tempo_dano)
-		_fibra_alvo = 0
 		return
-	var alvo: Node3D = col.get_meta("boneco", null) if col.has_meta("boneco") else null
 	if not is_instance_valid(alvo) or alvo.morto or (alvo is Boneco and not Boneco.ativos):
-		_fibra_alvo = 0
 		return
 	var regiao := regiao_de(alvo, col, fim)
 	var cabeca := regiao == "cabeca"
 	var valor := float(a["dano"]) * tempo_dano * (2.0 if cabeca else 1.0)
 	var alvos: Dictionary = {}
 	_somar_alvo(alvos, alvo, regiao, valor, fim, dir)
-	_sangue(fonte, fim, 1.0, cabeca, false, alvo)
-	var id_alvo := alvo.get_instance_id()
-	var passo := _fibra_ponto.distance_to(fim)
-	if _fibra_alvo == id_alvo and passo > 0.07 and passo < 0.40:
-		_sangue(fonte, _fibra_ponto.lerp(fim, 0.5), 1.0, false, false, alvo)
-	_fibra_alvo = id_alvo
-	_fibra_ponto = fim
+	if _fibra_passo == 0:
+		# o calor fecha a ferida: chia muito e sangra pouco
+		_sangue(fonte, fim, 1.0, false, false, alvo)
+		_tocar("fibra_chia", randf_range(0.9, 1.15), -11.0)
 	_aplicar_alvos(alvos, fonte, float(a.get("membro", 1.0)), ID_LASER)
+
+
+static func _mesmo_corpo(a: Object, b: Object) -> bool:
+	return a == b or (a.has_meta("boneco") and b.has_meta("boneco") and is_same(a.get_meta("boneco"), b.get_meta("boneco")))
+
+
+## O feixe na parede risca em brasa; no que se mexe ou quebra, empurra e estraga aos poucos.
+func _queimar_cenario(marcas: CorteLaser, col: Object, hit: Dictionary, dir: Vector3, tempo: float) -> void:
+	var solto: bool = col.has_meta("interativo") and not (col.has_meta("reacao") and col.get_meta("reacao")["tipo"] not in ["vidro", "lampada"])
+	if solto:
+		marcas.levantar(self)  # o risco ficaria no ar quando ele saísse do lugar
+	else:
+		marcas.riscar(self, hit["position"], hit["normal"])
+	if not col.has_meta("interativo"):
+		_fibra_objeto = null
+		return
+	if _fibra_objeto != col:
+		_fibra_objeto = col
+		_fibra_objeto_t = 0.0
+	_fibra_objeto_t += tempo
+	if _fibra_objeto_t >= FIBRA_EMPURRA:
+		col.get_meta("interativo").levar_tiro(col, hit["position"], dir, float(arma()["dano"]) * _fibra_objeto_t)
+		_fibra_objeto_t = 0.0
+
+
+func _desenhar_feixe(de: Vector3, ate: Vector3, corta: bool) -> void:
+	_raio_fibra().mostrar(de, ate, 0.0 if corta else calor_fibra, _fibra is ModeloFibraLaserTurbo, corta)
+
+
+func _raio_fibra() -> FeixeLaser:
+	if _feixe_fibra == null:
+		_feixe_fibra = FeixeLaser.new()
+		add_child(_feixe_fibra)
+	return _feixe_fibra
+
+
+## 2º turbo: feixe que sai do ponto de impacto para outra criatura (MecanicasTurbo).
+func _fx_ramo(i: int, ate: Vector3) -> void:
+	_raio_fibra().ramificar(i, ate)
+
+
+## Corte Real: "corta" (criatura z no plano que passa por ponto) e "varre" (objetos entre as direções
+## b e c, a partir do olho a). Roda também no PC dos amigos.
+func _fx_laser(tipo: String, z: Variant, ponto: Vector3, b: Vector3, c: Vector3) -> void:
+	if not is_inside_tree():
+		return
+	match tipo:
+		"corta":
+			if is_instance_valid(z):
+				CorteLaser.de(self).condenar(z, ponto, b, c)
+		"varre":
+			for i in get_tree().get_nodes_in_group("interativos"):
+				if i is Interativos and i.corte:
+					i.corte.passar(ponto, b, c, b.cross(c).normalized())
 
 
 # ----------------------------------------------------------------- carimbo demitido
@@ -2484,6 +2637,24 @@ func _fx_fogo(tipo: String, z: Variant, ponto: Vector3, valor: float, azul: bool
 			lanca.desenho().no_chao(ponto + Vector3.UP * 0.03, LancaChamas.CHAO_RAIO, valor, azul)
 
 
+## Efeitos do rato (SelecaoMouse): "marca" (em z, por medida.x s), "arrasta" (meia largura e meia altura),
+## "janela" (largura medida.x) e "apaga".
+func _fx_mouse(tipo: String, z: Variant, ponto: Vector3, medida: Vector3) -> void:
+	if not is_inside_tree():
+		return
+	var tela := SelecaoMouse.de(self)
+	match tipo:
+		"marca":
+			if is_instance_valid(z):
+				tela.marcar(z, medida.x)
+		"arrasta":
+			tela.arrastar(ponto, Vector2(medida.x, medida.y))
+		"janela":
+			tela.abrir_janela(ponto, medida.x)
+		"apaga":
+			tela.apagar(z, ponto)
+
+
 # --------------------------------------------------------------- efeitos
 func _criar_flash() -> void:
 	var g := Gradient.new()
@@ -2574,6 +2745,11 @@ func _criar_efeitos() -> void:
 	_mat_traco_latencia = _mat_traco.duplicate()
 	_mat_traco_latencia.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	_mat_traco_latencia.albedo_color = Color(0.72, 0.95, 1.0, 0.97)
+	# o do satélite aparece através das paredes
+	_mat_traco_satelite = _mat_traco_latencia.duplicate()
+	_mat_traco_satelite.albedo_color = Color(0.55, 1.0, 0.86, 0.85)
+	_mat_traco_satelite.no_depth_test = true
+	_mat_traco_satelite.render_priority = 102
 	var caixa_t := BoxMesh.new()
 	caixa_t.size = Vector3(0.012, 0.012, 1.0)
 	for i in 6:
@@ -2688,7 +2864,8 @@ func _gritar(de: Vector3, batidas: PackedVector3Array, forte: bool) -> void:
 	_fx.gritar(de, batidas, forte)
 
 
-func _traco(de: Vector3, ate: Vector3, biatrix := false, latencia := false) -> void:
+## latencia: 0 = outra arma, 1 = Latência Zero, 2 = a do 2º turbo.
+func _traco(de: Vector3, ate: Vector3, biatrix := false, latencia := 0) -> void:
 	_avisar("traco", [ate, biatrix, latencia])
 	if not is_instance_valid(_efeitos) or not _efeitos.is_inside_tree():
 		return
@@ -2702,7 +2879,7 @@ func _traco(de: Vector3, ate: Vector3, biatrix := false, latencia := false) -> v
 	var cima := Vector3.RIGHT if absf((ate - de).normalized().y) > 0.99 else Vector3.UP
 	t.global_transform = Transform3D(Basis.looking_at(ate - de, cima), meio)
 	var largura := 1.7 if latencia else (1.65 if biatrix else 1.0)
-	t.material_override = _mat_traco_latencia if latencia else (_mat_traco_biatrix if biatrix else _mat_traco)
+	t.material_override = _mat_traco_satelite if latencia == 2 else _mat_traco_latencia if latencia else (_mat_traco_biatrix if biatrix else _mat_traco)
 	t.scale = Vector3(largura, largura, comp)
 	t.visible = true
 

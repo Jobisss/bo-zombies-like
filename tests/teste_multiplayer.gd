@@ -516,7 +516,8 @@ func _armas(p: Partida, a: int, b: int) -> void:
 	if is_instance_valid(z) and not z.morto:
 		z.levar_dano(99999.0)
 	# --- ataques especiais do convidado (2º turbo)
-	for id: String in ["smg", "latencia_zero", "lanca_chamas"]:
+	# o lança-chamas por último: o fogo que ele deixa no chão mataria a criatura do teste seguinte
+	for id: String in ["smg", "latencia_zero", "fibra_laser", "lanca_chamas"]:
 		z = h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
 		var i: int = p.main.atirador.indice_de(id)
 		await la(a, "m.atirador.armas[%d].merge({'turbo': 2}, true)" % i)
@@ -528,11 +529,21 @@ func _armas(p: Partida, a: int, b: int) -> void:
 		conferir("%s: especial do convidado sai" % id, await la(a, "m.atirador.especiais.usar()") == true)
 		conferir("%s: o amigo vê o especial" % id, await esperar(func() -> bool: return fx.vistos.has("_fx_especial"), 3.0))
 		if id == "latencia_zero":
-			conferir("e congela a criatura do dono", await esperar(func() -> bool: return z._atordoado > 1.0 and z.vida < vida, 3.0), [z._atordoado, z.vida])
+			conferir("e o Sinal Total fica ligado para ele", await la(a, "m.atirador.especiais.ativo('latencia_zero')") == true)
+			await la(a, "m.atirador._aplicar_alvos({z[%d]: {'dano': 30.0, 'cabeca': false, 'ponto': Vector3(0, 0, 0), 'forca': 1.0, 'regioes': {'tronco': 30.0}, 'dir': Vector3(0, 0, -1)}}, Vector3(0, 0, 0))" % int(h.zumbis.find_key(z)))
+			conferir("e o tiro dele fere a criatura do dono", await esperar(func() -> bool: return not is_instance_valid(z) or z.vida < vida, 3.0))
 		elif id == "lanca_chamas":
 			await la(a, "m.atirador.lanca.acender(z[%d], 20.0, 0)" % int(h.zumbis.find_key(z)))
 			conferir("e queima a criatura do dono", await esperar(func() -> bool: return z.vida < vida, 3.0), z.vida)
 			conferir("e o dono vê a chama nela", await esperar(func() -> bool: return fx.vistos.has("_fx_fogo"), 3.0))
+		elif id == "fibra_laser":
+			# desliga o feixe sozinho dele e corta uma criatura nova na hora
+			await la(a, "m.atirador.especiais.set('modo_t', 0.0)")
+			z = h.nascer(0, false, j + Vector3(-1.5, 0.1, 1.5))
+			await segundos(1.2)
+			z.vida = 40.0
+			await la(a, "m.atirador.corte_real._cortar_agora(z[%d])" % int(h.zumbis.find_key(z)))
+			conferir("e o Corte Real parte a criatura do dono", await esperar(func() -> bool: return is_instance_valid(z) and z.morto and z.get_node_or_null("Partido") != null, 3.0), fx.vistos)
 		if is_instance_valid(z) and not z.morto:
 			z.levar_dano(99999.0)
 

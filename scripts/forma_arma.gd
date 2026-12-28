@@ -328,3 +328,35 @@ func espinho(p: Vector3, ponta: Vector3, meia: float, tipo: int) -> void:
 		var b: Vector3 = [x - z, -x - z, -x + z, x + z][i]
 		var n := ((a + b).normalized() + rumo * meia / p.distance_to(ponta)).normalized()
 		tri([p + a, p + b, ponta], [n, n, n], tipo)
+
+
+## Pele lisa por anéis com o mesmo número de pontos, um tipo por faixa. "centro" fica do lado de
+## dentro (é dele que as normais fogem); claro = faixas com o fio claro da quina; ponto(v) dá o
+## lugar na gravura. Quina viva: comece outra pele.
+func pele(aneis: Array[PackedVector3Array], tipos: Array, centro: Vector3, claros: Array = [], ponto := Callable()) -> void:
+	var lados := aneis[0].size()
+	var normais: Array[PackedVector3Array] = []
+	for s in aneis.size():
+		var linha := PackedVector3Array()
+		var antes := aneis[maxi(s - 1, 0)]
+		var depois := aneis[mini(s + 1, aneis.size() - 1)]
+		for i in lados:
+			var volta := aneis[s][(i + 1) % lados] - aneis[s][i - 1]
+			if volta.length_squared() < 1e-10:  # anel fechado num ponto só
+				volta = antes[(i + 1) % lados] - antes[i - 1]
+			var n := volta.cross(depois[i] - antes[i]).normalized()
+			linha.append(n if n.dot(aneis[s][i] - centro) >= 0.0 else -n)
+		normais.append(linha)
+	for s in aneis.size() - 1:
+		for i in lados:
+			var v: Array = []
+			var n: Array = []
+			var p: Array = []
+			var b: Array = []
+			for q: Array in [[s, i], [s, i + 1], [s + 1, i + 1], [s + 1, i]]:
+				var onde := aneis[q[0]][int(q[1]) % lados]
+				v.append(onde)
+				n.append(normais[q[0]][int(q[1]) % lados])
+				p.append(ponto.call(onde) if ponto.is_valid() else VAZIO)
+				b.append(1.0 if q[0] in claros else 0.0)
+			quad(v, n, tipos[s], p, b)

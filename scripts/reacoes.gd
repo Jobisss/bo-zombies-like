@@ -239,6 +239,8 @@ func abalar(ponto: Vector3, forca: float) -> void:
 # ------------------------------------------------------------------ reações
 func reagir(r: Dictionary, ponto: Vector3, dir: Vector3, com_e := false) -> void:
 	var tipo: String = r["tipo"]
+	if r.get("fatiado", false):
+		return
 	if not com_e:
 		tocar(SONS.get(tipo, "lata"), ponto, randf_range(0.9, 1.12))
 	_balancar(r, dir)
@@ -768,8 +770,9 @@ static func _girar(r: Dictionary, pivo: Vector3, eixo: Vector3, ang: float) -> v
 		* Transform3D(Basis(eixo, ang), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivo)
 
 
-## Onda nova: a manutenção troca as lâmpadas quebradas.
+## Onda nova: a manutenção troca as lâmpadas quebradas e os móveis fatiados pelo laser.
 func consertar() -> void:
+	inter.corte.consertar()
 	if _quebradas.is_empty():
 		return
 	for r in _quebradas:

@@ -1,6 +1,7 @@
 class_name VooMouse
 extends Node3D
 ## Um único mouse por jogador. O corpo do voo e o fio são reutilizados a cada arremesso.
+## O fio é sempre o mesmo, na mão e no ar: por isso ele desenrola e volta sem emenda.
 
 signal atingiu(alvo: Node3D, colisao: Object, ponto: Vector3, normal: Vector3, direcao: Vector3, dano: float)
 signal pegou
@@ -13,42 +14,17 @@ const TEMPO_REFLEXO := 0.18
 ## Tamanho na mão e no ar: longe ele cresce um pouco, para dar para acompanhar o voo.
 const ESCALA_MAO := 0.71
 const ESCALA_VOO := 1.15
-## O fio balança como corda; a malha é um tubo reto e a curva é feita na placa de vídeo.
-const SHADER_FIO := """shader_type spatial;
-render_mode vertex_lighting, cull_back, shadows_disabled;
-uniform vec3 de;
-uniform vec3 ate;
-uniform vec3 lado;
-uniform float folga;
-uniform float onda;
-uniform float fase;
-uniform vec3 cor : source_color;
-
-vec3 linha(float t) {
-	float barriga = 4.0 * t * (1.0 - t);
-	vec3 p = mix(de, ate, t);
-	p.y -= folga * barriga;
-	p += lado * sin(t * 8.5 - fase) * onda * barriga;
-	return p;
-}
-
-void vertex() {
-	float t = UV2.x;
-	vec3 dir = normalize(linha(t + 0.01) - linha(t - 0.01));
-	vec3 a = normalize(cross(dir, abs(dir.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
-	vec3 n = a * VERTEX.x + cross(a, dir) * VERTEX.y;
-	VERTEX = linha(t) + n * 0.0072;
-	NORMAL = n;
-}
-
-void fragment() {
-	ALBEDO = cor;
-	ROUGHNESS = 1.0;
-}
-"""
 ## Distância do caminho que ainda conta como acerto (m).
 const RAIO_ACERTO := 0.45
+const FIO_GROSSO := 0.0058
+const FIO_GROSSO_NO_AR := 0.0085
+## No 2º turbo ele deixa um ponteiro para trás a cada tanto (m).
+const RASTRO := 0.62
 
+## O fio, para todos: quem segura o mouse chama segurar() a cada quadro.
+var corda: CordaMouse
+## Quem segura o mouse cuida do fio (no amigo ele só existe em voo).
+var fio_na_mao := false
 var em_voo := false
 var voltando := false
 var ricocheteou := false
@@ -66,31 +42,60 @@ var _jogador: RID
 var _mao: Callable
 var _pulso: Callable
 var _atingidos: Dictionary = {}
-var _mouse: MeshInstance3D
-var _fio: MeshInstance3D
-var _mat_fio: ShaderMaterial
+var _mouse: ModeloMouseBumerangue
+var _turbo := 0
+var _chao := -INF
 var _tempo := 0.0
+var _ultimo_rastro := Vector3.ZERO
 var _esfera := SphereShape3D.new()
 
 
 func _ready() -> void:
 	top_level = true
 	_esfera.radius = RAIO_ACERTO
-	_mouse = ModeloMouseBumerangue.criar()
-	add_child(_mouse)
-	_fio = MeshInstance3D.new()
-	_fio.name = "FioEsticado"
-	_fio.mesh = _malha_fio()
-	_mat_fio = ShaderMaterial.new()
-	_mat_fio.shader = Shader.new()
-	_mat_fio.shader.code = SHADER_FIO
-	_mat_fio.set_shader_parameter("cor", ModeloMouseBumerangue.CINZA)
-	_fio.material_override = _mat_fio
-	_fio.top_level = true
-	_fio.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_fio)
-	visible = false
+	corda = CordaMouse.new()
+	corda.visible = false
+	add_child(corda)
+	_vestir(0)
 	set_physics_process(false)
+
+
+## O mouse do ar com a roupa do nível do turbo.
+func _vestir(turbo: int) -> void:
+	if _mouse != null and turbo == _turbo:
+		return
+	_turbo = turbo
+	if _mouse:
+		_mouse.queue_free()
+	_mouse = ModeloMouseBumerangue.criar()
+	_mouse.mostrar_laco(false)
+	_mouse.visible = em_voo
+	add_child(_mouse)
+	VisualTurbo.vestir(_mouse, "mouse_bumerangue", turbo)
+	corda.pintar(turbo >= Turbo.NIVEL_MAX)
+	if _modelo() is ModeloMouseTurbo:
+		_modelo().voando = true
+
+
+## Na mão, a cada quadro: o fio pendurado entre o punho e o mouse. barriga = para onde a volta abre.
+func segurar(dt: float, punho: Vector3, ponta: Vector3, rumo: Vector3, barriga: Vector3, turbo: int) -> void:
+	_vestir(turbo)
+	corda.chao = -INF
+	if not corda.visible:
+		corda.barriga = barriga
+		corda.reiniciar(punho, ponta, rumo * 0.085)
+		corda.visible = true
+	# logo depois da pegada a barriga do voo ainda está entrando
+	corda.barriga = corda.barriga.lerp(barriga, 1.0 - exp(-dt * 14.0))
+	corda.grossura(FIO_GROSSO)
+	corda.ondular(0.0, Vector3.RIGHT, 1.0)
+	corda.atualizar(dt, punho, ponta, rumo * 0.085)
+
+
+## A arma saiu da mão ou a vista está escondida.
+func soltar_fio() -> void:
+	if not em_voo:
+		corda.visible = false
 
 
 func configurar(mao: Callable, pulso: Callable, jogador: RID, mascara: int) -> void:
@@ -100,7 +105,8 @@ func configurar(mao: Callable, pulso: Callable, jogador: RID, mascara: int) -> v
 	_mascara = mascara
 
 
-func lancar(origem: Vector3, direcao: Vector3, alcance: float, dano: float, giro := 0.0) -> void:
+func lancar(origem: Vector3, direcao: Vector3, alcance: float, dano: float, giro := 0.0, turbo := 0) -> void:
+	_vestir(turbo)
 	global_position = origem
 	_direcao = direcao.normalized()
 	_lado = _direcao.cross(Vector3.UP).normalized()
@@ -111,18 +117,27 @@ func lancar(origem: Vector3, direcao: Vector3, alcance: float, dano: float, giro
 	_reflexo_t = 0.0
 	_giro = giro
 	_tempo = 0.0
+	_ultimo_rastro = origem
 	_atingidos.clear()
 	voltando = false
 	ricocheteou = false
 	em_voo = true
-	visible = true
+	_mouse.visible = true
+	var q := PhysicsRayQueryParameters3D.create(origem, origem + Vector3.DOWN * 4.0, 1)
+	var piso := get_world_3d().direct_space_state.intersect_ray(q)
+	_chao = piso["position"].y + 0.012 if not piso.is_empty() else -INF
+	corda.chao = _chao
+	if not corda.visible:
+		corda.reiniciar(_pulso.call(), origem)
+		corda.visible = true
 	_atualizar_visual(0.0)
 	set_physics_process(true)
 
 
 func recolher() -> void:
 	em_voo = false
-	visible = false
+	_mouse.visible = false
+	corda.visible = corda.visible and fio_na_mao
 	_atingidos.clear()
 	set_physics_process(false)
 
@@ -167,6 +182,9 @@ func _physics_process(delta: float) -> void:
 		global_position = destino
 		if not voltando and _percorreu >= _alcance:
 			_iniciar_volta()
+	if _turbo >= Turbo.NIVEL_MAX and global_position.distance_to(_ultimo_rastro) > RASTRO:
+		SelecaoMouse.de(self).rastro(_ultimo_rastro, _mao.call())
+		_ultimo_rastro = global_position
 	_atualizar_visual(delta)
 
 
@@ -247,39 +265,19 @@ func _atualizar_visual(delta: float) -> void:
 	var escala := lerpf(ESCALA_MAO, ESCALA_VOO, smoothstep(0.3, 2.2, global_position.distance_to(origem)))
 	_mouse.rotation = Vector3(sin(_giro) * 0.24, _giro, 0.19) * Vector3(solto, 1.0, solto)
 	_mouse.scale = Vector3.ONE * escala
-	var ponta := _mouse.to_global(ModeloMouseBumerangue.SAIDA_CABO)
-	var comprimento := origem.distance_to(ponta)
-	_fio.visible = comprimento > 0.005
-	if not _fio.visible:
-		return
-	# na ida o fio desenrola ondulando; na volta ele sobra e faz barriga
-	_fio.global_transform = Transform3D.IDENTITY
-	_fio.custom_aabb = AABB(origem, Vector3.ZERO).expand(ponta).grow(0.6)
-	_mat_fio.set_shader_parameter("de", origem)
-	_mat_fio.set_shader_parameter("ate", ponta)
-	_mat_fio.set_shader_parameter("lado", _lado)
-	_mat_fio.set_shader_parameter("fase", _tempo * 26.0)
-	_mat_fio.set_shader_parameter("folga", minf(comprimento * (0.075 if voltando else 0.03), 0.42))
-	_mat_fio.set_shader_parameter("onda", minf(comprimento * 0.045, 0.13) * \
-		(1.0 - 0.75 * smoothstep(0.10, 0.50, _tempo)))
+	var modelo := _modelo()
+	modelo.girar_roda(delta * 14.0)
+	var ponta := modelo.to_global(modelo.saida())
+	var longe := origem.distance_to(ponta)
+	# na ida o fio cede pouco; na volta ele sobra e cai
+	var cede := minf(longe * (0.22 if voltando else 0.13), 0.85)
+	corda.barriga = corda.barriga.lerp(Vector3.DOWN * cede, 1.0 - exp(-delta * 7.0))
+	corda.grossura(lerpf(FIO_GROSSO, FIO_GROSSO_NO_AR, smoothstep(0.3, 2.2, longe)))
+	corda.ondular(minf(longe * 0.07, 0.17) * (0.75 if voltando else 1.0), _lado, longe)
+	corda.atualizar(maxf(delta, 0.0001), origem, ponta)
 
 
-## Tubo de 20 gomos em pé: UV2.x diz em que ponto do fio cada anel está.
-static func _malha_fio() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const GOMOS := 20
-	const LADOS := 6
-	for i in GOMOS + 1:
-		for k in LADOS:
-			var ang := TAU * k / LADOS
-			st.set_uv2(Vector2(float(i) / GOMOS, 0.0))
-			st.set_normal(Vector3(cos(ang), sin(ang), 0.0))
-			st.add_vertex(Vector3(cos(ang), sin(ang), 0.0))
-	for i in GOMOS:
-		for k in LADOS:
-			var a := i * LADOS + k
-			var b := i * LADOS + (k + 1) % LADOS
-			for v: int in [a, b, b + LADOS, a, b + LADOS, a + LADOS]:
-				st.add_index(v)
-	return st.commit()
+## O modelo que está à vista: o do 2º turbo mora dentro do normal.
+func _modelo() -> ModeloMouseBumerangue:
+	var roupa := _mouse.get_node_or_null("RoupaTurbo") as ModeloMouseBumerangue
+	return roupa if roupa else _mouse

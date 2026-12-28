@@ -80,6 +80,8 @@ var sombras: Sombras
 
 ## Lâmpadas, vidros, geladeira, carros...: o que reage sem sair voando (reacoes.gd).
 var reacoes: Reacoes
+## Objetos fatiados pelo Corte Real da Fibra Laser.
+var corte: CorteObjetos
 
 var _objetos: Array = []  # [{i, no, corpo, def, acordado, parado, mexeu, quebrou}]
 var _acordados: Array = []
@@ -182,6 +184,9 @@ func ligar(j: CharacterBody3D) -> void:
 	reacoes.name = "Reacoes"
 	add_child(reacoes)
 	reacoes.ligar(self)
+	corte = CorteObjetos.new()
+	add_child(corte)
+	corte.ligar(self)
 
 
 ## Sai do teste: apaga os corpos e refaz as peças que mexeram (voltam para o lugar do mapa).
@@ -320,7 +325,7 @@ func _montar_objeto(i: int, no: Node3D, id: String) -> Dictionary:
 	var o := {"i": i, "no": no, "corpo": corpo, "def": def, "acordado": false, "parado": 0.0,
 		"mexeu": false, "quebrou": false, "base": caixa.position.y, "raio": Vector2(caixa.size.x, caixa.size.z).length() * 0.5,
 		"inicio": no.global_position, "pegada": Vector2(caixa.size.x, caixa.size.z) * 1.15 + Vector2(0.08, 0.08),
-		"centro": caixa.get_center(), "meia_alt": caixa.size.y * 0.5}
+		"centro": caixa.get_center(), "meia_alt": caixa.size.y * 0.5, "caixa": caixa, "casa": no.global_transform}
 	corpo.set_meta("objeto", o)
 	return o
 

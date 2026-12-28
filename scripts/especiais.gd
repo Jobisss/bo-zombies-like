@@ -3,7 +3,7 @@ extends Node
 ## Ataques especiais (tecla G): cada arma com o 2º turbo tem o seu, com espera própria.
 ## O dano passa sempre pelo Atirador (_aplicar_alvos), então pontos, sangue e multiplayer valem
 ## como em qualquer tiro. O desenho passa por Atirador._mostrar_a_todos("_fx_especial", ...).
-## Chefes levam DANO_CHEFE do dano e não são presos, puxados nem congelados.
+## Chefes levam DANO_CHEFE do dano e não são presos nem puxados.
 
 const DANO_CHEFE := 0.5
 ## Quanto do dano da arma cada golpe do especial dá, a espera (s) e o que ele faz.
@@ -16,17 +16,16 @@ const FICHAS := {
 	"pingpong": {"nome": "Partida Relâmpago", "desc": "14 raios saltam entre as criaturas", "espera": 22.0, "dano": 4.0, "cor": Color("#74D4AA")},
 	"katana": {"nome": "Onda de Fibra", "desc": "corte que voa 16 m e devolve muita vida", "espera": 18.0, "dano": 5.0, "cor": Color("#FF6B7C")},
 	"lanca_chamas": {"nome": "Sopro do Dragão", "desc": "5 s de fogo azul, mais longe, sem gastar o tanque", "espera": 30.0, "dano": 1.5, "cor": Color("#5BC8FF")},
-	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e deleta", "espera": 25.0, "dano": 8.0, "cor": Color("#C59BE8")},
+	"mouse_bumerangue": {"nome": "Selecionar Tudo", "desc": "seleciona até 12 e exclui os mais fracos", "espera": 25.0, "dano": 4.0, "cor": Color("#C59BE8")},
 	"cafeteira": {"nome": "Onda de Café", "desc": "uma onda corre 14 m, leva todo mundo e derruba", "espera": 28.0, "dano": 1.5, "cor": Color("#DAB38A")},
 	"chicote_rede": {"nome": "Briga Geral", "desc": "por 10 s as criaturas em volta se batem entre si", "espera": 35.0, "dano": 0.0, "cor": Color("#91CFEB")},
-	"latencia_zero": {"nome": "Lag Geral", "desc": "congela todo mundo em volta por 4,5 s", "espera": 30.0, "dano": 1.5, "cor": Color("#A7E3CC")},
-	"fibra_laser": {"nome": "Varredura", "desc": "giro de laser que corta as pernas", "espera": 25.0, "dano": 1.7, "cor": Color("#FF94C9")},
+	"latencia_zero": {"nome": "Sinal Total", "desc": "por 10 s o tiro atravessa paredes com 100% do dano", "espera": 30.0, "dano": 1.0, "cor": Color("#FFC94D")},
+	"fibra_laser": {"nome": "Corte Real", "desc": "por 4 s o feixe corta no meio criaturas e objetos", "espera": 28.0, "dano": 1.5, "cor": Color("#FF94C9")},
 	"teclado_mecanico": {"nome": "Ctrl + Alt + Del", "desc": "3 ondas de choque para a frente", "espera": 22.0, "dano": 1.2, "cor": Color("#B9A6DA")},
 	"carimbo_demitido": {"nome": "Demissão em Massa", "desc": "demite até 12 de uma vez", "espera": 40.0, "dano": 1.0, "cor": Color("#E65761")},
 }
 ## Especiais que ligam um modo por alguns segundos.
-const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "lanca_chamas": 5.0, "chicote_rede": ServicoChicote.TEMPO_BRIGA}
-const CONGELA := 4.5
+const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "latencia_zero": 10.0, "lanca_chamas": 5.0, "fibra_laser": 4.0, "chicote_rede": ServicoChicote.TEMPO_BRIGA}
 ## Briga Geral: até onde pega, em volta do jogador (atravessa parede).
 const RAIO_BRIGA := 14.0
 ## Último Adeus: quantos espíritos, até onde (do jogador) caçam e a velocidade do voo.
@@ -119,8 +118,8 @@ func usar() -> bool:
 		"mouse_bumerangue": saiu = _selecionar(a)
 		"cafeteira": _onda_de_cafe(a)
 		"chicote_rede": saiu = _briga_geral(a)
-		"latencia_zero": _lag(a)
-		"fibra_laser": _varredura(a)
+		"latencia_zero": _modo("latencia_zero", "SINAL TOTAL!", "latencia_piu", 0.45)
+		"fibra_laser": _modo("fibra_laser", "CORTE REAL!", "laser_liga", 0.7)
 		"teclado_mecanico": _ctrl_alt_del(a)
 		"carimbo_demitido": saiu = _demissao(a)
 	if not saiu:
@@ -215,13 +214,6 @@ func _sangrar(alvos: Dictionary) -> void:
 	var olho := _olho()
 	for z in alvos:
 		atirador._sangue(olho, alvos[z]["ponto"], 1.5, false, false, z)
-
-
-## Congela ou deixa tonto. O multiplayer leva o _atordoado para o dono da sala.
-static func _atordoar(z: Node3D, segundos: float) -> void:
-	if z is Zumbi and not _chefe(z):
-		z._atordoado = maxf(z._atordoado, segundos)
-		z._ataque = -1.0
 
 
 # ------------------------------------------------------------------ um por arma
@@ -493,24 +485,41 @@ func _sopro_do_dragao(a: Dictionary) -> void:
 		atirador.lanca.acender(z, float(a["dano"]), 0)
 
 
+## O ponteiro arrasta um retângulo sobre a horda, a janela pergunta "Excluir seleção?" e ele clica em "Sim".
 func _selecionar(a: Dictionary) -> bool:
 	var lista := _alvos(20.0, 0.45, 12)
 	if lista.is_empty():
 		return false
-	var cor: Color = FICHAS["mouse_bumerangue"]["cor"]
+	atirador._febre_curta = 1.2
+	# o retângulo cobre todos os escolhidos, visto daqui
+	var cam := atirador.jogador.camera.global_transform
+	var caixa := AABB(cam.affine_inverse() * lista[0].centro(), Vector3.ZERO)
+	for z in lista:
+		caixa = caixa.expand(cam.affine_inverse() * z.centro())
+	var meio := cam * caixa.get_center()
+	var longe := maxf(-caixa.get_center().z, 1.5)
+	var medida := Vector3(minf(caixa.size.x * 0.5 + 0.7, longe * 0.85), minf(caixa.size.y * 0.5 + 1.1, longe * 0.45), 0)
+	atirador._mostrar_a_todos("_fx_mouse", ["arrasta", null, meio, medida])
+	atirador._tocar("mouse_clique", 0.8, -3.0)
 	for i in lista.size():
 		var alvo: Variant = lista[i]
-		_depois(0.04 * i, func() -> void:
+		_depois(0.06 + 0.022 * i, func() -> void:
 			if _vale(alvo):
-				_fx("palavra", alvo.centro() + Vector3.UP * 0.7, Vector3.ZERO, 1.0, cor, "✓")
-				atirador._tocar("mouse_clique", 1.0 + 0.04 * i, -4.0))
-	_depois(0.75, func() -> void:
+				atirador._mostrar_a_todos("_fx_mouse", ["marca", alvo, Vector3.ZERO, Vector3(1.0, 0, 0)])
+				atirador._tocar("mouse_clique", 1.0 + 0.04 * i, -7.0))
+	_depois(SelecaoMouse.ABRE_JANELA, func() -> void:
+		# acima da mira, na distância da horda
+		var olho := atirador.jogador.camera.global_transform
+		var perto := clampf(longe, 2.5, 9.0)
+		atirador._mostrar_a_todos("_fx_mouse", ["janela", null, olho * Vector3(0, perto * 0.27, -perto), Vector3(perto * 0.44, 0, 0)])
+		atirador._tocar("latencia_sim", 1.25, -8.0))
+	_depois(SelecaoMouse.CLICA, func() -> void: atirador._tocar("mouse_clique", 1.25, 1.0))
+	_depois(SelecaoMouse.EXCLUI, func() -> void:
 		var alvos := {}
 		for z in lista:
 			if _vale(z):
 				_somar(alvos, z, _dano(a, z))
-				_fx("raio", alvos[z]["ponto"] + Vector3.UP * 2.5, alvos[z]["ponto"], 0.09, cor)
-		_fx("palavra", _olho() + _frente() * 4.0 + Vector3.UP * 1.1, Vector3.ZERO, 1.0, Color("#FF8E97"), "DELETE!")
+				atirador._mostrar_a_todos("_fx_mouse", ["apaga", z, z.centro() + Vector3.UP * 0.1, Vector3.ZERO])
 		atirador._tocar("explosao", 1.5, -5.0)
 		_sangrar(alvos)
 		_bater(alvos, _olho(), 0.0, "mouse_bumerangue"))
@@ -596,40 +605,6 @@ func _briga_geral(a: Dictionary) -> bool:
 			_fx("cabo", de, lista[i].centro(), 0.0, cor)
 		ServicoChicote.pedir(lista[i], ServicoChicote.Modo.BRIGA, Turbo.nivel(a))
 	return true
-
-
-func _lag(a: Dictionary) -> void:
-	const RAIO := 14.0
-	var cor: Color = FICHAS["latencia_zero"]["cor"]
-	_fx("anel", _chao() + Vector3.UP * 0.5, Vector3.ZERO, RAIO, cor)
-	atirador._tocar("latencia_piu", 0.45)
-	var alvos := {}
-	for z in _alvos(RAIO):
-		_somar(alvos, z, _dano(a, z))
-		_atordoar(z, CONGELA)
-		if not _chefe(z):
-			_fx("palavra", z.centro() + Vector3.UP * 0.75, Vector3.ZERO, 1.0, cor, "LAG")
-	_bater(alvos, _olho(), 0.0, "latencia_zero")
-
-
-func _varredura(a: Dictionary) -> void:
-	const RAIO := 8.5
-	var cor: Color = FICHAS["fibra_laser"]["cor"]
-	_fx("varredura", atirador.jogador.global_position + Vector3.UP * EfeitoEspecial.ALTURA_VARREDURA, Vector3.ZERO, RAIO, cor)
-	atirador._tocar("latencia_piu", 0.6)
-	var frente := _frente_plana()
-	for alvo in _alvos(RAIO):
-		# leva o corte quando o feixe passa por ele
-		var ang := fposmod(frente.signed_angle_to((alvo.centro() - _olho()).slide(Vector3.UP), Vector3.UP), TAU)
-		var z: Variant = alvo
-		_depois(0.42 * ang / TAU, func() -> void:
-			if not _vale(z):
-				return
-			var alvos := {}
-			for perna in ["perna_e", "perna_d"]:
-				_somar(alvos, z, _dano(a, z), perna if z is Zumbi else "tronco")
-			_sangrar(alvos)
-			_bater(alvos, _olho(), 2.0, "fibra_laser"))
 
 
 func _ctrl_alt_del(a: Dictionary) -> void:

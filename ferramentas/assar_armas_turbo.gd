@@ -6,10 +6,10 @@ extends SceneTree
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ModeloTurbo.PASTA))
-	# a Xícara Escaldante e o Lança-Chamas já nascem neste estilo, sem turbo
+	# a Xícara Escaldante, o Lança-Chamas, o Mouse Bumerangue, a Latência Zero e a Fibra Laser já nascem neste estilo, sem turbo
 	var louca := LoucaCafe.new()
 	louca.name = "LoucaCafe"
-	var modelos: Array[ModeloTurbo] = [louca, ModeloLancaChamas.criar()]
+	var modelos: Array[ModeloTurbo] = [louca, ModeloLancaChamas.criar(), ModeloMouseBumerangue.criar(), ModeloLatencia.criar(), ModeloFibraLaser.criar()]
 	for id: String in VisualTurbo.MODELOS:
 		modelos.append(VisualTurbo.modelo_novo(id))
 	for modelo in modelos:

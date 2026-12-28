@@ -34,7 +34,7 @@ const MELHORIAS := {
 		["strike: quem escorrega derruba os vizinhos", {}, {}]],
 	"chicote_rede": [["2 criaturas trabalham para você; cabo mais longo e volta mais rápido", {"alcance": 1.25, "rpm": 1.5}, {}],
 		["até 5 criaturas trabalham para você, e o cabo pluga 3 de uma vez", {}, {}]],
-	"latencia_zero": [["recarrega mais rápido", {"recarga": 0.7}, {}], ["o tiro tem eco: acerta de novo 1 s depois", {}, {}]],
+	"latencia_zero": [["recarrega mais rápido", {"recarga": 0.7}, {}], ["vê as criaturas através das paredes, no mapa todo, e o tiro atravessa paredes", {}, {}]],
 	"fibra_laser": [["demora mais para esquentar", {"efeito": 1.5}, {}], ["o feixe se divide para mais 2 criaturas", {}, {}]],
 	"teclado_mecanico": [["a velocidade extra dura mais", {"efeito": 1.6}, {}], ["as teclas voam e acertam quem está longe", {}, {}]],
 	"carimbo_demitido": [["explosão maior", {"explosao": 1.3}, {}], ["demissão contagiosa: a explosão carimba quem sobrou", {}, {}]],

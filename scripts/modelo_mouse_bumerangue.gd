@@ -1,87 +1,158 @@
 class_name ModeloMouseBumerangue
-extends RefCounted
-## Mouse de bolinha gordinho (arte em referencias_armas/lootbox/02-mouse-bumerangue): casco
-## lilás em cúpula, dois botões creme, rodinha menta frisada e o fio saindo da frente.
-## Uma malha com cores por vértice, compartilhada entre a mão, o voo e a loja.
+extends ModeloTurbo
+## Mouse de bolinha gordinho (arte em referencias_armas/lootbox/02-mouse-bumerangue): casco lilás em
+## cúpula, os dois botões creme em cunha, com o vão escuro em volta, a rodinha menta no meio e o fio
+## saindo da frente. Os botões afundam no clique e a rodinha gira.
+## Usa a pintura das armas do 2º turbo (ModeloTurbo), que já é feita para placa fraca.
 ## A frente do mouse é -Z, o topo é +Y e a origem fica no meio do casco (ele gira em torno dela).
 
-const LILAS := Color("#C59BE8")
 const CREME := Color("#FFEAC3")
-const MENTA := Color("#92DDB9")
 const CINZA := Color("#C7C3CF")
 const TINTA := Color("#2A1B2E")
-const LENTE := Color("#E0344A")
 
-const MEIA_LARGURA := 0.088
-const MEIO_COMPRIMENTO := 0.106
+enum { CASCO, BOTAO, RODA, CABO, BASE, ESCURO, LUZ, ENFEITE }
+const MEIA_LARGURA := 0.086
+const MEIO_COMPRIMENTO := 0.108
 ## Altura da origem acima da mesa, e onde a parede do casco vira cúpula.
 const MEIO := 0.044
-const PAREDE := 0.043
-const SAIDA_CABO := Vector3(0.0, -0.018, -0.135)
+const PAREDE := 0.042
+const SAIDA_CABO := Vector3(0.0, -0.016, -0.137)
+const EIXO_RODA := Vector3(0.0, 0.0130, -0.049)
+## Dobradiça dos botões, lá atrás: o clique afunda a ponta.
+const DOBRA := Vector3(0.0, 0.030, 0.004)
+const REGIAO := [-0.10, 0.10, -0.12, 0.12]  # x e z cobertos pela gravura, vista de cima
 const LADOS := 28
+const TONS := """
+	vec3(0.33, 0.17, 0.52), vec3(0.53, 0.33, 0.74), vec3(0.74, 0.54, 0.93), vec3(0.86, 0.71, 1.0), vec3(0.98, 0.93, 1.0),
+	vec3(0.62, 0.42, 0.44), vec3(0.86, 0.68, 0.55), vec3(1.0, 0.91, 0.73), vec3(1.0, 0.97, 0.87), vec3(1.0, 1.0, 1.0),
+	vec3(0.12, 0.38, 0.42), vec3(0.24, 0.58, 0.53), vec3(0.46, 0.83, 0.68), vec3(0.68, 0.96, 0.82), vec3(0.95, 1.0, 0.97),
+	vec3(0.40, 0.38, 0.50), vec3(0.58, 0.56, 0.68), vec3(0.76, 0.75, 0.84), vec3(0.90, 0.89, 0.96), vec3(1.0, 1.0, 1.0),
+	vec3(0.24, 0.12, 0.40), vec3(0.36, 0.20, 0.56), vec3(0.50, 0.32, 0.72), vec3(0.62, 0.44, 0.84), vec3(0.78, 0.62, 0.95),
+	vec3(0.06, 0.04, 0.09), vec3(0.09, 0.06, 0.13), vec3(0.13, 0.09, 0.18), vec3(0.18, 0.13, 0.24), vec3(0.32, 0.26, 0.40),
+	vec3(0.50, 0.06, 0.16), vec3(0.74, 0.12, 0.22), vec3(0.94, 0.24, 0.32), vec3(1.0, 0.52, 0.52), vec3(1.0, 0.90, 0.88),
+	vec3(0.62, 0.42, 0.44), vec3(0.86, 0.68, 0.55), vec3(1.0, 0.91, 0.73), vec3(1.0, 0.97, 0.87), vec3(1.0, 1.0, 1.0)
+"""
+const PINTURA := """claridade = 0.80;
+	if (gravada > 0.5 && tipo == 0) {
+		cor = mix(cor, cor_de(5, t), g.b);
+		cor = mix(cor, cor_de(1, t), g.r);
+	}
+	if (tipo == 6) {
+		claridade = 1.0;
+	}
+	"""
 
-static var _malha: ArrayMesh
-static var _laco: ArrayMesh
-static var _material: StandardMaterial3D
-
-
-static func criar() -> MeshInstance3D:
-	if _malha == null:
-		_montar_malha()
-	return _instancia("MouseBumerangue", _malha)
-
-
-## O fio dobrado em laço na frente do mouse (loja, caixa e menu de armas).
-static func cabo_na_mao() -> MeshInstance3D:
-	if _laco == null:
-		var curva := Curve3D.new()
-		curva.bake_interval = 0.016
-		curva.add_point(SAIDA_CABO, Vector3.ZERO, Vector3(0.0, 0.0, -0.03))
-		curva.add_point(SAIDA_CABO + Vector3(-0.040, -0.004, -0.092), Vector3(-0.004, 0, 0.042), Vector3(0.004, 0, -0.036))
-		curva.add_point(SAIDA_CABO + Vector3(0.040, 0.004, -0.092), Vector3(-0.004, 0, -0.036), Vector3(0.004, 0, 0.042))
-		curva.add_point(SAIDA_CABO, Vector3(0.0, 0.0, -0.03), Vector3.ZERO)
-		_laco = malha_fio(curva.get_baked_points())
-	return _instancia("FioEnrolado", _laco)
-
-
-static func malha_fio(linha: PackedVector3Array, fechado := false) -> ArrayMesh:
-	var m := MalhaSuave.new()
-	m.tubo(linha, 0.0072, 7, CINZA, fechado)
-	var malha := m.fechar()
-	malha.surface_set_material(0, material())
-	return malha
+var _botoes: Array[Node3D] = []
+var _roda: Node3D
+var _laco: Node3D
+var _clique := [0.0, 0.0]
+var _gira := 0.0
+var _espera := 2.0
+## Com corda de verdade ele fica escondido, também depois que o turbo troca a roupa.
+var com_laco := true
 
 
-static func material() -> StandardMaterial3D:
-	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.vertex_color_use_as_albedo = true
-		_material.vertex_color_is_srgb = true
-		_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		_material.roughness = 1.0
-	return _material
+func _init() -> void:
+	_preparar(_nome())
+	_montar_partes()
 
 
-static func _instancia(nome: String, malha: Mesh) -> MeshInstance3D:
-	var parte := MeshInstance3D.new()
-	parte.name = nome
-	parte.mesh = malha
-	parte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return parte
+## O mouse com o fio dobrado em laço (loja, caixa e menu de armas). Na mão o fio é uma CordaMouse.
+static func criar() -> ModeloMouseBumerangue:
+	return ModeloMouseBumerangue.new()
 
 
-## Contorno do casco visto de cima, na fração r do tamanho.
+func _nome() -> String:
+	return "MouseBumerangue"
+
+
+func _montar_partes() -> void:
+	_parte("Casco", "CascoMouse")
+	for lado in 2:
+		var b := _parte("BotaoE" if lado == 0 else "BotaoD")
+		b.position = DOBRA
+		_botoes.append(b)
+	_roda = _parte("Rodinha")
+	_roda.position = EIXO_RODA
+	_laco = _parte("Laco")
+
+
+func _receita() -> Dictionary:
+	return {"tons": TONS, "lustram": 4, "fosco": ESCURO, "pintura": PINTURA, "faces": "NORMAL.y * 1.4",
+		"gravura": preload("res://dados/armas_tex/mouse_bumerangue.png")}
+
+
+func _fazer_malhas() -> Dictionary:
+	return {"Casco": _malha_casco(), "BotaoE": _malha_botao(-1.0), "BotaoD": _malha_botao(1.0), "Rodinha": _malha_roda(), "Laco": _malha_laco()}
+
+
+# ------------------------------------------------------------------ movimento
+## De onde o fio sai, e para que lado (espaço do mouse).
+func saida() -> Vector3:
+	return SAIDA_CABO
+
+
+func rumo_do_fio() -> Vector3:
+	return Vector3.FORWARD
+
+
+## O laço de enfeite só aparece quando não há corda de verdade.
+func mostrar_laco(sim: bool) -> void:
+	com_laco = sim
+	_laco.visible = sim
+
+
+## qual: 0 = esquerdo, 1 = direito.
+func clicar(qual: int) -> void:
+	_clique[qual] = 1.0
+	_por_botoes()
+
+
+func girar_roda(volta: float) -> void:
+	_gira += volta
+
+
+func posar_tiro(ligada: bool) -> void:
+	_clique = [1.0 if ligada else 0.0, 0.0]
+	_por_botoes()
+
+
+func _process(dt: float) -> void:
+	super(dt)
+	_espera -= dt
+	if _espera <= 0.0:  # parado na mão, dá uns cliques sozinho
+		_espera = randf_range(2.5, 6.0)
+		clicar(randi() % 2)
+		_gira += 0.9
+	if _gira > 0.0:
+		var passo := minf(_gira, dt * 14.0)
+		_gira -= passo
+		_roda.rotation.x -= passo
+	if _clique[0] > 0.0 or _clique[1] > 0.0:
+		for i in 2:
+			_clique[i] = maxf(_clique[i] - dt * 6.0, 0.0)
+		_por_botoes()
+
+
+func _por_botoes() -> void:
+	for i in 2:
+		_botoes[i].rotation.x = -0.075 * sin(minf(_clique[i] * 1.6, 1.0) * PI * 0.5)
+
+
+# ------------------------------------------------------------------ malhas
+## Contorno do casco visto de cima, na fração r do tamanho: a frente é mais quadrada que a traseira.
 static func _planta(ang: float, r := 1.0) -> Vector2:
-	var c := cos(ang)
 	var s := sin(ang)
-	return Vector2(signf(s) * pow(absf(s), 0.8) * MEIA_LARGURA, signf(c) * pow(absf(c), 0.8) * MEIO_COMPRIMENTO) * r
+	var c := cos(ang)
+	var q := lerpf(0.66, 0.92, smoothstep(-0.5, 0.5, c))
+	return Vector2(signf(s) * pow(absf(s), q) * MEIA_LARGURA, signf(c) * pow(absf(c), q) * MEIO_COMPRIMENTO) * r
 
 
-## Altura da cúpula em cada ponto: baixa na frente, onde ficam os botões, e gordinha atrás.
+## Altura da cúpula: rampa baixa na frente, onde ficam os botões, e gordinha atrás.
 static func _altura(x: float, z: float) -> float:
-	var r := pow(absf(x) / MEIA_LARGURA, 2.5) + pow(absf(z) / MEIO_COMPRIMENTO, 2.5)
-	var topo := lerpf(0.058, 0.108, smoothstep(-0.118, 0.028, z))
-	return PAREDE + (topo - PAREDE) * pow(maxf(1.0 - r, 0.0), 0.52) - MEIO
+	var r := pow(absf(x) / MEIA_LARGURA, 2.7) + pow(absf(z) / MEIO_COMPRIMENTO, 2.7)
+	var topo := lerpf(0.056, 0.112, smoothstep(-0.128, 0.034, z))
+	return PAREDE + (topo - PAREDE) * pow(maxf(1.0 - r, 0.0), 0.46) - MEIO
 
 
 static func _anel_casco(y: float, r: float) -> PackedVector3Array:
@@ -100,121 +171,149 @@ static func _anel_cupula(r: float) -> PackedVector3Array:
 	return anel
 
 
-## Placa de cantos redondos que acompanha a cúpula. limites(v) devolve o x de dentro e o de fora
-## para v de -1 (frente) a 1 (trás).
-static func _placa(m: MalhaSuave, z_frente: float, z_tras: float, limites: Callable, relevo: float,
-		cor: Color, lados := 16, com_borda := true) -> void:
+static func _na_gravura(v: Vector3) -> Vector2:
+	return Vector2(inverse_lerp(REGIAO[0], REGIAO[1], v.x), inverse_lerp(REGIAO[2], REGIAO[3], v.z))
+
+
+## O casco inteiro sem botões, rodinha nem fio.
+static func _casco(f: FormaArma) -> void:
+	var fundo := Vector3(0, -0.02, 0)
+	f.pele([_anel_casco(0.0, 0.0), _anel_casco(0.0, 0.90), _anel_casco(0.005, 0.975), _anel_casco(0.020, 1.0)], [BASE, BASE, BASE], Vector3.ZERO)
+	f.pele([_anel_casco(0.020, 1.0), _anel_casco(0.0205, 0.978), _anel_casco(0.0235, 0.978), _anel_casco(0.024, 1.0)], [ESCURO, ESCURO, ESCURO], fundo)
+	f.pele([_anel_casco(0.024, 1.0), _anel_casco(PAREDE, 0.997), _anel_cupula(0.985), _anel_cupula(0.93), _anel_cupula(0.80), _anel_cupula(0.60), _anel_cupula(0.36), _anel_cupula(0.0)],
+		[CASCO, CASCO, CASCO, CASCO, CASCO, CASCO, CASCO], fundo, [2], _na_gravura)
+
+
+static func _malha_casco() -> ArrayMesh:
+	var f := FormaArma.new()
+	_casco(f)
+	_vao_da_roda(f)
+	_saida_do_fio(f, -1.0)
+	_embaixo(f)
+	return f.fechar()
+
+
+## Fenda escura por onde a rodinha aparece e a ponte creme entre os botões, na frente.
+static func _vao_da_roda(f: FormaArma) -> void:
+	_placa(f, PackedVector2Array([Vector2(-0.0150, -0.088), Vector2(0.0150, -0.088), Vector2(0.0150, -0.016), Vector2(-0.0150, -0.016)]), 0.004, 0.0012, 0.0, ESCURO, ESCURO)
+	_placa(f, PackedVector2Array([Vector2(-0.0135, -0.1015), Vector2(0.0135, -0.1015), Vector2(0.0135, -0.0835), Vector2(-0.0135, -0.0835)]), 0.003, 0.0050, 0.002, BOTAO, ESCURO)
+
+
+## Placa que acompanha a cúpula, com beirada redonda e um vão em volta. pts em (x, z).
+static func _placa(f: FormaArma, pts: PackedVector2Array, canto: float, relevo: float, vao: float, tipo: int, tipo_vao: int, desloca := Vector3.ZERO) -> void:
+	const N := 30
+	# arredonda os cantos (encolhe e cresce) e espalha os pontos por igual
+	var redondo := Geometry2D.offset_polygon(Geometry2D.offset_polygon(pts, -canto, Geometry2D.JOIN_MITER)[0], canto, Geometry2D.JOIN_ROUND)[0]
+	var total := 0.0
+	for i in redondo.size():
+		total += redondo[i].distance_to(redondo[(i + 1) % redondo.size()])
+	var borda := PackedVector2Array()
+	var trecho := 0
+	var andou := 0.0
+	for k in N:
+		var alvo := total * k / N
+		while andou + redondo[trecho].distance_to(redondo[(trecho + 1) % redondo.size()]) < alvo:
+			andou += redondo[trecho].distance_to(redondo[(trecho + 1) % redondo.size()])
+			trecho += 1
+		borda.append(redondo[trecho].move_toward(redondo[(trecho + 1) % redondo.size()], alvo - andou))
+	var meio := Vector2.ZERO
+	for q in borda:
+		meio += q / N
+	var anel := func(encolhe: float, cresce: float, alto: float) -> PackedVector3Array:
+		var r := PackedVector3Array()
+		for i in N:
+			var reta := (borda[(i + 1) % N] - borda[i - 1]).normalized()
+			var fora := Vector2(reta.y, -reta.x)
+			if fora.dot(borda[i] - meio) < 0.0:
+				fora = -fora
+			var q := (borda[i] + fora * cresce).lerp(meio, encolhe)
+			# a placa afina para trás e entra lisa na cúpula
+			var fino := 1.0 - 0.55 * smoothstep(-0.060, 0.012, q.y)
+			r.append(Vector3(q.x, _altura(q.x, q.y) + alto * fino, q.y) - desloca)
+		return r
+	var dentro := Vector3(meio.x, _altura(meio.x, meio.y) - 0.06, meio.y) - desloca
+	if vao > 0.0:
+		f.pele([anel.call(0.0, vao, 0.0006), anel.call(0.0, -0.001, 0.0009)], [tipo_vao], dentro)
+	var bisel := minf(relevo * 0.55, 0.0042)
+	f.pele([anel.call(0.0, 0.0, -0.002), anel.call(0.0, 0.0, relevo - bisel), anel.call(0.0, -bisel * 0.35, relevo - bisel * 0.35), anel.call(0.0, -bisel, relevo),
+		anel.call(0.45, -bisel, relevo), anel.call(1.0, 0.0, relevo)], [tipo, tipo, tipo, tipo, tipo], dentro, [2], _na_gravura)
+
+
+## M1 (lado -1) e M2 (lado 1): cunha larga que começa na beirada da frente e sobe até a cúpula.
+static func _contorno_botao(lado: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	pts.append(Vector2(0.0160 * lado, -0.1012))
+	for i in 9:
+		var p := _planta(PI - lerpf(0.24, 1.50, i / 8.0), 0.94)
+		pts.append(Vector2(p.x * lado, p.y))
+	pts.append(Vector2(0.0790 * lado, 0.002))
+	pts.append(Vector2(0.052 * lado, 0.010))
+	pts.append(Vector2(0.0160 * lado, 0.011))
+	if lado < 0.0:
+		pts.reverse()
+	return pts
+
+
+static func _malha_botao(lado: float) -> ArrayMesh:
+	var f := FormaArma.new()
+	_placa(f, _contorno_botao(lado), 0.0055, 0.0085, 0.0028, BOTAO, ESCURO, DOBRA)
+	return f.fechar()
+
+
+## Pneu frisado, com os sulcos escuros. A origem é o eixo.
+static func _malha_roda(raio := 0.0365) -> ArrayMesh:
+	const GOMOS := 15
+	var f := FormaArma.new()
+	for i in GOMOS:
+		var a := TAU * i / GOMOS
+		var b := TAU * (i + 0.76) / GOMOS
+		var c := TAU * (i + 1.0) / GOMOS
+		var p := func(x: float, ang: float, r: float) -> Vector3: return Vector3(x, cos(ang) * r, sin(ang) * r)
+		var n := func(ang: float, x := 0.0) -> Vector3: return Vector3(x, cos(ang), sin(ang)).normalized()
+		for s: Array in [[-0.0115, 0.86, -0.0080, 1.0, -0.9], [-0.0080, 1.0, 0.0080, 1.0, 0.0], [0.0080, 1.0, 0.0115, 0.86, 0.9]]:
+			f.quad([p.call(s[0], a, raio * s[1]), p.call(s[0], b, raio * s[1]), p.call(s[2], b, raio * s[3]), p.call(s[2], a, raio * s[3])],
+				[n.call(a, s[4]), n.call(b, s[4]), n.call(b, s[4]), n.call(a, s[4])], RODA, [FormaArma.VAZIO, FormaArma.VAZIO, FormaArma.VAZIO, FormaArma.VAZIO],
+				[0.0, 0.0, 0.0, 0.0])
+		var m := (b + c) * 0.5
+		f.quad([p.call(-0.0105, b, raio * 0.88), p.call(-0.0105, c, raio * 0.88), p.call(0.0105, c, raio * 0.88), p.call(0.0105, b, raio * 0.88)], [n.call(m), n.call(m), n.call(m), n.call(m)], ESCURO)
+		for q: Array in [[b, 1.0], [c, -1.0]]:  # paredes do sulco
+			var lado: Vector3 = Vector3(0, -sin(q[0]), cos(q[0])) * q[1]
+			f.quad([p.call(-0.0085, q[0], raio), p.call(0.0085, q[0], raio), p.call(0.0085, q[0], raio * 0.88), p.call(-0.0085, q[0], raio * 0.88)], [lado, lado, lado, lado], ESCURO)
+	return f.fechar()
+
+
+## Moldura na parede do casco e o reforço de borracha. para: -1 = na frente, 1 = atrás.
+static func _saida_do_fio(f: FormaArma, para: float) -> void:
+	var z0 := (MEIO_COMPRIMENTO - 0.008) * para
 	var aneis: Array[PackedVector3Array] = []
-	var cores: Array = []
-	var camadas: Array = [[1.0, relevo, 1.0], [0.5, relevo, 1.0], [0.0, relevo, 1.0]]
-	if com_borda:
-		camadas = [[1.0, -0.0025, 0.70], [0.985, relevo * 0.70, 0.88], [0.88, relevo, 1.0], [0.45, relevo, 1.0], [0.0, relevo, 1.0]]
-	for camada: Array in camadas:
+	for c: Vector3 in [Vector3(0.0240, 0.0170, 0.0), Vector3(0.0240, 0.0170, 0.0125), Vector3(0.0205, 0.0140, 0.0165), Vector3(0.0125, 0.0105, 0.0165)]:
 		var anel := PackedVector3Array()
-		for i in lados:
-			var ang := TAU * (i + 0.5) / lados
-			var u := signf(cos(ang)) * pow(absf(cos(ang)), 0.42) * float(camada[0])
-			var v := signf(sin(ang)) * pow(absf(sin(ang)), 0.42) * float(camada[0])
-			var z := lerpf(z_frente, z_tras, v * 0.5 + 0.5)
-			var x: Vector2 = limites.call(v)
-			var px := lerpf(x.x, x.y, u * 0.5 + 0.5)
-			anel.append(Vector3(px, _altura(px, z) + float(camada[1]), z))
+		for i in 16:
+			var ang := TAU * (i + 0.5) / 16
+			anel.append(Vector3(signf(cos(ang)) * pow(absf(cos(ang)), 0.55) * c.x, SAIDA_CABO.y + signf(sin(ang)) * pow(absf(sin(ang)), 0.55) * c.y, z0 + c.z * para))
 		aneis.append(anel)
-		cores.append(cor * Color(camada[2], camada[2], camada[2]))
-	m.peca(aneis, cores, false, false, Vector3.UP)
+	f.pele(aneis, [CASCO, CASCO, ESCURO], Vector3(0, SAIDA_CABO.y, 0), [1])
+	f.mover = Transform3D(Basis(Vector3.UP, 0.0 if para < 0.0 else PI), Vector3.ZERO)
+	f.torno(SAIDA_CABO.y, [[-0.108, 0.0118], [-0.120, 0.0118], [-0.121, 0.0100], [-0.125, 0.0100], [-0.126, 0.0112], [-0.134, 0.0105], [-0.138, 0.0085], [-0.138, 0.0]], CABO, 10)
+	f.mover = Transform3D.IDENTITY
 
 
-static func _montar_malha() -> void:
-	var m := MalhaSuave.new()
-	var sombra := LILAS.darkened(0.20)
-	# casco: base mais escura, friso e cúpula
-	m.peca([_anel_casco(0.0, 0.92), _anel_casco(0.006, 0.985), _anel_casco(0.023, 1.0)],
-		[LILAS.darkened(0.34), LILAS.darkened(0.26), sombra], true)
-	m.peca([_anel_casco(0.023, 1.0), _anel_casco(0.0235, 0.982), _anel_casco(0.0255, 0.982), _anel_casco(0.026, 1.0)],
-		[TINTA, TINTA, TINTA, TINTA])
-	var brilho := LILAS.lightened(0.20)
-	m.peca([_anel_casco(0.026, 1.0), _anel_casco(PAREDE, 0.995), _anel_cupula(0.965), _anel_cupula(0.88),
-		_anel_cupula(0.72), _anel_cupula(0.48), _anel_cupula(0.22), _anel_cupula(0.0)],
-		[LILAS.darkened(0.08), LILAS.darkened(0.03), LILAS, LILAS, LILAS, LILAS.lightened(0.07), LILAS.lightened(0.10), LILAS.lightened(0.10)])
-	# reflexo de quadrinho no alto da cúpula
-	_placa(m, 0.024, 0.062, func(v: float) -> Vector2: return Vector2(-0.052 + v * 0.009, -0.010 - v * 0.006),
-		0.0009, brilho.lightened(0.18), 12, false)
-	# botões creme com um vão no meio, onde a rodinha aparece
-	for lado: float in [-1.0, 1.0]:
-		_placa(m, -0.097, -0.004, func(v: float) -> Vector2:
-			var z := lerpf(-0.097, -0.004, v * 0.5 + 0.5)
-			var fora := MEIA_LARGURA * pow(maxf(1.0 - pow(absf(z) / MEIO_COMPRIMENTO, 2.5), 0.0), 0.4)
-			return Vector2(0.0155, fora * 0.89) * lado, 0.0075, CREME)
-	_placa(m, -0.086, -0.006, func(_v: float) -> Vector2: return Vector2(-0.0145, 0.0145), 0.0008, LILAS.darkened(0.55), 8)
-	_placa(m, -0.099, -0.083, func(_v: float) -> Vector2: return Vector2(-0.0135, 0.0135), 0.0045, CREME.darkened(0.08), 8)
-	_rodinha(m, Vector3(0.0, _altura(0.0, -0.046) - 0.012, -0.046), 0.030)
-	# saída do fio: moldura na parede da frente e o reforço de borracha
-	var porta := Vector3(0.0, SAIDA_CABO.y, -MEIO_COMPRIMENTO + 0.006)
-	var moldura: Array[PackedVector3Array] = []
-	for c: Vector3 in [Vector3(0.0215, 0.0165, 0.0), Vector3(0.0215, 0.0165, -0.011), Vector3(0.0185, 0.0135, -0.0145), Vector3(0.0120, 0.0105, -0.0145)]:
-		var anel := PackedVector3Array()
-		for i in 12:
-			var ang := TAU * (i + 0.5) / 12
-			anel.append(porta + Vector3(signf(cos(ang)) * pow(absf(cos(ang)), 0.5) * c.x,
-				signf(sin(ang)) * pow(absf(sin(ang)), 0.5) * c.y, c.z))
-		moldura.append(anel)
-	m.peca(moldura, [sombra, LILAS.darkened(0.12), LILAS.darkened(0.05), TINTA], false, true)
-	var reforco: Array[PackedVector3Array] = []
-	for c: Vector2 in [Vector2(0.0105, -0.112), Vector2(0.0112, -0.128), Vector2(0.0092, -0.135)]:
-		reforco.append(MalhaSuave.circulo(Vector3(0, SAIDA_CABO.y, c.y), Vector3.RIGHT * c.x, Vector3.UP * c.x, 9))
-	m.peca(reforco, [CINZA.darkened(0.18), CINZA.darkened(0.06), CINZA.darkened(0.12)], false, true)
-	# embaixo: pezinhos e a lente vermelha, que aparecem com o mouse girando no ar
-	for x: float in [-0.046, 0.046]:
-		for z: float in [-0.062, 0.062]:
-			_disco(m, Vector3(x, -MEIO, z), Vector2(0.015, 0.008), 0.003, CINZA, 7)
-	_disco(m, Vector3(0, -MEIO, 0.0), Vector2(0.021, 0.016), 0.002, TINTA, 8)
-	_disco(m, Vector3(0, -MEIO - 0.001, 0.0), Vector2(0.011, 0.008), 0.003, LENTE, 7)
-
-	_malha = m.fechar()
-	var mat: StandardMaterial3D = material().duplicate()
-	var shader_contorno := Shader.new()
-	shader_contorno.code = """shader_type spatial;
-render_mode unshaded, cull_front, shadows_disabled;
-void vertex() { VERTEX += NORMAL * 0.0018; }
-void fragment() { ALBEDO = vec3(0.165, 0.106, 0.18); }
-"""
-	var contorno := ShaderMaterial.new()
-	contorno.shader = shader_contorno
-	mat.next_pass = contorno
-	_malha.surface_set_material(0, mat)
+## Pezinhos e a lente vermelha, que aparecem com o mouse girando no ar.
+static func _embaixo(f: FormaArma) -> void:
+	for q: Array in [[Vector3(-0.044, 0, -0.066), 0.013, CABO], [Vector3(0.044, 0, -0.066), 0.013, CABO], [Vector3(-0.044, 0, 0.066), 0.013, CABO], [Vector3(0.044, 0, 0.066), 0.013, CABO],
+			[Vector3.ZERO, 0.022, ESCURO], [Vector3(0, -0.001, 0), 0.012, LUZ]]:
+		f.mover = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), (q[0] as Vector3) + Vector3.DOWN * (MEIO - 0.001))
+		f.torno(0.0, [[0.0, q[1]], [-0.0035, float(q[1]) * 0.92], [-0.0035, 0.0]], q[2], 10)
+	f.mover = Transform3D.IDENTITY
 
 
-## Rodinha com frisos: gomos largos separados por sulcos escuros.
-static func _rodinha(m: MalhaSuave, centro: Vector3, raio: float) -> void:
-	var gomos := 14
-	var aneis: Array[PackedVector3Array] = []
-	var cores: Array = []
-	for camada: Array in [[-0.0125, 0.86], [-0.0095, 1.0], [0.0095, 1.0], [0.0125, 0.86]]:
-		var anel := PackedVector3Array()
-		var tons := PackedColorArray()
-		for i in gomos:
-			for k: Array in [[0.0, 0.93, 0.62], [0.16, 1.0, 1.0], [0.84, 1.0, 1.0]]:
-				var ang := TAU * (i + float(k[0])) / gomos
-				var r := raio * float(k[1]) * float(camada[1])
-				anel.append(centro + Vector3(float(camada[0]), sin(ang) * r, cos(ang) * r))
-				tons.append(MENTA.darkened(1.0 - float(k[2]) * (1.0 if camada[1] == 1.0 else 0.85)))
-		aneis.append(anel)
-		cores.append(tons)
-	# só a parte de cima aparece: o resto fica dentro do casco
-	var corte: Array[PackedVector3Array] = []
-	var cores_corte: Array = []
-	for a in aneis.size():
-		var anel := PackedVector3Array()
-		var tons := PackedColorArray()
-		for i in range(0, gomos * 3 / 2 + 1):
-			anel.append(aneis[a][i])
-			tons.append(cores[a][i])
-		corte.append(anel)
-		cores_corte.append(tons)
-	m.peca(corte, cores_corte, true, true)
-
-
-static func _disco(m: MalhaSuave, centro: Vector3, raio: Vector2, altura: float, cor: Color, lados: int) -> void:
-	var a := MalhaSuave.circulo(centro, Vector3.RIGHT * raio.x, Vector3.BACK * raio.y, lados)
-	var b := MalhaSuave.circulo(centro + Vector3.DOWN * altura, Vector3.RIGHT * raio.x * 0.9, Vector3.BACK * raio.y * 0.9, lados)
-	m.peca([a, b], [cor.darkened(0.2), cor], false, true)
+static func _malha_laco() -> ArrayMesh:
+	var f := FormaArma.new()
+	var c := Curve3D.new()
+	c.bake_interval = 0.018
+	c.add_point(SAIDA_CABO, Vector3.ZERO, Vector3(0.0, 0.0, -0.03))
+	c.add_point(SAIDA_CABO + Vector3(-0.040, -0.006, -0.092), Vector3(-0.004, 0, 0.042), Vector3(0.004, 0, -0.036))
+	c.add_point(SAIDA_CABO + Vector3(0.040, 0.004, -0.092), Vector3(-0.004, 0, -0.036), Vector3(0.004, 0, 0.042))
+	c.add_point(SAIDA_CABO, Vector3(0.0, 0.0, -0.03), Vector3.ZERO)
+	f.cordao(Array(c.get_baked_points()), Vector3.UP, 0.0078, CABO)
+	return f.fechar()

@@ -21,6 +21,9 @@ const ICONES_TURBO := {
 	"pingpong": preload("res://dados/hud/pingpong_turbo.png"),
 	"lanca_chamas": preload("res://dados/hud/lanca_chamas_turbo.png"),
 	"cafeteira": preload("res://dados/hud/cafeteira_turbo.png"),
+	"mouse_bumerangue": preload("res://dados/hud/mouse_bumerangue_turbo.png"),
+	"latencia_zero": preload("res://dados/hud/latencia_zero_turbo.png"),
+	"fibra_laser": preload("res://dados/hud/fibra_laser_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -32,6 +35,9 @@ const ICONES := {
 	"katana": preload("res://dados/hud/katana.png"),
 	"lanca_chamas": preload("res://dados/hud/lanca_chamas.png"),
 	"cafeteira": preload("res://dados/hud/cafeteira.png"),
+	"mouse_bumerangue": preload("res://dados/hud/mouse_bumerangue.png"),
+	"latencia_zero": preload("res://dados/hud/latencia_zero.png"),
+	"fibra_laser": preload("res://dados/hud/fibra_laser.png"),
 }
 ## Adesivos das Ping & Pong (cor de cada pistola) e da katana.
 const MENTA := Color("#74D4AA")
@@ -187,8 +193,17 @@ func _alfa_luneta() -> float:
 
 func _desenhar_luneta_latencia(c: Vector2, alfa: float) -> void:
 	var r := size.y * RAIO_LUNETA
-	draw_arc(c, r, 0.0, TAU, 96, Color(CONTORNO, alfa), 13.0, true)
-	draw_arc(c, r - 5.0, 0.0, TAU, 96, Color(LILAS, 0.82 * alfa), 3.0, true)
+	var espiao := atirador.ve_atraves()
+	var detalhe := Color("#5FF7DC") if espiao else LILAS
+	# aro: contorno grosso, lilás no meio e um fio claro por dentro
+	draw_arc(c, r + 5.0, 0.0, TAU, 96, Color(CONTORNO, alfa), 24.0, true)
+	draw_arc(c, r + 6.0, 0.0, TAU, 96, Color(LILAS.darkened(0.18), alfa), 14.0, true)
+	draw_arc(c, r + 9.0, PI * 1.08, PI * 1.62, 48, Color(LILAS.lightened(0.45), alfa), 4.0, true)
+	draw_arc(c, r - 9.0, 0.0, TAU, 96, Color(detalhe, 0.55 * alfa), 1.5, true)
+	if espiao:  # ponteiro do radar correndo na beirada, com rastro
+		var giro := Time.get_ticks_msec() * 0.0022
+		for i in 5:
+			draw_arc(c, r - 9.0, giro - 0.16 * (i + 1), giro - 0.16 * i, 6, Color(detalhe, alfa * (1.0 - i * 0.19)), 5.0, true)
 	for eixo in [Vector2.RIGHT, Vector2.DOWN]:
 		for sentido in [-1.0, 1.0]:
 			var d: Vector2 = eixo * sentido
@@ -199,12 +214,14 @@ func _desenhar_luneta_latencia(c: Vector2, alfa: float) -> void:
 			for graduacao: float in [0.38, 0.53, 0.68]:
 				var meio := c + d * r * graduacao
 				var lado := Vector2(-d.y, d.x) * 5.0
-				draw_line(meio - lado, meio + lado, Color(LILAS, alfa), 2.0, true)
+				draw_line(meio - lado, meio + lado, Color(detalhe, alfa), 2.0, true)
 	draw_circle(c, 2.6, Color(CONTORNO, alfa))
 	draw_circle(c, 1.3, Color(MENTA, alfa))
-	var ping := "0 ms"
-	var pulso := 0.74 + 0.26 * sin(Time.get_ticks_msec() * 0.006)
-	_texto(ping, c + Vector2(-_largura_texto(ping, 24) * 0.5, r * 0.76), 24, Color(MARFIM, alfa * pulso))
+	# o ping do visor: estoura no tiro e volta a zero quando dá para atirar de novo
+	var ping := atirador.ping_latencia()
+	var texto := "%d ms" % ping
+	var pulso := 0.74 + 0.26 * sin(Time.get_ticks_msec() * 0.006) if ping == 0 else 1.0
+	_texto(texto, c + Vector2(-_largura_texto(texto, 24) * 0.5, r * 0.76), 24, Color(MARFIM if ping == 0 else AMARELO, alfa * pulso))
 
 
 func _desenhar_mira_padrao(c: Vector2, abertura: float) -> void:
@@ -303,6 +320,9 @@ const TEMAS_TURBO := {
 	"escopta": {"fundo": Color("#FF6A5A"), "titulo": "GRITA", "fita": "cartuchos", "giro": -0.06},
 	"lanca_chamas": {"fundo": Color("#FF8A4C"), "titulo": "BAFO", "fita": "tanque", "giro": 0.05},
 	"cafeteira": {"fundo": Color("#FFB347"), "titulo": "ACORDA", "fita": "cafe", "giro": -0.04},
+	"mouse_bumerangue": {"fundo": Color("#FF7DBB"), "titulo": "ROEDOR", "giro": -0.05},
+	"latencia_zero": {"fundo": Color("#FFC94D"), "titulo": "ESPIÃO", "fita": "antenas", "giro": -0.044},
+	"fibra_laser": {"fundo": Color("#FF5FA8"), "titulo": "SERRA", "giro": -0.043},
 }
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},
@@ -316,6 +336,7 @@ const TEMAS := {
 	"cafeteira": {"fundo": Color("#DAB38A"), "titulo": "CAFÉ", "fita": "cafe", "giro": -0.04},
 	"chicote_rede": {"fundo": Color("#91CFEB"), "titulo": "CONECTA", "fita": "sinal", "giro": 0.04},
 	"latencia_zero": {"fundo": Color("#A7E3CC"), "titulo": "0 MS", "fita": "antenas", "giro": -0.044},
+	"fibra_laser": {"fundo": Color("#FF9DCE"), "titulo": "LUZ", "giro": -0.043},
 }
 const TEMA_PADRAO := {"fundo": Color("#F4E4C1"), "titulo": "", "fita": "risquinhos", "giro": 0.0}
 const LATAO := Color("#E9C47E")
@@ -728,11 +749,11 @@ func _desenhar_teclado(arma: Dictionary) -> void:
 
 func _desenhar_fibra(arma: Dictionary) -> void:
 	var base := (size - Vector2(MARGEM, MARGEM)).round()
-	var rosa := Color("#FF9DCE")
-	_caixa_adesivo(base + Vector2(-67, -21), Vector2(132, 34), -0.043, rosa)
-	var estado := "LUZ"
+	var tema: Dictionary = _do_turbo(arma, TEMAS_TURBO, TEMAS[Atirador.ID_LASER])
+	_caixa_adesivo(base + Vector2(-67, -21), Vector2(132, 34), tema["giro"], tema["fundo"])
+	var estado: String = tema["titulo"]
 	if atirador.resfriamento_fibra > 0.0:
-		estado = "LUZ  •  %.1f s" % atirador.resfriamento_fibra
+		estado += "  •  %.1f s" % atirador.resfriamento_fibra
 	_texto(estado, base + Vector2(-67 - _largura_texto(estado, 17) * 0.5, -15), 17, TINTA)
 	_caixa_adesivo(base + Vector2(-69, -52), Vector2(132, 18), 0.0, Color("#F7D6E7"))
 	var canto := base + Vector2(-129, -56)
@@ -751,7 +772,7 @@ func _desenhar_fibra(arma: Dictionary) -> void:
 
 
 func _desenhar_mouse(arma: Dictionary) -> void:
-	var tema: Dictionary = TEMAS[Atirador.ID_MOUSE]
+	var tema: Dictionary = _do_turbo(arma, TEMAS_TURBO, TEMAS[Atirador.ID_MOUSE])
 	var base := (size - Vector2(MARGEM, MARGEM)).round()
 	var na_mao := atirador.mouse_na_mao()
 	var fundo: Color = tema["fundo"]

@@ -52,7 +52,7 @@ func _initialize() -> void:
 	var tri := 0
 	for mi: MeshInstance3D in mostra.find_children("*", "MeshInstance3D", true, false):
 		tri += mi.mesh.get_faces().size() / 3
-	_confere(Loja._caixa_de(mostra).size.z > 0.34 and tri > 500 and tri <= 1500,
+	_confere(Loja._caixa_de(mostra).size.z > 0.34 and tri > 500 and tri <= 6000,
 		"modelo completo com %d triângulos, disponível para enquadrar no baú" % tri)
 	mostra.free()
 	caixa.estado = "esperando"
@@ -80,12 +80,12 @@ func _initialize() -> void:
 	var pente := a.pente()
 	for i in 30:
 		a._processar_fibra(1.0 / 60.0, true)
-	_confere(is_equal_approx(alvo.vida, Boneco.VIDA_MAX - 24.0) and tras.vida == Boneco.VIDA_MAX,
-		"meio segundo aplica 24 pontos ao primeiro alvo da linha")
-	_confere(modelo.get_node("Feixe").visible and a._som_fibra.playing and a.pente() == pente,
+	_confere(is_equal_approx(alvo.vida, Boneco.VIDA_MAX - float(a.arma()["dano"]) * 0.5) and tras.vida == Boneco.VIDA_MAX,
+		"meio segundo aplica metade do dano por segundo só ao primeiro alvo da linha")
+	_confere(a._feixe_ligado() and a._som_fibra.playing and a.pente() == pente,
 		"feixe permanece ligado com zumbido e sem gastar cargas")
 	a._processar_fibra(0.1, false)
-	_confere(not modelo.get_node("Feixe").visible and not a._som_fibra.playing and a.calor_fibra < 0.16,
+	_confere(not a._feixe_ligado() and not a._som_fibra.playing and a.calor_fibra < 0.16,
 		"soltar o botão apaga o feixe e inicia o resfriamento")
 
 	var parede := StaticBody3D.new()
@@ -99,8 +99,9 @@ func _initialize() -> void:
 	await _quadros(3)
 	var vida := alvo.vida
 	a._processar_fibra(0.5, true)
-	_confere(alvo.vida == vida and modelo.get_node("Feixe/Nucleo").global_position.z > -2.5,
+	_confere(alvo.vida == vida and (a._feixe_fibra._mat.get_shader_parameter("ate") as Vector3).z > -2.5,
 		"parede entre a ponteira e o alvo corta o feixe e bloqueia o dano")
+	_confere(CorteLaser.de(a)._pontas.has(a), "o feixe risca a parede em brasa")
 	parede.queue_free()
 	alvo.queue_free()
 	tras.queue_free()
@@ -119,6 +120,7 @@ func _initialize() -> void:
 		if z.soltos.has("braco_e"):
 			break
 		a._processar_fibra(0.1, true)
+	_confere(CorteLaser.de(a)._queimadas.has(z), "o feixe deixa a queimadura na pele")
 	var corte := z.find_child("Toco_braco_e", true, false) as MeshInstance3D
 	var peca_cortada := z.pecas.find_child("Peca0", true, false) if is_instance_valid(z.pecas) else null
 	var borda := peca_cortada.get_node("Corte") as MeshInstance3D if peca_cortada else null
@@ -138,9 +140,9 @@ func _initialize() -> void:
 	a._processar_fibra(2.0, false)
 	a._processar_fibra(2.9, true)
 	var giro := modelo.rotor.rotation.z
-	_confere(is_zero_approx(a.resfriamento_fibra) and modelo.get_node("Feixe").visible, "2,9 s ainda mantêm o feixe ligado")
+	_confere(is_zero_approx(a.resfriamento_fibra) and a._feixe_ligado(), "2,9 s ainda mantêm o feixe ligado")
 	a._processar_fibra(0.1, true)
-	_confere(is_equal_approx(a.resfriamento_fibra, 2.0) and not modelo.get_node("Feixe").visible
+	_confere(is_equal_approx(a.resfriamento_fibra, 2.0) and not a._feixe_ligado()
 		and modelo.get_node("Bracelete/Fumaca").emitting and modelo.rotor.rotation.z != giro,
 		"três segundos provocam a trava, apagam a ponteira e ativam fumaça e rotação")
 	a.trocar_para(a.indice_de("pistola"))
@@ -148,11 +150,11 @@ func _initialize() -> void:
 	a.trocar_para(id)
 	a._processar_fibra(0.74, true)
 	modelo = a._fibra
-	_confere(a.resfriamento_fibra > 0.0 and not modelo.get_node("Feixe").visible,
+	_confere(a.resfriamento_fibra > 0.0 and not a._feixe_ligado(),
 		"trocar e voltar preserva a trava pelo tempo restante")
 	a._processar_fibra(0.01, true)
 	a._processar_fibra(1.0 / 60.0, true)
-	_confere(is_zero_approx(a.resfriamento_fibra) and modelo.get_node("Feixe").visible,
+	_confere(is_zero_approx(a.resfriamento_fibra) and a._feixe_ligado(),
 		"o feixe volta após os dois segundos com o botão ainda pressionado")
 
 	main.queue_free()
