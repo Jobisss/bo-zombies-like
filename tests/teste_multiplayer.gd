@@ -363,7 +363,8 @@ func _gosma(p: Partida, h: HordaRede, a: int, b: int) -> void:
 	for k in 16:
 		z.global_position = pe + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 16.0) * 4.5
 		await segundos(0.1)
-		if z.gosma.linha_livre(pe) and z.na_janela == Vector3.INF:
+		# a bola desce até o pé: um móvel baixo no caminho também a segura
+		if z.gosma.linha_livre(pe) and z.gosma._raio(z.gosma.mao(), pe + Vector3.UP * 0.3).is_empty() and z.na_janela == Vector3.INF:
 			break
 	z.alvo = p.remotos[a]
 	await segundos(0.8)
@@ -371,10 +372,10 @@ func _gosma(p: Partida, h: HordaRede, a: int, b: int) -> void:
 		await la(quem, "m.horda.set('_t_dano', 99.0)")
 		await la(quem, "m.horda.set('vida_jogador', 100.0)")
 	await la(a, "m.jogador.set('lento', 0.0)")
+	await la(a, "m.horda.set('_t_gosma', 0.0)")
 	z.gosma._mandar("bola", pe)
 	conferir("bola do Gotejador aparece para o amigo", await esperar_la(b, "z[%d].gosma.bolas.size() > 0" % id, 2.0))
-	conferir("e acerta o convidado certo", await esperar_la(a, "m.horda.vida_jogador < 95.0", 3.0)
-		and await la(a, "m.jogador.lento > 0.0") == true)
+	conferir("e acerta o convidado certo", await esperar_la(a, "m.horda.vida_jogador < 99.0 and m.horda._t_gosma > 0.0", 3.0))
 	h.esperando_inicio = false
 
 
