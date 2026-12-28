@@ -528,7 +528,9 @@ func _armas(p: Partida, a: int, b: int) -> void:
 		conferir("%s: especial do convidado sai" % id, await la(a, "m.atirador.especiais.usar()") == true)
 		conferir("%s: o amigo vê o especial" % id, await esperar(func() -> bool: return fx.vistos.has("_fx_especial"), 3.0))
 		if id == "latencia_zero":
-			conferir("e congela a criatura do dono", await esperar(func() -> bool: return z._atordoado > 1.0 and z.vida < vida, 3.0), [z._atordoado, z.vida])
+			conferir("e o Sinal Total fica ligado para ele", await la(a, "m.atirador.especiais.ativo('latencia_zero')") == true)
+			await la(a, "m.atirador._aplicar_alvos({z[%d]: {'dano': 30.0, 'cabeca': false, 'ponto': Vector3(0, 0, 0), 'forca': 1.0, 'regioes': {'tronco': 30.0}, 'dir': Vector3(0, 0, -1)}}, Vector3(0, 0, 0))" % int(h.zumbis.find_key(z)))
+			conferir("e o tiro dele fere a criatura do dono", await esperar(func() -> bool: return not is_instance_valid(z) or z.vida < vida, 3.0))
 		elif id == "lanca_chamas":
 			await la(a, "m.atirador.lanca.acender(z[%d], 20.0, 0)" % int(h.zumbis.find_key(z)))
 			conferir("e queima a criatura do dono", await esperar(func() -> bool: return z.vida < vida, 3.0), z.vida)
