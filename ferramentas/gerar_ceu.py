@@ -2,6 +2,7 @@
 Uso: python3 ferramentas/gerar_ceu.py   (precisa de Pillow e numpy)
 Sai em dados/ceu/: ceu.png, astros.png, nuvens_altas.png, nuvens_baixas.png, serra.png,
 cidade_longe.png, cidade_meio.png e predios.png (atlas dos prédios 3D de perto).
+Depois rode ferramentas/gerar_rua.py: ele põe o arbusto e o capim no predios.png.
 Tudo é pintado no dobro do tamanho e reduzido; as faixas emendam nas pontas."""
 import math
 import os

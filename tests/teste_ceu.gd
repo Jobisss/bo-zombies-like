@@ -34,7 +34,7 @@ func _initialize() -> void:
 	main.jogador.travado = true
 	main.jogador.set_physics_process(false)
 	main.horda.ligada = false
-	for n in ["Ceu", "Astros", "Sol", "nuvens_altas", "nuvens_baixas", "serra", "cidade_longe", "cidade_meio", "Predios", "Coqueiros"]:
+	for n in ["Ceu", "Astros", "Sol", "nuvens_altas", "nuvens_baixas", "serra", "cidade_longe", "cidade_meio", "Predios", "Coqueiros", "Chao"]:
 		_confere(ceu.get_node_or_null(n) != null, "camada %s" % n)
 
 	# paralaxe: andando de lado, o mais longe muda menos de ângulo
@@ -63,6 +63,20 @@ func _initialize() -> void:
 	_confere(dentro == 0, "nada do fundo invade o mapa (%d pontos)" % dentro)
 	_confere(ceu.find_children("*", "CollisionShape3D", true, false).is_empty(), "o fundo não tem colisão")
 
+	# chão da rua: tapa tudo em volta, plano, virado para cima, e o terreno liso para de aparecer
+	var chao: Array = (ceu.get_node("Chao") as MeshInstance3D).mesh.surface_get_arrays(0)
+	var pts: PackedVector3Array = chao[Mesh.ARRAY_VERTEX]
+	var m2 := 0.0
+	var torto := 0
+	for k in range(0, pts.size(), 3):
+		var c := (pts[k + 1] - pts[k]).cross(pts[k + 2] - pts[k])
+		m2 += c.length() * 0.5
+		torto += 1 if c.y >= 0.0 or absf(pts[k].y) > 0.001 else 0  # frente horária: o produto aponta para baixo
+	var tudo := CeuCidade.area_do_mapa(main.construtor).grow(ChaoRua.LARGURA + ChaoRua.LONGE).get_area()
+	_confere(torto == 0, "chão plano e virado para cima (%d tortos)" % torto)
+	_confere(absf(m2 - tudo) < 1.0, "chão sem buraco nem pedaço em cima do outro (%.0f de %.0f m2)" % [m2, tudo])
+	_confere(main._terreno.mesh.get_surface_count() == 0 and main._terreno_forma.get_child_count() > 0, "o terreno liso só dá a colisão")
+
 	# aves: um bando atravessa, some e volta
 	var viu := false
 	var sumiu := false
@@ -84,6 +98,7 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 	_confere(main.ceu_cidade == null and not is_instance_valid(ceu), "ao sair do jogo o céu é apagado")
+	_confere(main._terreno.mesh.get_surface_count() == 1, "o terreno liso volta no Montador")
 	_confere(main.construtor._nos[i_velho].visible, "o painel antigo volta no Montador")
 	print("%d ok, %d falhas" % [_ok, _falhas])
 	quit(1 if _falhas else 0)
