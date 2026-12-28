@@ -516,7 +516,7 @@ func _armas(p: Partida, a: int, b: int) -> void:
 	if is_instance_valid(z) and not z.morto:
 		z.levar_dano(99999.0)
 	# --- ataques especiais do convidado (2º turbo)
-	for id: String in ["smg", "latencia_zero", "lanca_chamas"]:
+	for id: String in ["smg", "latencia_zero", "lanca_chamas", "fibra_laser"]:
 		z = h.nascer(0, false, j + Vector3(1.5, 0.1, 1.5))
 		var i: int = p.main.atirador.indice_de(id)
 		await la(a, "m.atirador.armas[%d].merge({'turbo': 2}, true)" % i)
@@ -535,6 +535,14 @@ func _armas(p: Partida, a: int, b: int) -> void:
 			await la(a, "m.atirador.lanca.acender(z[%d], 20.0, 0)" % int(h.zumbis.find_key(z)))
 			conferir("e queima a criatura do dono", await esperar(func() -> bool: return z.vida < vida, 3.0), z.vida)
 			conferir("e o dono vê a chama nela", await esperar(func() -> bool: return fx.vistos.has("_fx_fogo"), 3.0))
+		elif id == "fibra_laser":
+			# desliga o feixe sozinho dele e corta uma criatura nova na hora
+			await la(a, "m.atirador.especiais.set('modo_t', 0.0)")
+			z = h.nascer(0, false, j + Vector3(-1.5, 0.1, 1.5))
+			await segundos(1.2)
+			z.vida = 40.0
+			await la(a, "m.atirador.corte_real._cortar_agora(z[%d])" % int(h.zumbis.find_key(z)))
+			conferir("e o Corte Real parte a criatura do dono", await esperar(func() -> bool: return is_instance_valid(z) and z.morto and z.get_node_or_null("Partido") != null, 3.0), fx.vistos)
 		if is_instance_valid(z) and not z.morto:
 			z.levar_dano(99999.0)
 

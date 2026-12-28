@@ -83,6 +83,8 @@ const POS_FIBRA := Vector3(0.213, -0.145, -0.48)
 const FIBRA_TEMPO_QUENTE := 3.0
 const FIBRA_TRAVA := 2.0
 const FIBRA_PASSO := 0.10
+## De quanto em quanto tempo o feixe parado num objeto empurra e estraga ele (s).
+const FIBRA_EMPURRA := 0.35
 const POS_LATENCIA := Vector3(0.245, -0.228, -0.45)
 const POS_MIRA_LATENCIA := Vector3(0, -0.187, -0.44)
 const FOV_LATENCIA := 41.0
@@ -255,8 +257,12 @@ var resfriamento_fibra := 0.0
 var _fibra: ModeloFibraLaser
 var _som_fibra: AudioStreamPlayer
 var _fibra_tick := 0.0
-var _fibra_alvo := 0
-var _fibra_ponto := Vector3.ZERO
+var _fibra_passo := 0
+var _fibra_objeto: Object
+var _fibra_objeto_t := 0.0
+var _fibra_cortava := false
+var _feixe_fibra: FeixeLaser
+var corte_real := CorteReal.new(self)
 ## Lança-Chamas: as regras e quem está pegando fogo; o modelo na mão (normal ou dragão).
 var lanca: LancaChamas
 var _lanca_mao: ModeloLancaChamas
@@ -945,6 +951,7 @@ func _aplicar_alvos(alvos: Dictionary, origem: Vector3, bonus_membro: float = 1.
 				reg = {"tronco": dano}
 			if id == ID_LASER and boneco is Zumbi:
 				matou = boneco.levar_dano_regioes(reg, info["dir"], bonus_membro, ModeloFibraLaser.CORTE)
+				boneco._flash = 0.0  # quem mostra o golpe é a queimadura; ficaria branca o tempo todo
 			else:
 				matou = boneco.levar_dano_regioes(reg, info.get("dir", Vector3.ZERO), bonus_membro)
 			_efeito_soltos(boneco, origem, ModeloFibraLaser.CORTE if id == ID_LASER else Color("#D9B8F0"))
@@ -1188,7 +1195,7 @@ func _montar_modelo() -> void:
 			_fibra = ModeloFibraLaser.criar(true)
 			_fibra.name = "FibraLaser"
 			_modelo.add_child(_fibra)
-			pos_cano = ModeloFibraLaser.PONTA
+			pos_cano = _fibra.boca()
 			if _som_fibra.stream == null:
 				var wav := load("res://dados/sons/fibra_zumbido.wav") as AudioStreamWAV
 				if wav:
@@ -1252,6 +1259,8 @@ func _montar_modelo() -> void:
 			_latencia = _turbinada
 		if _turbinada is ModeloLancaChamas:
 			_lanca_mao = _turbinada
+		if _turbinada is ModeloFibraLaser:
+			_fibra = _turbinada
 		if not _turbinada.visores().is_empty():
 			_visores_lutogun = _turbinada.visores().duplicate()
 			_atualizar_visores_lutogun()
@@ -1809,13 +1818,29 @@ func _processar_fibra(delta: float, gatilho: bool) -> void:
 	var ef := _efeito(ID_LASER)
 	var quente := FIBRA_TEMPO_QUENTE * ef
 	var trava := FIBRA_TRAVA / ef
-	if resfriamento_fibra > 0.0:
+	var corta: bool = _fibra != null and _trocando <= 0.0 and especiais.ativo(ID_LASER)
+	if corta:
+		# Corte Real: sempre ligado, sem esquentar
+		if not _fibra_cortava:
+			corte_real.comecar()
+		calor_fibra = 0.0
+		resfriamento_fibra = 0.0
+		ligado = true
+		var fim := corte_real.passo(delta, arma())
+		_desenhar_feixe(_fibra.to_global(_fibra.boca()), fim, true)
+		_fibra_tick += delta
+		if _fibra_tick >= FIBRA_PASSO:
+			_fibra_tick = 0.0
+			_avisar("laser", [fim, true])
+	elif resfriamento_fibra > 0.0:
 		resfriamento_fibra = maxf(0.0, resfriamento_fibra - delta)
 		if is_zero_approx(resfriamento_fibra):
 			resfriamento_fibra = 0.0
 		calor_fibra = minf(resfriamento_fibra / trava, 1.0)
 	elif _fibra and gatilho:
 		var ativo := minf(delta, (1.0 - calor_fibra) * quente)
+		if not _feixe_ligado():
+			_tocar("laser_liga", randf_range(0.96, 1.06), -6.0)
 		_fibra_tick += ativo
 		var passos := int((_fibra_tick + 0.000001) / FIBRA_PASSO)
 		_fibra_tick = maxf(0.0, _fibra_tick - passos * FIBRA_PASSO)
@@ -1828,19 +1853,27 @@ func _processar_fibra(delta: float, gatilho: bool) -> void:
 			ligado = true
 	else:
 		calor_fibra = move_toward(calor_fibra, 0.0, delta * 0.65)
+	_fibra_cortava = corta
 	if _fibra:
 		_fibra.atualizar(delta, calor_fibra, resfriamento_fibra > 0.0, ligado)
 		if ligado:
-			_som_fibra.pitch_scale = lerpf(0.8, 1.55, calor_fibra)
+			_som_fibra.pitch_scale = 1.75 if corta else lerpf(0.8, 1.55, calor_fibra)
 			if _som_fibra.stream and not _som_fibra.playing:
 				_som_fibra.play()
 		else:
 			_parar_fibra()
 
 
+func _feixe_ligado() -> bool:
+	return _feixe_fibra != null and _feixe_fibra.visible
+
+
 func _parar_fibra() -> void:
-	_fibra_alvo = 0
 	_fibra_tick = 0.0
+	_fibra_objeto = null
+	if _feixe_ligado():
+		_feixe_fibra.apagar()
+		CorteLaser.de(self).levantar(self)
 	if _som_fibra.playing:
 		_som_fibra.stop()
 
@@ -1851,7 +1884,7 @@ func _apontar_fibra(tempo_dano: float) -> void:
 	var origem := cam.global_position
 	var dir := -cam.global_basis.z
 	var fim := origem + dir * float(a["alcance"])
-	var fonte := _fibra.to_global(ModeloFibraLaser.PONTA)
+	var fonte := _fibra.to_global(_fibra.boca())
 	var excluir: Array[RID] = [jogador.get_rid()]
 	var espaco := get_world_3d().direct_space_state
 	var consulta := PhysicsRayQueryParameters3D.create(origem, fim, MASCARA_TIRO, excluir)
@@ -1866,37 +1899,90 @@ func _apontar_fibra(tempo_dano: float) -> void:
 		if not obstrucao.is_empty():
 			hit = obstrucao
 			fim = hit["position"]
-	_fibra.mostrar_feixe(fim)
+	_desenhar_feixe(fonte, fim, false)
 	if tempo_dano > 0.0:
-		_avisar("laser", [fim])
+		_avisar("laser", [fim, false])
+	var marcas := CorteLaser.de(self)
+	var col: Object = hit.get("collider")
+	var alvo: Node3D = col.get_meta("boneco") if col and col.has_meta("boneco") else null
+	if col and alvo == null and not col.has_meta("rebote"):
+		_queimar_cenario(marcas, col, hit, dir, tempo_dano)
+	else:
+		marcas.levantar(self)
+		_fibra_objeto = null
+	if is_instance_valid(alvo) and not alvo.morto:
+		marcas.queimar(alvo, fim, dir)
 	if tempo_dano <= 0.0:
 		return
-	if hit.is_empty():
-		_fibra_alvo = 0
+	_fibra_passo = (_fibra_passo + 1) % 3
+	if col == null:
 		return
-	var col: Object = hit["collider"]
-	_poeira(fim, hit["normal"], ModeloFibraLaser.CORTE, 4)
+	marcas.faiscar(fim, hit["normal"], 2, 1.0, 1 if _fibra_passo == 0 else 0)
 	if col.has_meta("rebote"):
 		(col.get_meta("rebote") as SargentoRebote).refletir(fim, origem, float(a["dano"]) * tempo_dano)
-		_fibra_alvo = 0
 		return
-	var alvo: Node3D = col.get_meta("boneco", null) if col.has_meta("boneco") else null
 	if not is_instance_valid(alvo) or alvo.morto or (alvo is Boneco and not Boneco.ativos):
-		_fibra_alvo = 0
 		return
 	var regiao := regiao_de(alvo, col, fim)
 	var cabeca := regiao == "cabeca"
 	var valor := float(a["dano"]) * tempo_dano * (2.0 if cabeca else 1.0)
 	var alvos: Dictionary = {}
 	_somar_alvo(alvos, alvo, regiao, valor, fim, dir)
-	_sangue(fonte, fim, 1.0, cabeca, false, alvo)
-	var id_alvo := alvo.get_instance_id()
-	var passo := _fibra_ponto.distance_to(fim)
-	if _fibra_alvo == id_alvo and passo > 0.07 and passo < 0.40:
-		_sangue(fonte, _fibra_ponto.lerp(fim, 0.5), 1.0, false, false, alvo)
-	_fibra_alvo = id_alvo
-	_fibra_ponto = fim
+	if _fibra_passo == 0:
+		# o calor fecha a ferida: chia muito e sangra pouco
+		_sangue(fonte, fim, 1.0, false, false, alvo)
+		_tocar("fibra_chia", randf_range(0.9, 1.15), -11.0)
 	_aplicar_alvos(alvos, fonte, float(a.get("membro", 1.0)), ID_LASER)
+
+
+## O feixe na parede risca em brasa; no que se mexe ou quebra, empurra e estraga aos poucos.
+func _queimar_cenario(marcas: CorteLaser, col: Object, hit: Dictionary, dir: Vector3, tempo: float) -> void:
+	var solto: bool = col.has_meta("interativo") and not (col.has_meta("reacao") and col.get_meta("reacao")["tipo"] not in ["vidro", "lampada"])
+	if solto:
+		marcas.levantar(self)  # o risco ficaria no ar quando ele saísse do lugar
+	else:
+		marcas.riscar(self, hit["position"], hit["normal"])
+	if not col.has_meta("interativo"):
+		_fibra_objeto = null
+		return
+	if _fibra_objeto != col:
+		_fibra_objeto = col
+		_fibra_objeto_t = 0.0
+	_fibra_objeto_t += tempo
+	if _fibra_objeto_t >= FIBRA_EMPURRA:
+		col.get_meta("interativo").levar_tiro(col, hit["position"], dir, float(arma()["dano"]) * _fibra_objeto_t)
+		_fibra_objeto_t = 0.0
+
+
+func _desenhar_feixe(de: Vector3, ate: Vector3, corta: bool) -> void:
+	_raio_fibra().mostrar(de, ate, 0.0 if corta else calor_fibra, _fibra is ModeloFibraLaserTurbo, corta)
+
+
+func _raio_fibra() -> FeixeLaser:
+	if _feixe_fibra == null:
+		_feixe_fibra = FeixeLaser.new()
+		add_child(_feixe_fibra)
+	return _feixe_fibra
+
+
+## 2º turbo: feixe que sai do ponto de impacto para outra criatura (MecanicasTurbo).
+func _fx_ramo(i: int, ate: Vector3) -> void:
+	_raio_fibra().ramificar(i, ate)
+
+
+## Corte Real: "corta" (criatura z no plano que passa por ponto) e "varre" (objetos entre as direções
+## b e c, a partir do olho a). Roda também no PC dos amigos.
+func _fx_laser(tipo: String, z: Variant, ponto: Vector3, b: Vector3, c: Vector3) -> void:
+	if not is_inside_tree():
+		return
+	match tipo:
+		"corta":
+			if is_instance_valid(z):
+				CorteLaser.de(self).condenar(z, ponto, b, c)
+		"varre":
+			for i in get_tree().get_nodes_in_group("interativos"):
+				if i is Interativos and i.corte:
+					i.corte.passar(ponto, b, c, b.cross(c).normalized())
 
 
 # ----------------------------------------------------------------- carimbo demitido

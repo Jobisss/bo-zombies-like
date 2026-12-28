@@ -28,8 +28,9 @@ var _streams := {}
 var _laser_t := 0.0
 var _laser_ate := Vector3.ZERO
 var _laser_alvo := Vector3.ZERO
-var _feixe: MeshInstance3D
-var _aura: MeshInstance3D
+var _laser_corta := false
+var _laser_marca := 0.0
+var _feixe: FeixeLaser
 var _zumbido: AudioStreamPlayer3D
 var _fogo := []
 var _fogo_t := 0.0
@@ -68,10 +69,13 @@ static func empacotar(dados: Array) -> Array:
 		return {"z": d.get_meta("id_rede", 0)} if d is Zumbi else null)
 
 
-func _zumbi(d: Variant) -> Zumbi:
+func _zumbi(d: Variant, morto := false) -> Zumbi:
 	if not d is Dictionary:
 		return null
-	var z: Variant = partida.horda.zumbis.get(int(d.get("z", 0)))
+	var id := int(d.get("z", 0))
+	var z: Variant = partida.horda.zumbis.get(id)
+	if z == null and morto:
+		z = partida.horda.recem_mortos.get(id)
 	return z if is_instance_valid(z) else null
 
 
@@ -81,7 +85,7 @@ func mostrar(nome: String, dados: Array) -> void:
 	at.som_de_longe = _tocar
 	if nome.begins_with("_fx_"):
 		if at.has_method(nome):
-			at.callv(nome, dados.map(func(d: Variant) -> Variant: return _zumbi(d) if d is Dictionary and d.has("z") else d))
+			at.callv(nome, dados.map(func(d: Variant) -> Variant: return _zumbi(d, nome == "_fx_laser") if d is Dictionary and d.has("z") else d))
 	else:
 		_mostrar(nome, dados)
 	at.som_de_longe = Callable()
@@ -139,7 +143,11 @@ func _mostrar(nome: String, d: Array) -> void:
 			if _laser_t <= 0.0:
 				_laser_ate = d[0]
 			_laser_alvo = d[0]
+			_laser_corta = d[1]
 			_laser_t = LASER_SOME
+		"laser_ramo":
+			if _feixe and d[0] in [0, 1]:
+				_feixe.ramificar(d[0], d[1])
 		"fogo":  # [onde acaba, largura, Sopro do Dragão]
 			_fogo = [d[0], clampf(d[1], 0.5, 2.0), d[2]]
 			_fogo_t = LASER_SOME
@@ -220,8 +228,8 @@ func _atualizar_laser(delta: float) -> void:
 		return
 	_laser_t -= delta
 	if _feixe == null:
-		_aura = _linha(ModeloFibraLaser.ROSA)
-		_feixe = _linha(ModeloFibraLaser.LUZ)
+		_feixe = FeixeLaser.new()
+		add_child(_feixe)
 		_zumbido = AudioStreamPlayer3D.new()
 		_zumbido.unit_size = 4.0
 		_zumbido.max_distance = 30.0
@@ -234,17 +242,38 @@ func _atualizar_laser(delta: float) -> void:
 			_zumbido.stream = wav
 		add_child(_zumbido)
 	var liga := _laser_t > 0.0 and amigo.vivo()
-	_feixe.visible = liga
-	_aura.visible = liga
 	if not liga:
+		_feixe.apagar()
+		CorteLaser.de(self).levantar(self)
 		_zumbido.stop()
 		return
 	if _zumbido.stream and not _zumbido.playing:
 		_zumbido.play()
 	_laser_ate = _laser_ate.lerp(_laser_alvo, 1.0 - exp(-20.0 * delta))
 	var de := amigo.avatar.cano()
-	ModeloFibraLaser._linha(_feixe, de, _laser_ate, 0.007)
-	ModeloFibraLaser._linha(_aura, de, _laser_ate, 0.02 + 0.004 * sin(Time.get_ticks_msec() * 0.03))
+	_feixe.mostrar(de, _laser_ate, 0.0, amigo.turbo >= Turbo.NIVEL_MAX, _laser_corta)
+	_laser_marca -= delta
+	if _laser_marca <= 0.0:
+		_laser_marca = 0.05
+		_queimar_laser(de)
+
+
+## O risco na parede e a queimadura na pele nascem aqui mesmo, com um raio do cano dele até o fim.
+func _queimar_laser(de: Vector3) -> void:
+	var marcas := CorteLaser.de(self)
+	var q := PhysicsRayQueryParameters3D.create(de, _laser_ate + de.direction_to(_laser_ate) * 0.25,
+		1 if _laser_corta else Atirador.MASCARA_TIRO, [partida.jogador.get_rid()])
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	var col: Object = r.get("collider")
+	if col and col.has_meta("boneco"):
+		marcas.levantar(self)
+		marcas.queimar(col.get_meta("boneco"), r["position"], de.direction_to(_laser_ate))
+	elif col and not col.has_meta("interativo"):
+		marcas.riscar(self, r["position"], r["normal"], _laser_corta)
+	else:
+		marcas.levantar(self)
+	if col and randf() < 0.4:
+		marcas.faiscar(r["position"], r["normal"], 2, 1.0, 1 if randf() < 0.4 else 0)
 
 
 # ------------------------------------------------------------------ lança-chamas: jato contínuo
@@ -266,28 +295,6 @@ func _atualizar_fogo(delta: float) -> void:
 	if _ronco.stream and not _ronco.playing:
 		_ronco.play()
 	_fogo_sobra = at.lanca.desenho().jorrar(delta, _fogo_sobra, amigo.avatar.cano(), _fogo[0], _fogo[1], _fogo[2])
-
-
-func _linha(cor: Color) -> MeshInstance3D:
-	var c := CylinderMesh.new()
-	c.top_radius = 1.0
-	c.bottom_radius = 1.0
-	c.height = 1.0
-	c.radial_segments = 6
-	c.rings = 0
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = cor
-	if cor == ModeloFibraLaser.ROSA:
-		mat.albedo_color.a = 0.55
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	c.material = mat
-	var mi := MeshInstance3D.new()
-	mi.mesh = c
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.top_level = true
-	add_child(mi)
-	return mi
 
 
 # ------------------------------------------------------------------ carimbo

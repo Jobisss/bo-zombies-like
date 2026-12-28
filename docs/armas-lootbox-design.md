@@ -128,11 +128,13 @@ A ideia dele continua: a cafeteira na esquerda enche a xícara na direita e voc�
 - **Forma:** um carretel de fibra óptica preso no antebraço, com uma ponteira tipo caneta laser
   na mão. O cabo vai do carretel até a ponteira.
 - **Cores:** carretel amarelo-manteiga, ponteira lilás, fibra rosa-neon que brilha.
-- **Tiro:** um feixe rosa fino e reto, com pontinhos de luz correndo por dentro. Onde bate, sai
-  faísca e sangue em linha (corta como se fosse uma linha de costura).
+- **Tiro:** um feixe rosa de miolo branco, com pulsos de luz correndo para o alvo e uma estrela onde
+  bate (`scripts/feixe_laser.gd`). Na parede deixa um risco em brasa que esfria e vira carvão; em
+  cadeira, monitor e vidro, empurra e estraga aos poucos.
 - **Esquentar:** o carretel vai ficando vermelho e soltando fumaça. Ao superaquecer, a ponteira
   apaga e o carretel gira sozinho por 2 s esfriando.
-- **No zumbi:** braço e perna caem com corte reto e brilho rosa na borda.
+- **No zumbi:** o feixe desenha uma queimadura na pele, que anda com o corpo e vai apagando
+  (`scripts/corte_laser.gd`). Braço e perna caem com corte reto e brilho rosa na borda.
 - **HUD:** adesivo rosa, apelido "LUZ". A fita é um termômetro que vai do menta ao vermelho.
 - **Som:** zumbido contínuo que sobe de tom quando esquenta.
 
@@ -227,7 +229,7 @@ Aberta. A ideia que entrar aqui deve resolver um problema que as outras 9 ainda 
 | Xícara Escaldante | o gato acorda: xícara preta de olho arregalado e cafeteira de cobre com cúpula borbulhando e relógio de pressão (`scripts/modelo_cafeteira_turbo.gd`); quem cai derruba o vizinho e assim por diante, com metade do dano: STRIKE | Onda de Café: uma onda corre 14 m, leva e derruba todo mundo e deixa poças; metade do dano em chefe, que não sai do lugar (`scripts/onda_cafe.gd`) |
 | Chicote | 5 criaturas trabalham para você, e o cabo pluga até 3 de uma vez | Briga Geral: por 10 s, todas as criaturas até 14 m (menos chefes) largam os jogadores e se batem; espera de 35 s |
 | Latência Zero | vira um satélite espião: folha dourada, parabólica no cano, painéis solares e visor de radar (`scripts/modelo_latencia_turbo.gd`); com ela na mão as criaturas atrás das paredes aparecem acesas no mapa inteiro (`scripts/raio_x.gd`), o tiro atravessa qualquer parede (com metade do dano) e a luneta aproxima mais | Sinal Total: por 10 s o tiro atravessa paredes com 100% do dano e o raio X fica dourado |
-| Fibra Laser | o feixe se divide para mais 2 (50%) | Varredura |
+| Fibra Laser | o carretel vira uma serra de luz e a caneta ganha um cristal preso em garras (`scripts/modelo_fibra_laser_turbo.gd`); o feixe leva três fibras trançadas e se divide para mais 2 (50%) | Corte Real: por 4 s o feixe não esquenta, atravessa tudo até 14 m e corta no lugar exato por onde passa (`scripts/corte_real.gd`): quem morre cai partido em dois (`scripts/corpo_partido.gd`), cadeira, monitor, vaso, caixote, palete, armário e sofá são fatiados (`scripts/corte_objetos.gd`) e a parede fica com o risco em brasa; móvel cortado volta na onda seguinte; metade do dano em chefe, que não é partido |
 | Teclado | 3 teclas voam em quem está longe (50%) | Ctrl + Alt + Del |
 | Carimbo | a explosão demite mais 2 que sobraram | Demissão em Massa |
 

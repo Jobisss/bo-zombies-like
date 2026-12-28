@@ -500,6 +500,7 @@ func _morreu(id: int, membros: int) -> void:
 	var z: Variant = horda.zumbis.get(id)
 	horda.zumbis.erase(id)
 	if is_instance_valid(z):
+		horda.lembrar_morto(id, z)
 		(z as ZumbiRemoto).morrer_de_longe(membros)
 
 

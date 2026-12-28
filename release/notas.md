@@ -22,6 +22,7 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - Ping & Pong: duas pistolas de raio, e o raio salta de um monstro para o outro. Na tecla **G**, ele salta 14 vezes.
 - EscoPTa: um megafone no cano que atira aos gritos, com as 30 balas num tambor em estrela.
 - Mouse Bumerangue: um rato de verdade, com o fio de rabo. Quem ele acerta fica selecionado e sofre mais dano. Na tecla **G**, ele seleciona a horda e clica em "Excluir".
+- Fibra Laser: uma serra de luz, com um cristal na ponta. Na tecla **G**, por 4 segundos o feixe corta de verdade: monstros caem partidos em dois e cadeiras, monitores, caixotes e móveis são fatiados bem onde ele passou.
 - Latência Zero: um satélite espião. Com ele na mão você vê os monstros através das paredes, no mapa inteiro, e o tiro atravessa paredes. Na tecla **G**, por 10 segundos ele atravessa com o dano inteiro.
 
 **Lança-Chamas, arma nova**
@@ -41,6 +42,9 @@ Para **Windows 64 bits**. Em desenvolvimento.
 
 **Latência Zero refeita**
 - Rifle novo, com cano de antena e visor de ping: o número estoura no tiro e volta a 0 ms quando dá para atirar de novo.
+
+**Fibra Laser refeita**
+- Bracelete com carretel e caneta novos. O feixe risca a parede em brasa e deixa a queimadura desenhada nos monstros.
 
 **O prédio reage a você**
 - Lâmpadas quebram e a luz delas some até a onda seguinte. Vidros trincam e estouram, vasos quebram, plantas desviam e carros disparam o alarme.

@@ -177,6 +177,14 @@ varying vec3 v_luz;
 varying float v_d;
 varying float v_cima;
 varying float v_recorte;
+// Fibra Laser: por onde o feixe passou na pele (w = calor; negativo = não emenda com o anterior)
+uniform int brasas = 0;
+uniform vec4 brasa[6];
+uniform vec3 brasa_rumo = vec3(0.0, 0.0, 1.0); // para onde ia o feixe: a caixa do tiro fica um pouco à frente da pele
+// e o talho do Corte Real: plano no espaço do corpo
+uniform vec4 talho = vec4(0.0);
+uniform float talho_quente = 0.0;
+/*PARTIDO*/
 void vertex() {
 	altura_rebote = VERTEX.y;
 	v_corpo = VERTEX;
@@ -229,7 +237,34 @@ void fragment() {
 		cor += vec3(0.32, 0.015, 0.0) * v_recorte;
 		cor = mix(cor, vec3(1.0, 0.02 + pisca * 0.22, 0.025), smoothstep(1.92, 1.96, altura_rebote));
 	}
+	if (brasas > 0) {
+		float perto = 1.0;
+		float calor = 0.0;
+		for (int i = 0; i < brasas; i++) {
+			vec3 d = v_corpo - brasa[i].xyz;
+			float fundo = dot(d, brasa_rumo);
+			d -= brasa_rumo * fundo;
+			if (brasa[i].w > 0.0 && i > 0) {
+				vec3 ab = brasa[i - 1].xyz - brasa[i].xyz;
+				ab -= brasa_rumo * dot(ab, brasa_rumo);
+				d -= ab * clamp(dot(d, ab) / max(dot(ab, ab), 0.000001), 0.0, 1.0);
+			}
+			float r = length(d) + max(abs(fundo - 0.12) - 0.32, 0.0);
+			if (r < perto) { perto = r; calor = abs(brasa[i].w); }
+		}
+		// carvão em volta, brasa rosa e o miolo branco enquanto está quente
+		cor = mix(cor, vec3(0.045, 0.016, 0.055), step(perto, 0.040));
+		cor = mix(cor, vec3(0.95, 0.02, 0.24), step(perto, 0.036 * calor + 0.005));
+		cor = mix(cor, vec3(1.0, 0.82, 0.90), step(perto, 0.020 * calor * step(0.25, calor)));
+	}
+	if (talho_quente > 0.0) {
+		float d = abs(dot(v_corpo, talho.xyz) - talho.w);
+		cor = mix(cor, vec3(0.045, 0.016, 0.055), step(d, 0.030));
+		cor = mix(cor, vec3(0.98, 0.03, 0.26), step(d, 0.022 * talho_quente + 0.003));
+		cor = mix(cor, vec3(1.0, 0.88, 0.93), step(d, 0.011 * talho_quente));
+	}
 	ALBEDO = mix(cor, vec3(1.0), flash);
+	/*MIOLO*/
 }
 """
 	return _shader
@@ -643,6 +678,24 @@ func regiao_do_ponto(ponto: Vector3, parte: String = "corpo") -> String:
 		if d < md:
 			md = d
 			melhor = nome
+	return melhor
+
+
+## O osso mais perto de um ponto dado no espaço do esqueleto (marcas que andam com o corpo).
+func osso_do_ponto(local: Vector3) -> int:
+	var raiz := _esq.get_bone_global_pose(Osso.RAIZ).origin
+	var cab := _esq.get_bone_global_pose(Osso.CABECA).origin
+	var melhor := Osso.CABECA if local.y > cab.y else Osso.TRONCO
+	var md := 0.0 if melhor == Osso.CABECA else _dist_seg(local, raiz, cab) - 0.16 * _esc
+	for nome in MEMBROS:
+		if soltos.has(nome):
+			continue
+		var t := _esq.get_bone_global_pose(MEMBROS[nome])
+		var braco: bool = nome.begins_with("braco")
+		var d := _dist_seg(local, t.origin, t * ((PONTA_BRACO if braco else PONTA_PERNA) * _esc)) - (0.09 if braco else 0.12) * _esc
+		if d < md:
+			md = d
+			melhor = MEMBROS[nome]
 	return melhor
 
 

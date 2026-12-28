@@ -268,10 +268,11 @@ func _dividir_feixe(alvos: Dictionary) -> void:
 	var z: Variant = alvos.keys()[0]
 	var ponto: Vector3 = alvos[z]["ponto"]
 	var valor: float = float(alvos[z]["dano"]) * FEIXE_DANO / (2.0 if alvos[z]["cabeca"] else 1.0)
-	var cores := [Color("#FFE06B"), Color("#63E6FF")]
 	var i := 0
 	for outro in perto(ponto, FEIXE_ALCANCE, 2, [z]):
-		_fx("raio", ponto, outro.centro() + Vector3.UP * 0.2, 0.03, cores[i])
+		atirador._fx_ramo(i, outro.centro() + Vector3.UP * 0.2)
+		atirador._avisar("laser_ramo", [i, outro.centro() + Vector3.UP * 0.2])
+		CorteLaser.de(atirador).queimar(outro, outro.centro() + Vector3.UP * 0.2 - ponto.direction_to(outro.centro()) * 0.2, ponto.direction_to(outro.centro()))
 		bater("fibra_laser", outro, valor, ponto, float(atirador.arma().get("membro", 1.0)))
 		i += 1
 

@@ -26,7 +26,7 @@ const ROUPAS := {
 	"cafeteira": {"base": Color(0.4, 0.2, 0.12, 0.45), "brilho": Color("#FFD27A"), "padrao": BOLINHAS, "malha": "Xicara"},  # nível 2: MODELOS
 	"chicote_rede": {"base": Color(0.08, 0.16, 0.2, 0.5), "brilho": Color("#92F898"), "padrao": CIRCUITO, "malha": "Alicate"},
 	"latencia_zero": {"base": Color(0.1, 0.3, 0.42, 0.45), "brilho": Color("#A8FFF0"), "padrao": HOLOGRAMA, "malha": "Carcaca"},  # nível 2: MODELOS
-	"fibra_laser": {"base": Color(0.27, 0.08, 0.3, 0.5), "brilho": Color("#FF62AD"), "padrao": CIRCUITO, "malha": "Ponteira"},
+	"fibra_laser": {"base": Color(0.27, 0.08, 0.3, 0.5), "brilho": Color("#FF62AD"), "padrao": CIRCUITO, "malha": "Ponteira"},  # nível 2: MODELOS
 	"teclado_mecanico": {"base": Color(0.2, 0.14, 0.3, 0.62), "brilho": Color("#FF9A3C"), "padrao": RGB, "malha": "CarcacaETeclas"},
 	"carimbo_demitido": {"base": Color(0.28, 0.05, 0.12, 0.45), "brilho": Color("#FFD35C"), "padrao": BOLINHAS, "malha": "CaboEMatriz"},
 }
@@ -43,10 +43,11 @@ const MODELOS := {
 	"cafeteira": preload("res://scripts/modelo_cafeteira_turbo.gd"),
 	"mouse_bumerangue": preload("res://scripts/modelo_mouse_turbo.gd"),
 	"latencia_zero": preload("res://scripts/modelo_latencia_turbo.gd"),
+	"fibra_laser": preload("res://scripts/modelo_fibra_laser_turbo.gd"),
 }
 ## Malhas que ficam como são: letreiros, telas, luz do feixe, sangue da lâmina, líquido.
 const FORA := ["Marfim", "Tela", "Painel", "Energia", "EnergiaVerde", "EnergiaEscura", "Abertura", "SangueNaLamina",
-	"RastroCorte", "Liquido", "CafeDaChaleira", "Bitonet", "BordaRGB", "Nucleo", "Halo", "PulsoDeLuz", "Lente",
+	"RastroCorte", "Liquido", "CafeDaChaleira", "Bitonet", "BordaRGB", "Fio",
 	"CascaTranslucida", "Tinta", "ChamaPiloto"]
 
 const SHADER := """shader_type spatial;
@@ -206,7 +207,9 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(ModeloLancaChamas.criar())
 	ponto.add_child(ModeloMouseBumerangue.criar())
 	ponto.add_child(SelecaoMouse.amostra())
+	ponto.add_child(CorteLaser.amostra())
 	ponto.add_child(ModeloLatencia.criar())
+	ponto.add_child(ModeloFibraLaser.criar())
 	ponto.add_child(RaioX.amostra())
 	ponto.add_child(OndaCafe.amostra())
 	# o nome junta todas as letras que vão aparecer
@@ -315,15 +318,6 @@ static func _pecas(id: String, p: Node3D) -> void:
 			var anel := _girar(p, Vector3(0, 0.005, -0.02), Vector3.FORWARD, 2.0)
 			_mi(anel, _aro(0.050, 0.008), Vector3.ZERO, luz, true, deitado)
 			_mi(anel, _bloco(0.018, 0.018, 0.018), Vector3(0, 0.048, 0), Color("#FFFFFF"), true)
-		"fibra_laser":  # prisma que gira na ponta e três fibras coloridas
-			var prisma := _girar(p, Vector3(0, 0.062, -0.215), Vector3.UP, 2.6)
-			var tri := PrismMesh.new()
-			tri.size = Vector3(0.056, 0.052, 0.030)
-			_mi(prisma, tri, Vector3.ZERO, Color("#E9FBFF"), true)
-			_mi(prisma, _bloco(0.060, 0.007, 0.034), Vector3(0, -0.028, 0), Color("#7A3FA0"))
-			for i in 3:
-				_mi(p, _tubo(0.0055, 0.19, 6), Vector3(-0.026 + i * 0.026, 0.030 if i == 1 else 0.022, -0.115),
-					[Color("#FF5D7E"), Color("#FFE06B"), Color("#63E6FF")][i], true, deitado)
 		"teclado_mecanico":  # dois escapamentos e as teclas G A M E em chamas, mais altas
 			for lado in [-1.0, 1.0]:
 				_mi(p, _tubo(0.021, 0.30, 10), Vector3(lado * 0.170, -0.010, -0.30), METAL, false, deitado)

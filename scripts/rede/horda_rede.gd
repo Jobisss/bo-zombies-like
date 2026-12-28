@@ -313,11 +313,22 @@ func nascer_remoto(id: int, tipo: int, corre: bool, pos: Vector3, giro: float, v
 		interativos.empurradores.append(z)
 
 
+## Os últimos que morreram: o desenho do corte que matou pode chegar depois da notícia da morte.
+var recem_mortos := {}
+
+
+func lembrar_morto(id: int, z: Zumbi) -> void:
+	recem_mortos[id] = z
+	if recem_mortos.size() > 24:
+		recem_mortos.erase(recem_mortos.keys()[0])
+
+
 func criatura_morreu(z: Zumbi) -> void:
 	super(z)
 	if dono:
 		var id: int = z.get_meta("id_rede")
 		zumbis.erase(id)
+		lembrar_morto(id, z)
 		# espera o fim do golpe: a cabeça só solta depois de _morrer
 		(func() -> void:
 			if is_instance_valid(partida) and is_instance_valid(z):

@@ -13,6 +13,7 @@ const PALETAS := {
 	"cafeteira": Color(0, 0, 0, 0), "cafeteira_turbo": Color(0, 0, 0, 0),
 	"mouse_bumerangue": Color(0, 0, 0, 0), "mouse_bumerangue_turbo": Color(0, 0, 0, 0),
 	"latencia_zero": Color(0, 0, 0, 0), "latencia_zero_turbo": Color(0, 0, 0, 0),
+	"fibra_laser": Color(0, 0, 0, 0), "fibra_laser_turbo": Color(0, 0, 0, 0),
 }
 const CONTORNO := Color("#292433")
 
@@ -110,6 +111,10 @@ func _modelo(id: String) -> Node3D:
 			return ModeloLatencia.criar()
 		"latencia_zero_turbo":
 			return ModeloLatenciaTurbo.new()
+		"fibra_laser":
+			return ModeloFibraLaser.criar()
+		"fibra_laser_turbo":
+			return ModeloFibraLaserTurbo.new()
 		"katana_turbo":
 			return ModeloKatanaTurbo.new()
 		"escopta":

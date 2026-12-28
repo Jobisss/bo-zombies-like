@@ -23,6 +23,7 @@ const ICONES_TURBO := {
 	"cafeteira": preload("res://dados/hud/cafeteira_turbo.png"),
 	"mouse_bumerangue": preload("res://dados/hud/mouse_bumerangue_turbo.png"),
 	"latencia_zero": preload("res://dados/hud/latencia_zero_turbo.png"),
+	"fibra_laser": preload("res://dados/hud/fibra_laser_turbo.png"),
 }
 const ICONES := {
 	"pistola": preload("res://dados/hud/pistola.png"),
@@ -36,6 +37,7 @@ const ICONES := {
 	"cafeteira": preload("res://dados/hud/cafeteira.png"),
 	"mouse_bumerangue": preload("res://dados/hud/mouse_bumerangue.png"),
 	"latencia_zero": preload("res://dados/hud/latencia_zero.png"),
+	"fibra_laser": preload("res://dados/hud/fibra_laser.png"),
 }
 ## Adesivos das Ping & Pong (cor de cada pistola) e da katana.
 const MENTA := Color("#74D4AA")
@@ -320,6 +322,7 @@ const TEMAS_TURBO := {
 	"cafeteira": {"fundo": Color("#FFB347"), "titulo": "ACORDA", "fita": "cafe", "giro": -0.04},
 	"mouse_bumerangue": {"fundo": Color("#FF7DBB"), "titulo": "ROEDOR", "giro": -0.05},
 	"latencia_zero": {"fundo": Color("#FFC94D"), "titulo": "ESPIÃO", "fita": "antenas", "giro": -0.044},
+	"fibra_laser": {"fundo": Color("#FF5FA8"), "titulo": "SERRA", "giro": -0.043},
 }
 const TEMAS := {
 	"pistola": {"fundo": Color("#9ED9B0"), "titulo": "RD", "fita": "balas", "giro": -0.05},
@@ -333,6 +336,7 @@ const TEMAS := {
 	"cafeteira": {"fundo": Color("#DAB38A"), "titulo": "CAFÉ", "fita": "cafe", "giro": -0.04},
 	"chicote_rede": {"fundo": Color("#91CFEB"), "titulo": "CONECTA", "fita": "sinal", "giro": 0.04},
 	"latencia_zero": {"fundo": Color("#A7E3CC"), "titulo": "0 MS", "fita": "antenas", "giro": -0.044},
+	"fibra_laser": {"fundo": Color("#FF9DCE"), "titulo": "LUZ", "giro": -0.043},
 }
 const TEMA_PADRAO := {"fundo": Color("#F4E4C1"), "titulo": "", "fita": "risquinhos", "giro": 0.0}
 const LATAO := Color("#E9C47E")
@@ -745,11 +749,11 @@ func _desenhar_teclado(arma: Dictionary) -> void:
 
 func _desenhar_fibra(arma: Dictionary) -> void:
 	var base := (size - Vector2(MARGEM, MARGEM)).round()
-	var rosa := Color("#FF9DCE")
-	_caixa_adesivo(base + Vector2(-67, -21), Vector2(132, 34), -0.043, rosa)
-	var estado := "LUZ"
+	var tema: Dictionary = _do_turbo(arma, TEMAS_TURBO, TEMAS[Atirador.ID_LASER])
+	_caixa_adesivo(base + Vector2(-67, -21), Vector2(132, 34), tema["giro"], tema["fundo"])
+	var estado: String = tema["titulo"]
 	if atirador.resfriamento_fibra > 0.0:
-		estado = "LUZ  •  %.1f s" % atirador.resfriamento_fibra
+		estado += "  •  %.1f s" % atirador.resfriamento_fibra
 	_texto(estado, base + Vector2(-67 - _largura_texto(estado, 17) * 0.5, -15), 17, TINTA)
 	_caixa_adesivo(base + Vector2(-69, -52), Vector2(132, 18), 0.0, Color("#F7D6E7"))
 	var canto := base + Vector2(-129, -56)

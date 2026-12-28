@@ -20,12 +20,12 @@ const FICHAS := {
 	"cafeteira": {"nome": "Onda de Café", "desc": "uma onda corre 14 m, leva todo mundo e derruba", "espera": 28.0, "dano": 1.5, "cor": Color("#DAB38A")},
 	"chicote_rede": {"nome": "Briga Geral", "desc": "por 10 s as criaturas em volta se batem entre si", "espera": 35.0, "dano": 0.0, "cor": Color("#91CFEB")},
 	"latencia_zero": {"nome": "Sinal Total", "desc": "por 10 s o tiro atravessa paredes com 100% do dano", "espera": 30.0, "dano": 1.0, "cor": Color("#FFC94D")},
-	"fibra_laser": {"nome": "Varredura", "desc": "giro de laser que corta as pernas", "espera": 25.0, "dano": 1.7, "cor": Color("#FF94C9")},
+	"fibra_laser": {"nome": "Corte Real", "desc": "por 4 s o feixe corta no meio criaturas e objetos", "espera": 28.0, "dano": 1.5, "cor": Color("#FF94C9")},
 	"teclado_mecanico": {"nome": "Ctrl + Alt + Del", "desc": "3 ondas de choque para a frente", "espera": 22.0, "dano": 1.2, "cor": Color("#B9A6DA")},
 	"carimbo_demitido": {"nome": "Demissão em Massa", "desc": "demite até 12 de uma vez", "espera": 40.0, "dano": 1.0, "cor": Color("#E65761")},
 }
 ## Especiais que ligam um modo por alguns segundos.
-const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "latencia_zero": 10.0, "lanca_chamas": 5.0, "chicote_rede": ServicoChicote.TEMPO_BRIGA}
+const DURACAO := {"pistola": 8.0, "smg": 3.0, "lutogun": 10.0, "escopta": 4.0, "latencia_zero": 10.0, "lanca_chamas": 5.0, "fibra_laser": 4.0, "chicote_rede": ServicoChicote.TEMPO_BRIGA}
 ## Briga Geral: até onde pega, em volta do jogador (atravessa parede).
 const RAIO_BRIGA := 14.0
 ## Último Adeus: quantos espíritos, até onde (do jogador) caçam e a velocidade do voo.
@@ -119,7 +119,7 @@ func usar() -> bool:
 		"cafeteira": _onda_de_cafe(a)
 		"chicote_rede": saiu = _briga_geral(a)
 		"latencia_zero": _modo("latencia_zero", "SINAL TOTAL!", "latencia_piu", 0.45)
-		"fibra_laser": _varredura(a)
+		"fibra_laser": _modo("fibra_laser", "CORTE REAL!", "laser_liga", 0.7)
 		"teclado_mecanico": _ctrl_alt_del(a)
 		"carimbo_demitido": saiu = _demissao(a)
 	if not saiu:
@@ -605,26 +605,6 @@ func _briga_geral(a: Dictionary) -> bool:
 			_fx("cabo", de, lista[i].centro(), 0.0, cor)
 		ServicoChicote.pedir(lista[i], ServicoChicote.Modo.BRIGA, Turbo.nivel(a))
 	return true
-
-
-func _varredura(a: Dictionary) -> void:
-	const RAIO := 8.5
-	var cor: Color = FICHAS["fibra_laser"]["cor"]
-	_fx("varredura", atirador.jogador.global_position + Vector3.UP * EfeitoEspecial.ALTURA_VARREDURA, Vector3.ZERO, RAIO, cor)
-	atirador._tocar("latencia_piu", 0.6)
-	var frente := _frente_plana()
-	for alvo in _alvos(RAIO):
-		# leva o corte quando o feixe passa por ele
-		var ang := fposmod(frente.signed_angle_to((alvo.centro() - _olho()).slide(Vector3.UP), Vector3.UP), TAU)
-		var z: Variant = alvo
-		_depois(0.42 * ang / TAU, func() -> void:
-			if not _vale(z):
-				return
-			var alvos := {}
-			for perna in ["perna_e", "perna_d"]:
-				_somar(alvos, z, _dano(a, z), perna if z is Zumbi else "tronco")
-			_sangrar(alvos)
-			_bater(alvos, _olho(), 2.0, "fibra_laser"))
 
 
 func _ctrl_alt_del(a: Dictionary) -> void:

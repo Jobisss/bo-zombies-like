@@ -163,6 +163,9 @@ func _especiais() -> void:
 			if id == "escopta":
 				_confere(lista[0].empurrao.length() > 3.0 and chefe.empurrao.length() < 0.1, "Tambor Sem Fim empurra a criatura, não o chefe")
 		for q in 160:
+			if id == "fibra_laser":  # a mira varre a horda de um lado para o outro
+				var lado := sin(q * 0.05) * 6.0
+				j.olhar_para(Vector3(lado, 1.0, j.global_position.z - 5.0))
 			for z in [lista[1], chefe]:
 				var k := int(z == chefe)
 				maior[k] = maxf(maior[k], z._atordoado)

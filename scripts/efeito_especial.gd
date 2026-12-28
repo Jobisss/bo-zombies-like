@@ -1,11 +1,10 @@
 class_name EfeitoEspecial
 extends Node3D
-## Desenho dos ataques especiais, no estilo HQ: anel de choque, risco, onda, varredura e palavrão.
+## Desenho dos ataques especiais, no estilo HQ: anel de choque, risco, onda e palavrão.
 ## Só visual e só com os pontos recebidos: o mesmo mostrar() serve para o tiro de um amigo.
 ## Tudo sem sombra, sem luz e com poucos triângulos; cada desenho se apaga sozinho.
 
 const TINTA := Color("#211C2B")
-const ALTURA_VARREDURA := 0.45
 
 static var _anel: TorusMesh
 static var _caixa: BoxMesh
@@ -42,7 +41,7 @@ func _ready() -> void:
 
 ## tipo: "buraco" (BuracoNegro que voa de b e abre em a), "alma"/"bola"/"tecla" (voa de a até b em valor segundos),
 ## "anel" (centro a, raio valor), "raio" (de a até b, largura valor), "cabo" (chicotada de a até b), "onda" e "morcego" (de a até b em
-## valor segundos), "varredura" (em volta de a, raio valor), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "descarga" (RaioSaltador da Ping & Pong de a até b, daqui a valor segundos), "espirito" (voa de a até b em valor s), "cafe_onda" (OndaCafe de a até b em valor s) ou "palavra" (texto em cima de a).
+## valor segundos), "moedas" (saltam de a), "grito" (GritoEstrela de a até b), "gotas" (voam de a até b), "descarga" (RaioSaltador da Ping & Pong de a até b, daqui a valor segundos), "espirito" (voa de a até b em valor s), "cafe_onda" (OndaCafe de a até b em valor s) ou "palavra" (texto em cima de a).
 func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, texto: String) -> void:
 	match tipo:
 		"anel":
@@ -55,8 +54,6 @@ func mostrar(tipo: String, a: Vector3, b: Vector3, valor: float, cor: Color, tex
 			_mostrar_onda(_onda, a, b, valor, cor)
 		"morcego":
 			_mostrar_onda(_morcego, a, b, valor, cor)
-		"varredura":
-			_mostrar_varredura(a, valor, cor)
 		"palavra":
 			_mostrar_palavra(a, texto, cor)
 		"moedas":
@@ -199,24 +196,6 @@ func _mostrar_onda(malha: Mesh, de: Vector3, ate: Vector3, tempo: float, cor: Co
 		tw.tween_property(mi, "global_position", ate, maxf(tempo, 0.05))
 		tw.parallel().tween_property(mi.material_override, "albedo_color:a", 0.0, 0.14).set_delay(maxf(tempo - 0.1, 0.0))
 		tw.tween_callback(mi.queue_free)
-
-
-func _mostrar_varredura(centro: Vector3, raio: float, cor: Color) -> void:
-	var piv := Node3D.new()
-	add_child(piv)
-	piv.global_position = centro
-	# o feixe e um rastro curto atrás dele
-	for k in 5:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _caixa
-		mi.material_override = _material(Color(Color.WHITE.lerp(cor, minf(k * 0.5, 1.0)), 1.0 - 0.2 * k))
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		piv.add_child(mi)
-		var b := Basis(Vector3.UP, -0.13 * k)
-		mi.transform = Transform3D(b * Basis.from_scale(Vector3(0.06, 0.06, raio)), b * Vector3(0, 0, -raio * 0.5))
-	var tw := piv.create_tween()
-	tw.tween_property(piv, "rotation:y", TAU, 0.42)
-	tw.tween_callback(piv.queue_free)
 
 
 ## Uma palavra e uma peça paradas, para a placa de vídeo já conhecer as duas pinturas (VisualTurbo.aquecer).
