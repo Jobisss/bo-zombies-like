@@ -22,7 +22,7 @@ const ROUPAS := {
 	"pingpong": {"base": Color(1.0, 0.96, 0.86, 0.3), "brilho": Color("#FF7A4D"), "padrao": LISTRAS, "malha": "Malha"},  # nível 2: MODELOS
 	"katana": {"base": Color(0.86, 0.09, 0.2, 0.72), "brilho": Color("#FFB3BD"), "padrao": VEIAS, "malha": "KatanaFibra"},  # nível 2: MODELOS
 	"lanca_chamas": {"base": Color(0.30, 0.05, 0.10, 0.35), "brilho": Color("#FFC24A"), "padrao": CHAMAS, "malha": "Extintor"},  # nível 2: MODELOS
-	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "MouseBumerangue"},
+	"mouse_bumerangue": {"base": Color(0.13, 0.1, 0.25, 0.55), "brilho": Color("#FF66C4"), "padrao": CIRCUITO, "malha": "CascoMouse"},
 	"cafeteira": {"base": Color(0.4, 0.2, 0.12, 0.45), "brilho": Color("#FFD27A"), "padrao": BOLINHAS, "malha": "Xicara"},  # nível 2: MODELOS
 	"chicote_rede": {"base": Color(0.08, 0.16, 0.2, 0.5), "brilho": Color("#92F898"), "padrao": CIRCUITO, "malha": "Alicate"},
 	"latencia_zero": {"base": Color(0.1, 0.3, 0.42, 0.45), "brilho": Color("#A8FFF0"), "padrao": HOLOGRAMA, "malha": "Carcaca"},
@@ -198,6 +198,7 @@ static func aquecer(na_camera: Node3D) -> void:
 	ponto.add_child(RaioSaltador.amostra())
 	ponto.add_child(Fogo.amostra())
 	ponto.add_child(ModeloLancaChamas.criar())
+	ponto.add_child(ModeloMouseBumerangue.criar())
 	ponto.add_child(OndaCafe.amostra())
 	# o nome junta todas as letras que vão aparecer
 	ponto.add_child(EspiritosLuto.amostra(0, "".join(Atirador.NOMES_LUTOGUN))["no"])

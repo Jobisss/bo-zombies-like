@@ -228,8 +228,7 @@ var _sons: Array[AudioStreamPlayer] = []
 var _som_i := 0
 var _streams: Dictionary = {}
 var _voo_mouse: VooMouse
-var _mouse_mao: MeshInstance3D
-var _mouse_fio_mao: MeshInstance3D
+var _mouse_mao: ModeloMouseBumerangue
 var _mouse_gesto := 0.0
 var _mouse_pega := 0.0
 var _vista_cafe: ModeloCafeteira
@@ -647,6 +646,7 @@ func _process(delta: float) -> void:
 	jogador.recuo = jogador.recuo.lerp(Vector2.ZERO, 1.0 - exp(-float(a["recuperacao"]) * delta))
 
 	_animar_modelo(real, suave)
+	_balancar_fio(real)
 	_processar_fibra(delta, laser and gatilho and _trocando <= 0.0)
 	_atualizar_tremor(real)
 	_atualizar_efeitos(real)
@@ -1061,7 +1061,6 @@ func _montar_modelo() -> void:
 	_turbinada = null
 	_febre_curta = 0.0
 	_mouse_mao = null
-	_mouse_fio_mao = null
 	_mouse_gesto = 0.0
 	_mouse_pega = 0.0
 	_vista_cafe = null
@@ -1199,8 +1198,6 @@ func _montar_modelo() -> void:
 	_modelo.add_child(_maos)
 	_maos.pivo_direita = _carimbo
 	_maos.montar(id, apoio_movel)
-	if _mouse_mao:
-		_ligar_fio_na_mao()
 	if _almofada_carimbo:
 		_almofada_carimbo.transform = _maos.montagem_almofada()
 	if _fibra:
@@ -1404,37 +1401,35 @@ func mouse_na_mao() -> bool:
 func _montar_mouse() -> void:
 	_mouse_mao = ModeloMouseBumerangue.criar()
 	_mouse_mao.basis = Basis(Vector3.RIGHT, GIRO_MOUSE.x) * Basis(Vector3.UP, GIRO_MOUSE.y) * Basis.from_scale(Vector3.ONE * 0.94)
-	_mouse_fio_mao = MeshInstance3D.new()
-	_mouse_fio_mao.name = "FioNaMao"
-	_mouse_fio_mao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mouse_mao.mostrar_laco(false)
 	_modelo.add_child(_mouse_mao)
-	_modelo.add_child(_mouse_fio_mao)
 	_mouse_mao.visible = mouse_na_mao()
-	_mouse_fio_mao.visible = _mouse_mao.visible
 	if _voo_mouse == null and jogador:
 		_voo_mouse = VooMouse.new()
 		_voo_mouse.name = "VooMouse"
+		_voo_mouse.fio_na_mao = true
 		add_child(_voo_mouse)
 		_voo_mouse.configurar(_destino_mouse, _pulso_mouse, jogador.get_rid(), MASCARA_TIRO)
 		_voo_mouse.atingiu.connect(_mouse_acertou)
 		_voo_mouse.pegou.connect(_pegar_mouse)
 
 
-## O fio parado: sai da frente do mouse, faz a barriga e dá a volta no punho.
-func _ligar_fio_na_mao() -> void:
-	var antes := _modelo.transform
-	_modelo.transform = Transform3D(Basis.from_scale(_modelo.scale), POS_MOUSE)
-	_maos.atualizar(0.0, false, 0.0)
-	var pulso := _maos.no_do_fio()
-	_modelo.transform = antes
-	var saida := _mouse_mao.transform * ModeloMouseBumerangue.SAIDA_CABO
-	var frente := -_mouse_mao.basis.z.normalized()
-	var curva := Curve3D.new()
-	curva.bake_interval = 0.02
-	curva.add_point(saida, Vector3.ZERO, frente * 0.055)
-	curva.add_point(saida.lerp(pulso, 0.45) + Vector3(-0.060, -0.050, 0.0), Vector3(-0.012, 0.050, -0.006), Vector3(0.012, -0.050, 0.006))
-	curva.add_point(pulso, Vector3(-0.075, -0.035, 0.0), Vector3.ZERO)
-	_mouse_fio_mao.mesh = ModeloMouseBumerangue.malha_fio(curva.get_baked_points())
+## O modelo à vista: no 2º turbo é o rato, que mora dentro do mouse normal.
+func _mouse_vista() -> ModeloMouseBumerangue:
+	return _turbinada as ModeloMouseBumerangue if _turbinada is ModeloMouseBumerangue else _mouse_mao
+
+
+## O fio na mão, depois que a arma já está no lugar deste quadro.
+func _balancar_fio(dt: float) -> void:
+	if _voo_mouse == null or _voo_mouse.em_voo:
+		return
+	if not is_instance_valid(_mouse_mao) or not _mouse_mao.is_visible_in_tree():
+		_voo_mouse.soltar_fio()
+		return
+	var vista := _mouse_vista()
+	var cam := jogador.camera.global_basis
+	_voo_mouse.segurar(dt, _pulso_mouse(), vista.to_global(vista.saida()), (vista.global_basis * vista.rumo_do_fio()).normalized(),
+		cam.x * -0.115 - cam.y * 0.030, Turbo.nivel(arma()))
 
 
 ## Mão do Mouse Bumerangue. Devolve [deslocamento, giro] da arma inteira.
@@ -1500,10 +1495,9 @@ func _arremessar_mouse(a: Dictionary) -> void:
 		origem = (obstaculo["position"] as Vector3).move_toward(cam.global_position, 0.05)
 	var direcao := (alvo - origem).normalized() if alvo.distance_squared_to(origem) > 0.09 else frente
 	_mouse_mao.hide()
-	_mouse_fio_mao.hide()
 	_mouse_gesto = 1.0
 	_cooldown = 60.0 / maxf(float(a["rpm"]) * mult_cadencia * mecanicas.cadencia(), 1.0)
-	_voo_mouse.lancar(origem, direcao, alcance, float(a["dano"]), _mouse_mao.global_rotation.y)
+	_voo_mouse.lancar(origem, direcao, alcance, float(a["dano"]), _mouse_mao.global_rotation.y, Turbo.nivel(a))
 	_avisar("mouse", [direcao, alcance])
 	_tocar(String(a["som"]))
 
@@ -1512,7 +1506,8 @@ func _pegar_mouse() -> void:
 	_avisar("mouse_volta", [])
 	if is_instance_valid(_mouse_mao):
 		_mouse_mao.show()
-		_mouse_fio_mao.show()
+		_mouse_vista().clicar(0)
+		_mouse_vista().clicar(1)
 		_mouse_pega = 1.0
 	_tocar("mouse_clique")
 

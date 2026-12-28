@@ -45,7 +45,7 @@ func _initialize() -> void:
 	a._disparar()
 	for q in 120:
 		await process_frame
-		if q in [1, 3, 5, 8, 12, 18, 26]:
+		if q in [1, 3, 5, 8, 12, 18, 26, 34, 42, 50, 58]:
 			_foto("1_arremesso_%02d" % q)
 		if not a._voo_mouse.em_voo:
 			break

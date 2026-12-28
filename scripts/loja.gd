@@ -196,10 +196,7 @@ func _modelo_arma(id: String) -> Node3D:
 	if id == Atirador.ID_CARIMBO:
 		return ModeloCarimbo.criar_mostra()
 	if id == Atirador.ID_MOUSE:
-		var mouse := Node3D.new()
-		mouse.add_child(ModeloMouseBumerangue.criar())
-		mouse.add_child(ModeloMouseBumerangue.cabo_na_mao())
-		return mouse
+		return ModeloMouseBumerangue.criar()
 	if id == "pingpong":
 		var par := Node3D.new()
 		par.add_child(ModeloPingPong.criar(ModeloPingPong.PING))
