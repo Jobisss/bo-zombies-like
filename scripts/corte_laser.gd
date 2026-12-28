@@ -210,21 +210,33 @@ func queimar(z: Variant, ponto: Vector3, rumo: Vector3) -> void:
 	if not is_instance_valid(z) or not z is Zumbi or z.so_visual or is_instance_valid(z.protetor):
 		return
 	_comecar()
+	var esq := (z as Zumbi)._esq
 	var lista: Array = _queimadas.get(z, [])
-	var local := (z as Zumbi)._esq.global_transform.affine_inverse() * ponto
-	(z as Zumbi)._mat.set_shader_parameter("brasa_rumo", (((z as Zumbi)._esq.global_basis.inverse()) * rumo).normalized())
+	var local := esq.global_transform.affine_inverse() * ponto
+	var fundo := (esq.global_basis.inverse() * rumo).normalized()
+	(z as Zumbi)._mat.set_shader_parameter("brasa_rumo", fundo)
+	var osso := (z as Zumbi).osso_do_ponto(local)
+	var pose := esq.get_bone_global_pose(osso)
+	var base := pose
 	var liga := false
 	if not lista.is_empty():
 		var ultimo: Dictionary = lista[-1]
-		var longe := (ultimo["agora"] as Vector3).distance_to(local)
-		if longe < 0.065:
+		if _t - float(ultimo["nasce"]) < 0.25:
+			# a dor sacode a cabeça a cada golpe: sem essa média, o risco reto sairia em zigue-zague
+			if osso == ultimo["osso"]:
+				base = (ultimo["base"] as Transform3D).interpolate_with(pose, 0.15)
+				local = pose * (base.affine_inverse() * local)
+			var degrau := fundo.dot((ultimo["agora"] as Vector3) - local)
+			if absf(degrau) < 0.45:
+				local += fundo * degrau * 0.8
+			liga = local.distance_to(ultimo["agora"]) < 0.45
+		if local.distance_to(ultimo["agora"]) < 0.065:
 			ultimo["nasce"] = _t
+			if osso == ultimo["osso"]:
+				ultimo["base"] = base
 			_ate = maxf(_ate, _t + VIDA_QUEIMA)
 			return
-		liga = longe < 0.45 and _t - float(ultimo["nasce"]) < 0.25
-	var osso := (z as Zumbi).osso_do_ponto(local)
-	var pose := (z as Zumbi)._esq.get_bone_global_pose(osso)
-	lista.append({"osso": osso, "local": pose.affine_inverse() * local, "agora": local, "nasce": _t, "liga": liga})
+	lista.append({"osso": osso, "local": pose.affine_inverse() * local, "base": base, "agora": local, "nasce": _t, "liga": liga})
 	if lista.size() > QUEIMADURAS:
 		lista.pop_front()
 		lista[0]["liga"] = false

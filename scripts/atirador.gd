@@ -1896,7 +1896,8 @@ func _apontar_fibra(tempo_dano: float) -> void:
 		consulta.from = fonte
 		consulta.to = fim
 		var obstrucao := espaco.intersect_ray(consulta)
-		if not obstrucao.is_empty():
+		# a mesma criatura vista da ponteira daria outro ponto da pele, e a marca sairia tremida
+		if not obstrucao.is_empty() and (hit.is_empty() or not _mesmo_corpo(obstrucao["collider"], hit["collider"])):
 			hit = obstrucao
 			fim = hit["position"]
 	_desenhar_feixe(fonte, fim, false)
@@ -1933,6 +1934,10 @@ func _apontar_fibra(tempo_dano: float) -> void:
 		_sangue(fonte, fim, 1.0, false, false, alvo)
 		_tocar("fibra_chia", randf_range(0.9, 1.15), -11.0)
 	_aplicar_alvos(alvos, fonte, float(a.get("membro", 1.0)), ID_LASER)
+
+
+static func _mesmo_corpo(a: Object, b: Object) -> bool:
+	return a == b or (a.has_meta("boneco") and b.has_meta("boneco") and is_same(a.get_meta("boneco"), b.get_meta("boneco")))
 
 
 ## O feixe na parede risca em brasa; no que se mexe ou quebra, empurra e estraga aos poucos.

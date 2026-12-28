@@ -30,6 +30,7 @@ func _initialize() -> void:
 	h.vida_jogador = 1e9
 	while h._caido > 0.0:  # caiu enquanto o mapa carregava
 		await process_frame
+	await _quadros(150)  # e o aviso some
 	h.vida_jogador = 1e9
 	j = main.jogador
 	j.set_physics_process(false)
@@ -149,7 +150,7 @@ func _ficar(onde: Vector3, olhando: Vector3) -> void:
 func _criaturas(n: int, longe: float) -> void:
 	var frente := -j.global_basis.z
 	for i in n:
-		var z := h.nascer([0, 1, 2, 4, 5, 6][i % 6], false, j.global_position + frente * (longe + 0.5 * (i % 2)) + j.global_basis.x * (i - (n - 1) * 0.5) * 0.85 + Vector3.UP * 0.05)
+		var z := h.nascer([0, 2, 0, 1, 0, 2][i % 6], false, j.global_position + frente * (longe + 0.5 * (i % 2)) + j.global_basis.x * (i - (n - 1) * 0.5) * 0.85 + Vector3.UP * 0.05)
 		z._nascendo = 0.01
 		z.vida = minf(z.vida, 200.0) if n > 4 else 5000.0
 		z.look_at(j.global_position)
