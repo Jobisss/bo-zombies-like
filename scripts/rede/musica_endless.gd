@@ -9,6 +9,7 @@ func comecar(h: Horda) -> void:
 	horda = h
 	for k in 2:
 		var p := AudioStreamPlayer.new()
+		p.bus = Opcoes.MUSICA
 		p.volume_db = SILENCIO
 		add_child(p)
 		_tocadores.append(p)

@@ -11,6 +11,8 @@ const VEL_CORRER := 6.5
 const PULO := 4.5
 const GRAVIDADE := 14.0
 const SENSIBILIDADE := 0.0025
+## 0 (arma no quadril) a 1 (mirando): a sensibilidade de quem mira é outra (ver Opcoes).
+var mirando := 0.0
 const VEL_VOO := 6.0
 ## Degrau mais alto que o jogador sobe andando, sem pular (piso empilhado, calçada...).
 const DEGRAU := 0.4
@@ -82,7 +84,7 @@ func _ready() -> void:
 
 	camera = Camera3D.new()
 	camera.position.y = OLHO_EM_PE
-	camera.fov = 80.0
+	camera.fov = Opcoes.campo()
 	camera.near = 0.03
 	camera.far = 120.0
 	add_child(camera)
@@ -93,8 +95,9 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not travado:
-		rotate_y(-event.relative.x * SENSIBILIDADE)
-		_inclinacao = clampf(_inclinacao - event.relative.y * SENSIBILIDADE, -1.45, 1.45)
+		var giro := Opcoes.giro(event.relative, SENSIBILIDADE, mirando)
+		rotate_y(-giro.x)
+		_inclinacao = clampf(_inclinacao - giro.y, -1.45, 1.45)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			pediu_sair.emit()

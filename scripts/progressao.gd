@@ -47,11 +47,10 @@ var zonas: Array = []
 var ligacoes: Array = []
 var zona_jogador := INICIO
 
-var _aviso: Label
+var _aviso: AvisoAcao
 var _placar: HudPontos
 var _porta_perto: Dictionary = {}
 var _refazer: Dictionary = {}
-var _fonte := SystemFont.new()
 
 
 static func nome_area(rotulo: String) -> String:
@@ -70,8 +69,6 @@ static func esconder_marcadores(c: Construtor) -> void:
 func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 	construtor = c
 	jogador = j
-	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
-	_fonte.font_weight = 700
 	for i in c.pecas.size():
 		var d: Dictionary = c.pecas[i]
 		var no := c._nos[i]
@@ -355,26 +352,8 @@ func _montar_hud(hud: CanvasLayer) -> void:
 	hud.add_child(_placar)
 	_placar.iniciar(pontos)
 	pontos_mudaram.connect(_placar.atualizar)
-	_aviso = Label.new()
-	_aviso.name = "AvisoPorta"
-	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_aviso.offset_left = -360
-	_aviso.offset_right = 360
-	_aviso.offset_top = 60
-	_aviso.offset_bottom = 100
-	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_estilo(_aviso, 20, Color("#FFF0CF"))
-	_aviso.visible = false
+	_aviso = AvisoAcao.new("AvisoPorta")
 	hud.add_child(_aviso)
-
-
-func _estilo(l: Label, tam: int, cor: Color) -> void:
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_override("font", _fonte)
-	l.add_theme_font_size_override("font_size", tam)
-	l.add_theme_color_override("font_color", cor)
-	l.add_theme_color_override("font_outline_color", Color("#211C2B"))
-	l.add_theme_constant_override("outline_size", 8)
 
 
 func _process(_delta: float) -> void:
@@ -409,10 +388,10 @@ func _process(_delta: float) -> void:
 			var preco: int = _porta_perto["preco"]
 			if _porta_perto.get("missao", false):
 				_aviso.text = "%s: %s" % [_porta_perto["area"], _porta_perto.get("dica", "trancado")]
-				_aviso.add_theme_color_override("font_color", Color("#E8A0A8"))
+				_aviso.pode = false
 				return
 			_aviso.text = ("E: abrir %s  (%d pts)" if pontos >= preco else "%s: precisa de %d pts") % [_porta_perto["area"], preco]
-			_aviso.add_theme_color_override("font_color", Color("#FFF0CF") if pontos >= preco else Color("#E8A0A8"))
+			_aviso.pode = pontos >= preco
 
 
 func _unhandled_input(event: InputEvent) -> void:

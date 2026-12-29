@@ -521,12 +521,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if estado == Estado.VIVO or partida.menu_aberto or partida.acabou:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var gira: float = -event.relative.x * Jogador.SENSIBILIDADE
+		var giro := Opcoes.giro(event.relative, Jogador.SENSIBILIDADE)
+		var gira := -giro.x
 		if estado == Estado.CAIDO:
 			jogador.rotate_y(gira)
 		else:
 			_giro_assistir += gira
-		jogador.definir_inclinacao(jogador.inclinacao() - event.relative.y * Jogador.SENSIBILIDADE)
+		jogador.definir_inclinacao(jogador.inclinacao() - giro.y)
 	elif event is InputEventMouseButton and event.pressed and estado == Estado.MORTO:
 		_assistindo += 1 if event.button_index == MOUSE_BUTTON_LEFT else -1
 

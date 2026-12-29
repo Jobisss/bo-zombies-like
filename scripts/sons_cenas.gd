@@ -46,16 +46,20 @@ func ligar(c: Construtor, j: Jogador, ce: Cenas) -> void:
 	cenas = ce
 	for k in 6:
 		var s := AudioStreamPlayer.new()
+		s.bus = Opcoes.EFEITOS
 		add_child(s)
 		_soltos.append(s)
 	_voz = AudioStreamPlayer.new()
+	_voz.bus = Opcoes.EFEITOS
 	add_child(_voz)
 	_matrix = AudioStreamPlayer.new()
+	_matrix.bus = Opcoes.EFEITOS
 	_matrix.stream = _som("matrix", true)
 	_matrix.volume_db = VOLUME["matrix"]
 	add_child(_matrix)
 	if c.modo_cena:
 		var amb := AudioStreamPlayer.new()
+		amb.bus = Opcoes.EFEITOS
 		amb.stream = _som("ambiente_escritorio", true)
 		amb.volume_db = VOLUME["ambiente_escritorio"]
 		add_child(amb)
@@ -97,6 +101,7 @@ func _ligar_servidores(c: Construtor) -> void:
 ## Tocador preso a um lugar (quem chama põe na árvore). alcance em metros.
 func criar_3d(nome: String, alcance: float, repete: bool = false) -> AudioStreamPlayer3D:
 	var s := AudioStreamPlayer3D.new()
+	s.bus = Opcoes.EFEITOS
 	s.stream = _som(nome, repete)
 	s.volume_db = VOLUME.get(nome, -8.0)
 	s.unit_size = 2.0

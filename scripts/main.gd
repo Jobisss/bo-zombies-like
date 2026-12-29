@@ -16,6 +16,7 @@ var _dica: Label
 var _aviso_hud: Label
 var _tela_ps1: TelaPS1
 var _hud_tiro: HudTiro
+var _hud_armas: HudArmas
 var _medidor: Label
 var _ajuste: AjusteArmas
 var sol: DirectionalLight3D
@@ -67,7 +68,8 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(OPCOES)
 	tipo_luz = _tipo_valido(cfg.get_value("luz4", "tipo", "noite"))
-	TelaPS1.altura = int(cfg.get_value("tela", "altura", 720))
+	Opcoes.aplicar_tudo()
+	Opcoes.aplicar("tela/altura")
 	estilo_contorno = cfg.get_value("estilo", "contorno", true)
 	estilo_cel = cfg.get_value("estilo", "cel", true)
 	# antes de criar qualquer peça: os materiais nascem do tipo certo
@@ -151,7 +153,7 @@ func _ready() -> void:
 	painel.pediu_estande.connect(abrir_estande)
 	painel.definir_nitidez(TelaPS1.altura)
 	painel.pediu_nitidez.connect(func(a: int) -> void:
-		TelaPS1.altura = a
+		Opcoes.mudar("tela/altura", a)
 		if _tela_ps1:
 			_tela_ps1.definir_altura(a)
 		_salvar_opcoes())
@@ -617,9 +619,7 @@ func alternar_tela_cheia() -> void:
 	if _embutido_no_editor():
 		avisar("Tela cheia não funciona com o jogo dentro da aba Game do editor.\nNa aba Game, desligue \"Embed Game on Next Play\" (menu ⋮) ou rode com F5 em janela própria.", 8.0)
 		return
-	var janela := get_window()
-	var cheia := janela.mode == Window.MODE_FULLSCREEN or janela.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
-	janela.mode = Window.MODE_WINDOWED if cheia else Window.MODE_FULLSCREEN
+	Opcoes.alternar_tela()
 
 
 func avisar(texto: String, tempo: float = 4.0) -> void:
@@ -707,6 +707,10 @@ func _entrar_no_teste() -> void:
 	atirador.configurar(jogador)
 	jogador.camera.add_child(atirador)
 	_hud_tiro.ligar(atirador)
+	_hud_armas = HudArmas.new()
+	_hud_armas.name = "HudArmas"
+	get_node("Hud").add_child(_hud_armas)
+	_hud_armas.ligar(atirador)
 	_medidor.hide()
 	_ajuste.ligar(atirador)
 	var partida := Rede.partida_de(self)
@@ -837,16 +841,33 @@ func _abrir_pausa() -> void:
 	if partida:
 		partida.menu_aberto = true
 		_pausa.texto_sair = "Sair da partida"
-		_pausa.aviso = "A partida continua!" + ("\nSe você sair, ela acaba para todos." if partida.dono() and partida.quantos() > 1 else "")
+		_pausa.aviso = "A partida continua!"
+		_pausa.perde = "Você é o dono da sala: se sair, a partida acaba para todos." if partida.dono() and partida.quantos() > 1 \
+			else "Você perde os pontos e as armas desta partida."
 		jogador.travado = true
 		atirador.bloqueado = true
 		_pausa.sair.connect(partida.rede.sair)
 	else:
+		if is_instance_valid(missao) and missao.ativa and missao.objetivo != "":
+			_pausa.aviso = "Objetivo: %s" % missao.objetivo
 		get_tree().paused = true
 		_pausa.sair.connect(func() -> void: ModoJogo.voltar_ao_menu(get_tree()))
+	_pausa.opcao_mudou.connect(_ao_mudar_opcao)
 	_pausa.continuar.connect(fechar_pausa)
 	add_child(_pausa)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## O jogo está parado na pausa: mostra a mudança atrás do painel na hora.
+func _ao_mudar_opcao(chave: String) -> void:
+	match chave:
+		"camera/campo":
+			if is_instance_valid(jogador):
+				jogador.camera.fov = Opcoes.campo()
+		"tela/altura":
+			if _tela_ps1:
+				_tela_ps1.definir_altura(int(Opcoes.pegar(chave)))
+			painel.definir_nitidez(int(Opcoes.pegar(chave)))
 
 
 func fechar_pausa() -> void:
@@ -896,6 +917,8 @@ func _sair_do_teste() -> void:
 	Boneco.ativos = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_hud_tiro.desligar()
+	if is_instance_valid(_hud_armas):
+		_hud_armas.queue_free()
 	_medidor.show()
 	if _tela_ps1:
 		_tela_ps1.desligar()

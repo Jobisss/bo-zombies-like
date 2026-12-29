@@ -119,8 +119,8 @@ const EnergiaBiatrix = preload("res://scripts/energia_biatrix.gd")
 const GIRO_QUADRIL := 17.0
 const ESCALA_MAO := 0.75
 const ESCALA_METRALHAPING := 0.96
-const FOV_NORMAL := 80.0
-const FOV_MIRA := 58.0
+## Mirando com a arma comum: fração do campo de visão escolhido em Opções (80 vira 58).
+const FOV_MIRA := 58.0 / 80.0
 const TEMPO_MIRA := 0.14
 const RAJADA_PASSO := 0.065  # segundos entre os tiros de uma mesma rajada
 const TEMPO_TROCA := 0.3
@@ -307,9 +307,11 @@ func _ready() -> void:
 	_criar_efeitos()
 	for i in 8:
 		var s := AudioStreamPlayer.new()
+		s.bus = Opcoes.EFEITOS
 		add_child(s)
 		_sons.append(s)
 	_som_fibra = AudioStreamPlayer.new()
+	_som_fibra.bus = Opcoes.EFEITOS
 	_som_fibra.name = "ZumbidoDaFibra"
 	_som_fibra.volume_db = -13.0
 	add_child(_som_fibra)
@@ -328,7 +330,7 @@ func _exit_tree() -> void:
 	if is_instance_valid(_efeitos):
 		_efeitos.queue_free()
 	if jogador and is_instance_valid(jogador.camera):
-		jogador.camera.fov = FOV_NORMAL
+		jogador.camera.fov = Opcoes.campo()
 		jogador.camera.h_offset = 0.0
 		jogador.camera.v_offset = 0.0
 
@@ -656,7 +658,9 @@ func _process(delta: float) -> void:
 	# mira
 	mira_t = move_toward(mira_t, 1.0 if mirar and not recarregando else 0.0, delta / TEMPO_MIRA)
 	var suave := mira_t * mira_t * (3.0 - 2.0 * mira_t)
-	jogador.camera.fov = lerpf(FOV_NORMAL, (FOV_SATELITE if Turbo.no_maximo(a) else FOV_LATENCIA) if a["id"] == ID_LATENCIA else FOV_MIRA, suave)
+	jogador.mirando = suave
+	var campo := Opcoes.campo()
+	jogador.camera.fov = lerpf(campo, (FOV_SATELITE if Turbo.no_maximo(a) else FOV_LATENCIA) if a["id"] == ID_LATENCIA else campo * FOV_MIRA, suave)
 	jogador.mult_vel = lerpf(1.0, 0.6, mira_t) * (1.0 + TECLADO_BONUS_POR_ABATE * bonus_teclado()) * mecanicas.vel
 
 	# recuo volta sozinho
@@ -1458,7 +1462,7 @@ func _animar_modelo(dt: float, suave: float) -> void:
 
 func _atualizar_tremor(dt: float) -> void:
 	_trauma = maxf(_trauma - dt * 1.8, 0.0)
-	var s := _trauma * _trauma
+	var s: float = _trauma * _trauma * float(Opcoes.pegar("camera/tremor"))
 	var cam := jogador.camera
 	cam.h_offset = 0.05 * s * _ruido.get_noise_2d(_t * 40.0, 0.0)
 	cam.v_offset = 0.05 * s * _ruido.get_noise_2d(0.0, _t * 40.0)

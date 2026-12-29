@@ -52,6 +52,7 @@ func _init(p_amigo: JogadorRemoto, p_partida: Partida, atirador: Atirador) -> vo
 func _ready() -> void:
 	for i in SONS:
 		var s := AudioStreamPlayer3D.new()
+		s.bus = Opcoes.EFEITOS
 		s.unit_size = 6.0
 		s.max_distance = 60.0
 		s.position.y = 1.2
@@ -231,6 +232,7 @@ func _atualizar_laser(delta: float) -> void:
 		_feixe = FeixeLaser.new()
 		add_child(_feixe)
 		_zumbido = AudioStreamPlayer3D.new()
+		_zumbido.bus = Opcoes.EFEITOS
 		_zumbido.unit_size = 4.0
 		_zumbido.max_distance = 30.0
 		_zumbido.volume_db = -10.0
@@ -283,6 +285,7 @@ func _atualizar_fogo(delta: float) -> void:
 	_fogo_t -= delta
 	if _ronco == null:
 		_ronco = AudioStreamPlayer3D.new()
+		_ronco.bus = Opcoes.EFEITOS
 		_ronco.unit_size = 5.0
 		_ronco.max_distance = 40.0
 		_ronco.volume_db = -6.0

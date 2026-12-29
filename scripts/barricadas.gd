@@ -100,11 +100,10 @@ void fragment() {
 var _shader: Shader
 var _tex: Texture2D
 static var _modelos: Dictionary = {}  # medidas da janela + arranjo -> {tabuas: [{malha, meio}], de_pe: [n -> malha]}
-var _aviso: Label
+var _aviso: AvisoAcao
 var _perto: Dictionary = {}
 var _t_conserto := 0.0
 var _t_arranca: Dictionary = {}  # id da criatura -> segundos na janela
-var _fonte := SystemFont.new()
 var _t_luz := 0.0
 var _luz_da_vez := 0
 
@@ -262,23 +261,7 @@ func ligar(c: Construtor, j: Jogador, prog: Progressao, h: Horda, hud: CanvasLay
 	jogador.collision_mask |= CAMADA_JANELA
 	Zumbi.mascara_extra = CAMADA_TABUAS
 	_montar_tabuas()
-	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
-	_fonte.font_weight = 700
-	_aviso = Label.new()
-	_aviso.name = "AvisoJanela"
-	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_aviso.offset_left = -360
-	_aviso.offset_right = 360
-	_aviso.offset_top = 100
-	_aviso.offset_bottom = 140
-	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_aviso.add_theme_font_override("font", _fonte)
-	_aviso.add_theme_font_size_override("font_size", 20)
-	_aviso.add_theme_color_override("font_color", Color("#FFF0CF"))
-	_aviso.add_theme_color_override("font_outline_color", Color("#211C2B"))
-	_aviso.add_theme_constant_override("outline_size", 8)
-	_aviso.visible = false
+	_aviso = AvisoAcao.new("AvisoJanela")
 	hud.add_child(_aviso)
 
 
@@ -607,6 +590,7 @@ func _conserto(delta: float) -> void:
 		_aviso.visible = not _perto.is_empty()
 		if _aviso.visible:
 			_aviso.text = "Criatura passando pela janela!" if bloqueada else "Segure E: consertar a janela (+%d por tábua)" % PONTOS_TABUA
+			_aviso.pode = not bloqueada
 	if _perto.is_empty() or bloqueada or not Input.is_physical_key_pressed(KEY_E) or jogador.travado or is_instance_valid(CurtoNaCara.meu):
 		_t_conserto = 0.0
 		return

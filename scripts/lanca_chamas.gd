@@ -55,6 +55,7 @@ var _contas := {}  # id da criatura -> [dano somado, segundos até mostrar]
 
 func _ready() -> void:
 	_som = AudioStreamPlayer.new()
+	_som.bus = Opcoes.EFEITOS
 	_som.name = "RoncoDoFogo"
 	_som.volume_db = -9.0
 	add_child(_som)

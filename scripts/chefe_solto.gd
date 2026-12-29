@@ -93,6 +93,7 @@ func _ready() -> void:
 		_montar_no_fantasma(false)
 		_visual.scale = Vector3.ONE * ESCALA_NO_SOLTO
 	_tocador = AudioStreamPlayer3D.new()
+	_tocador.bus = Opcoes.EFEITOS
 	_tocador.unit_size = 5.0
 	_tocador.max_distance = 35.0
 	_tocador.max_polyphony = 3

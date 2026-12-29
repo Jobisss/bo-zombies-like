@@ -97,6 +97,7 @@ func ligar(i: Interativos) -> void:
 			_nova_fixa(k, no, id)
 	for k in 6:
 		var s := AudioStreamPlayer3D.new()
+		s.bus = Opcoes.EFEITOS
 		s.unit_size = 4.0
 		s.max_distance = 32.0
 		s.attenuation_filter_cutoff_hz = 20500.0

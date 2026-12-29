@@ -105,6 +105,7 @@ void fragment(){
 	mat.shader = _trama
 	_bolha.material_override = mat
 	add_child(_bolha)
+	_som.bus = Opcoes.EFEITOS
 	_som.unit_size = 4.0
 	_som.max_distance = 19.0
 	_som.stream = preload("res://dados/sons/chicote_plugue.wav")
