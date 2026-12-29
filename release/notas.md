@@ -23,4 +23,9 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - Ele deixa um **cartão** que abre o portão do Galpão para o Pátio, 2 rodadas depois da vitória.
 - As caixas que caem na luta não ficam mais paradas no ar.
 
+**Gato**
+- **Modelo novo**: pelo rajado e expressões no rosto. Ele senta, dorme, se lambe e olha para você.
+- **Conversas novas** no Modo História: ensina os controles, diz para onde ir e aceita carinho.
+- Agora ele aparece no **Multiplayer Endless**: muda de lugar a cada onda e fala com você de vez em quando.
+
 Teclas no `LEIA-ME.txt` dentro do ZIP.
