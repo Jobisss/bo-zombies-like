@@ -16,6 +16,7 @@ const VEL_VOO := 6.0
 const DEGRAU := 0.4
 ## Agachar.
 const VEL_AGACHADO := 2.2
+const RAIO := 0.35
 const ALT_EM_PE := 1.7
 const ALT_AGACHADO := 1.05
 const OLHO_EM_PE := 1.6
@@ -49,7 +50,6 @@ var _inclinacao := 0.0
 ## Dash (katana): velocidade fixa por um tempo, atravessando as criaturas, sem levar dano.
 var _dash_vel := Vector3.ZERO
 var _dash_t := 0.0
-var _dash_mascara := 0
 const VEL_PUXAO_CHICOTE := 15.0
 var _puxao_guia := Vector3.ZERO
 var _puxao_destino := Vector3.ZERO
@@ -59,9 +59,13 @@ var _forma: CollisionShape3D
 ## Se ele cair muito abaixo disso ou ficar preso dentro de parede/piso, volta para lá.
 const QUEDA_MAX := 4.0
 const PRESO_MAX := 0.6
+const FORA_MAX := 0.3
+## func(posição) -> bool. A Progressao põe aqui a conta das zonas; vazio = mapa sem limite.
+var dentro_do_mapa := Callable()
 var _seguro := Vector3.INF
 var _t_seguro := 0.0
 var _t_preso := 0.0
+var _t_fora := 0.0
 var _q_preso: PhysicsShapeQueryParameters3D
 var _q_preso_baixo: PhysicsShapeQueryParameters3D
 var _q_em_pe: PhysicsShapeQueryParameters3D
@@ -70,7 +74,7 @@ var _q_em_pe: PhysicsShapeQueryParameters3D
 func _ready() -> void:
 	_forma = CollisionShape3D.new()
 	var capsula := CapsuleShape3D.new()
-	capsula.radius = 0.35
+	capsula.radius = RAIO
 	capsula.height = ALT_EM_PE
 	_forma.shape = capsula
 	_forma.position.y = ALT_EM_PE * 0.5
@@ -164,9 +168,8 @@ func _physics_process(delta: float) -> void:
 	if _dash_t > 0.0:
 		_dash_t -= delta
 		velocity = Vector3(_dash_vel.x, minf(velocity.y, 0.0) - GRAVIDADE * delta, _dash_vel.z)
-		move_and_slide()
+		move_and_slide()  # atravessa as criaturas: não passa pelo _esbarrar
 		if _dash_t <= 0.0:
-			collision_mask = _dash_mascara
 			_dash_t = -0.15  # um respiro sem levar dano depois do dash
 		return
 	if _dash_t < 0.0:
@@ -193,6 +196,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVIDADE * delta
 	var no_chao := is_on_floor() and velocity.y <= 0.0
 	var antes := global_position
+	_esbarrar(delta)
 	move_and_slide()
 	_anti_trava(delta)
 	# andou bem menos do que queria (bateu num degrau): tenta subir
@@ -202,8 +206,50 @@ func _physics_process(delta: float) -> void:
 			_subir_degrau(Vector3(dir.x, 0, dir.z) * vel * delta)
 
 
+## As criaturas seguram o jogador só de lado, nunca por baixo. Na física comum a cápsula delas virava
+## chão: cercado, ele era empurrado para cima, andava nas cabeças e passava por cima do muro.
+func _esbarrar(delta: float) -> void:
+	var sai := Vector3.ZERO
+	var perto: Array = []  # [direção para longe da criatura, quanto ainda dá para chegar perto (m/s)]
+	for z: Zumbi in get_tree().get_nodes_in_group("zumbis"):
+		var minimo := z.raio_de_contato(self)
+		if minimo <= 0.0:
+			continue
+		var d := (global_position - z.global_position) * Vector3(1, 0, 1)
+		var dist := d.length()
+		if dist > minimo + 1.0:
+			continue
+		var n := d / dist if dist > 0.01 else global_basis.z
+		perto.append([n, maxf(dist - minimo, 0.0) / delta])
+		if dist < minimo - 0.02:
+			sai += n * (minimo - dist) * 8.0  # uma dentro da outra: afasta devagar
+	var v := velocity * Vector3(1, 0, 1)
+	for volta in 3:  # mais de uma volta: escorregar de uma pode levar contra a outra
+		for p: Array in perto:
+			var contra: float = -v.dot(p[0]) - float(p[1])
+			if contra > 0.0:
+				v += p[0] * contra
+	v += sai.limit_length(2.0)
+	velocity.x = v.x
+	velocity.z = v.z
+
+
+## Dá para usar daqui a peça "no" no ponto "alvo"? Não, se há parede ou porta no meio. A própria peça
+## não conta; vale ver o ponto ou um pouco acima dele (um móvel baixo na frente não atrapalha).
+func alcanca(alvo: Vector3, no: Node) -> bool:
+	var espaco := get_world_3d().direct_space_state
+	for sobe: float in [0.0, 0.5]:
+		var q := PhysicsRayQueryParameters3D.create(camera.global_position, alvo + Vector3.UP * sobe,
+			1 | Interativos.CAMADA_PORTA, [get_rid()])
+		var r := espaco.intersect_ray(q)
+		if r.is_empty() or no.is_ancestor_of(r["collider"]):
+			return true
+	return false
+
+
 ## Guarda o último lugar firme e devolve o jogador para lá se ele cair por um buraco do mapa
-## (mais de QUEDA_MAX abaixo) ou ficar preso dentro de alguma coisa por mais de PRESO_MAX segundos.
+## (mais de QUEDA_MAX abaixo), ficar preso dentro de alguma coisa por mais de PRESO_MAX segundos ou
+## sair do mapa (dentro_do_mapa).
 func _anti_trava(delta: float) -> void:
 	if _q_preso == null:
 		var c := CapsuleShape3D.new()
@@ -225,14 +271,16 @@ func _anti_trava(delta: float) -> void:
 	q.transform = Transform3D(Basis(), global_position + Vector3(0, 0.6 if agachado else 0.95, 0))
 	var dentro := not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 	_t_preso = _t_preso + delta if dentro else 0.0
-	if is_on_floor() and not dentro and get_floor_normal().y > 0.7:
+	var fora: bool = dentro_do_mapa.is_valid() and not travado and not dentro_do_mapa.call(global_position)
+	_t_fora = _t_fora + delta if fora else 0.0
+	if is_on_floor() and not dentro and not fora and get_floor_normal().y > 0.7:
 		_t_seguro += delta
 		if _t_seguro > 0.25 or _seguro == Vector3.INF:
 			_seguro = global_position
 			_t_seguro = 0.0
 	if _seguro == Vector3.INF:
 		return
-	if _t_preso > PRESO_MAX or global_position.y < _seguro.y - QUEDA_MAX:
+	if _t_preso > PRESO_MAX or _t_fora > FORA_MAX or global_position.y < _seguro.y - QUEDA_MAX:
 		voltar_ao_seguro()
 
 
@@ -253,7 +301,7 @@ func _cabe_em_pe() -> bool:
 		_q_em_pe = PhysicsShapeQueryParameters3D.new()
 		_q_em_pe.shape = c
 		_q_em_pe.exclude = [get_rid()]
-	_q_em_pe.collision_mask = collision_mask & ~Zumbi.CAMADA
+	_q_em_pe.collision_mask = collision_mask
 	_q_em_pe.transform = Transform3D(Basis(), global_position + Vector3(0, 0.3 + (ALT_EM_PE - 0.3) * 0.5, 0))
 	return get_world_3d().direct_space_state.intersect_shape(_q_em_pe, 1).is_empty()
 
@@ -262,6 +310,7 @@ func _cabe_em_pe() -> bool:
 func esquecer_seguro() -> void:
 	_seguro = Vector3.INF
 	_t_preso = 0.0
+	_t_fora = 0.0
 
 
 func voltar_ao_seguro() -> void:
@@ -271,6 +320,7 @@ func voltar_ao_seguro() -> void:
 	global_position = _seguro + Vector3(0, 0.05, 0)
 	velocity = Vector3.ZERO
 	_t_preso = 0.0
+	_t_fora = 0.0
 
 
 ## Se tem um degrau baixo (até DEGRAU) logo à frente, sobe o jogador para cima dele.
@@ -300,9 +350,6 @@ func _subir_degrau(passo: Vector3) -> void:
 
 func dar_dash(vel: Vector3, tempo: float) -> void:
 	cancelar_puxao_chicote()
-	if _dash_t <= 0.0:
-		_dash_mascara = collision_mask
-	collision_mask = collision_mask & ~Zumbi.CAMADA
 	_dash_vel = vel
 	_dash_t = tempo
 

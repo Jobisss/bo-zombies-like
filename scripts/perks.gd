@@ -226,7 +226,7 @@ func _process(_delta: float) -> void:
 	var melhor := DIST_USAR
 	for p in postos:
 		var dist := (p["pos"] as Vector3).distance_to(jogador.global_position + Vector3.UP * 0.9)
-		if dist < melhor:
+		if dist < melhor and jogador.alcanca(p["pos"], construtor._nos[p["i"]]):
 			melhor = dist
 			_perto = p
 	# vantagem: cartão com o ícone; fusível e Retransmissor: aviso de texto

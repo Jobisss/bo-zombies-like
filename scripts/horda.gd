@@ -96,7 +96,6 @@ func ligar(c: Construtor, j: Jogador, prog: Progressao, inter: Interativos, hud:
 	progressao = prog
 	interativos = inter
 	Zumbi.luz = luz
-	jogador.collision_mask |= Zumbi.CAMADA
 	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
 	_fonte.font_weight = 800
 	_montar_hud(hud)
@@ -313,6 +312,7 @@ func nascer(tipo: int, corre: bool, pos: Vector3, giro: float = 0.0) -> Zumbi:
 	z.alvo = jogador
 	z.configurar(vida_onda(maxi(onda, 1)), corre)
 	add_child(z)
+	z.add_collision_exception_with(jogador)  # um segura o outro só de lado (Jogador._esbarrar)
 	z.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3))
 	z.rotation.y = giro
 	vivos.append(z)
