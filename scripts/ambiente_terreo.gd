@@ -37,6 +37,7 @@ func ligar(m: Missao) -> void:
 
 func _tocador(nome: String) -> AudioStreamPlayer:
 	var s := AudioStreamPlayer.new()
+	s.bus = Opcoes.EFEITOS
 	s.stream = sons._som(nome, true)
 	s.volume_db = -80.0
 	add_child(s)

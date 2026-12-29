@@ -156,6 +156,8 @@ func _init(c: ChefeSolto) -> void:
 	_marca(_disco)
 	_montar_poeira()
 	_sirene.stream = load("res://dados/sons/rebote.wav")
+	_sirene.bus = Opcoes.EFEITOS
+	_metal.bus = Opcoes.EFEITOS
 	_sirene.unit_size = 4.0
 	_sirene.max_distance = 32.0
 	z.add_child(_sirene)

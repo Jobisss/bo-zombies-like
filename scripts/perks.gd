@@ -48,13 +48,12 @@ var _estado_luz := -1
 var _estado_retrans := -1
 var _mexidas: Dictionary = {}  # índice da peça -> true (refeitas ao sair do teste)
 var _perto: Dictionary = {}
-var _aviso: Label
+var _aviso: AvisoAcao
 var _hud: HudPerks
 var _letreiros: Dictionary = {}  # índice da peça -> LetreiroPerk
 ## Compra em andamento (null = nenhuma) e o posto dela.
 var instalando: InstalarPerk
 var _posto_instalando: Dictionary = {}
-var _fonte := SystemFont.new()
 
 
 func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, m: Missao, hud: CanvasLayer) -> void:
@@ -64,8 +63,6 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, 
 	progressao = prog
 	horda = h
 	missao = m
-	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
-	_fonte.font_weight = 700
 	for i in c.pecas.size():
 		var d: Dictionary = c.pecas[i]
 		var id := String(d["id"])
@@ -100,20 +97,7 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, prog: Progressao, h: Horda, 
 		return
 	horda.caiu.connect(_desistir_da_compra)
 	horda.morreu_de_vez.connect(perder_tudo)
-	_aviso = Label.new()
-	_aviso.name = "AvisoPerk"
-	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_aviso.offset_left = -420
-	_aviso.offset_right = 420
-	_aviso.offset_top = 104
-	_aviso.offset_bottom = 144
-	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_aviso.add_theme_font_override("font", _fonte)
-	_aviso.add_theme_font_size_override("font_size", 20)
-	_aviso.add_theme_color_override("font_outline_color", Color("#211C2B"))
-	_aviso.add_theme_constant_override("outline_size", 8)
-	_aviso.visible = false
+	_aviso = AvisoAcao.new("AvisoPerk")
 	hud.add_child(_aviso)
 	_hud = HudPerks.new()
 	_hud.name = "Perks"
@@ -236,22 +220,22 @@ func _process(_delta: float) -> void:
 	_aviso.visible = not _perto.is_empty() and not perk
 	if not _aviso.visible:
 		return
-	var cor := Color("#FFF0CF")
+	var da := true
 	var txt := ""
 	var preco: int = _perto["preco"]
 	if _perto["tipo"] == "fusivel":
 		txt = "Fusível no lugar" if fusivel else "E: colocar o fusível da máquina de café"
-		cor = Color("#CFC7D9") if fusivel else cor
+		da = not fusivel
 		preco = 0
 	elif not com_energia():
 		txt = "%s: sem energia (religue o gerador do NOC)" % _perto["nome"]
-		cor = Color("#E8A0A8")
+		da = false
 	else:
 		var a := atirador.arma()
 		preco = _preco_de(_perto)
 		if Turbo.no_maximo(a):
 			txt = "%s já está no máximo" % a["nome"]
-			cor = Color("#CFC7D9")
+			da = false
 			preco = 0
 		else:
 			var segundo := Turbo.nivel(a) == 1
@@ -261,10 +245,8 @@ func _process(_delta: float) -> void:
 			if segundo:
 				var f := atirador.especiais.ficha(a["id"])
 				txt += "\nEspecial (G): %s  •  %s" % [f["nome"], f["desc"]]
-	if cor == Color("#FFF0CF") and progressao.pontos < preco:
-		cor = Color("#E8A0A8")
 	_aviso.text = txt
-	_aviso.add_theme_color_override("font_color", cor)
+	_aviso.pode = da and progressao.pontos >= preco
 
 
 ## O que o cartão da máquina mostra. preco 0 = só nome e recado.

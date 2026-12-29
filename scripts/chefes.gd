@@ -139,6 +139,7 @@ func _process(delta: float) -> void:
 		if not _fim:
 			_fim = true
 			_acabar()
+		_atualizar_caindo(delta)  # palete que estava no ar termina de cair
 		return
 	match qual:
 		"encarregado":
@@ -584,11 +585,32 @@ func _paletes(delta: float, j: Node3D) -> void:
 	if _t_palete > 0.0:
 		return
 	_t_palete = PALETE_ESPERA[mini(fase_luta - 2, 1)]
-	var p := j.global_position + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8))
-	p.y = z.global_position.y
-	if missao and missao.progressao and missao.progressao.zona_em(p) != ZONA_ENCARREGADO:
-		return
-	soltar_palete(p)
+	var p := lugar_do_palete(j.global_position + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)))
+	if p != Vector3.INF:
+		soltar_palete(p)
+
+
+## Vaga livre no chão do Galpão, em p ou ali perto (INF = não tem). A altura é a do chão, nunca a do
+## chefe: com ele em cima de uma pilha, o palete parava no ar.
+func lugar_do_palete(p: Vector3) -> Vector3:
+	p.y = (Missao.CHEFES["encarregado"]["pos"] as Vector3).y
+	var forma := BoxShape3D.new()
+	forma.size = Vector3(1.25, 0.8, 1.25)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forma
+	q.collision_mask = 1
+	var j := _jogador() as CollisionObject3D
+	q.exclude = [z.get_rid(), j.get_rid()] if j else [z.get_rid()]
+	for k in 17:  # no lugar e depois em dois anéis em volta
+		var c := p
+		if k > 0:
+			c += Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0) * (1.4 if k <= 8 else 2.4)
+		if missao and missao.progressao and missao.progressao.zona_em(c) != ZONA_ENCARREGADO:
+			continue
+		q.transform = Transform3D(Basis(), c + Vector3.UP * 0.55)
+		if z.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return c
+	return Vector3.INF
 
 
 func soltar_palete(p: Vector3) -> void:
@@ -616,6 +638,10 @@ func _atualizar_caindo(delta: float) -> void:
 	for c in _caindo.duplicate():
 		c["t"] -= delta
 		var aviso: MeshInstance3D = c["aviso"]
+		if c["caixa"] == null and z.morto:
+			_caindo.erase(c)  # a luta acabou antes de este cair
+			aviso.queue_free()
+			continue
 		if c["caixa"] == null:
 			(c["mat"] as StandardMaterial3D).albedo_color.a = 0.35 + 0.3 * absf(sin(_t * 14.0))
 			if c["t"] <= 0.0:
@@ -640,7 +666,7 @@ func _palete_caiu(cx: Node3D, p: Vector3) -> void:
 	for b in cx.find_children("*", "CollisionShape3D", true, false):
 		(b as CollisionShape3D).set_deferred("disabled", false)
 	var j := _jogador()
-	if j:
+	if j and not z.morto:
 		var d := Vector2(j.global_position.x - p.x, j.global_position.z - p.z)
 		if d.length() < 1.3 and j.global_position.y - p.y < 1.2:
 			horda.ferir_jogador(PALETE_DANO, z)
@@ -649,7 +675,7 @@ func _palete_caiu(cx: Node3D, p: Vector3) -> void:
 			j.global_position = Vector3(p.x + fora.x * 1.35, j.global_position.y, p.z + fora.y * 1.35)
 	# caiu no Encarregado: fica preso (x2)
 	var dz := Vector2(z.global_position.x - p.x, z.global_position.z - p.z).length()
-	if dz < 1.6 and not golpe in ["final", "agarrao"]:
+	if dz < 1.6 and not z.morto and not golpe in ["final", "agarrao"]:
 		z.vel_forcada = Vector3.INF
 		golpe = "preso"
 		t_golpe = PRESO

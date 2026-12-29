@@ -59,6 +59,7 @@ func _ready() -> void:
 	modelo = ModeloDroneEntrega.criar()
 	add_child(modelo)
 	_motor = AudioStreamPlayer3D.new()
+	_motor.bus = Opcoes.EFEITOS
 	_motor.name = "HelicesEmVoo"
 	_motor.unit_size = 2.2
 	_motor.max_distance = 17.0

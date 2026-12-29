@@ -92,12 +92,11 @@ var atual := ""
 
 var _cena: Dictionary = {}
 var _quem: Dictionary = {}  # alvo com quem está conversando (para virar a pessoa)
-var _aviso: Label
+var _aviso: AvisoAcao
 var _t_aviso := 0.0
 var _perto: Dictionary = {}
 var _personagens: Dictionary = {}
 var _texturas: Dictionary = {}
-var _fonte := SystemFont.new()
 var _tela: ColorRect  # preto/branco por cima de tudo (acordar, teletransporte)
 var _matrix: ColorRect
 var _tw_tela: Tween
@@ -162,8 +161,6 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 		alvos.append({"i": i, "no": no, "tipo": id, "giro": no.rotation.y,
 			"pos": no.global_position + Vector3.UP * float(ALTURA_ALVO[id]) * c._esc(d).y,
 			"id": rotulo, "aviso": aviso, "aberta": false})
-	_fonte.font_names = PackedStringArray(["Bahnschrift", "DejaVu Sans", "Arial"])
-	_fonte.font_weight = 700
 	# efeitos de tela embaixo da caixa de diálogo
 	_matrix = ColorRect.new()
 	_matrix.name = "EfeitoMatrix"
@@ -182,21 +179,7 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 	_tela.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tela.color = Color(0, 0, 0, 0)
 	hud.add_child(_tela)
-	_aviso = Label.new()
-	_aviso.name = "AvisoCena"
-	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_aviso.offset_left = -360
-	_aviso.offset_right = 360
-	_aviso.offset_top = 70
-	_aviso.offset_bottom = 110
-	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_aviso.add_theme_font_override("font", _fonte)
-	_aviso.add_theme_font_size_override("font_size", 20)
-	_aviso.add_theme_color_override("font_color", Color("#FFF0CF"))
-	_aviso.add_theme_color_override("font_outline_color", Color("#211C2B"))
-	_aviso.add_theme_constant_override("outline_size", 8)
-	_aviso.visible = false
+	_aviso = AvisoAcao.new("AvisoCena")
 	hud.add_child(_aviso)
 	dialogo = Dialogo.new()
 	dialogo.name = "Dialogo"

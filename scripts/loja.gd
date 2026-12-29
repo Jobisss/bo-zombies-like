@@ -42,8 +42,8 @@ const Utilitarios = preload("res://scripts/utilitarios.gd")
 var utilitarios: Utilitarios
 
 var _perto: Dictionary = {}
-var _aviso: Label
-var _recado: Label
+var _aviso: AvisoAcao
+var _recado: AvisoAcao
 var _t_recado := 0.0
 var _t := 0.0
 var _t_luz := 0.0
@@ -303,30 +303,12 @@ func _mi(pai: Node3D, malha: Mesh, mat: Material) -> MeshInstance3D:
 
 
 func _montar_hud(hud: CanvasLayer) -> void:
-	_aviso = Label.new()
-	_aviso.name = "AvisoLoja"
-	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_aviso.offset_left = -360
-	_aviso.offset_right = 360
-	_aviso.offset_top = 60
-	_aviso.offset_bottom = 100
-	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_aviso.add_theme_font_override("font", _fonte)
-	_aviso.add_theme_font_size_override("font_size", 20)
-	_aviso.add_theme_color_override("font_outline_color", Color("#211C2B"))
-	_aviso.add_theme_constant_override("outline_size", 8)
-	_aviso.visible = false
+	_aviso = AvisoAcao.new("AvisoLoja")
 	hud.add_child(_aviso)
 	# recado curto no alto da tela (ex.: "A Caixa da Bitonet mudou de lugar!")
-	_recado = _aviso.duplicate() as Label
-	_recado.name = "RecadoLoja"
-	_recado.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_recado.offset_left = -360
-	_recado.offset_right = 360
-	_recado.offset_top = 79
-	_recado.offset_bottom = 109
-	_recado.add_theme_color_override("font_color", Color("#C9A6F2"))
+	_recado = AvisoAcao.new("RecadoLoja")
+	_recado.no_alto = true
+	_recado.cor = Color("#DCC4F7")
 	hud.add_child(_recado)
 
 
@@ -522,9 +504,9 @@ func _atualizar_aviso() -> void:
 	var porta: bool = progressao != null and not progressao._porta_perto.is_empty()
 	var info := texto_do_aviso(_perto)
 	_aviso.visible = not porta and info[0] != ""
-	if _aviso.visible and _aviso.text != info[0]:
+	if _aviso.visible:
 		_aviso.text = info[0]
-		_aviso.add_theme_color_override("font_color", Color("#FFF0CF") if info[1] else Color("#E8A0A8"))
+		_aviso.pode = info[1]
 
 
 func _unhandled_input(event: InputEvent) -> void:

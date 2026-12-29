@@ -16,6 +16,6 @@ Mouse esquerdo atira | R recarrega | roda do mouse ou números trocam de arma
 Q ou Tab abre a roda de armas
 G usa o ataque especial (arma com o segundo turbo)
 E usa, compra, conserta janela e levanta amigo (segurar)
-Esc pausa
+Esc pausa e abre Opções (mouse, som, tela) e Controles
 
 Feito com Godot Engine (licença em LICENCA-GODOT.txt).

@@ -149,7 +149,7 @@ func mostrar_fim() -> void:
 	_fim = EstiloHq.fundo(0.72)
 	add_child(_fim)
 	var caixa := EstiloHq.painel(_fim, 620)
-	caixa.add_child(EstiloHq.titulo("FIM DE JOGO", 46))
+	caixa.add_child(EstiloHq.faixa("FIM DE JOGO", 50))
 	var onda := partida.horda.onda
 	caixa.add_child(EstiloHq.texto("Vocês chegaram na onda %d" % onda if partida.placar.size() > 1 else "Você chegou na onda %d" % onda, 22))
 	var tabela := GridContainer.new()

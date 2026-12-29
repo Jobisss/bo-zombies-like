@@ -106,6 +106,7 @@ func _ready() -> void:
 	if z.so_visual:
 		return
 	_som = AudioStreamPlayer3D.new()
+	_som.bus = Opcoes.EFEITOS
 	_som.unit_size = 4.0
 	_som.max_distance = 24.0
 	_som.max_polyphony = 3

@@ -67,6 +67,15 @@ A luz sai dos objetos: `scripts/luz_objetos.gd` tem a cor e o alcance de cada um
 No multiplayer cada PC vê as próprias quebras. Sons: `ferramentas/gerar_sons_props.py`; desenhos: `ferramentas/textura_luminaria.py`, `textura_comida.py` (geladeira) e `textura_patio.py` (estacionamento do Pátio, peças em `modelos_estacionamento.gd`).
 Teste: `godot --headless --path . -s tests/teste_reacoes.gd`; fotos: `tests/_foto_props.gd`.
 
+## Opções, controles e avisos
+
+- **Opções** (menu e Esc): mouse, campo de visão, tremor, som, tela cheia e nitidez. `scripts/opcoes.gd` tem os valores padrão e o que cada um aplica; a tela é `tela_opcoes.gd`. Fica em `user://opcoes.cfg`.
+- **Som novo**: todo `AudioStreamPlayer` precisa de `bus = Opcoes.EFEITOS` (ou `MUSICA`), senão o volume da tela não vale para ele. Canais em `default_bus_layout.tres`.
+- **Aviso de "E: ..."**: `AvisoAcao` (`aviso_acao.gd`). Escreva em `text` no formato `E: fazer algo  (900 pts)` e diga em `pode` se dá para fazer; tecla, preço e moeda são desenhados sozinhos.
+- **Fileira de armas** ao trocar: `hud_armas.gd`. **Teclas**: `tela_controles.gd` (tecla nova entra aqui). **Dicas** do carregamento: `tela_carregando.gd`.
+
+Teste: `godot --headless --path . -s tests/teste_interface.gd`; fotos: `tests/_foto_interface.gd`.
+
 ## Multiplayer Endless
 
 Até **4 jogadores** no térreo novo (`terreo_expandido`), sem história: ondas até todo mundo cair.
@@ -76,7 +85,7 @@ Até **4 jogadores** no térreo novo (`terreo_expandido`), sem história: ondas 
 - **Personagens:** Bia, João, Coronel, Gustavo, Salgadinho, Gabi, Renatinho e Fabiano, um de cada por sala. Todos ficam prontos e o dono começa. Depois que começa ninguém mais entra.
 - **Vida:** quem zera a vida cai e tem 30 s para um amigo levantar (**segurar E** perto dele por 3 s). Se ninguém chega, assiste até a próxima onda. Todos no chão = fim de jogo, com placar. As vantagens só se perdem quando ninguém levanta a tempo; cair e ser levantado não tira nada.
 - **De cada um:** pontos, armas, munição, vantagens e a própria abertura da Caixa da Bitonet. **De todos:** portas (quem paga abre para o grupo), tábuas das janelas, lugar da caixa e criaturas.
-- Cada jogador a mais aumenta a onda em 90%, a vida das criaturas em 10% e o máximo de criaturas vivas ao mesmo tempo em 5 (24 sozinho, 39 em quatro). A roda de armas não deixa o tempo lento e o Esc não pausa. As teclas de teste (H, Z, N, P, F1, F2) ficam desligadas.
+- Cada jogador a mais aumenta a onda em 90%, a vida das criaturas em 10% e o máximo de criaturas vivas ao mesmo tempo em 5 (24 sozinho, 39 em quatro). A roda de armas não deixa o tempo lento e o Esc não pausa. As teclas de teste (H, Z, N, P, F1, F2) ficam desligadas, como no Modo História: elas só valem no jogo aberto pelo Montador.
 
 Portas usadas na rede local: UDP 24680 (jogo) e 24681 (achar salas). Se o Windows perguntar, libere o Godot em redes privadas.
 
