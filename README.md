@@ -449,9 +449,11 @@ céu pintado, sol/lua/estrelas, duas camadas de nuvens com vento, serra, duas fa
 postes e coqueiros em volta do mapa e quatro bandos de aves.
 
 - Paralaxe: cada camada segue a câmera por uma fração (`segue`): 1 = infinito, 0 = parada no mundo.
-- Imagens em `dados/ceu`, desenhadas por `python3 ferramentas/gerar_ceu.py` (Pillow e numpy).
+- Chão de fora (`scripts/chao_rua.gd`): gramado, calçada de ondas, rua e cimento entre os prédios, num desenho só, plano em 0 m. A luz dos postes já vem pintada na imagem (alfa). A colisão continua sendo a do terreno do `main.gd`.
+- Carros estacionados, lâmpadas dos postes, arbustos e capim entram nas malhas de prédios e coqueiros (nenhum desenho a mais, sem colisão).
+- Imagens em `dados/ceu`, desenhadas por `python3 ferramentas/gerar_ceu.py` e depois `python3 ferramentas/gerar_rua.py` (Pillow e numpy).
 - Os painéis antigos (`faixa_ceu`) somem no jogo, mesmo em mapas salvos que ainda os tenham.
-- Teste: `tests/teste_ceu.gd`. Fotos: `tests/_foto_ceu.gd` (`NOITE=1`, `MAPA=`, `SO=`).
+- Teste: `tests/teste_ceu.gd`. Fotos: `tests/_foto_ceu.gd` (`NOITE=1`, `MAPA=`, `SO=`) e, do lado de fora, `tests/_foto_fora.gd`.
 
 ## Vantagens (Café Coado, Fibra Blindada, Banda Larga, Ping Baixo)
 

@@ -335,7 +335,8 @@ func _montar_terreno(buracos: Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
-	for r in retangulos:
+	# no jogo quem desenha o chão é o ChaoRua; aqui ficam a colisão e os barrancos
+	for r in ([] if ceu_cidade else retangulos):
 		var a := Vector3(r.position.x, 0, r.position.y)
 		var b := Vector3(r.end.x, 0, r.position.y)
 		var c := Vector3(r.end.x, 0, r.end.y)
@@ -697,7 +698,8 @@ func _entrar_no_teste() -> void:
 		return
 	ceu_cidade = CeuCidade.new()
 	add_child(ceu_cidade)
-	ceu_cidade.montar(CeuCidade.area_do_mapa(construtor), sol.global_basis.z)
+	ceu_cidade.montar(CeuCidade.area_do_mapa(construtor), sol.global_basis.z, _faixas_terreno)
+	_montar_terreno(_buracos_feitos)  # de novo, sem o plano liso: o chão agora é o da rua (ChaoRua)
 	ceu_cidade.definir_noite(tipo_luz == "noite")
 	jogador.camera.far = CeuCidade.ALCANCE_CAMERA
 	atirador = Atirador.new()
@@ -904,6 +906,7 @@ func _sair_do_teste() -> void:
 	if ceu_cidade:
 		ceu_cidade.queue_free()
 		ceu_cidade = null
+		_montar_terreno(_buracos_feitos)
 		CeuCidade.esconder(construtor, false)
 	construtor.agrupar_malhas(false)
 	if is_instance_valid(salas_longe):

@@ -3,6 +3,7 @@ extends Node3D
 ## Céu desenhado e cidade em volta do mapa, em camadas com paralaxe (só no jogo, não no Montador).
 ## De trás para a frente: céu pintado, sol/lua/estrelas, nuvens altas, nuvens baixas, serra, cidade
 ## longe, cidade do meio e, de perto, prédios 3D de verdade com postes e coqueiros. Bandos passam voando.
+## O chão da rua em volta do mapa é o ChaoRua; carros e plantas da calçada entram nas malhas daqui.
 ##
 ## Paralaxe: cada camada anda junto com a câmera uma fração "segue" do caminho. 1 = infinito (nunca
 ## chega perto); 0 = parada no mundo. Uma faixa de raio R que segue k se move na tela como algo a
@@ -14,6 +15,7 @@ extends Node3D
 const PASTA := "res://dados/ceu"
 const PECA_ANTIGA := "faixa_ceu"  # painel de céu de antes: some no jogo
 const OLHO := 1.6
+const LADOS: Array[Vector2] = [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)]
 const ALCANCE_CAMERA := 420.0
 const TOM_NOITE := Color(0.50, 0.46, 0.74)
 
@@ -80,6 +82,7 @@ var _segue: Array = []  # [nó, fração]
 var _girando: Array = []  # [nó, graus por segundo]
 var _bandos: Array = []
 var _materiais: Array[ShaderMaterial] = []
+var _mat_chao: ShaderMaterial
 var _sol: MeshInstance3D
 var _centro := Vector3.ZERO
 var _sorte := RandomNumberGenerator.new()
@@ -105,8 +108,8 @@ static func area_do_mapa(c: Construtor) -> Rect2:
 	return r
 
 
-## area: retângulo do mapa; para_o_sol: direção de onde vem a luz do sol.
-func montar(area: Rect2, para_o_sol: Vector3) -> void:
+## area: retângulo do mapa; para_o_sol: direção de onde vem a luz do sol; faixas: terreno sem os buracos.
+func montar(area: Rect2, para_o_sol: Vector3, faixas: Array[Rect2]) -> void:
 	name = "CeuCidade"
 	process_priority = 90  # depois do jogador, antes da câmera de baixa resolução
 	_sorte.seed = 2212
@@ -122,6 +125,9 @@ func montar(area: Rect2, para_o_sol: Vector3) -> void:
 		var m := _camada(_malha_cilindro(f["raio"], f["base"], f["alt"], f["voltas"]), _material(f["img"], ["blend_mix", "depth_draw_never", "cull_disabled"], f["ordem"]), f["segue"])
 		m.name = String(f["img"])
 	_montar_predios(area, Vector2(para_o_sol.x, para_o_sol.z).normalized())
+	_mat_chao = ChaoRua.material()
+	_materiais.append(_mat_chao)
+	_no_malha(ChaoRua.malha(area, faixas), _mat_chao).name = "Chao"
 	for b in BANDOS:
 		_montar_bando(b)
 	_process(0.0)
@@ -133,6 +139,7 @@ func definir_noite(ligada: bool) -> void:
 	_sol.visible = not ligada
 	for m in _materiais:
 		m.set_shader_parameter("noite", Vector3(c.r, c.g, c.b))
+	_mat_chao.set_shader_parameter("poste", ChaoRua.LUZ_POSTE if ligada else Vector3.ZERO)
 
 
 func _process(delta: float) -> void:
@@ -292,6 +299,8 @@ const _UV_LAJE := Rect2(1536, 0, 256, 256)
 const _UV_BRANCO := Rect2(1808, 16, 32, 32)
 const _UV_NANQUIM := Rect2(1872, 16, 32, 32)
 const _UV_CAIXA := Rect2(1792, 64, 128, 128)
+const _UV_ARBUSTO := Rect2(1536, 256, 256, 192)
+const _UV_CAPIM := Rect2(1792, 256, 256, 192)
 const _UV_COQUEIRO := Rect2(1536, 456, 512, 568)
 
 
@@ -310,7 +319,7 @@ static func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 ## Caixa com a mesma imagem nos quatro lados. Cada lado ganha um tom chapado conforme olha para o sol.
 static func _caixa(st: SurfaceTool, c: Vector3, t: Vector3, lados: Rect2, topo: Rect2, sol: Vector2, cor := Color.WHITE) -> void:
 	var h := t * 0.5
-	for n in [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)]:
+	for n in LADOS:
 		var fora := Vector3(n.x * h.x, 0, n.y * h.z)
 		var dir := Vector3(n.y * h.x, 0, -n.x * h.z)  # direita de quem olha de fora
 		var luz: float = n.dot(sol)
@@ -328,7 +337,7 @@ func _montar_predios(area: Rect2, sol: Vector2) -> void:
 	var letreiro := 0
 	# quatro ruas em volta do mapa: fileira baixa na frente, torres espalhadas atrás
 	for lado in 4:
-		var n: Vector2 = [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)][lado]
+		var n: Vector2 = LADOS[lado]
 		var tg := Vector2(-n.y, n.x)
 		var meio := area.get_center() + n * area.size * 0.5
 		var compr: float = absf(area.size.dot(tg))
@@ -351,8 +360,10 @@ func _montar_predios(area: Rect2, sol: Vector2) -> void:
 				letreiro = _telhado(st, p2, alto, t, n, sol, letreiro, fila)
 				s += larg + vao
 				if fila == 0 and vao > 4.5:
-					_coqueiro(folhas, meio + tg * (s - vao * 0.5) + n * _sorte.randf_range(13.0, 17.0), _sorte.randf_range(8.0, 12.5))
+					_coqueiro(folhas, meio + tg * (s - vao * 0.5) + n * _sorte.randf_range(18.4, 19.4), _sorte.randf_range(8.0, 12.5))
 		_postes(st, meio, tg, n, compr, sol)
+		_carros(st, meio, tg, n, compr, sol)
+		_plantas(folhas, meio, tg, n, compr)
 	st.generate_normals()
 	var pred := _no_malha(st.commit(), _material("predios", ["cull_disabled"], 0, "", ""))
 	pred.name = "Predios"
@@ -394,19 +405,95 @@ func _telhado(st: SurfaceTool, p: Vector2, alto: float, t: Vector3, n: Vector2, 
 func _postes(st: SurfaceTool, meio: Vector2, tg: Vector2, n: Vector2, compr: float, sol: Vector2) -> void:
 	const ALTO := 9.0
 	const MADEIRA := Color(0.55, 0.42, 0.52)
-	var vaos := maxi(2, roundi(compr / 17.0))
+	var vaos := ChaoRua.vaos(compr)
 	var antes := Vector3.INF
 	for i in vaos + 1:
-		var p := meio + tg * (float(i) / vaos - 0.5) * compr + n * 9.0
+		var p := meio + tg * (float(i) / vaos - 0.5) * compr + n * ChaoRua.POSTE
 		var pe := Vector3(p.x, 0, p.y)
 		_caixa(st, pe + Vector3(0, ALTO * 0.5, 0), Vector3(0.28, ALTO, 0.28), _UV_BRANCO, _UV_BRANCO, sol, MADEIRA)
 		for h in [ALTO - 0.6, ALTO - 1.7]:
 			_caixa(st, pe + Vector3(0, h, 0), Vector3(0.16, 0.16, 0.16) + Vector3(absf(n.x), 0, absf(n.y)) * 2.0, _UV_BRANCO, _UV_BRANCO, sol, MADEIRA)
+		# braço com a lâmpada para o lado da rua (a poça de luz já está pintada no chão)
+		var rua := Vector3(n.x, 0, n.y)
+		_caixa(st, pe + rua * 0.7 + Vector3(0, 6.2, 0), Vector3(0.1, 0.1, 0.1) + rua.abs() * 1.3, _UV_NANQUIM, _UV_NANQUIM, sol)
+		_caixa(st, pe + rua * 1.45 + Vector3(0, 6.18, 0), Vector3(0.34, 0.16, 0.34) + rua.abs() * 0.36, _UV_NANQUIM, _UV_NANQUIM, sol)
+		_caixa(st, pe + rua * 1.45 + Vector3(0, 6.04, 0), Vector3(0.26, 0.14, 0.26) + rua.abs() * 0.3, _UV_BRANCO, _UV_BRANCO, sol, Color("#FFD97A"))
 		if antes != Vector3.INF:
 			for f in [[-0.9, ALTO - 0.5], [0.9, ALTO - 0.5], [-0.9, ALTO - 1.6]]:
 				var lado := Vector3(n.x, 0, n.y) * float(f[0])
 				_fio(st, antes + lado + Vector3(0, f[1], 0), pe + lado + Vector3(0, f[1], 0))
 		antes = pe
+
+
+## Carros estacionados do outro lado da rua, encostados no meio-fio (sorteio próprio: não muda os prédios).
+func _carros(st: SurfaceTool, meio: Vector2, tg: Vector2, n: Vector2, compr: float, sol: Vector2) -> void:
+	const PINTURAS := ["#E8707A", "#7FC4D8", "#F2C46A", "#EDE3DA", "#8E7CC9", "#79B894"]
+	var sorte := RandomNumberGenerator.new()
+	sorte.seed = hash(n) + 7
+	var s := -compr * 0.5 + sorte.randf_range(3.0, 8.0)
+	while s < compr * 0.5 - 3.0:
+		var p := meio + tg * s + n * 15.95
+		_carro(st, Vector3(p.x, 0, p.y), tg * (1.0 if sorte.randf() < 0.5 else -1.0), Color(PINTURAS[sorte.randi() % PINTURAS.size()]), sol)
+		s += sorte.randf_range(5.6, 19.0)
+
+
+## Hatch de caixas: 3,9 m, virado para "frente". A cabine afunila em cima.
+func _carro(st: SurfaceTool, pe: Vector3, frente: Vector2, cor: Color, sol: Vector2) -> void:
+	var f := Vector3(frente.x, 0, frente.y)
+	var l := Vector3(-frente.y, 0, frente.x)
+	var tam := func(compr: float, alto: float, larg: float) -> Vector3:
+		return f.abs() * compr + l.abs() * larg + Vector3(0, alto, 0)
+	var cx := func(x: float, y: float, z: float, t: Vector3, c: Color) -> void:
+		_caixa(st, pe + f * x + Vector3(0, y, 0) + l * z, t, _UV_BRANCO, _UV_BRANCO, sol, c)
+	const PRETO := Color("#2A1B2E")
+	cx.call(0.0, 0.015, 0.0, tam.call(4.3, 0.03, 2.0), Color("#5A4F74"))  # sombra no chão
+	for x in [-1.22, 1.25]:
+		for z in [-0.76, 0.76]:
+			cx.call(x, 0.31, z, tam.call(0.62, 0.62, 0.24), PRETO)
+			cx.call(x, 0.31, z * 1.02, tam.call(0.28, 0.28, 0.25), Color("#CFC2DA"))
+	cx.call(0.0, 0.62, 0.0, tam.call(3.9, 0.56, 1.66), cor)
+	cx.call(0.0, 0.42, 0.0, tam.call(4.02, 0.16, 1.70), Color("#5E5078"))  # para-choque
+	for z in [-0.58, 0.58]:
+		cx.call(1.94, 0.70, z, tam.call(0.06, 0.18, 0.30), Color("#FFF3D8"))
+		cx.call(-1.94, 0.72, z, tam.call(0.06, 0.20, 0.24), Color("#D8485A"))
+	# cabine: vidro escuro afunilado, teto e colunas da cor do carro
+	var baixo := [Vector2(1.0, 0.78), Vector2(1.0, -0.78), Vector2(-1.8, -0.78), Vector2(-1.8, 0.78)]
+	var cima := [Vector2(0.35, 0.62), Vector2(0.35, -0.62), Vector2(-1.55, -0.62), Vector2(-1.55, 0.62)]
+	var no := func(q: Vector2, y: float) -> Vector3:
+		return pe + f * q.x + l * q.y + Vector3(0, y, 0)
+	for k in 4:
+		var j := (k + 1) % 4
+		_face(st, no.call(cima[k], 1.42), no.call(cima[j], 1.42), no.call(baixo[j], 0.90), no.call(baixo[k], 0.90), _UV_BRANCO, Color("#4B4480"))
+	cx.call(-0.6, 1.45, 0.0, tam.call(1.98, 0.09, 1.32), cor)
+	for z in [-0.72, 0.72]:
+		cx.call(-0.55, 1.16, z, tam.call(0.12, 0.52, 0.10), cor)
+
+
+## Arbustos e capim no gramado, encostados na calçada (depois das janelas, longe de onde as criaturas nascem).
+func _plantas(st: SurfaceTool, meio: Vector2, tg: Vector2, n: Vector2, compr: float) -> void:
+	var sorte := RandomNumberGenerator.new()
+	sorte.seed = hash(n) + 11
+	var s := -compr * 0.5 + 1.0
+	while s < compr * 0.5 - 1.0:
+		var arbusto := sorte.randf() < 0.6
+		var larg := sorte.randf_range(1.3, 1.9) if arbusto else sorte.randf_range(0.8, 1.2)
+		# em X com a parede: cheia de qualquer lado que se olhe, sem encostar no mapa
+		_moita(st, meio + tg * s + n * sorte.randf_range(4.70, 4.76), PI * 0.25 + sorte.randf_range(-0.05, 0.05), larg, _UV_ARBUSTO if arbusto else _UV_CAPIM, sorte.randf() * TAU)
+		s += sorte.randf_range(1.6, 3.0) if sorte.randf() < 0.55 else sorte.randf_range(4.0, 8.0)
+
+
+## Dois quadros iguais cruzados.
+func _moita(st: SurfaceTool, p: Vector2, gira: float, larg: float, px: Rect2, fase: float) -> void:
+	var o := (px.position + Vector2(1, 1)) / _AT
+	var t := (px.size - Vector2(2, 2)) / _AT
+	var alto := larg * px.size.y / px.size.x
+	for k in 2:
+		var d := _dir(gira + k * PI * 0.5) * larg * 0.5
+		for q in [[-1, 1], [1, 1], [1, 0], [-1, 1], [1, 0], [-1, 0]]:
+			st.set_color(Color.WHITE if k == 0 else Color(0.84, 0.78, 0.92))
+			st.set_uv(o + t * Vector2((q[0] + 1) * 0.5, 1 - q[1]))
+			st.set_uv2(Vector2(q[1] * 0.12, fase))
+			st.add_vertex(Vector3(p.x, alto * q[1], p.y) + d * q[0])
 
 
 ## Fio com barriga: fita em pé de 6 cm.
