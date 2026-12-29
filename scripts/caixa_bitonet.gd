@@ -273,7 +273,7 @@ static func raridade(arma: Dictionary) -> String:
 func alvos() -> Array:
 	var l: Array = []
 	for k in baus.size():
-		l.append({"bau": k, "centro": baus[k]["centro"]})
+		l.append({"bau": k, "i": baus[k]["i"], "centro": baus[k]["centro"]})
 	return l
 
 

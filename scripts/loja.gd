@@ -471,7 +471,8 @@ func _mais_perto() -> Dictionary:
 			# baú no chão: conta a distância "de pé" (o olho fica 1,6 m acima)
 			if x.has("bau"):
 				dist = Vector2(c.x - olho.x, c.z - olho.z).length() + maxf(absf(c.y - olho.y) - 1.6, 0.0) - 0.3
-			if dist < melhor and (c - olho).normalized().dot(frente) > -0.1:
+			if dist < melhor and (c - olho).normalized().dot(frente) > -0.1 \
+					and jogador.alcanca(c, construtor._nos[x["i"]]):
 				melhor = dist
 				achado = x
 	if achado.is_empty():

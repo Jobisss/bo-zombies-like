@@ -1250,6 +1250,7 @@ func _physics_process(delta: float) -> void:
 	empurrao = empurrao.move_toward(Vector3.ZERO, delta * 10.0)
 	velocity.x = move_toward(velocity.x, alvo_v.x, delta * 14.0)
 	velocity.z = move_toward(velocity.z, alvo_v.z, delta * 14.0)
+	_nao_invadir(delta)
 	var no_chao := is_on_floor()
 	var antes := global_position
 	move_and_slide()
@@ -1298,6 +1299,35 @@ func _physics_process(delta: float) -> void:
 			_t_desvio = 0.7
 
 
+## Distância (no plano) em que esta criatura encosta no jogador; 0 = não encosta (morta, grudada na
+## cara, ou um passa por cima do outro).
+func raio_de_contato(j: Jogador) -> float:
+	if morto or so_visual or collision_layer == 0:
+		return 0.0
+	var cap := _forma.shape as CapsuleShape3D
+	var acima := j.global_position.y - global_position.y
+	if acima > cap.height - 0.05 or acima < -Jogador.ALT_EM_PE:
+		return 0.0
+	return cap.radius + Jogador.RAIO
+
+
+## Para ao encostar no jogador, sem empurrar nem subir nele.
+func _nao_invadir(delta: float) -> void:
+	var j := alvo as Jogador if is_instance_valid(alvo) else null
+	if j == null:
+		return
+	var minimo := raio_de_contato(j)
+	if minimo <= 0.0:
+		return
+	var d := (j.global_position - global_position) * Vector3(1, 0, 1)
+	var dist := d.length()
+	if dist < 0.01:
+		return
+	var contra := velocity.dot(d / dist) - maxf(dist - minimo, 0.0) / delta
+	if contra > 0.0:
+		velocity -= d / dist * contra
+
+
 ## Parada na janela, puxando as tábuas (quem conta o tempo e tira a tábua é a Barricadas).
 func _arrancar_tabuas(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, empurrao.x, delta * 14.0)
@@ -1329,14 +1359,8 @@ func _tentar_escalar(dir: Vector3, acima := 0.0) -> bool:
 	else:
 		recuo = Vector3.ZERO
 	var frente := d * 0.6 - recuo
-	# o jogador em cima da mesa não pode contar como "parede" na medição
-	var jog: PhysicsBody3D = alvo as PhysicsBody3D if is_instance_valid(alvo) else null
-	if jog:
-		add_collision_exception_with(jog)
-	var ok := _medir_escalada(base, frente, limite)
-	if jog:
-		remove_collision_exception_with(jog)
-	return ok
+	# o jogador em cima da mesa não conta como "parede" aqui: a exceção é posta em Horda.nascer
+	return _medir_escalada(base, frente, limite)
 
 
 func _medir_escalada(base: Transform3D, frente: Vector3, limite: float) -> bool:

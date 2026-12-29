@@ -96,6 +96,8 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 	if not zonas.is_empty():
 		var z0 := zona_em(j.global_position)
 		zona_jogador = z0 if z0 != "" else INICIO
+		if not nascimentos.is_empty():  # no estande as zonas são só placas de distância
+			jogador.dentro_do_mapa = dentro_do_mapa
 	atirador = at
 	if atirador:
 		atirador.acertou.connect(_ao_acertar)
@@ -105,6 +107,8 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 
 
 func desligar() -> void:
+	if is_instance_valid(jogador):
+		jogador.dentro_do_mapa = Callable()
 	for n in nascimentos:
 		if is_instance_valid(n["boneco"]):
 			n["boneco"].queue_free()
@@ -140,6 +144,15 @@ func zona_em(p: Vector3) -> String:
 		if (z["r"] as Rect2).has_point(Vector2(p.x, p.z)):
 			return z["nome"]
 	return ""
+
+
+## As zonas cobrem todo o mapa jogável; FOLGA_MAPA perdoa quem está rente à parede de fora.
+const FOLGA_MAPA := 0.5
+func dentro_do_mapa(p: Vector3) -> bool:
+	for z in zonas:
+		if (z["r"] as Rect2).grow(FOLGA_MAPA).has_point(Vector2(p.x, p.z)):
+			return true
+	return false
 
 
 ## Zona do jogador e vizinhas abertas (vazio = mapa sem zonas).
@@ -386,7 +399,8 @@ func _process(_delta: float) -> void:
 		var perto := no.global_transform * Vector3(clampf(local.x, caixa.position.x, caixa.end.x),
 			clampf(local.y, caixa.position.y, caixa.end.y), clampf(local.z, caixa.position.z, caixa.end.z))
 		var dist := perto.distance_to(olho)
-		if dist < melhor and (centro - olho).normalized().dot(frente) > -0.2:
+		if dist < melhor and (centro - olho).normalized().dot(frente) > -0.2 \
+				and (jogador.alcanca(perto, no) or jogador.alcanca(centro, no)):
 			melhor = dist
 			_porta_perto = p
 	if is_instance_valid(_aviso):
