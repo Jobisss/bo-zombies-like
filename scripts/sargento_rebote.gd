@@ -285,11 +285,9 @@ func _escolher(delta: float) -> void:
 	d.y = 0
 	var dist := d.length()
 	if dist > SALTO_DE:
-		_jogador_no_caminho(false)
 		var fim := _pouso(_previsto(j, AVISO + VOO))
 		if not fim.is_finite():
 			fim = _pouso(pe)
-		_jogador_no_caminho(true)
 		if fim.is_finite():
 			chefe._mandar("salto", fim)
 			return
@@ -301,14 +299,6 @@ func _escolher(delta: float) -> void:
 		chefe._mandar("guarda", pe)
 	else:
 		chefe._espera = 1.0  # longe e sem lugar para cair: a conta do salto é cara, não repete já
-
-
-## No salto ele passa por dentro do jogador do dono (senão encostar no meio do voo cancelava o golpe).
-func _jogador_no_caminho(sim: bool) -> void:
-	if sim:
-		z.remove_collision_exception_with(h.jogador)
-	else:
-		z.add_collision_exception_with(h.jogador)
 
 
 ## O ponto por onde o escudo passa: a ida com folga além da pessoa.
@@ -361,8 +351,6 @@ func iniciar(acao: String, ponto: Vector3) -> void:
 			_caminho = _curva(placa.global_position, ponto)
 			_desenhar_faixa(_caminho, true)
 			return
-	if chefe.golpe == "salto" and chefe.dono:
-		_jogador_no_caminho(true)
 	chefe.golpe = acao
 	chefe.t_golpe = 0.0
 	chefe._espera = ESPERA_FURIA if furia else ESPERA
@@ -385,8 +373,6 @@ func iniciar(acao: String, ponto: Vector3) -> void:
 	match acao:
 		"salto":
 			_sirene.play()
-			if chefe.dono:
-				_jogador_no_caminho(false)
 		"guarda":
 			_som_metal("rebote_metal", .8)
 		"furia":
@@ -818,8 +804,6 @@ func encerrar() -> void:
 	_tiro.hide()
 	_apagar_marcas()
 	_mat.set_shader_parameter("guarda", 0.0)
-	if chefe.golpe == "salto" and chefe.dono:
-		_jogador_no_caminho(true)
 	var p := placa.global_position
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * .2, p + Vector3.DOWN * 6.0, 1, [h.jogador.get_rid()])
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
