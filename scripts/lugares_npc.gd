@@ -327,6 +327,9 @@ func conversar(no: Node3D, virar: bool) -> void:
 			s["conversando"] = virar
 			var p: Dictionary = s["pessoa"]
 			if not p.is_empty():
+				if virar and float(p["gesto_t"]) > 0.0:  # estava se espreguiçando: para e escuta
+					p["gesto_t"] = 0.0
+					p["base"] = ""
 				_base(p, "sentado_ouvindo" if virar else "sentado_digitando", 0.45)
 				_som_em(s["no"], "cadeira")
 			if not virar:

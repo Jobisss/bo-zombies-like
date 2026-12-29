@@ -798,6 +798,10 @@ func _entrar_no_cenario() -> void:
 			add_child(_tela_ps1)
 		_tela_ps1.ligar(jogador.camera)
 	_ligar_cenas()
+	var gente := Transeuntes.new()  # funcionários andando pelos andares
+	gente.name = "Transeuntes"
+	cenas.add_child(gente)
+	gente.ligar(construtor, jogador, cenas, interativos)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_tela_de_carregamento()
 

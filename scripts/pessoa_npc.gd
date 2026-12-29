@@ -7,7 +7,8 @@ extends RefCounted
 ## Custo: 1 desenho e 1 textura de 512 por pessoa. Quem decide o que cada um faz é a LugaresNpc.
 
 const PASTA := "res://dados/npcs"
-## rótulo -> arquivo, e se tem as animações sentado / em pé.
+## rótulo -> arquivo, e se tem as animações sentado / em pé. "senta_como": o .glb não tem as animações
+## de sentado e usa as de outra pessoa (o esqueleto é igual; só a altura do quadril é acertada).
 const PESSOAS := {
 	"bia": {"arquivo": "bea", "senta": true},
 	"joao": {"arquivo": "joao", "senta": true},
@@ -15,7 +16,7 @@ const PESSOAS := {
 	"salgadinho": {"arquivo": "salgadinho", "senta": true},
 	"coronel": {"arquivo": "coronel", "senta": true, "em_pe": true},
 	"gabi": {"arquivo": "gabi", "em_pe": true},
-	"renatinho": {"arquivo": "renatinho", "em_pe": true},
+	"renatinho": {"arquivo": "renatinho", "senta": true, "em_pe": true, "senta_como": "gustavo"},
 	"fabiano": {"arquivo": "fabiano", "em_pe": true},
 }
 ## Animações que se repetem (as outras tocam uma vez).
@@ -23,12 +24,16 @@ const REPETEM := ["parado", "falando", "bracos_cruzados", "andando", "sentado_di
 	"sentado_pensando", "sentado_ouvindo", "sentado_falando"]
 ## Partes de npc_sentado que são a cadeira (ficam); o resto é o boneco.
 const PARTES_CADEIRA := 4
+const BRACO_DIREITO := ["RightShoulder", "RightArm", "RightForeArm", "RightHand"]
 ## Daqui para longe (m) nem desenha.
 const ALCANCE := 45.0
 
 static var _shader: Shader
 static var _cenas := {}
 static var _texturas := {}
+static var _bibliotecas := {}  # arquivo -> AnimationLibrary do .glb
+static var _quadris := {}  # arquivo -> altura do quadril no esqueleto
+static var _sentados := {}  # arquivo -> biblioteca já com as animações emprestadas
 
 
 static func tem(id: String, rotulo: String) -> bool:
@@ -66,6 +71,8 @@ static func vestir(no: Node3D, id: String, rotulo: String, variante := 0) -> voi
 	mi.visibility_range_end = ALCANCE
 	mi.set_meta("pessoa", true)  # Construtor.agrupar_malhas deixa fora dos lotes
 	var ap: AnimationPlayer = corpo.find_children("*", "AnimationPlayer", true, false)[0]
+	if sentado and PESSOAS[rotulo].has("senta_como"):
+		_emprestar_sentado(ap, arquivo, String(PESSOAS[rotulo]["senta_como"]))
 	for nome in REPETEM:
 		if ap.has_animation(nome):
 			ap.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
@@ -82,6 +89,75 @@ static func de(no: Node3D) -> MeshInstance3D:
 
 static func anim(no: Node3D) -> AnimationPlayer:
 	return no.get_meta("pessoa_anim") if no.has_meta("pessoa_anim") else null
+
+
+## As animações de "de" para o corpo de "arquivo": os giros são os mesmos, a altura do quadril muda.
+static func emprestar(arquivo_glb: String, de: String, nomes: Array) -> AnimationLibrary:
+	var nova := AnimationLibrary.new()
+	var fonte := _anims(de)
+	var escala := _altura_quadril(arquivo_glb) / _altura_quadril(de)
+	for nome in nomes:
+		if not fonte.has_animation(nome):
+			continue
+		var a: Animation = fonte.get_animation(nome).duplicate()
+		for t in a.get_track_count():
+			if a.track_get_type(t) == Animation.TYPE_POSITION_3D:
+				for k in a.track_get_key_count(t):
+					a.track_set_key_value(t, k, (a.track_get_key_value(t, k) as Vector3) * escala)
+		if nome in REPETEM:
+			a.loop_mode = Animation.LOOP_LINEAR
+		nova.add_animation(nome, a)
+	return nova
+
+
+## Soma às animações dele as de sentado de outra pessoa. "sentado_entregando" = as pernas de quem
+## escuta sentado com o braço direito de quem entrega algo em pé.
+static func _emprestar_sentado(ap: AnimationPlayer, arquivo: String, de: String) -> void:
+	if not _sentados.has(arquivo):
+		var nomes := []
+		for n in _anims(de).get_animation_list():
+			if String(n).begins_with("senta"):
+				nomes.append(String(n))
+		var lib := emprestar(arquivo, de, nomes)
+		var minha := ap.get_animation_library("")
+		for n in minha.get_animation_list():
+			lib.add_animation(n, minha.get_animation(n))
+		if minha.has_animation("entregando") and lib.has_animation("sentado_ouvindo"):
+			var braco: Animation = minha.get_animation("entregando")
+			var a: Animation = lib.get_animation("sentado_ouvindo").duplicate()
+			a.loop_mode = Animation.LOOP_NONE
+			a.length = braco.length
+			for t in range(a.get_track_count() - 1, -1, -1):
+				if a.track_get_path(t).get_concatenated_subnames() in BRACO_DIREITO:
+					a.remove_track(t)
+			for t in braco.get_track_count():
+				if braco.track_get_path(t).get_concatenated_subnames() in BRACO_DIREITO:
+					braco.copy_track(t, a)
+			lib.add_animation("sentado_entregando", a)
+		_sentados[arquivo] = lib
+	ap.remove_animation_library("")
+	ap.add_animation_library("", _sentados[arquivo])
+
+
+static func _anims(arquivo: String) -> AnimationLibrary:
+	if not _bibliotecas.has(arquivo):
+		_medir(arquivo)
+	return _bibliotecas[arquivo]
+
+
+static func _altura_quadril(arquivo: String) -> float:
+	if not _quadris.has(arquivo):
+		_medir(arquivo)
+	return _quadris[arquivo]
+
+
+static func _medir(arquivo: String) -> void:
+	var no := _cena(arquivo).instantiate()
+	var esq: Skeleton3D = no.find_children("*", "Skeleton3D", true, false)[0]
+	_quadris[arquivo] = esq.get_bone_global_rest(esq.find_bone("Hips")).origin.y
+	var aps := no.find_children("*", "AnimationPlayer", true, false)
+	_bibliotecas[arquivo] = (aps[0] as AnimationPlayer).get_animation_library("") if aps.size() > 0 else null
+	no.free()
 
 
 static func _cena(arquivo: String) -> PackedScene:

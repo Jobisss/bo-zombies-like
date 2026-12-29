@@ -28,4 +28,9 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - **Conversas novas** no Modo História: ensina os controles, diz para onde ir e aceita carinho.
 - Agora ele aparece no **Multiplayer Endless**: muda de lugar a cada onda e fala com você de vez em quando.
 
+**Modo História**
+- **Gente andando pelo prédio**: 12 funcionários circulam pelos andares, param nas mesas e na copa e dão um tchauzinho. Você passa por eles sem travar.
+- O Renatinho agora trabalha **sentado** na mesa do NOC, e ele e o Fabiano não flutuam mais.
+- Letreiros sem o fundo de vidro, torneiras das pias viradas para o lado certo e a porta que dava para fora do prédio fechada.
+
 Teclas no `LEIA-ME.txt` dentro do ZIP.

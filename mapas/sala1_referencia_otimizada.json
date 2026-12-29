@@ -8460,23 +8460,6 @@
 		{
 			"cor": "",
 			"degraus": 12,
-			"giro": 0.0,
-			"id": "cadeira_refinada",
-			"preco": 0,
-			"rot": 0,
-			"rotulo": "",
-			"sx": 1.0,
-			"sy": 1.0,
-			"sz": 1.0,
-			"textura": "",
-			"variante": 0,
-			"x": -1.035,
-			"y": 3.8,
-			"z": 8.294
-		},
-		{
-			"cor": "",
-			"degraus": 12,
 			"giro": 180.0,
 			"id": "teclado",
 			"preco": 0,
@@ -12558,25 +12541,25 @@
 			"textura": "",
 			"variante": 1,
 			"x": -14.4266929626465,
-			"y": 3.1,
+			"y": 3.15,
 			"z": -16.6475028991699
 		},
 		{
 			"cor": "#C23B3B",
 			"degraus": 12,
-			"giro": 180.0,
-			"id": "npc",
+			"giro": 0.0,
+			"id": "npc_sentado",
 			"preco": 0,
-			"rot": 2,
+			"rot": 0,
 			"rotulo": "renatinho",
 			"sx": 1.0,
 			"sy": 1.0,
 			"sz": 1.0,
 			"textura": "",
 			"variante": 2,
-			"x": -1.6,
-			"y": 4.05,
-			"z": 11.0
+			"x": -1.03,
+			"y": 3.8,
+			"z": 8.32
 		},
 		{
 			"cor": "",
@@ -12609,7 +12592,7 @@
 			"textura": "",
 			"variante": 0,
 			"x": -14.8424997329712,
-			"y": 3.3,
+			"y": 3.05,
 			"z": -10.1624813079834
 		},
 		{
