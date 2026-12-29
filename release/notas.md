@@ -21,6 +21,7 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - O **lado de fora** agora tem gramado, calçada de ondas, rua, postes com luz, carros e plantas.
 
 **Correções**
+- As caixas que caem na luta do **Encarregado** não ficam mais paradas no ar.
 - Não dá mais para **comprar através da parede**: a peça precisa estar à vista.
 - Um **bando de monstros** não levanta mais você nem joga você para fora do mapa.
 

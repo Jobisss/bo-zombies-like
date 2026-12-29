@@ -117,6 +117,16 @@ func _initialize() -> void:
 	_checar(cs != null and not cs.disabled, "o palete vira cobertura (colide)")
 	var dj := Vector2(j.global_position.x - paletes[0].global_position.x, j.global_position.z - paletes[0].global_position.z).length() if paletes.size() > 0 else 0.0
 	_checar(dj > 1.2, "o jogador sai de baixo do palete (%.2f m)" % dj)
+	# com o chefe em cima de uma pilha, o palete ainda vai para o chão, e nunca um dentro do outro
+	var pos0 := m._chefe.global_position
+	m._chefe.global_position.y = 1.2
+	var lugar := ce.lugar_do_palete(Vector3(52, 1.2, 20))
+	_checar(lugar != Vector3.INF and is_zero_approx(lugar.y), "chefe no alto: o palete cai no chão (%s)" % lugar)
+	m._chefe.global_position = pos0
+	if paletes.size() > 0:
+		var onde: Vector3 = (paletes[0] as Node3D).global_position
+		var outro := ce.lugar_do_palete(onde)
+		_checar(outro == Vector3.INF or outro.distance_to(onde) > 1.3, "palete não cai em cima de outro (%.2f m)" % outro.distance_to(onde))
 	# ajudante abatido devolve munição
 	var at: Atirador = main.atirador
 	var arma := at.indice
@@ -179,6 +189,10 @@ func _initialize() -> void:
 	for k in 3:
 		await process_frame
 	_checar(ce.golpe == "final" and ce.finais == 2, "de novo no chão: outro golpe final")
+	ce.soltar_palete(Vector3(56, 0, 20))
+	ce._caindo[-1]["t"] = 0.0
+	ce._atualizar_caindo(0.0)  # já no ar quando ele morre
+	var no_ar: Node3D = ce._caindo[-1]["caixa"]
 	for k in m._qte.teclas.duplicate():
 		m._qte.apertar(k)
 	await process_frame
@@ -189,6 +203,8 @@ func _initialize() -> void:
 	_checar(h._tregua > 10.0, "trégua de %.0f s" % h._tregua)
 	await _esperar(1.2)
 	_checar(is_equal_approx(Engine.time_scale, 1.0), "câmera lenta da vitória acaba")
+	await _esperar(1.0)
+	_checar(not is_instance_valid(no_ar) or is_zero_approx(no_ar.global_position.y), "palete no ar termina de cair depois da vitória")
 	print("%d ok, %d falhas" % [_ok, _falhas])
 	print("PASSOU" if _falhas == 0 else "FALHOU")
 	quit(1 if _falhas > 0 else 0)

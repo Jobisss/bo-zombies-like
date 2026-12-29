@@ -12,6 +12,8 @@ const DESLIGADO := Color("#CFC7D9")
 const CREME := Color("#FFF0CF")
 const TAM := 19
 const TAM_SUB := 14
+## Entre "segure" e a tecla: a orelha amarela passa 14 px para a esquerda da linha.
+const FOLGA_TECLA := 24.0
 
 var text := "":
 	set(v):
@@ -113,7 +115,7 @@ func _draw() -> void:
 	var tecla: String = _partes["tecla"]
 	var antes := 0.0
 	if tecla != "":
-		antes = 46.0 + (_largura_texto("segure", TAM_SUB) + 8.0 if _partes["segura"] else 0.0)
+		antes = 46.0 + (_largura_texto("segure", TAM_SUB) + FOLGA_TECLA if _partes["segura"] else 0.0)
 	var numero := _milhar(preco) if preco >= 0 else ""
 	var depois := _largura_texto(numero, TAM) + 42.0 if preco >= 0 else 0.0
 	var linha := antes + _largura_texto(titulo, TAM) + depois
@@ -132,7 +134,7 @@ func _draw() -> void:
 	if tecla != "":
 		if _partes["segura"]:
 			draw_string(_fonte, Vector2(x, meio + 5), "segure", HORIZONTAL_ALIGNMENT_LEFT, -1, TAM_SUB, Color(TINTA, 0.8))
-			x += _largura_texto("segure", TAM_SUB) + 8.0
+			x += _largura_texto("segure", TAM_SUB) + FOLGA_TECLA
 		# orelha com a tecla, maior que o adesivo
 		_caixa_adesivo(Vector2(x + 7, meio), Vector2(42, 50) * esc, -0.06, Color("#F7D154"))
 		draw_string(_fonte, Vector2(x + 7 - _largura_texto(tecla, 26) * 0.5, meio + 9), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, TINTA)
