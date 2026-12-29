@@ -34,7 +34,7 @@ const VOO_MAX := 1.15
 const MIRA_VEL_MAX := 7.0  # mais rápido que isto (vantagem de velocidade) ela não acompanha
 const RAIO := 1.2
 const RAIO_CORPO := 0.45
-const DANO := 4.0  # pouco: na horda vêm 5 ou 6 delas juntas (28/12)
+const DANO := 3.0  # pouco: na horda vêm 5 ou 6 delas juntas (28 e 29/12)
 const LENTO := 1.5
 ## Depois de um passo lento, a próxima bola só machuca: sempre sobra um tempo para fugir.
 const FOLEGO := 2.0
