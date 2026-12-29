@@ -176,18 +176,24 @@ func _initialize() -> void:
 	m._chefe.levar_dano(1e9)
 	for k in 3:
 		await process_frame
-	_checar(m.fase == "" and not m._alvos[5].get("oculto", false), "Encarregado derrotado libera o passo 5")
+	_checar(m.fase == "" and m.onda_cartao == h.onda + 2 and m.rodadas_cartao() == 2, "Encarregado derrotado dá o cartão, que libera 2 ondas depois")
+	_checar(m._alvos[5].get("oculto", false) and m.objetivo.contains("2 rodadas"), "o portão ainda não aceita o cartão (%s)" % m.objetivo)
 	_checar(not m.em_luta and not h.em_luta and m._barreiras.is_empty(), "vencido: as portas abrem e a onda volta")
 	Engine.time_scale = 1.0
-	var morte: Vector3 = m._modulo.global_position if is_instance_valid(m._modulo) else Vector3.INF
-	_checar(morte != Vector3.INF, "o Encarregado solta o módulo do portão")
 	var a5: Dictionary = m._alvos[5]
-	_checar(morte != Vector3.INF and Vector2(a5["pos"].x - morte.x, a5["pos"].z - morte.z).length() < 0.1, "o passo 5 vai para onde o módulo caiu")
+	_checar(is_instance_valid(m.leitor) and (a5["pos"] as Vector3).distance_to(m.leitor.global_position) < 0.2, "o passo 5 vai para o leitor ao lado do portão")
+	var onda_da_luta := h.onda
+	h.onda = onda_da_luta + 1
+	h.onda_mudou.emit(h.onda)
+	_checar(m._alvos[5].get("oculto", false) and m.objetivo.contains("1 rodada") and m.leitor._visor.text == "1", "1 rodada depois: falta 1 no leitor")
+	_checar(not portao_patio["aberta"] and atalho_patio.get("missao", false), "enquanto espera, nem o portão nem o atalho do Pátio abrem")
+	h.onda = onda_da_luta + 2
+	h.onda_mudou.emit(h.onda)
+	_checar(not m._alvos[5].get("oculto", false) and m.leitor._visor.text == "OK", "2 rodadas depois o leitor libera")
 	await _usar(main, 5)
 	_checar(portao_patio["aberta"], "passo 5 abre o portão do Pátio")
 	_checar(not atalho_patio.get("missao", false) and not atalho_patio["aberta"], "depois do passo 5 a Recepção > Pátio vira porta paga")
 	_checar(pr.comprar(atalho_patio) and atalho_patio["aberta"], "e dá para comprar o atalho")
-	_checar(not is_instance_valid(m._modulo) or m._modulo.is_queued_for_deletion(), "pegar o módulo tira ele do chão")
 	var cortina_ok := false
 	for i in main.construtor.pecas.size():
 		if main.construtor.pecas[i]["id"] == "portao_enrolar_galpao":

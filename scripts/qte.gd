@@ -3,8 +3,10 @@ extends Control
 ## Quick time event das lutas de chefe (pedido do Jobiss para o Encarregado). Dois jeitos:
 ##   - mash(tecla, vezes, tempo): apertar a mesma tecla várias vezes antes do tempo acabar
 ##     (agarrão: soltar-se do Encarregado).
-##   - sequencia(teclas, tempo_cada): apertar as teclas na ordem; tecla errada ou tempo
-##     esgotado = falhou (golpe final).
+##   - tecla(tecla, tempo, erradas): um aperto só (cada passo da cena final). Só as teclas de
+##     "erradas" contam como erro (desviar para o lado do soco); as outras são ignoradas.
+## Todo QTE começa com uma carência: o que o jogador já estava apertando para andar não conta, e o
+## tempo só corre depois dela. trancar(true) segura os botões também entre um passo e outro.
 ## Enquanto está na tela o jogo fica lento (Engine.time_scale LENTO), mas o tempo do QTE conta
 ## em segundos de verdade. Ao terminar emite acabou(ok) e devolve o tempo normal.
 ## A Missao cria um por partida dentro do Hud.
@@ -17,12 +19,19 @@ const CREME := Color("#F6E7CC")
 const ROSA := Color("#F27BAE")
 const VERDE := Color("#9BE08A")
 const VERMELHO := Color("#FF5A6A")
-const NOMES := {KEY_W: "W", KEY_A: "A", KEY_S: "S", KEY_D: "D", KEY_E: "E", KEY_F: "F", KEY_SPACE: "ESPAÇO"}
+## O clique do mouse, tratado como uma tecla.
+const TIRO := -1
+const CARENCIA := 0.4
+const CARENCIA_PASSO := 0.12
+const NOMES := {KEY_W: "W", KEY_A: "A", KEY_S: "S", KEY_D: "D", KEY_E: "E", KEY_F: "F", KEY_SPACE: "ESPAÇO", TIRO: "CLIQUE"}
 
 ## Há um QTE na tela (o radial de armas não abre).
 static var ativo := false
 
-var modo := ""  # "", "mash", "seq", "fim"
+var modo := ""  # "", "mash", "tecla", "fim"
+var trancado := false
+var erradas: Array[int] = []
+var carencia := 0.0
 var titulo := ""
 var teclas: Array[int] = []
 var feitos := 0
@@ -47,7 +56,7 @@ func _init() -> void:
 
 
 func _exit_tree() -> void:
-	if modo in ["mash", "seq"]:
+	if modo in ["mash", "tecla"]:
 		_restaurar()
 
 
@@ -57,32 +66,29 @@ func mash(tecla: int, p_vezes: int, p_tempo: float, p_titulo: String) -> void:
 	_comecar("mash", p_tempo, p_titulo)
 
 
-func sequencia(p_teclas: Array[int], tempo_cada: float, p_titulo: String) -> void:
-	teclas = p_teclas.duplicate()
-	vezes = teclas.size()
-	_comecar("seq", tempo_cada, p_titulo)
+func tecla(k: int, p_tempo: float, p_titulo: String, p_erradas: Array[int] = [], p_carencia := CARENCIA_PASSO) -> void:
+	teclas = [k]
+	erradas = p_erradas
+	vezes = 1
+	_comecar("tecla", p_tempo, p_titulo)
+	carencia = p_carencia
 
 
-## Sorteia n teclas para a sequência (sem repetir a mesma em seguida).
-static func sortear(n: int) -> Array[int]:
-	var opcoes: Array[int] = [KEY_W, KEY_A, KEY_S, KEY_D, KEY_E, KEY_F]
-	var r: Array[int] = []
-	while r.size() < n:
-		var k: int = opcoes.pick_random()
-		if r.is_empty() or r[-1] != k:
-			r.append(k)
-	return r
+## Segura teclas e cliques mesmo sem QTE na tela (entre os passos de uma cena).
+func trancar(sim: bool) -> void:
+	trancado = sim
 
 
 func cancelar() -> void:
-	if modo in ["mash", "seq"]:
+	trancado = false
+	if modo in ["mash", "tecla"]:
 		modo = ""
 		_restaurar()
 	visible = false
 
 
 func em_andamento() -> bool:
-	return modo in ["mash", "seq"]
+	return modo in ["mash", "tecla"]
 
 
 func _comecar(m: String, p_tempo: float, p_titulo: String) -> void:
@@ -90,6 +96,7 @@ func _comecar(m: String, p_tempo: float, p_titulo: String) -> void:
 	titulo = p_titulo
 	tempo = p_tempo
 	resta = p_tempo
+	carencia = CARENCIA
 	feitos = 0
 	_pulo = 0.0
 	_ultimo_us = Time.get_ticks_usec()
@@ -105,42 +112,38 @@ func _restaurar() -> void:
 
 
 func _terminar(ok: bool) -> void:
+	var modo_de_antes := modo
 	modo = "fim"
 	_resultado = ok
-	_t_fim = 0.7
+	_t_fim = 0.7 if modo_de_antes == "mash" or not ok else 0.3
 	_restaurar()
 	acabou.emit(ok)
 
 
 ## Aperta uma tecla (também usado pelos testes).
-func apertar(tecla: int) -> void:
-	if not em_andamento():
+func apertar(k: int) -> void:
+	if not em_andamento() or carencia > 0.0:
 		return
-	if modo == "mash":
-		if tecla == teclas[0]:
-			feitos += 1
-			_pulo = 1.0
-			if feitos >= vezes:
-				_terminar(true)
-	else:
-		if tecla == teclas[feitos]:
-			feitos += 1
-			_pulo = 1.0
-			resta = tempo  # cada tecla tem o seu tempo
-			if feitos >= vezes:
-				_terminar(true)
-		elif NOMES.has(tecla):
-			_terminar(false)  # tecla errada
+	if k == teclas[0]:
+		feitos += 1
+		_pulo = 1.0
+		if feitos >= vezes:
+			_terminar(true)
+	elif modo == "tecla" and erradas.has(k):
+		_terminar(false)
 	queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
-	if not em_andamento():
+	if not em_andamento() and not trancado:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		apertar(event.keycode)
+	if event is InputEventKey and event.pressed:
+		if not event.echo:
+			apertar(event.keycode)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			apertar(TIRO)
 		get_viewport().set_input_as_handled()  # sem tiro durante o QTE
 
 
@@ -149,7 +152,10 @@ func _process(_delta: float) -> void:
 	var dt := (agora - _ultimo_us) / 1000000.0
 	_ultimo_us = agora
 	if em_andamento():
-		resta -= dt
+		if carencia > 0.0:
+			carencia -= dt
+		else:
+			resta -= dt
 		_pulo = maxf(_pulo - dt * 5.0, 0.0)
 		if resta <= 0.0:
 			resta = 0.0
@@ -163,54 +169,55 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
+## Fica na parte de baixo da tela: o golpe acontece no meio e não pode ser tapado.
 func _draw() -> void:
 	if modo == "":
 		return
-	var c := size * 0.5 + Vector2(0, 40)
+	var c := Vector2(size.x * 0.5, size.y - 170.0)
 	var fim := modo == "fim"
-	draw_rect(Rect2(Vector2.ZERO, size), Color(TINTA, 0.35 if not fim else 0.2))
-	# título
+	draw_rect(Rect2(Vector2.ZERO, size), Color(TINTA, 0.14 if not fim else 0.06))
+	if fim and _resultado and vezes == 1:
+		return  # passo certo no meio da cena: a própria cena responde
 	var t := titulo if not fim else ("BOA!" if _resultado else "FALHOU!")
-	var tam := 40
+	var tam := 34
 	var w := _fonte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
 	var cor_t := CREME if not fim else (VERDE if _resultado else VERMELHO)
-	_caixa(Rect2(c + Vector2(-w * 0.5 - 22, -168), Vector2(w + 44, 58)), TINTA, cor_t)
-	draw_string(_fonte, c + Vector2(-w * 0.5, -126), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor_t)
+	_caixa(Rect2(c + Vector2(-w * 0.5 - 20, -142), Vector2(w + 40, 50)), TINTA, cor_t)
+	draw_string(_fonte, c + Vector2(-w * 0.5, -106), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor_t)
 	if fim:
 		return
 	var frac := clampf(resta / maxf(tempo, 0.01), 0.0, 1.0)
+	var k := teclas[0]
+	var nome: String = NOMES.get(k, "?")
+	_tecla(c, 48.0 * (1.0 + _pulo * 0.18), nome, ROSA)
+	_anel(c, 74.0, frac)
 	if modo == "mash":
-		var k := teclas[0]
-		var esc := 1.0 + _pulo * 0.18
-		_tecla(c, 62.0 * esc, NOMES.get(k, "?"), ROSA)
-		_anel(c, 78.0, frac)
 		# barra de quantas faltam
-		var r := Rect2(c + Vector2(-130, 92), Vector2(260, 18))
+		var r := Rect2(c + Vector2(-130, 88), Vector2(260, 16))
 		_caixa(r.grow(4), TINTA, CREME)
 		draw_rect(Rect2(r.position, Vector2(r.size.x * float(feitos) / float(vezes), r.size.y)), ROSA)
-		_texto_meio(c + Vector2(0, 140), "Aperte %s rápido!" % NOMES.get(k, "?"), 18, CREME)
-	else:
-		var n := teclas.size()
-		var passo := 84.0
-		var x0 := c.x - passo * (n - 1) * 0.5
-		for i in n:
-			var p := Vector2(x0 + passo * i, c.y)
-			var nome: String = NOMES.get(teclas[i], "?")
-			if i < feitos:
-				_tecla(p, 30.0, nome, VERDE)
-			elif i == feitos:
-				_tecla(p, 40.0 * (1.0 + _pulo * 0.15), nome, ROSA)
-				_anel(p, 52.0, frac)
-			else:
-				_tecla(p, 30.0, nome, CREME.darkened(0.25))
-		_texto_meio(c + Vector2(0, 100), "Aperte na ordem!", 18, CREME)
+		_texto_meio(c + Vector2(0, 134), "Aperte %s rápido!" % nome, 18, CREME)
+	elif not erradas.is_empty():
+		_seta(c, -1.0 if k == KEY_A else 1.0)
+
+
+## Seta grande para o lado de desviar, pulsando.
+func _seta(c: Vector2, lado: float) -> void:
+	var x := 112.0 + 10.0 * absf(sin(Time.get_ticks_msec() * 0.008))
+	for m in [[9.0, TINTA], [0.0, VERDE]]:
+		var g: float = m[0]
+		draw_colored_polygon(PackedVector2Array([
+			c + Vector2(lado * (x + 74 + g * 1.6), 0),
+			c + Vector2(lado * (x + 24 - g * 0.4), -46 - g * 1.6), c + Vector2(lado * (x + 24 - g * 0.4), -19 - g),
+			c + Vector2(lado * (x - g), -19 - g), c + Vector2(lado * (x - g), 19 + g),
+			c + Vector2(lado * (x + 24 - g * 0.4), 19 + g), c + Vector2(lado * (x + 24 - g * 0.4), 46 + g * 1.6)]), m[1])
 
 
 func _tecla(c: Vector2, meio: float, nome: String, cor: Color) -> void:
 	var r := Rect2(c - Vector2(meio, meio), Vector2(meio, meio) * 2.0)
 	draw_rect(Rect2(r.position + Vector2(0, 6), r.size), TINTA)
 	_caixa(r, cor, TINTA)
-	var tam := int(meio * (0.95 if nome.length() == 1 else 0.42))
+	var tam := int(meio * (0.95 if nome.length() == 1 else 0.44))
 	_texto_meio(c + Vector2(0, tam * 0.36), nome, tam, TINTA)
 
 

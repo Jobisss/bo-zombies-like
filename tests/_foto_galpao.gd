@@ -37,7 +37,7 @@ func _initialize() -> void:
 	for v in VISTAS:
 		if v.size() == 1:
 			if v[0] == "MODULO":
-				main.missao._soltar_modulo(Vector3(54.5, 0.05, 27.0))
+				main.missao._receber_cartao()
 			else:
 				main.progressao.abrir_pela_missao(main.progressao.porta_entre("Galpão", "Pátio"))
 				var t1 := Time.get_ticks_msec()

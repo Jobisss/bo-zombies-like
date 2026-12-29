@@ -139,6 +139,7 @@ func _process(delta: float) -> void:
 		z.rebote.atualizar(delta)
 		return
 	if qual == "encarregado":
+		_atualizar_pose()
 		_atualizar_x2(horda.jogador)  # a bolsa vale para quem está atrás dele neste PC
 	else:
 		_flutuar(delta)
@@ -315,11 +316,8 @@ func comecar(nome: String, v: Vector3) -> void:
 
 func _rodar(delta: float) -> void:
 	t_golpe += delta
-	var v: Node3D = z.get_node("Visual")
 	match golpe:
 		"aviso":  # bate o pé e abaixa o ombro
-			v.position.x = sin(_t * 60.0) * 0.04
-			v.rotation.x = lerpf(v.rotation.x, -0.25, delta * 8.0)
 			if dono:
 				var j := _jogador()
 				if j == null:
@@ -345,11 +343,9 @@ func _rodar(delta: float) -> void:
 				if _giro_travado == INF:
 					_giro_travado = z.rotation.y
 				z.rotation.y = _giro_travado  # dá para dar a volta e acertar a bolsa
-			v.rotation.z = sin(_t * 7.0) * 0.12
 			if t_golpe >= {"preso": PRESO, "tonto": TONTO, "cansado": CANSADO_SOLTO}[golpe]:
 				comecar("", Vector3.ZERO)
 		"pisao_aviso":
-			v.position.y = absf(sin(_t * 18.0)) * 0.12
 			_piscar_anel(1.2)
 			if t_golpe >= PISAO_AVISO:
 				comecar("pisao", Vector3.ZERO)
@@ -379,12 +375,6 @@ func _rodar(delta: float) -> void:
 
 ## Tira do corpo e da tela o que o golpe anterior deixou.
 func _limpar() -> void:
-	var v: Node3D = z.get_node("Visual")
-	if golpe in ["aviso", "corre", "preso", "tonto", "cansado", "pisao_aviso"]:
-		v.position.x = 0.0
-		v.position.y = 0.0
-		v.rotation.x = 0.0
-		v.rotation.z = 0.0
 	_giro_travado = INF
 	if is_instance_valid(_anel):
 		_anel.visible = false

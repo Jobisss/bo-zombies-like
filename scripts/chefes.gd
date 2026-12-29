@@ -21,7 +21,8 @@ const VERMELHO := Color("#FF5A6A")
 ## Investida em linha reta: se bater em parede/pilha fica PRESO (dano x2). Bolsa nas costas: x2.
 ## Fase 2: apito (ajudantes de colete, soltam munição), paletes caindo do alto, agarrão (QTE).
 ## Fase 3: 3 investidas seguidas + pisão (pule) e fica CANSADO (x2); com a vida no fim ajoelha
-## e vem o golpe final (QTE em sequência). Errou o QTE: levanta com 20% e continua.
+## e vem a cena final em 1ª pessoa (CenaEncarregado). Errou: levanta com 20% e continua.
+## Cada golpe tem a sua pose (PosesEncarregado).
 const ESCALA_ENCARREGADO := 1.18
 const INVESTIDA_ESPERA := [4.5, 4.0, 3.2]
 const INVESTIDA_AVISO := 0.75
@@ -37,8 +38,8 @@ const LIMIARES := [0.66, 0.33]
 const AGARRAO_VEZES := 9
 const AGARRAO_TEMPO := 2.4
 const AGARRAO_DANO := 40.0
-const FINAL_TECLAS := 4
-const FINAL_TEMPO := 1.4
+## No agarrão os dois ficam cara a cara a esta distância.
+const AGARRAO_DIST := 1.15
 const FINAL_VOLTA := 0.2
 const PALETE_ESPERA := [6.0, 4.2]
 const PALETE_AVISO := 1.0
@@ -93,6 +94,8 @@ var paletes_soltos := 0
 var _seguidas := 0
 var _acertos_jogador := 0
 var _ritmo_base := 1.0
+var _apitando := false
+var cena: CenaEncarregado
 var _ajudantes: Array[Zumbi] = []
 var _caindo: Array[Dictionary] = []
 var _t_palete := 2.0
@@ -168,6 +171,8 @@ func _jogador() -> Node3D:
 func _vestir_encarregado(chefe := true) -> void:
 	var v: Node3D = z.get_node("Visual")
 	if chefe:
+		z.inteiro = true  # nunca perde membro: as poses e a cena final precisam do corpo todo
+		z.poses = PosesEncarregado.new(z)
 		v.scale = Vector3.ONE * ESCALA_ENCARREGADO
 		_rotulo_x2 = Label3D.new()
 		_rotulo_x2.text = "x2"
@@ -269,7 +274,7 @@ func _encarregado(delta: float) -> void:
 	var j := _jogador()
 	if j == null:
 		return
-	var v: Node3D = z.get_node("Visual")
+	_atualizar_pose()
 	var plano := Vector3(j.global_position.x - z.global_position.x, 0, j.global_position.z - z.global_position.z)
 	var dist := plano.length()
 	_atualizar_x2(j)
@@ -301,10 +306,8 @@ func _encarregado(delta: float) -> void:
 			if _espera <= 0.0 and dist > 3.0 and dist < 18.0 and absf(j.global_position.y - z.global_position.y) < 1.3:
 				_preparar_investida(INVESTIDA_AVISO)
 		"aviso":
-			# bate o pé: o corpo treme e abaixa o ombro
+			# raspa o pé no chão e abaixa o ombro
 			t_golpe -= delta
-			v.position.x = sin(_t * 60.0) * 0.04
-			v.rotation.x = lerpf(v.rotation.x, -0.25, delta * 8.0)
 			if dist > 0.5:
 				_dir = plano / dist
 				z.rotation.y = lerp_angle(z.rotation.y, atan2(-_dir.x, -_dir.z), 1.0 - exp(-10.0 * delta))
@@ -312,7 +315,6 @@ func _encarregado(delta: float) -> void:
 				golpe = "golpe"
 				t_golpe = 0.0
 				_acertou = false
-				v.position.x = 0.0
 				z.vel_forcada = _dir * INVESTIDA_VEL
 		"golpe":
 			t_golpe += delta
@@ -334,19 +336,15 @@ func _encarregado(delta: float) -> void:
 		"preso", "tonto", "cansado", "rugido":
 			z.ritmo = 0.0
 			t_golpe -= delta
-			v.rotation.x = lerpf(v.rotation.x, 0.0, delta * 4.0)
-			v.rotation.z = sin(_t * (7.0 if golpe != "rugido" else 30.0)) * (0.12 if golpe != "rugido" else 0.05)
 			if t_golpe <= 0.0:
 				golpe = ""
 				_espera = INVESTIDA_ESPERA[fase_luta - 1]
 				z.ritmo = _ritmo_base
-				v.rotation.z = 0.0
+				_apitando = false
 		"pisao_aviso":
 			t_golpe -= delta
-			v.position.y = absf(sin(_t * 18.0)) * 0.12
 			_mostrar_anel(z.global_position, 1.2, VERMELHO if fmod(_t, 0.2) < 0.1 else Color("#FFD0D4"))
 			if t_golpe <= 0.0:
-				v.position.y = 0.0
 				golpe = "pisao"
 				_folga_pisao = -INF
 				t_golpe = 0.0
@@ -370,6 +368,17 @@ func _encarregado(delta: float) -> void:
 					_anel.visible = false
 				golpe = "cansado"
 				t_golpe = CANSADO
+
+
+const POSE := {"aviso": "aviso", "golpe": "golpe", "corre": "golpe", "preso": "preso", "tonto": "tonto",
+	"cansado": "cansado", "rugido": "rugido", "pisao_aviso": "pisao_aviso", "pisao": "pisao", "agarrao": "agarrao"}
+## A pose segue o golpe (na cena final quem manda é a CenaEncarregado).
+func _atualizar_pose() -> void:
+	if z.poses == null or golpe == "final":
+		return
+	z.poses.usar("apito" if _apitando and golpe == "rugido" else String(POSE.get(golpe, "")))
+	if golpe == "agarrao" and qte:
+		z.poses.abertura = float(qte.feitos) / maxf(qte.vezes, 1.0)
 
 
 func _preparar_investida(aviso: float) -> void:
@@ -413,6 +422,7 @@ func _mudar_fase(f: int) -> void:
 	_som("pisada")
 	if f == 2:
 		horda._anunciar("HORA EXTRA!")
+		_apitando = true
 		_chamar_ajudantes()  # o apito
 		_t_ajudante = AJUDANTE_ESPERA
 		_t_palete = RUGIDO + 1.0
@@ -442,6 +452,12 @@ func _atualizar_x2(j: Node3D) -> void:
 
 
 # --- agarrão (QTE: aperte E várias vezes)
+func _segurar_arma(j: Jogador, sim: bool) -> void:
+	var at := j.camera.get_node_or_null("Atirador") as Atirador
+	if at:
+		at.maos_ocupadas = sim
+
+
 func _comecar_agarrao(j: Jogador) -> void:
 	golpe = "agarrao"
 	agarroes += 1
@@ -450,7 +466,16 @@ func _comecar_agarrao(j: Jogador) -> void:
 	z.fixo = true
 	z.ritmo = 0.0
 	j.travado = true
-	j.velocity = Vector3.ZERO
+	j.parar_impulsos()
+	_segurar_arma(j, true)
+	# cara a cara, venha ele de onde vier
+	var lugar := CenaEncarregado.lugar_livre(j, z, AGARRAO_DIST)
+	if lugar == Vector3.INF:
+		lugar = j.global_position
+	var d := (lugar - z.global_position) * Vector3(1, 0, 1)
+	if d.length() > 0.05:
+		z.rotation.y = atan2(-d.x, -d.z)
+	j.enquadrar(z.global_position + Vector3.UP * 1.3, lugar)
 	_som("pisada")
 	qte.mash(KEY_E, AGARRAO_VEZES, AGARRAO_TEMPO, "AGARRÃO!")
 	qte.acabou.connect(_fim_agarrao, CONNECT_ONE_SHOT)
@@ -460,6 +485,7 @@ func _fim_agarrao(ok: bool) -> void:
 	var j := _jogador() as Jogador
 	if j:
 		j.travado = false
+		_segurar_arma(j, false)
 	if not is_instance_valid(z) or z.morto:
 		return
 	z.fixo = false
@@ -481,7 +507,7 @@ func _fim_agarrao(ok: bool) -> void:
 		t_golpe = TONTO * 0.6
 
 
-# --- golpe final (QTE: sequência de teclas)
+# --- golpe final (CenaEncarregado)
 func _comecar_final() -> void:
 	golpe = "final"
 	finais += 1
@@ -494,35 +520,29 @@ func _comecar_final() -> void:
 	for a in _ajudantes:
 		_tirar_ajudante(a)
 	_ajudantes.clear()
-	var v: Node3D = z.get_node("Visual")
-	var tw := v.create_tween()
-	tw.tween_property(v, "rotation:x", 0.45, 0.35)
-	tw.parallel().tween_property(v, "position:y", -0.25, 0.35)
+	z._ataque = -1.0
+	# os paletes que ainda eram só sombra não caem no meio da cena
+	for c in _caindo.duplicate():
+		if c["caixa"] == null:
+			_caindo.erase(c)
+			(c["aviso"] as Node).queue_free()
 	var j := _jogador() as Jogador
 	if qte == null or j == null:
 		_fim_final(true)
 		return
-	j.travado = true
-	j.velocity = Vector3.ZERO
-	qte.sequencia(Qte.sortear(FINAL_TECLAS), FINAL_TEMPO, "GOLPE FINAL!")
-	qte.acabou.connect(_fim_final, CONNECT_ONE_SHOT)
+	cena = CenaEncarregado.comecar(self, j)
 
 
+## A CenaEncarregado chama: true no tiro que acaba a luta, false quando o jogador erra.
 func _fim_final(ok: bool) -> void:
-	var j := _jogador() as Jogador
-	if j:
-		j.travado = false
 	if not is_instance_valid(z) or z.morto:
 		return
-	var v: Node3D = z.get_node("Visual")
 	if ok:
 		z.vida_minima = 0.0
 		z.mult_dano = 1.0
 		z.levar_dano(z.vida + 1.0)
 		return
 	# errou: ele levanta com um pouco de vida e a fase 3 continua
-	v.rotation.x = 0.0
-	v.position.y = 0.0
 	z.vida = z.vida_max * FINAL_VOLTA
 	z.fixo = false
 	golpe = "rugido"
@@ -666,7 +686,7 @@ func _palete_caiu(cx: Node3D, p: Vector3) -> void:
 	for b in cx.find_children("*", "CollisionShape3D", true, false):
 		(b as CollisionShape3D).set_deferred("disabled", false)
 	var j := _jogador()
-	if j and not z.morto:
+	if j and not z.morto and not golpe in ["final", "agarrao"]:
 		var d := Vector2(j.global_position.x - p.x, j.global_position.z - p.z)
 		if d.length() < 1.3 and j.global_position.y - p.y < 1.2:
 			horda.ferir_jogador(PALETE_DANO, z)
@@ -756,11 +776,14 @@ func _exit_tree() -> void:
 		if c["caixa"] != null and is_instance_valid(c["caixa"]):
 			(c["caixa"] as Node).queue_free()
 	_caindo.clear()
+	if is_instance_valid(cena) and (z == null or not z.morto):
+		cena.queue_free()  # devolve os controles
 	if qte and qte.em_andamento():
 		qte.cancelar()
 		var j := _jogador() as Jogador
 		if j:
 			j.travado = false
+			_segurar_arma(j, false)
 
 
 # ------------------------------------------------------------------ Nó Fantasma
@@ -1041,6 +1064,10 @@ static func rosto(nome: String) -> Image:
 
 # ------------------------------------------------------------------ malhas
 func _malha(st: SurfaceTool, nome: String) -> MeshInstance3D:
+	return malha_de(st, nome)
+
+
+static func malha_de(st: SurfaceTool, nome: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = nome
 	mi.mesh = st.commit()
