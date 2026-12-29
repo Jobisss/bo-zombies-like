@@ -103,6 +103,8 @@ var _espera_ataque := 0.0
 ## Ramal: o telefone (fio mole e golpes próprios).
 var fone: FoneRamal
 var rebote: SargentoRebote
+## Encarregado: poses próprias por cima da animação comum.
+var poses: PosesEncarregado
 var conexao: LigacaoCurto
 ## Gotejador: as bolas de gosma e o jeito de manter distância.
 var gosma: GosmaGotejador
@@ -1097,6 +1099,8 @@ func _animar(delta: float) -> void:
 		_pose(ob, Vector3.ZERO, Vector3(rx - _flinch * 0.8, ry, 0))
 	if rebote:
 		rebote.pose()
+	if poses:
+		poses.aplicar(delta)
 
 
 ## Rastejando (perdeu perna): corpo deitado de cara, braços puxando o chão, cabeça levantada

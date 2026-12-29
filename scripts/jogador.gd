@@ -49,6 +49,11 @@ var agachado := false
 var sentado := false
 
 var _inclinacao := 0.0
+## Cenas de luta (agarrão e final do Encarregado): a câmera sai do lugar para os lados (metros).
+var desvio_camera := Vector3.ZERO
+var inclinacao_lateral := 0.0
+## Enquadrar: {"t", "tempo", "de", "para", "giro", "inclina", "lugar"}; vazio = câmera livre.
+var _foco := {}
 ## Dash (katana): velocidade fixa por um tempo, atravessando as criaturas, sem levar dano.
 var _dash_vel := Vector3.ZERO
 var _dash_t := 0.0
@@ -131,8 +136,42 @@ func inclinacao() -> float:
 	return _inclinacao
 
 
-func _process(_delta: float) -> void:
-	camera.rotation = Vector3(clampf(_inclinacao + recuo.x, -1.5, 1.5), recuo.y, rolagem)
+## Zera tudo o que sobrou do movimento: dash, pulo, empurrão, recuo e tremor.
+func parar_impulsos() -> void:
+	cancelar_puxao_chicote()
+	velocity = Vector3.ZERO
+	_dash_t = 0.0
+	_arrasto_t = 0.0
+	recuo = Vector2.ZERO
+	rolagem = 0.0
+	inclinacao_lateral = 0.0
+
+
+## Leva o jogador até "lugar" e vira a câmera para "alvo", em segundos de verdade (vale em câmera
+## lenta). Use com travado = true.
+func enquadrar(alvo: Vector3, lugar: Vector3, tempo := 0.25) -> void:
+	_foco = {"t": 0.0, "tempo": maxf(tempo, 0.01), "de": global_position, "para": lugar, "alvo": alvo,
+		"giro": rotation.y, "inclina": _inclinacao}
+
+
+func _seguir_foco(delta: float) -> void:
+	_foco["t"] += delta / maxf(Engine.time_scale, 0.01)
+	var k := smoothstep(0.0, 1.0, clampf(float(_foco["t"]) / float(_foco["tempo"]), 0.0, 1.0))
+	global_position = (_foco["de"] as Vector3).lerp(_foco["para"], k)
+	velocity = Vector3.ZERO
+	var d: Vector3 = (_foco["alvo"] as Vector3) - ((_foco["para"] as Vector3) + Vector3.UP * camera.position.y)
+	rotation.y = lerp_angle(float(_foco["giro"]), atan2(-d.x, -d.z), k)
+	_inclinacao = lerpf(float(_foco["inclina"]), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -1.45, 1.45), k)
+	if k >= 1.0:
+		_foco = {}
+
+
+func _process(delta: float) -> void:
+	if not _foco.is_empty():
+		_seguir_foco(delta)
+	camera.position.x = desvio_camera.x
+	camera.position.z = desvio_camera.z
+	camera.rotation = Vector3(clampf(_inclinacao + recuo.x, -1.5, 1.5), recuo.y, rolagem + inclinacao_lateral)
 
 
 func _physics_process(delta: float) -> void:

@@ -6,6 +6,7 @@ extends Node
 ## - energia: antes do gerador (passo 4) a luz do mapa fica fraca e perks/Pack-a-Punch não funcionam;
 ## - defesa do gerador (segurar alguns segundos com mais criaturas);
 ## - chefes provisórios: Encarregado no Galpão (libera o passo 5) e Nó Fantasma na Arena (passo 7);
+## - cartão do Encarregado: abre o portão Galpão > Pátio RODADAS_CARTAO ondas depois da vitória;
 ## - portões da história (não se compram: abrem pela missão);
 ## - fuga pelo elevador (passo 8): aguentar 90 s no Retorno e vencer.
 
@@ -29,7 +30,7 @@ const TEXTOS := {
 	2: "Ler o registro da Recepção",
 	3: "Sintonizar o retransmissor do Estúdio",
 	4: "Religar o gerador do NOC",
-	5: "Pegar o módulo do Encarregado no Galpão",
+	5: "Passar o cartão no portão do Galpão",
 	6: "Instalar o módulo no portão da Arena",
 	7: "Libertar a Pong na Arena das Antenas",
 	8: "Chamar o elevador no Retorno",
@@ -38,10 +39,12 @@ const TEXTOS := {
 ## diz "Sobreviva até a onda N"). Sem isso a missão acabava em 5 a 10 minutos (Jobiss, 16/12).
 ## Alvo: chegar no elevador perto da onda 15, uns 40 minutos. Números a calibrar.
 const ONDA_MINIMA := {1: 0, 2: 3, 3: 5, 4: 7, 5: 9, 6: 11, 7: 13, 8: 15}
+## O cartão do Encarregado só passa no portão quando começa a 2ª onda depois da vitória.
+const RODADAS_CARTAO := 2
 ## Portões da história: [zona, zona, passo que abre, aviso enquanto trancado].
 const PORTOES := [
 	["Início", "Estúdio", 2, "leia o registro do plantão na Recepção"],
-	["Galpão", "Pátio", 5, "o portão só abre com o módulo do Encarregado"],
+	["Galpão", "Pátio", 5, "o portão só abre com o cartão do Encarregado"],
 	["Pátio", "Arena", 6, "falta instalar o módulo no portão"],
 	["Galpão", "Arena", 6, "trancado pelo outro lado"],
 	["Arena", "Retorno", 7, "o Nó Fantasma tranca a passagem"],
@@ -49,7 +52,7 @@ const PORTOES := [
 ## Portas pagas que ficam trancadas até um passo e depois voltam a ser compradas com pontos.
 ## A Recepção > Pátio dava a volta no portão do Galpão: o Pátio abria antes do Encarregado.
 const TRANCADAS_ATE := [
-	["Recepção", "Pátio", 5, "o Pátio está isolado: o portão do Galpão abre com o módulo do Encarregado"],
+	["Recepção", "Pátio", 5, "o Pátio está isolado: o portão do Galpão abre com o cartão do Encarregado"],
 ]
 ## Chefes provisórios (etapa 4 troca pelos de verdade): tipo, vida x, onde nasce, nome.
 const CHEFES := {
@@ -141,7 +144,9 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 	cenas.cena_comecou.connect(_ao_comecar_cena)
 	horda.esperando_inicio = true  # a 1ª onda espera o SOS (passo 1)
 	horda.caiu.connect(_ao_cair)
-	horda.onda_mudou.connect(func(_n: int) -> void: _atualizar_alvo())
+	horda.onda_mudou.connect(func(_n: int) -> void:
+		_atualizar_alvo()
+		_atualizar_cartao(true))
 	_marcador = Label3D.new()
 	_marcador.name = "MarcadorObjetivo"
 	_marcador.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -172,6 +177,7 @@ func ligar(c: Construtor, j: Jogador, cn: Cenas, h: Horda, prog: Progressao, hud
 	_preparar_luzes_noc()
 	_preparar_reles()
 	_preparar_elevador()
+	_preparar_leitor()
 	_mostrar_encaixe(false)
 	definir_energia(false)
 	_ir_para(1)
@@ -215,10 +221,13 @@ func desligar() -> void:
 		_visor.queue_free()
 	if is_instance_valid(ping):
 		ping.queue_free()
-	if is_instance_valid(_modulo):
-		_modulo.queue_free()
-		if _alvos.has(5) and _alvos[5].has("i"):
-			construtor._refazer_no(int(_alvos[5]["i"]))
+	if is_instance_valid(leitor):
+		leitor.queue_free()
+	if is_instance_valid(_mao_cartao):
+		_mao_cartao.queue_free()
+	if onda_cartao > 0 and _alvos.has(5) and _alvos[5].has("i"):
+		construtor._refazer_no(int(_alvos[5]["i"]))
+	onda_cartao = -1
 	for l in _luzes_noc:
 		if int(l["i"]) < construtor._nos.size():
 			construtor._refazer_no(int(l["i"]))
@@ -336,6 +345,8 @@ func _atualizar_alvo() -> void:
 
 ## A onda atual já deixa usar o passo atual?
 func onda_ok() -> bool:
+	if passo == 5 and onda_cartao > 0:
+		return rodadas_cartao() <= 0
 	return horda.onda >= int(ONDA_MINIMA.get(passo, 1))
 
 
@@ -367,15 +378,19 @@ func _atualizar_texto() -> void:
 			objetivo = "Aguente até o elevador chegar (fique no Retorno)"
 		_:
 			objetivo = TEXTOS.get(passo, "")
-			if not onda_ok():
+			if passo == 5 and onda_cartao > 0 and not onda_ok():
+				objetivo = "O cartão libera o portão em %s" % _em_rodadas()
+			elif not onda_ok():
 				objetivo = "Sobreviva até a onda %d" % int(ONDA_MINIMA.get(passo, 1))
 			elif passo == 7 and not _chefes_mortos.has("no_fantasma"):
 				objetivo = "Entre na Arena das Antenas"
 
 
 ## Conversa começou: a horda congela até ela acabar.
-func _ao_comecar_cena(_id: String) -> void:
+func _ao_comecar_cena(id: String) -> void:
 	horda.pausar(true)
+	if id == PREFIXO + "5":
+		_passar_cartao()
 
 
 func _ao_acabar_cena(id: String) -> void:
@@ -405,9 +420,6 @@ func _ao_acabar_cena(id: String) -> void:
 	match n:
 		6:
 			_mostrar_encaixe(true)
-		5:
-			if is_instance_valid(_modulo):
-				_modulo.queue_free()  # o jogador pegou o módulo
 		4:
 			definir_energia(true)
 			fase = "defesa"
@@ -454,7 +466,7 @@ func _process(delta: float) -> void:
 				_chefes_mortos[fase] = true
 				_acabar_luta(true)
 				if fase == "encarregado":
-					_soltar_modulo(_chefe.global_position)
+					_receber_cartao()
 				elif fase == "no_fantasma":
 					# a Pong volta a si na tela e some num brilho; aí o Ping aparece no pedestal
 					get_tree().create_timer(ESPERA_PING, true, false, true).timeout.connect(soltar_ping)
@@ -509,6 +521,8 @@ func _mover_marcador() -> void:
 		elif passo == 7 and onda_ok():
 			alvo = CHEFES["no_fantasma"]["pos"] + Vector3.UP * 2.0
 			tem = true
+	if is_instance_valid(_chefe_no) and _chefe_no.golpe == "final" and fase == "encarregado":
+		tem = false  # cena final: nada na frente dele
 	_marcador.visible = tem
 	if tem:
 		_marcador.global_position = alvo
@@ -1099,26 +1113,96 @@ func _tirar_escudo(z: Zumbi) -> void:
 		bolha.queue_free()
 
 
-## O Encarregado cai e solta o módulo do portão (modelo 32): o passo 5 passa a ser pegar o módulo ali.
-var _modulo: Node3D
-func _soltar_modulo(onde: Vector3) -> void:
-	if not _alvos.has(5):
+# ------------------------------------------------------------------ cartão do Encarregado
+## Vencido, o jogador fica com o módulo (portão da Arena, passo 6) e com o cartão. O passo 5 vira
+## passar o cartão no leitor do portão, liberado quando chega a onda onda_cartao.
+var onda_cartao := -1
+var leitor: LeitorCartao
+var _mao_cartao: MaoCena
+
+
+## O leitor fica no pilar ao lado do portão de enrolar, virado para dentro do Galpão.
+func _preparar_leitor() -> void:
+	var porta := progressao.porta_entre("Galpão", "Pátio")
+	for i in construtor.pecas.size():
+		if porta.is_empty() or construtor.pecas[i]["id"] != "portao_enrolar_galpao":
+			continue
+		var no: Node3D = construtor._nos[i]
+		if no.global_position.distance_to((porta["no"] as Node3D).global_position) > 3.2:
+			continue
+		leitor = LeitorCartao.new(_fonte)
+		add_child(leitor)
+		leitor.global_transform = no.global_transform * Transform3D(Basis(), Vector3(2.7, 1.35, 0.145))
 		return
-	var a: Dictionary = _alvos[5]
-	var chao := Vector3(onde.x, jogador.global_position.y if absf(onde.y - jogador.global_position.y) > 1.5 else onde.y, onde.z)
-	if Catalogo.pecas().has("modulo_portao_galpao"):
-		if is_instance_valid(_modulo):
-			_modulo.queue_free()
-		_modulo = Catalogo.criar_no("modulo_portao_galpao", 0, false)
-		_modulo.name = "ModuloPortao"
-		add_child(_modulo)
-		_modulo.global_position = chao
-		_modulo.rotation.y = randf() * TAU
-	var no: Node3D = a.get("no")
-	var subir: float = (a["pos"] as Vector3).y - (no.global_position.y if is_instance_valid(no) else 0.0)
-	if is_instance_valid(no):
-		no.global_position = chao
-	a["pos"] = chao + Vector3.UP * maxf(subir, 0.3)
+
+
+func rodadas_cartao() -> int:
+	return maxi(onda_cartao - horda.onda, 0) if onda_cartao > 0 else -1
+
+
+func _em_rodadas() -> String:
+	var n := rodadas_cartao()
+	return "1 rodada" if n == 1 else "%d rodadas" % n
+
+
+func _receber_cartao() -> void:
+	onda_cartao = horda.onda + RODADAS_CARTAO
+	if _alvos.has(5) and is_instance_valid(leitor):
+		var a: Dictionary = _alvos[5]
+		var onde := leitor.global_transform * Vector3(0, 0, 0.12)
+		var no: Node3D = a.get("no")
+		if is_instance_valid(no):
+			no.global_position = onde
+		a["pos"] = onde
+	_atualizar_cartao(false)
+
+
+## Visor do leitor e aviso da porta; na onda em que libera, avisa na tela.
+func _atualizar_cartao(avisar: bool) -> void:
+	if onda_cartao <= 0 or passo != 5:
+		return
+	var n := rodadas_cartao()
+	if is_instance_valid(leitor):
+		leitor.mostrar(n)
+	var dica := "passe o cartão no leitor ao lado" if n == 0 else "o cartão libera em %s" % _em_rodadas()
+	for g in _portoes:
+		if int(g[1]) == 5:
+			g[0]["dica"] = dica
+	for g in _trancadas:
+		if int(g[1]) == 5:
+			g[0]["dica"] = "abre junto com o portão do Galpão"
+	if avisar and n == 0:
+		get_tree().create_timer(2.5, false).timeout.connect(func() -> void:
+			if passo == 5:
+				horda._anunciar("Cartão liberado!"))
+
+
+## A mão passa o cartão no leitor enquanto a conversa do passo 5 abre.
+func _passar_cartao() -> void:
+	if not is_instance_valid(leitor):
+		return
+	jogador.parar_impulsos()
+	jogador.enquadrar(leitor.global_position, jogador.global_position, 0.25)
+	_mao_cartao = MaoCena.coisa(jogador.camera, "cartao")
+	if cenas.atirador:
+		cenas.atirador.maos_ocupadas = true
+	var m := _mao_cartao
+	m.alvo = Vector3(0.09, 0.02, -0.42)
+	m.giro = Vector3(0.0, 0.9, 0.0)
+	var tw := m.create_tween()
+	tw.tween_interval(0.5)
+	tw.tween_callback(func() -> void: m.alvo = Vector3(0.09, -0.20, -0.42))
+	tw.tween_interval(0.25)
+	tw.tween_callback(func() -> void:
+		if cenas and cenas.sons:
+			cenas.sons.tocar("ding"))
+	tw.tween_interval(0.25)
+	tw.tween_callback(func() -> void: m.alvo = MaoCena.FORA)
+	tw.tween_interval(0.5)
+	tw.tween_callback(func() -> void:
+		m.queue_free()
+		if cenas.atirador:
+			cenas.atirador.maos_ocupadas = false)
 
 
 func _ao_cair() -> void:
