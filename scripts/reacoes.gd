@@ -34,7 +34,7 @@ const TIPOS := {
 	"cadeira_plastico_copa": "lata", "banqueta_salao": "lata", "armario_nichos": "papelao",
 	"caixas_palete_baixa": "papelao", "caixas_palete_media": "papelao", "caixas_palete_alta": "papelao",
 	"caixas_palete_lona": "papelao", "caixote_madeira": "papelao", "paletes_pilha": "papelao",
-	"sofa_salao": "fofo", "banco_espera_retorno": "lata",
+	"maquina_lanche": "lata", "sofa_salao": "fofo", "banco_espera_retorno": "lata",
 }
 ## Quanto balança cada tipo (radianos).
 const BALANCO := {"lata": 0.035, "papelao": 0.05, "fofo": 0.03, "geladeira": 0.02, "impressora": 0.035, "som": 0.07,

@@ -99,6 +99,9 @@ static func malha(conjunto: String, tam: Vector3) -> ArrayMesh:
 			_folhas(st)
 		"arbusto":
 			_moita(st, Vector3.ZERO, 0.5, 3)
+		"moitas_floreira":
+			for k in 4:
+				_moita(st, Vector3(-0.72 + k * 0.48, -0.06, 0.06 if k % 2 else -0.05), 0.3 if k % 2 else 0.36, 40 + k)
 		"bobina":
 			_bobina(st)
 		"cone":

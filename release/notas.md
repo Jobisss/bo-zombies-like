@@ -7,6 +7,14 @@ Para **Windows 64 bits**. Em desenvolvimento.
 2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações** e **Executar assim mesmo**. O jogo ainda não tem assinatura digital.
 
 ## Novidades desde a v0.5.0
+**Mapa**
+- Cada **cômodo** do térreo ganhou detalhes: pisos novos, tapetes, murais, cartazes, letreiros e uma máquina de lanche.
+- O **lado de fora** agora tem gramado, calçada de ondas, rua, postes com luz, carros e plantas.
+
+**Correções**
+- Não dá mais para **comprar através da parede**: a peça precisa estar à vista.
+- Um **bando de monstros** não levanta mais você nem joga você para fora do mapa.
+
 **Monstros**
 - **Ramal** espera um pouco mais entre um golpe e outro.
 - **Gotejador** (a menina da gosma): as bolas tiram um pouco menos de vida, um grupo delas joga bem menos vezes e as poças prendem por menos tempo.

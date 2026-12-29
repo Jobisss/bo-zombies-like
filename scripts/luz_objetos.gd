@@ -25,6 +25,7 @@ const LISTA := {
 	"carro_servico": [{"pos": Vector3(0, 0.75, 2.3), "dir": Vector3(0, -0.22, 1), "alcance": 9.0, "energia": 1.5, "cor": Color("#FFE2A0")},
 		{"pos": Vector3(0, 0.7, -2.2), "dir": Vector3(0, -0.4, -1), "alcance": 2.4, "energia": 0.6, "cor": VERMELHO}],
 	"rele_arena": [{"pos": Vector3(0, 1.12, 0.7), "dir": Vector3(0, -0.3, 1), "alcance": 2.6, "energia": 0.6, "cor": VERDE}],
+	"maquina_lanche": [{"pos": Vector3(-0.1, 1.2, 0.6), "dir": Vector3(0, -0.35, 1), "alcance": 3.6, "energia": 0.8, "cor": Color("#FFC9A0")}],
 	"elevador_retorno": [{"pos": Vector3(0, 2.4, 1.1), "dir": Vector3.DOWN, "alcance": 5.0, "energia": 1.0, "cor": Color("#FFE2B8")}],
 }
 
