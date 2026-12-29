@@ -1844,32 +1844,16 @@ void fragment() {
 	ALBEDO = mix(rgb, salas_cor, v_escuro);
 #ifdef V_ALPHA
 	ALPHA = c.a;
-#ifndef V_EMISSIVO
+#if !defined(V_EMISSIVO) && !defined(V_TEX_UV)
+	// (só cor lisa: num desenho com textura, o transparente em volta dele não é vidro)
 	if (c.a < 0.5) {
-		// vidro de HQ: corpo azulado que dá para ver, reflexos diagonais que escorregam quando a câmera
-		// anda, borda clara e mais espelho de lado. Continua dando para ver as criaturas do outro lado.
-		vec3 nv = normalize(v_n);
-		bool em_pe = abs(nv.y) < 0.7;
-		vec3 tg = em_pe ? normalize(vec3(-nv.z, 0.0, nv.x)) : vec3(1.0, 0.0, 0.0);
-		vec2 q = vec2(dot(v_mundo, tg), em_pe ? v_mundo.y : v_mundo.z);
-		float s = (q.x + q.y * 0.62 + dot(CAMERA_POSITION_WORLD, tg) * 0.4) / 2.3;
-		float x = fract(s);
-		float aa = max(fwidth(s), 0.0015);
-		float faixa = smoothstep(0.10 - aa, 0.10 + aa, x) - smoothstep(0.25 - aa, 0.25 + aa, x);
-		faixa += 0.7 * (smoothstep(0.30 - aa, 0.30 + aa, x) - smoothstep(0.345 - aa, 0.345 + aa, x));
-		// some devagar para baixo: reflexo de luz que vem do teto
-		faixa *= em_pe ? smoothstep(0.1, 2.4, q.y) * 0.75 + 0.25 : 1.0;
-		vec2 uvf = fract(UV * vec2(3.0, 2.0));
-		vec2 pb = min(uvf, 1.0 - uvf) / max(fwidth(uvf), vec2(1e-5));
-		float borda = 1.0 - smoothstep(1.5, 3.5, min(pb.x, pb.y));
+		// vidro: azulado liso, um pouco mais espelho visto de lado. Sem faixas nem linhas de brilho.
 		float lado = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 		float espelho = lado * lado * lado;
 		float claro = clamp(dot(v_luz, vec3(0.3, 0.59, 0.11)) * 1.1 + 0.18, 0.2, 1.0);
-		vec3 corpo = vec3(0.40, 0.72, 0.82) * claro;
-		vec3 brilho_v = vec3(0.86, 0.97, 1.0) * claro;
-		float k = clamp(faixa * 0.8 + borda * 0.9 + espelho * 0.45, 0.0, 1.0);
-		ALBEDO = mix(mix(corpo, brilho_v, k), salas_cor, v_escuro);
-		ALPHA = clamp(0.2 + c.a * 0.25 + faixa * 0.2 + borda * 0.4 + espelho * 0.38, 0.0, 0.8);
+		vec3 corpo = mix(vec3(0.40, 0.72, 0.82), vec3(0.86, 0.97, 1.0), espelho * 0.45) * claro;
+		ALBEDO = mix(corpo, salas_cor, v_escuro);
+		ALPHA = clamp(0.2 + c.a * 0.25 + espelho * 0.38, 0.0, 0.8);
 	}
 #endif
 #endif
