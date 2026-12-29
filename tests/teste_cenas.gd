@@ -144,8 +144,8 @@ func _initialize() -> void:
 	var no_de := {}
 	for s in lug.sentados:
 		no_de[s["rotulo"]] = s["no"]
-	_confere(no_de.size() == 5 and lug.em_pe.size() == 1, "5 colegas sentados e 1 em pé que vai sentar (%s)" % str(no_de.keys()))
-	if no_de.size() == 5:
+	_confere(no_de.size() == 6 and lug.em_pe.size() == 1, "5 colegas e o Renatinho sentados e 1 em pé que vai sentar (%s)" % str(no_de.keys()))
+	if no_de.size() == 6:
 		var p_b: Vector3 = no_de["bia"].global_position
 		var p_j: Vector3 = no_de["joao"].global_position
 		var p_c: Vector3 = no_de["coronel"].global_position
@@ -276,6 +276,9 @@ func _initialize() -> void:
 	# ---- Renatinho: olha para você e dá a chave
 	var ren := _alvo(ce, "renatinho")
 	var giro_antes: float = (ren["no"] as Node3D).rotation.y
+	j.global_position = (ren["no"] as Node3D).global_position + Vector3(0.4, 0.1, -1.3)  # atrás da cadeira
+	j._seguro = Vector3.INF
+	await _quadros(2)
 	ce.usar(ren)
 	_confere(ce.atual == "renatinho", "Renatinho (%s)" % ce.atual)
 	await _espera(0.5)

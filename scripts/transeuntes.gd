@@ -133,16 +133,17 @@ func _assou() -> void:
 	_mapa = NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(_mapa, 0.15)
 	NavigationServer3D.map_set_cell_height(_mapa, 0.1)
+	NavigationServer3D.map_set_use_async_iterations(_mapa, false)
 	NavigationServer3D.map_set_active(_mapa, true)
 	_regiao = NavigationServer3D.region_create()
 	NavigationServer3D.region_set_map(_regiao, _mapa)
 	NavigationServer3D.region_set_navigation_mesh(_regiao, _malha_nav)
-	# o mapa só responde depois de sincronizar com a física
-	for k in 10:
+	# o mapa só responde depois de sincronizar com a física (antes disso tudo dá zero)
+	for k in 240:
 		await get_tree().physics_frame
 		if not is_inside_tree():
 			return
-		if NavigationServer3D.map_get_iteration_id(_mapa) > 0 and NavigationServer3D.region_get_iteration_id(_regiao) > 0:
+		if NavigationServer3D.map_get_closest_point(_mapa, jogador.global_position) != Vector3.ZERO:
 			break
 	_achar_lugares()
 	_espalhar()
@@ -160,7 +161,6 @@ func _achar_lugares() -> void:
 			continue
 		var r := construtor._pegada(d, Catalogo.aabb(id, construtor._esc(d)))
 		var meio := Vector3(r.get_center().x, float(d["y"]), r.get_center().y)
-		var andar := _chao_em(espaco, meio)
 		var opcoes := []
 		for lado in 4:
 			var dir := Vector3.FORWARD.rotated(Vector3.UP, lado * PI / 2.0)
@@ -171,26 +171,18 @@ func _achar_lugares() -> void:
 				opcoes.append([meio + ao_longo * larg * t + dir * ate, -dir])
 		for o in opcoes:
 			var quer: Vector3 = o[0]
-			quer.y = andar
-			var p := NavigationServer3D.map_get_closest_point(_mapa, quer)
-			if Vector2(p.x - quer.x, p.z - quer.z).length() > 0.3 or absf(p.y - andar) > 0.5 or _ocupado(p):
+			# do nível da peça para baixo: as de parede e as de cima da mesa ficam altas
+			var p := NavigationServer3D.map_get_closest_point_to_segment(_mapa, quer + Vector3.UP * 0.4, quer + Vector3.DOWN * 1.7)
+			if Vector2(p.x - quer.x, p.z - quer.z).length() > 0.3 or _ocupado(p):
 				continue
 			# do outro lado de uma parede não vale
-			var olho := Vector3(p.x, andar + 1.5, p.z)
+			var olho := p + Vector3.UP * 1.4
 			var q := PhysicsRayQueryParameters3D.create(olho, olho + (o[1] as Vector3) * 0.35, 1)
 			if not espaco.intersect_ray(q).is_empty():
 				continue
 			lugares.append({"pos": p, "olhar": o[1], "dono": null, "id": id})
 			usados[id] = int(usados.get(id, 0)) + 1
 			break
-
-
-## Altura do piso embaixo de uma peça (as de parede e as de cima da mesa ficam altas).
-func _chao_em(espaco: PhysicsDirectSpaceState3D, p: Vector3) -> float:
-	var melhor := NavigationServer3D.map_get_closest_point_to_segment(_mapa, p + Vector3.UP * 0.5, p + Vector3.DOWN * 2.0)
-	var q := PhysicsRayQueryParameters3D.create(melhor + Vector3.UP * 0.5, melhor + Vector3.DOWN * 0.5, 1)
-	var bate := espaco.intersect_ray(q)
-	return (bate["position"] as Vector3).y if not bate.is_empty() else melhor.y
 
 
 ## Perto demais de outro lugar, ou atrapalhando quem tem conversa.
@@ -401,7 +393,7 @@ func _no_chao(p: Pessoa, delta: float) -> void:
 			p.chao = (bate["position"] as Vector3).y
 			if primeira and absf(p.global_position.y - p.chao) < 0.3 and p.caminho.is_empty():
 				p.global_position.y = p.chao
-	p.global_position.y = lerpf(p.global_position.y, p.chao, 1.0 - exp(-14.0 * delta))
+	p.global_position.y = lerpf(p.global_position.y, p.chao, 1.0 - exp(-18.0 * delta))
 
 
 ## Passinho para o lado quando o jogador (ou outro funcionário) vem em cima. Só o modelo desvia.
