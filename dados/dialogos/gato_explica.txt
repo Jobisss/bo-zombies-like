@@ -1,0 +1,9 @@
+@gesto gato lamber
+Gato: Presta atenção, que eu cobro por aula.
+Gato: WASD anda. Shift corre. Espaço pula. Ctrl abaixa. Eu faço tudo isso e ainda caio em pé.
+Gato [determinado]: Apareceu um "E" na tela? Aperta E. Serve para gente, porta, pia e quase tudo.
+Gato: Na conversa, E passa a fala, seta escolhe a resposta e Esc pula tudo. Comigo, ninguém pula.
+Gato [feliz]: Pronto, formado. Se travar, volta aqui. Eu não vou a lugar nenhum, tenho sono marcado.
+- E agora, para onde eu vou? -> gato_dica
+- Valeu, gato.
+Gato [feliz]: Miau. Quer dizer "de nada". Ou "cadê meu sachê". Depende do dia.

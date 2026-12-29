@@ -1,0 +1,62 @@
+# O que o Gato fala no mapa do Endless. Ele fala só de vez em quando (tempos em scripts/gato_endless.gd).
+# Cada "== momento" é uma lista: o jogo sorteia uma linha e não repete até usar todas.
+# Mesma escrita dos outros diálogos: "Gato: fala" ou "Gato [expressão]: fala". Até umas 90 letras.
+# {onda} vira o número da onda.
+
+== inicio
+Gato [determinado]: Prego na janela, bala na agulha. Eu fico com a parte de assistir.
+Gato: Sobreviver é fácil. Eu já fiz isso umas seis vezes.
+Gato [feliz]: Bom dia. Ou boa noite. Aqui ninguém mais acerta o relógio.
+
+== perto
+Gato: Não é que eu goste de você. É que você é quentinho.
+Gato [feliz]: Eles não ligam para gato. Ninguém liga. É por isso que eu ainda tô aqui.
+Gato: Você corre muito. Já tentou dormir dezesseis horas por dia?
+Gato [preocupado]: O armário de sachê ficou do outro lado. Só para você saber.
+Gato [determinado]: Mira na cabeça. Falo isso como especialista em rato.
+Gato: Se perguntarem, eu derrubei a caneca de propósito.
+Gato [feliz]: Passa correndo de novo que faz um ventinho bom.
+Gato [surpreso]: Você também escuta os servidores miando? Não? Então deixa.
+Gato: Já dormi em cima dessa caixa brilhante. Acordei com uma arma nas costas.
+Gato [determinado]: Dá a volta neles em círculo. Funciona com cachorro também.
+Gato [preocupado]: Não fica de costas para janela sem tábua. Nem eu fico.
+
+== pouca_vida
+Gato [assustado]: Você tá vermelho demais. Corre primeiro, atira depois!
+Gato [preocupado]: Ei. Respira. Procura um posto de cura na parede.
+Gato [assustado]: Sete vidas quem tem sou eu. Você tem uma!
+
+== onda
+Gato: Onda {onda}. Eu contei. Não tinha mais nada para fazer.
+Gato [preocupado]: Tão vindo mais. Dá para sentir no bigode.
+Gato [determinado]: Recarrega antes de precisar. Conselho de graça.
+Gato [bravo]: Eles me acordaram. Agora é pessoal.
+Gato: Lá vêm eles. Eu vou piscar bem devagar e fingir que é sonho.
+
+== chefe
+Gato [assustado]: Esse que vem aí é dos grandes. Meu rabo já arrepiou.
+Gato [assustado]: Sentiu o chão? Isso não é gato gordo, não.
+Gato [determinado]: Tem chefe vindo. Guarda a munição boa para ele.
+
+== marco
+Gato [surpreso]: Onda {onda}! Nem o Coronel fica tanto tempo em pé.
+Gato [feliz]: Onda {onda}. Tá bom, admito. Tô impressionado.
+Gato [surpreso]: Já é a {onda}? Eu tinha apostado meu sachê que não ia dar.
+
+== respiro
+Gato [feliz]: Silêncio. Aproveita e se lambe. Ou conserta a janela, sei lá.
+Gato: Acabou essa. Vai comprar alguma coisa, você tá fedendo a ponto.
+Gato [feliz]: Bonito. Fez uma bagunça danada, mas bonito.
+
+== porta
+Gato [feliz]: Porta nova! Lugar novo para dormir.
+Gato: Você pagou por isso? Eu passo por baixo.
+Gato [determinado]: Mais espaço para correr. E mais janela para vigiar.
+
+== caiu
+Gato [triste]: Ei! Não dorme aí, não. Chão é lugar de gato.
+Gato [assustado]: Levanta! Quem vai abrir meu sachê?
+
+== amigo_caido
+Gato [assustado]: Seu amigo caiu! Vai lá, segura E perto dele!
+Gato [preocupado]: Tem um de vocês no chão. Eu não tenho polegar para levantar ninguém.

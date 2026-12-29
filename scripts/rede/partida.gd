@@ -35,6 +35,8 @@ var menu_aberto := false
 ## Quem ganhou o quê no fim: [{nome, cor, abates, pontos}]
 var placar: Array = []
 var hud: HudPartida
+## O Gato em cima de algum móvel, comentando de vez em quando.
+var gato: GatoEndless
 ## Quem estou levantando agora e quanto falta (0 a 1).
 var levantando: JogadorRemoto
 var levantado := 0.0
@@ -114,6 +116,10 @@ func ligar(m: Node3D) -> void:
 	musica.name = "Musica"
 	main.add_child(musica)
 	musica.comecar(horda)
+	gato = GatoEndless.new()
+	gato.name = "Gato"
+	main.add_child(gato)
+	gato.ligar(self, horda, main.progressao, jogador, main.get_node("Hud") as CanvasLayer)
 
 
 func _input(event: InputEvent) -> void:

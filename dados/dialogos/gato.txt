@@ -1,10 +1,12 @@
+# O gato que ensina a jogar. Primeira conversa; depois dela é gato_de_novo.
 @se voltou_estase -> gato_volta
-# O gato que ensina a jogar.
+@se falou_gato -> gato_de_novo
+@marca falou_gato
 Gato: Miau.
-Gato: ...tá bom, eu explico. Presta atenção que eu só falo isso umas mil vezes.
-Gato: WASD anda. Shift corre. Espaço pula. Ctrl abaixa.
-Gato: Chegou perto de alguém ou de alguma coisa e apareceu "E: ..." no meio da tela? Aperta E.
-Gato: Na conversa, E ou Espaço passa. Se tiver opção, escolhe com as setas ou com o número.
-- E se eu me perder? -> gato_dica
-- Valeu, gato.
-Gato: Miau. Isso quer dizer "de nada". Ou "me dá sachê". Depende.
+Você [surpreso]: Um gato? Aqui no escritório?
+Gato [surpreso]: Um humano? Acordado? Aqui no escritório?
+Você [assustado]: Você falou!
+Gato [feliz]: Falo faz anos. Vocês é que vivem de fone.
+Gato [determinado]: E você tá com cara de quem esqueceu até como se anda. Quer que eu explique?
+- Quero, por favor. -> gato_explica
+- Andar eu sei, obrigado. -> gato_sabe

@@ -1,0 +1,9 @@
+@se fez_carinho -> gato_carinho_2
+@marca fez_carinho
+: Você estende a mão devagar. O gato olha para ela. Olha para você.
+Gato [bravo]: Eu não sou esse tipo de gato.
+@gesto gato piscar_lento
+@som ronronar
+Gato [feliz]: ...
+Gato [feliz]: Atrás da orelha. Mais para a esquerda. Aí.
+Gato [determinado]: Se contar para o Coronel, eu nego.

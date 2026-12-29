@@ -85,6 +85,7 @@ Até **4 jogadores** no térreo novo (`terreo_expandido`), sem história: ondas 
 - **Personagens:** Bia, João, Coronel, Gustavo, Salgadinho, Gabi, Renatinho e Fabiano, um de cada por sala. Todos ficam prontos e o dono começa. Depois que começa ninguém mais entra.
 - **Vida:** quem zera a vida cai e tem 30 s para um amigo levantar (**segurar E** perto dele por 3 s). Se ninguém chega, assiste até a próxima onda. Todos no chão = fim de jogo, com placar. As vantagens só se perdem quando ninguém levanta a tempo; cair e ser levantado não tira nada.
 - **De cada um:** pontos, armas, munição, vantagens e a própria abertura da Caixa da Bitonet. **De todos:** portas (quem paga abre para o grupo), tábuas das janelas, lugar da caixa e criaturas.
+- **Gato:** muda de lugar a cada onda, sempre em cima de um móvel de uma área aberta, e fala só de vez em quando (no mínimo 28 s entre as falas): perto dele, onda nova, chefe, porta aberta, pouca vida. As falas ficam em `dados/dialogos/gato_endless.txt`, os tempos em `scripts/gato_endless.gd`. Não atrapalha tiro nem criatura. Teste: `tests/teste_gato.gd`.
 - Cada jogador a mais aumenta a onda em 90%, a vida das criaturas em 10% e o máximo de criaturas vivas ao mesmo tempo em 5 (24 sozinho, 39 em quatro). A roda de armas não deixa o tempo lento e o Esc não pausa. As teclas de teste (H, Z, N, P, F1, F2) ficam desligadas, como no Modo História: elas só valem no jogo aberto pelo Montador.
 
 Portas usadas na rede local: UDP 24680 (jogo) e 24681 (achar salas). Se o Windows perguntar, libere o Godot em redes privadas.

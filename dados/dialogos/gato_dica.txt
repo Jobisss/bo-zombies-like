@@ -1,4 +1,5 @@
 @se chave_fabiano -> gato_dica_chave
 @se falou_gabi -> gato_dica_noc
 @se procurar_gabi -> gato_dica_gabi
-Gato: Fala com o pessoal das mesas. Alguém aqui sabe de alguma coisa.
+Gato: Fala com a Bia, ali na mesa comprida. Ela sabe quem anda te procurando.
+Gato [feliz]: Eu também sei. Mas ouvir de mim custa um sachê.

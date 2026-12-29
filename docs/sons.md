@@ -19,6 +19,7 @@ Sons das cenas em `dados/sons/cenas` (320 KB no total). `ferramentas/gerar_sons_
 | `porta_abre` | porta destrancada | baixado |
 | `chave` | Renatinho te dá a chave | baixado |
 | `miau` | o gato fala "Miau" | baixado |
+| `ronronar` | carinho no gato | criado (`ferramentas/gerar_sons_gato.py`) |
 | `passar`, `escolher`, `confirmar` | botões do diálogo | baixado |
 
 Para tocar um som num diálogo, ponha `@som chave` na linha de cima da fala.
@@ -33,4 +34,4 @@ Para tocar um som num diálogo, ponha `@som chave` na linha de cima da fala.
 | Comprar arma, abrir porta paga, ganhar pontos | mapa 2 |
 | Começo e fim de rodada | mapa 2 |
 | Você levando dano e coração batendo com pouca vida | mapa 2 |
-| Ronronar do gato, caneca, porta de vidro, descarga | mapa 1, detalhes |
+| Caneca, porta de vidro, descarga | mapa 1, detalhes |

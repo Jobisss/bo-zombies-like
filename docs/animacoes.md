@@ -31,11 +31,14 @@ As pessoas têm um esqueleto leve de 22 ossos. `ferramentas/animar_npcs.py` (Ble
 
 Para pedir uma animação num diálogo, ponha `@gesto renatinho entregando` na linha de cima da fala.
 
+## Gato
+
+O gato tem esqueleto próprio e as poses são feitas em código (`scripts/modelo_gato.gd`): em pé, sentado, deitado, dormindo, espreguiçando e arrepiado, mais os gestos `lamber`, `bocejar`, `espreguicar`, `piscar_lento`, `orelha`, `miar` e `susto`. Num diálogo: `@gesto gato lamber`. O modelo, o pelo e o rosto saem de `ferramentas/gerar_gato.py`. Fotos: `tests/_foto_gato.gd`.
+
 ## Faltam
 
 | Animação | Quem | Cena | Onde procurar |
 |---|---|---|---|
-| Gato: andar, sentar, lamber, balançar o rabo | Gato | tutorial | precisa de um modelo de gato com esqueleto; o atual é de caixinhas |
 | Levantar da cadeira | colegas | nenhuma usa ainda | UAL 1, `Sitting_Exit` (já baixada) |
 | Beber café | colegas | pausa na mesa | UAL 2, `Consume` (já baixada), mais uma caneca |
 | Falar no telefone | Gabi, Fabiano | esperando | UAL 2, `Idle_TalkingPhone` (já baixada), mais um celular |

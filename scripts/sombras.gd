@@ -4,7 +4,8 @@ extends MeshInstance3D
 ## Quando há bonecos em movimento, só as sombras deles usam uma segunda malha.
 
 ## Peças que não ganham sombra (pisos, marcadores, coisas sem volume).
-const SEM_SOMBRA := ["chao", "laje", "escada_ferro", "marcador_zona", "spawn_jogador", "ponto_nascimento"]
+const SEM_SOMBRA := ["chao", "laje", "escada_ferro", "marcador_zona", "spawn_jogador", "ponto_nascimento",
+	"npc_gato"]  # o gato tem a mancha dele, que acompanha o corpo (modelo_gato.gd)
 ## Peças que começam acima disto (em metros, a partir da base) estão penduradas: sem sombra.
 const ALTURA_PENDURADA := 0.3
 const FOLGA_Y := 0.004
@@ -232,6 +233,8 @@ func _coletar_receptores() -> void:
 				r.end, Vector2(r.position.x, r.end.y)]), 0.0, -1)
 	for i in construtor.pecas.size():
 		var no: Node3D = construtor._nos[i]
+		if String(construtor.pecas[i]["id"]) == "npc_gato":
+			continue  # o modelo se mexe: não recorta a sombra dos outros
 		if not _visivel_no_mapa(no) or not Catalogo.pecas()[construtor.pecas[i]["id"]].get("solido", false):
 			continue
 		for filho in no.find_children("*", "MeshInstance3D", true, false):

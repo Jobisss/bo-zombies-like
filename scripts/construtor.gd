@@ -1768,7 +1768,7 @@ static func _normalizar(d: Dictionary) -> Dictionary:
 
 func _criar_no_de(d: Dictionary) -> Node3D:
 	var no := Catalogo.criar_no(d["id"], d["variante"], true, _esc(d), _cor_ou_null(d["cor"]), d["textura"], d["degraus"])
-	PessoaNpc.vestir(no, d["id"], String(d["rotulo"]).strip_edges())  # quem tem modelo 3D
+	PessoaNpc.vestir(no, d["id"], String(d["rotulo"]).strip_edges(), int(d["variante"]))  # quem tem modelo 3D
 	if d.has("ab_tipo"):
 		Catalogo.abrir_vao(no, _esc(d), d["ab_tipo"], d["ab_w"], d["ab_h"], d["ab_off"], true, float(d.get("ab_y", 0.0)))
 	if d.has("grafite"):

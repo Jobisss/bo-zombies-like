@@ -40,7 +40,10 @@ static func tem(id: String, rotulo: String) -> bool:
 
 
 ## Troca as caixinhas da peça pelo modelo da pessoa (a colisão da peça continua a mesma).
-static func vestir(no: Node3D, id: String, rotulo: String) -> void:
+static func vestir(no: Node3D, id: String, rotulo: String, variante := 0) -> void:
+	if id == "npc_gato":
+		GatoNpc.vestir(no, variante)
+		return
 	if not tem(id, rotulo):
 		return
 	var sentado := id == "npc_sentado"

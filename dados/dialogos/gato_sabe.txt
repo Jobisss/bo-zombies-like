@@ -1,0 +1,5 @@
+Gato [determinado]: Sabe, é? Você babou num teclado até agora há pouco.
+Gato [feliz]: Tá bom, tá bom. Se esquecer, eu fico por aqui. Fingindo que não ligo.
+- Para onde eu vou, então? -> gato_dica
+- Até mais, gato.
+Gato: Miau.
