@@ -40,6 +40,7 @@ func _novo(dist: float) -> Zumbi:
 	h.vida_jogador = 100.0
 	h._t_dano = 99.0
 	h._t_gosma = 0.0
+	h.gosma_vezes.clear()
 	var z := h.nascer(ModeloZumbi.Tipo.GOTEJADOR, false, Vector3(0, 0.05, dist * 0.5))
 	z.global_position = Vector3(0, 0.05, dist * 0.5)
 	z._nascendo = 0.0
@@ -147,11 +148,22 @@ func _initialize() -> void:
 	await _ate(func() -> bool: return z.gosma.atacando() or outra.gosma.atacando(), 2.0)
 	await _quadros(20)
 	_confere(z.gosma.atacando() != outra.gosma.atacando(), "duas delas: uma espera a outra jogar")
-	var turma: Array[Zumbi] = [z, outra]
+	(z if z.gosma.atacando() else outra).levar_dano(99999.0)
+	await _quadros(120)
+	_confere(not z.gosma.atacando() and not outra.gosma.atacando() and z.gosma._ataques + outra.gosma._ataques <= 1,
+		"a que jogou morreu: a outra continua esperando a vez")
+	z = await _novo(7.0)
+	var turma: Array[Zumbi] = [z, h.nascer(ModeloZumbi.Tipo.GOTEJADOR, false, Vector3(3, 0.05, 3.5))]
 	for x: float in [-3.0, 6.0]:
 		turma.append(h.nascer(ModeloZumbi.Tipo.GOTEJADOR, false, Vector3(x, 0.05, 3.5)))
-	await _quadros(720)
+	var leques := 0
+	for k in 1500:
+		await physics_frame
+		for q in turma:
+			leques += 1 if q.gosma.bolas.size() > 1 and q.gosma.bolas.all(func(b: Dictionary) -> bool: return not b["caiu"]) else 0
 	_confere(turma.all(func(q: Zumbi) -> bool: return q.gosma._ataques >= 1), "em turma, todas têm a vez (%s)" % [turma.map(func(q: Zumbi) -> int: return q.gosma._ataques)])
+	_confere(turma.reduce(func(n: int, q: Zumbi) -> int: return n + q.gosma._ataques, 0) <= 7, "e juntas jogam uma vez a cada %.0f s" % GosmaGotejador.ESPERA_ENTRE)
+	_confere(leques == 0, "em turma não tem leque")
 	h._t_gosma = 0.0
 	j.lento = 0.0
 	h.gosma_acertou(1.5, 2.0)

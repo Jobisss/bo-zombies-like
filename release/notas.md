@@ -9,6 +9,6 @@ Para **Windows 64 bits**. Em desenvolvimento.
 ## Novidades desde a v0.5.0
 **Monstros**
 - **Ramal** espera um pouco mais entre um golpe e outro.
-- **Gotejador** (a menina da gosma): as bolas tiram um pouco menos de vida.
+- **Gotejador** (a menina da gosma): as bolas tiram um pouco menos de vida, um grupo delas joga bem menos vezes e as poças prendem por menos tempo.
 
 Teclas no `LEIA-ME.txt` dentro do ZIP.
