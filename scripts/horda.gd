@@ -37,7 +37,7 @@ const TEMPO_CAIDO := 3.0
 const MAX_POCAS := 40
 const VIDA_POCA := 8.0
 const RAIO_POCA := 0.42
-const LENTO_POCA := 1.2  # depois de sair da poça
+const LENTO_POCA := 0.6  # depois de sair da poça
 
 var construtor: Construtor
 var jogador: Jogador
@@ -82,6 +82,8 @@ var _vinheta: TextureRect
 var _hud_vida: HudVida
 var _hud_gosma: HudGosma
 var _t_gosma := 0.0
+## Últimas bolas de gosma levantadas, para as Gotejadoras se revezarem: [{de, pos, alvo, t}]
+var gosma_vezes: Array[Dictionary] = []
 var _fonte := SystemFont.new()
 var _t_vigia := 0.0
 ## Quantas criaturas a rede de segurança já trouxe de volta (para os testes).
@@ -533,6 +535,9 @@ func _vida_e_tela(delta: float) -> void:
 			_levantar()
 	_t_dano += delta
 	_t_gosma = maxf(_t_gosma - delta, 0.0)
+	for v in gosma_vezes:
+		v["t"] += delta
+	gosma_vezes = gosma_vezes.filter(func(v: Dictionary) -> bool: return v["t"] < GosmaGotejador.ESPERA_ENTRE)
 	if _t_dano > REGEN_ESPERA and vida_jogador < REGEN_ATE and _caido <= 0.0:
 		vida_jogador = minf(vida_jogador + REGEN_VEL * delta, REGEN_ATE)
 	_flash_dano = maxf(_flash_dano - delta * 2.5, 0.0)

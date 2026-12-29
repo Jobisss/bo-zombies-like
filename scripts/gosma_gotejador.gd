@@ -39,8 +39,9 @@ const LENTO := 1.5
 ## Depois de um passo lento, a próxima bola só machuca: sempre sobra um tempo para fugir.
 const FOLEGO := 2.0
 ## Elas disputam a vez: entre as que estão neste raio (ou miram na mesma pessoa), uma só levanta a
-## bola depois deste tempo da anterior. O ritmo de cada uma sozinha é ESPERA.
-const ESPERA_ENTRE := 1.2
+## bola depois deste tempo da anterior, mesmo que quem jogou já tenha morrido (Horda.gosma_vezes).
+## Em grupo não tem leque. O ritmo de cada uma sozinha é ESPERA.
+const ESPERA_ENTRE := 4.0
 const RAIO_VEZ := 12.0
 const POCA := 1.8  # tamanho da poça, em poças comuns
 
@@ -241,11 +242,12 @@ func _atacar(delta: float) -> void:
 	match fase:
 		Fase.ANDA:
 			if _pronta() and _minha_vez():
+				z.horda.gosma_vezes.append({"de": z, "pos": z.global_position, "alvo": z.alvo, "t": 0.0})
 				_mandar("mira", Vector3.ZERO)
 		Fase.MIRA:
 			if t >= T_MIRA and is_instance_valid(z.alvo):
 				_ataques += 1
-				_mandar("leque" if _ataques % LEQUE_CADA == 0 else "bola", _mira())
+				_mandar("leque" if _ataques % LEQUE_CADA == 0 and not _em_grupo() else "bola", _mira())
 
 
 ## Dá para jogar uma bola agora (sem contar a vez das outras)?
@@ -256,14 +258,29 @@ func _pronta() -> bool:
 	return d > Zumbi.ALCANCE_PATADA + 0.4 and d < ALCANCE and absf(z.alvo.global_position.y - z.global_position.y) < DESNIVEL
 
 
-## É a minha vez entre as concorrentes? Ninguém acabou de jogar, e ninguém pronta espera há mais tempo.
+## Disputa a vez comigo: mira na mesma pessoa ou está perto.
+func _concorre(alvo: Variant, pos: Vector3) -> bool:
+	return (is_instance_valid(alvo) and alvo == z.alvo) or pos.distance_to(z.global_position) <= RAIO_VEZ
+
+
+## As outras Gotejadoras que disputam a vez comigo.
+func _concorrentes() -> Array[Zumbi]:
+	return z.horda.vivos.filter(func(outra: Zumbi) -> bool:
+		return is_instance_valid(outra) and outra != z and outra.gosma != null and outra.gosma.ativa() \
+			and _concorre(outra.alvo, outra.global_position))
+
+
+func _em_grupo() -> bool:
+	return not _concorrentes().is_empty()
+
+
+## É a minha vez? Nenhuma outra acabou de jogar, e nenhuma pronta espera há mais tempo.
 func _minha_vez() -> bool:
-	for outra: Zumbi in z.horda.vivos:
-		if not is_instance_valid(outra) or outra == z or outra.gosma == null or not outra.gosma.ativa():
-			continue
-		if outra.alvo != z.alvo and outra.global_position.distance_to(z.global_position) > RAIO_VEZ:
-			continue
-		if outra.gosma._desde < ESPERA_ENTRE or (outra.gosma._desde > _desde and outra.gosma._pronta()):
+	for v: Dictionary in z.horda.gosma_vezes:
+		if v["t"] < ESPERA_ENTRE and (not is_instance_valid(v["de"]) or v["de"] != z) and _concorre(v["alvo"], v["pos"]):
+			return false
+	for outra in _concorrentes():
+		if outra.gosma._desde > _desde and outra.gosma._pronta():
 			return false
 	return true
 
