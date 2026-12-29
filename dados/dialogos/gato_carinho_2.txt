@@ -1,0 +1,4 @@
+@gesto gato piscar_lento
+@som ronronar
+Gato [feliz]: Rrrrr...
+Gato [surpreso]: Isso foi o ar-condicionado.

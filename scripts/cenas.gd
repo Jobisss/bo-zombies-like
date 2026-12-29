@@ -31,7 +31,7 @@ const IDS_SOMEM := ["gatilho_cena", "objeto_cena"]
 ## Até quantos metros do olho dá para falar/examinar.
 const DIST_USAR := 2.4
 ## Altura do ponto que o jogador precisa olhar (m acima da base da peça).
-const ALTURA_ALVO := {"npc": 1.45, "npc_cabelo_longo": 1.45, "npc_sentado": 1.2, "npc_gato": 0.35, "objeto_cena": 0.25, "porta_trancada": 1.1,
+const ALTURA_ALVO := {"npc": 1.45, "npc_cabelo_longo": 1.45, "npc_sentado": 1.2, "npc_gato": 0.42, "objeto_cena": 0.25, "porta_trancada": 1.1,
 	"bancada_banheiro": 0.95}
 const PALETA := ["#6F9FD8", "#D88FB0", "#7FC29B", "#E2C15B", "#B49BE0", "#E39A6B"]
 const SHADER_MATRIX := """
@@ -193,6 +193,10 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 	add_child(sons)
 	sons.ligar(c, j, self)
 	lugares.ligar(c, j, self)
+	for a in alvos:
+		var gato := GatoNpc.de(a["no"])
+		if gato:
+			gato.ligar(j, dialogo)
 	if _chegar_branco:
 		_chegar_branco = false
 		_tela.color = Color(1, 1, 1, 1)

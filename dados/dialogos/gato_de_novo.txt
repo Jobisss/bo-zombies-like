@@ -1,0 +1,8 @@
+@se recusou -> gato_recusou
+Gato: Você de novo. Trouxe sachê?
+Você [preocupado]: Não...
+Gato [triste]: Eu já esperava. Fala, o que foi?
+- Para onde eu vou? -> gato_dica
+- Repete os controles? -> gato_explica
+- E se tiver briga? -> gato_briga
+- Fazer carinho. -> gato_carinho

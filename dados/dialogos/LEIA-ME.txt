@@ -48,6 +48,10 @@ Pessoa sentada: trabalha sozinha (digita, mexe a cabeça, gira a cadeira) e vira
 conversa. Pessoa em pé com o MESMO rótulo de uma Pessoa sentada (ex.: o Coronel da intro): no fim
 da conversa em que ela fala, vai andando até a cadeira e senta.
 
+Gato: gato.txt é a primeira conversa, gato_de_novo.txt o menu das seguintes e gato_volta.txt a de depois
+do final. O que ele fala no mapa do Endless fica em gato_endless.txt (uma lista por momento; dá para
+trocar, tirar e pôr linhas).
+
 Fotos: ponha PNG em dados/retratos/<nome>.png (ex.: fabiano.png, gato.png, voce.png).
 Quadrada fica melhor (ex.: 256 x 256). Sem foto aparece a inicial na cor do personagem.
 Para animar a fala, use um segundo PNG com _falando no fim do nome do retrato.

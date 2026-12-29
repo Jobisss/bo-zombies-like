@@ -1,0 +1,8 @@
+Você [preocupado]: Gato, eu vi pegadas suas lá do outro lado.
+Gato [surpreso]: Pegadas? Minhas?
+@gesto gato lamber
+Gato: Tem muito gato laranja por aí.
+Gato [determinado]: E se fosse eu, o que eu diria é: gato não precisa de portal.
+- Fazer carinho. -> gato_carinho
+- Descansa, gato.
+Gato [feliz]: Miau.

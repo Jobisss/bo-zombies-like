@@ -1,1 +1,4 @@
-Gato: Com a chave na mão? A sala do Fabiano é a de vidro, depois da recepção. Vai lá.
+Gato [surpreso]: Essa é a chave do Fabiano?
+Gato: A sala dele é a de vidro, depois da recepção.
+Gato [preocupado]: Ele não abre aquela porta desde ontem. Nem para mim, e olha que eu miei bonito.
+Gato [determinado]: Entra com calma. E escuta até o fim.
