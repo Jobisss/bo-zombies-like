@@ -16,6 +16,7 @@ const ModelosGalpao = preload("res://scripts/modelos_galpao.gd")
 const ModelosPatio = preload("res://scripts/modelos_patio.gd")
 const ModelosArena = preload("res://scripts/modelos_arena.gd")
 const ModelosRetorno = preload("res://scripts/modelos_retorno.gd")
+const ModelosComodos = preload("res://scripts/modelos_comodos.gd")
 const ModelosPlantas = preload("res://scripts/modelos_plantas.gd")
 const ModelosComida = preload("res://scripts/modelos_comida.gd")
 const ModelosEstacionamento = preload("res://scripts/modelos_estacionamento.gd")
@@ -299,6 +300,7 @@ static func _montar() -> void:
 	_pecas.merge(ModelosEstacionamento.pecas(_p))
 	_pecas.merge(ModelosArena.pecas(_p))
 	_pecas.merge(ModelosRetorno.pecas(_p))
+	_pecas.merge(ModelosComodos.pecas(_p))
 	# monitor do SOS (Salão): o mesmo monitor de borda fina com a tela do sinal âmbar
 	var sos: Dictionary = _pecas["monitor_refinado"].duplicate(true)
 	sos["nome"] = "Monitor do SOS (tela âmbar)"
@@ -2746,6 +2748,10 @@ static func criar_no(id: String, variante: int = 0, com_colisao: bool = true,
 				mi.mesh = ModelosEstacionamento.malha(parte["conjunto"], tam)
 				if parte.get("vazado", false):
 					mi.set_meta("luz_ignorar_caixa", true)  # folha, tinta no chão: não faz sombra
+			"comodos":
+				mi.mesh = ModelosComodos.malha(parte["conjunto"], tam)
+				if parte.get("vazado", false):
+					mi.set_meta("luz_ignorar_caixa", true)  # tinta e tapete: não fazem sombra
 			"folhagem":
 				mi.mesh = ModelosPlantas.malha_folhas(tam, parte["especie"])
 				mi.set_meta("luz_ignorar_caixa", true)  # a luz passa entre as folhas

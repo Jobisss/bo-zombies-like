@@ -112,10 +112,8 @@ static func _floreira(p: Callable) -> Array:
 		p.call(Vector3(2.0, 0.62, 0.8), Vector3(0, 0.31, 0), S.LILAS, {"forma": "chanfrado"}),
 		p.call(Vector3(1.86, 0.04, 0.66), Vector3(0, 0.6, 0), S.CARAMELO),
 	]
-	for i in 5:
-		var x := -0.75 + i * 0.375
-		a.append(p.call(Vector3(0.36, 0.3, 0.36), Vector3(x, 0.74 + (i % 2) * 0.06, (i % 2) * 0.08 - 0.04), S.SALVIA if i % 2 == 0 else S.MENTA,
-			{"forma": "esfera"}))
+	# moitas floridas do Pátio (mesmo atlas); a floreira continua da mesma altura para pular e atirar por cima
+	a.append(p.call(Vector3(1.9, 0.35, 0.7), Vector3(0, 0.785, 0), Color.WHITE, {"forma": "patio", "conjunto": "moitas_floreira", "atlas": "patio", "vazado": true}))
 	return a
 
 

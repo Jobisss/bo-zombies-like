@@ -389,8 +389,8 @@ for x in (8.3, 10.7):
     add("cadeira_refinada", x, 16.2, giro=0, cor="A088AD")
 add("letreiro_recepcao", 10.9, 12.12, giro=0, rotulo="Referência Digital")
 add("porta_vidro", 0.12, 22.0, giro=90, sx=1.4, cor="665175")   # entrada principal emparedada
-add("tapete_faixa_recepcao", 4.9, 22.0, sx=9.0, sz=1.4)        # da entrada até o balcão
-add("tapete_faixa_recepcao", 9.5, 20.25, sx=1.4, sz=2.1)
+add("passadeira", 5.3, 22.0, giro=90, sz=9.8, cor="F0A8D0")      # da entrada até o balcão
+add("piso_medalhao", 9.5, 25.6)
 add("sofa_salao", 0.6, 29.5, giro=90)                    # espera (reusa 02, 03 e 04 do Salão)
 add("mesa_centro_salao", 1.95, 29.5)
 add("revista_salao", 1.9, 29.4, y=0.445, giro=-20)
@@ -657,7 +657,7 @@ add("kit_medico", 85.05, 39.88, giro=180)
 add("elevador_retorno", 78.0, 55.9, giro=180)            # 41
 add("painel_chamada_retorno", 80.5, 55.9, giro=180)      # 42
 objetivo(8, 80.5, 55.75, y=1.2)                          # 8: chamar o elevador (exfil)
-add("tapete_faixa_recepcao", 78.0, 50.4, sx=2.4, sz=7.0, cor="5FA88E")
+add("passadeira", 78.0, 50.4, sx=1.7, sz=7.0, cor="A8E8CC")
 add("banco_espera_retorno", 70.0, 47.0, giro=90)
 add("banco_espera_retorno", 86.0, 47.0, giro=270)
 add("kit_medico", 65.5, 55.86, giro=180)
@@ -762,6 +762,67 @@ for _nome in ("Recepção", "Copa", "Início", "Servidores", "Galpão", "Arena",
     if _l:
         add("bau_gato", round(_l[1], 2), round(_l[2], 2), giro=_l[3])
         print("bau_gato", _nome, _l)
+
+# ------------------------------------------------------------------ detalhes dos cômodos (29/12)
+# Pedido do Jobiss: repassar os cômodos com pequenas melhorias visuais. Tudo fica na parede ou deitado
+# no piso (sem colisão), menos a máquina de lanche do Retorno: os caminhos não mudam.
+# Fica no fim do arquivo para não mudar as escolhas automáticas de lugar (placas e baús) ali em cima.
+for q in pecas:   # a placa da Arena foi ajustada à mão no Montador
+    if q["id"] == "placa_saida_salao" and q["x"] == 63.88 and q["z"] == 25.9:
+        q["z"] = 25.0
+N, S, O, L = 0, 180, 90, 270     # parede em que a peça encosta: norte, sul, oeste, leste
+PELE = 0.12
+NA_PAREDE = [
+    # Salão
+    ("quadro_kanban", 21.6, 12, N), ("quadro_relogio", 23.9, 12, N), ("cartaz_roteador", 32.2, 12, N),
+    ("cartaz_fibra", 14, 13.6, O), ("quadro_paisagem", 14, 18.4, O), ("quadro_abstrato", 14, 27.0, O),
+    ("cartaz_show", 21.2, 32, S), ("quadro_dias_sem_cair", 23.4, 32, S), ("quadro_paisagem", 32.0, 32, S),
+    ("cartaz_caneca", 33.4, 32, S), ("quadro_extintor", 40, 27.4, L), ("quadro_abstrato", 40, 18.2, L),
+    # Recepção
+    ("quadro_mural_cidade", 14, 15.6, L), ("quadro_relogio", 13.3, 12, N), ("cartaz_fibra", 0, 19.3, O),
+    ("quadro_paisagem", 0, 29.5, O), ("quadro_abstrato", 14, 29.4, L), ("quadro_extintor", 14, 30.6, L),
+    ("cartaz_funcionario", 1.4, 32, S),
+    # Copa
+    ("armario_aereo_copa", 3.5, 0, N), ("cartaz_caneca", 5.6, 0, N), ("quadro_cardapio", 7.4, 0, N),
+    ("quadro_paisagem", 0, 3.2, O), ("quadro_relogio", 14, 3.2, L), ("cartaz_funcionario", 1.4, 12, S),
+    ("quadro_extintor", 14, 1.5, L),
+    # Estúdio
+    ("quadro_disco_ouro", 24.6, 12, S), ("quadro_disco_ouro", 23.8, 12, S), ("quadro_disco_ouro", 23.0, 12, S),
+    ("violao", 24.4, 0, N), ("guitarra", 25.1, 0, N), ("cartaz_show", 21.0, 0, N), ("cartaz_modem", 17.0, 0, N),
+    ("cartaz_modem", 32, 2.9, L), ("cartaz_show", 14, 10.4, O), ("quadro_relogio", 14, 1.4, O), ("quadro_extintor", 32, 1.8, L),
+    # NOC
+    ("quadro_topologia", 45.0, 12, S), ("quadro_disjuntores", 48.2, 12, S), ("quadro_disjuntores", 49.1, 12, S),
+    ("quadro_extintor", 42.4, 12, S), ("quadro_dias_sem_cair", 59.2, 0, N), ("quadro_relogio", 60.6, 0, N),
+    ("cartaz_roteador", 38.0, 0, N), ("cartaz_modem", 32, 10.8, O), ("quadro_disjuntores", 60.6, 12, S),
+    # Galpão
+    ("letreiro_galpao", 54.0, 12, N), ("letreiro_bitonet", 40, 22.0, O), ("letreiro_connect", 64, 22.0, L),
+    ("cartaz_capacete", 48.8, 12, N), ("quadro_extintor", 57.8, 12, N), ("quadro_disjuntores", 61.0, 12, N),
+    ("cartaz_capacete", 64, 26.6, L), ("quadro_extintor", 48.9, 32, S), ("quadro_dias_sem_cair", 47.4, 32, S),
+    # Retorno
+    ("quadro_mural_estrada", 70.0, 40, N), ("quadro_mapa_predio", 82.6, 56, S), ("cartaz_volte", 74.0, 56, S),
+    ("cartaz_fibra", 73.0, 56, S), ("quadro_relogio", 82.4, 40, N), ("quadro_paisagem", 88, 44.0, L),
+    ("quadro_abstrato", 64, 44.0, O), ("quadro_extintor", 88, 50.6, L), ("cartaz_roteador", 67.0, 56, S),
+]
+for (pid, x, z, g) in NA_PAREDE:
+    nx, nz = {N: (0, 1), S: (0, -1), O: (1, 0), L: (-1, 0)}[g]
+    add(pid, x + nx * PELE, z + nz * PELE, giro=g)
+NO_PISO = [
+    ("piso_tapete_ladrilho", MESA_COPA[0], MESA_COPA[1], 0), ("piso_medalhao", 73.6, 48.4, 0),
+    ("piso_tapete_vinil", 19.0, 4.4, 0), ("piso_tapete_geometrico", 27.6, 5.6, 0),
+    ("piso_zebra_moldura", 62.0, 9.6, 90),
+    ("piso_vaga", 44.6, 15.6, 10), ("piso_vaga", 44.8, 27.8, -5), ("piso_vaga", 59.2, 15.8, -12), ("piso_vaga", 59.2, 27.6, 8),
+    ("piso_doca", 54.0, 28.6, 180), ("piso_pneu", 54.4, 25.0, 85), ("piso_pneu", 59.6, 23.6, 12), ("piso_pneu", 47.0, 22.2, 170),
+    ("piso_mancha", 43.0, 24.8, 0), ("piso_mancha", 57.9, 20.6, 90), ("piso_mancha", 48.8, 14.2, 200),
+]
+for (pid, x, z, g) in NO_PISO:
+    add(pid, x, z, giro=g)
+for k in range(13):      # NOC: a canaleta de cabos corre no meio do corredor, embaixo dos canos
+    add("piso_grelha", 34.0 + k * 2.0, 5.75)
+for k in range(9):       # e a guia verde leva até o gerador, pela frente das portas do sul
+    add("piso_guia", 40.0 + k * 2.0, 10.9)
+add("maquina_lanche", 73.4, 40.56)
+add("espada_sao_jorge", 66.0, 40.6, giro=30, cor="9ED9BF")
+add("lirio_paz", 81.8, 55.3, giro=70, cor="9ED9BF")
 
 mapa = {"versao": 2, "ambientacao": "ps1_pastel", "pecas": pecas}
 saida = os.path.join(os.path.dirname(__file__), "..", "mapas", "terreo_expandido.json")
