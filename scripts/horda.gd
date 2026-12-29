@@ -77,6 +77,7 @@ var _ramal_apresentado := false
 var _curto_apresentado := false
 var _txt_onda: Label
 var _anuncio: Label
+var _tw_anuncio: Tween
 var _hud_onda: HudOnda
 var _vinheta: TextureRect
 var _hud_vida: HudVida
@@ -743,7 +744,11 @@ func _anunciar(txt: String) -> void:
 	if not is_instance_valid(_anuncio):
 		return
 	_anuncio.text = txt
+	# o anúncio de antes ainda sumindo apagava este
+	if _tw_anuncio:
+		_tw_anuncio.kill()
 	var tw := _anuncio.create_tween()
+	_tw_anuncio = tw
 	_anuncio.modulate.a = 0.0
 	_anuncio.scale = Vector2.ONE
 	tw.tween_property(_anuncio, "modulate:a", 1.0, 0.25)

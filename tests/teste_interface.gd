@@ -15,8 +15,12 @@ func _checar(cond: bool, nome: String) -> void:
 
 
 func _esc() -> InputEventKey:
+	return _tecla(KEY_ESCAPE)
+
+
+func _tecla(k: Key) -> InputEventKey:
 	var e := InputEventKey.new()
-	e.keycode = KEY_ESCAPE
+	e.keycode = k
 	e.pressed = true
 	return e
 
@@ -94,7 +98,7 @@ func _menu() -> void:
 	await _quadros(2)
 	root.push_input(_esc())
 	await _quadros(2)
-	_checar(_botao(menu, "Modo História") != null, "Esc volta do Multiplayer")
+	_checar(_botao(menu, "MODO HISTÓRIA") != null, "Esc volta do Multiplayer")
 	menu.queue_free()
 	await _quadros(2)
 
@@ -128,6 +132,18 @@ func _jogo() -> void:
 	_checar(b._y >= a._y + a.altura(), "avisos empilhados (%s, %s)" % [a._y, b._y])
 
 	# pausa: opções por cima, campo de visão na hora, confirmação antes de sair
+	ModoJogo.atual = ModoJogo.HISTORIA
+	var pontos: int = main.progressao.pontos
+	var ligada: bool = main.horda.ligada
+	for k in Partida.TECLAS_DE_TESTE:
+		root.push_input(_tecla(k))
+	await _quadros(2)
+	_checar(main.progressao.pontos == pontos and main.horda.ligada == ligada and not main.jogador.voando
+		and main.horda.vivos.is_empty() and main.em_teste and not main._ajuste.visible, "história: teclas de teste não fazem nada")
+	ModoJogo.atual = ""
+	root.push_input(_tecla(KEY_P))
+	await _quadros(2)
+	_checar(main.progressao.pontos == pontos + 1000, "no Montador elas continuam")
 	ModoJogo.atual = ModoJogo.HISTORIA
 	main._abrir_pausa()
 	await _quadros(2)

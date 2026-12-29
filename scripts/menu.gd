@@ -119,6 +119,7 @@ func _montar_palco() -> void:
 	lua.position = Vector3(2.0, 2.2, -12)
 	lua.material_override = _chapado(Color("#F0D9A0"))
 	add_child(lua)
+	_raios(Vector3(2.0, 2.2, -13))
 	var acaso := RandomNumberGenerator.new()
 	acaso.seed = 7
 	for k in 9:
@@ -143,6 +144,32 @@ func _montar_palco() -> void:
 		_placas.append(l)
 		_palco.append(null)
 		_palco_de.append("")
+
+
+## Raios girando devagar atrás da lua.
+func _raios(onde: Vector3) -> void:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, shadows_disabled;
+uniform vec3 a : source_color;
+uniform vec3 b : source_color;
+void fragment() {
+	vec2 p = UV - 0.5;
+	float s = sin(atan(p.y, p.x) * 11.0 + TIME * 0.3);
+	ALBEDO = mix(a, b, smoothstep(-0.02, 0.02, s));
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("a", COR_FUNDO)
+	m.set_shader_parameter("b", Color("#8468BC"))
+	var q := QuadMesh.new()
+	q.size = Vector2(70, 70)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = onde
+	add_child(mi)
 
 
 func _chapado(cor: Color) -> StandardMaterial3D:
@@ -200,7 +227,7 @@ func _vitrine() -> void:
 
 # ------------------------------------------------------------------ telas
 ## Tela nova: coluna de itens num adesivo do lado esquerdo.
-func _nova_tela(largura: float) -> VBoxContainer:
+func _nova_tela(largura: float, painel := true) -> VBoxContainer:
 	if is_instance_valid(_tela):
 		_tela.queue_free()
 	_aviso = null
@@ -214,7 +241,11 @@ func _nova_tela(largura: float) -> VBoxContainer:
 	_tela.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_tela)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", EstiloHq.adesivo(EstiloHq.CREME, 5, 18, 24))
+	var fundo: StyleBox = StyleBoxEmpty.new()
+	if painel:
+		fundo = EstiloHq.recorte(EstiloHq.CREME, 0.018, 6, 26)
+		(fundo as StyleBoxFlat).shadow_offset = Vector2(8, 10)
+	p.add_theme_stylebox_override("panel", fundo)
 	p.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	p.grow_vertical = Control.GROW_DIRECTION_BOTH
 	p.offset_left = 48
@@ -240,25 +271,38 @@ func _avisar(texto: String) -> void:
 		_aviso.visible = texto != ""
 
 
+## Botões em escada (cada degrau começa um pouco mais à direita), chegando um depois do outro.
+func _degrau(v: VBoxContainer, item: Control, k: int) -> void:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 8 + 15 * k)
+	m.add_theme_constant_override("margin_right", 74 - 15 * k)
+	m.add_child(item)
+	v.add_child(m)
+	m.modulate.a = 0.0
+	var tw := m.create_tween()
+	tw.tween_interval(0.12 + 0.06 * k)
+	tw.tween_property(m, "modulate:a", 1.0, 0.12)
+
+
 func _tela_inicio() -> void:
 	rede.procura.procurar(false)
-	var v := _nova_tela(400)
-	v.add_child(EstiloHq.titulo("ONDA FINAL", 54))
-	v.add_child(EstiloHq.texto("Escolha como jogar", 17))
-	var h := EstiloHq.botao("Modo História", func() -> void: ModoJogo.abrir(get_tree(), ModoJogo.HISTORIA))
-	v.add_child(h)
-	v.add_child(EstiloHq.botao("Multiplayer Endless", _tela_multiplayer, EstiloHq.MENTA))
+	var v := _nova_tela(500, false)
+	v.add_theme_constant_override("separation", 13)
+	v.add_child(LogoOnda.new())
+	var h := EstiloHq.botao("MODO HISTÓRIA", func() -> void: ModoJogo.abrir(get_tree(), ModoJogo.HISTORIA), EstiloHq.AMARELO, 28)
+	_degrau(v, h, 0)
+	_degrau(v, EstiloHq.botao("MULTIPLAYER ENDLESS", _tela_multiplayer, EstiloHq.MENTA, 25), 1)
 	var linha := HBoxContainer.new()
-	linha.add_theme_constant_override("separation", 10)
-	v.add_child(linha)
+	linha.add_theme_constant_override("separation", 16)
 	for b: Array in [["Opções", TelaOpcoes], ["Controles", TelaControles]]:
-		var bt := EstiloHq.botao(b[0], Callable(), EstiloHq.LILAS, 18)
+		var bt := EstiloHq.botao(b[0], Callable(), EstiloHq.LILAS, 20)
 		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bt.pressed.connect(_abrir_por_cima.bind(b[1], bt))
 		linha.add_child(bt)
+	_degrau(v, linha, 2)
 	if OS.is_debug_build():
-		v.add_child(EstiloHq.botao("Montador de mapas", func() -> void: get_tree().change_scene_to_file(ModoJogo.JOGO), EstiloHq.LILAS, 17))
-	v.add_child(EstiloHq.botao("Sair", func() -> void: get_tree().quit(), EstiloHq.CINZA, 17))
+		_degrau(v, EstiloHq.botao("Montador de mapas", func() -> void: get_tree().change_scene_to_file(ModoJogo.JOGO), EstiloHq.CREME, 16), 3)
+	_degrau(v, EstiloHq.botao("Sair", func() -> void: get_tree().quit(), EstiloHq.CINZA, 17), 4)
 	h.grab_focus()
 	_vitrine()
 
@@ -275,7 +319,7 @@ func _abrir_por_cima(qual: GDScript, botao: Button) -> void:
 
 func _tela_multiplayer() -> void:
 	var v := _nova_tela(470)
-	v.add_child(EstiloHq.titulo("MULTIPLAYER ENDLESS", 32))
+	v.add_child(EstiloHq.faixa("MULTIPLAYER", 40, EstiloHq.ROSA, 50.0))
 	var nome := EstiloHq.campo("Seu nome", Rede.TAM_NOME)
 	nome.text = _nome
 	nome.text_changed.connect(func(t: String) -> void: _nome = t)

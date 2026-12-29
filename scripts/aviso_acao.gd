@@ -29,6 +29,8 @@ var no_alto := false
 var cor := CREME
 var _partes := {}
 var _y := Y
+var _entra := 1.0
+var _nega := 0.0
 static var _preco: RegEx
 
 
@@ -40,6 +42,16 @@ func _init(nome := "AvisoAcao") -> void:
 func _ready() -> void:
 	super()
 	add_to_group(GRUPO)
+	visibility_changed.connect(func() -> void:
+		if visible:
+			_entra = 0.0)
+
+
+## Apertou E sem poder: o adesivo balança "não".
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E \
+			and not pode and not no_alto and is_visible_in_tree():
+		_nega = 1.0
 
 
 ## Separa o texto: {"tecla", "segura", "titulo", "preco" (-1 = sem), "falta": bool, "sub": linhas}.
@@ -69,12 +81,16 @@ static func ler(t: String) -> Dictionary:
 
 
 func altura() -> float:
-	return 42.0 + 19.0 * (_partes.get("sub", []) as Array).size()
+	return 44.0 + 19.0 * (_partes.get("sub", []) as Array).size()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	if _entra < 1.0 or _nega > 0.0:
+		_entra = minf(_entra + delta / 0.14, 1.0)
+		_nega = maxf(_nega - delta / 0.35, 0.0)
+		queue_redraw()
 	var y := TOPO
 	if not no_alto:
 		y = Y
@@ -97,7 +113,7 @@ func _draw() -> void:
 	var tecla: String = _partes["tecla"]
 	var antes := 0.0
 	if tecla != "":
-		antes = 38.0 + (_largura_texto("segure", TAM_SUB) + 8.0 if _partes["segura"] else 0.0)
+		antes = 46.0 + (_largura_texto("segure", TAM_SUB) + 8.0 if _partes["segura"] else 0.0)
 	var numero := _milhar(preco) if preco >= 0 else ""
 	var depois := _largura_texto(numero, TAM) + 42.0 if preco >= 0 else 0.0
 	var linha := antes + _largura_texto(titulo, TAM) + depois
@@ -108,18 +124,19 @@ func _draw() -> void:
 	var alt := altura()
 	var topo := _y if no_alto else size.y * 0.5 + _y
 	var c := Vector2(size.x * 0.5, topo + alt * 0.5).round()
-	_caixa_adesivo(c, Vector2(larg, alt), 0.0, cor if pode else DESLIGADO)
+	var esc := 1.0 + 0.16 * pow(1.0 - _entra, 2.0)
+	c.x += sin(_nega * 26.0) * 9.0 * _nega
+	_caixa_adesivo(c, Vector2(larg, alt) * esc, 0.0, cor if pode else DESLIGADO)
 	var x := roundf(c.x - linha * 0.5)
 	var meio := c.y - alt * 0.5 + 21.0
 	if tecla != "":
 		if _partes["segura"]:
 			draw_string(_fonte, Vector2(x, meio + 5), "segure", HORIZONTAL_ALIGNMENT_LEFT, -1, TAM_SUB, Color(TINTA, 0.8))
 			x += _largura_texto("segure", TAM_SUB) + 8.0
-		var r := Rect2(x, meio - 14, 28, 28)
-		draw_rect(r, TINTA)
-		draw_rect(Rect2(r.position + Vector2(3, 3), Vector2(22, 20)), BRANCO_HUD)
-		draw_string(_fonte, Vector2(r.get_center().x - _largura_texto(tecla, 17) * 0.5, meio + 5), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TINTA)
-		x += 38.0
+		# orelha com a tecla, maior que o adesivo
+		_caixa_adesivo(Vector2(x + 7, meio), Vector2(42, 50) * esc, -0.06, Color("#F7D154"))
+		draw_string(_fonte, Vector2(x + 7 - _largura_texto(tecla, 26) * 0.5, meio + 9), tecla, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, TINTA)
+		x += 46.0
 	draw_string(_fonte, Vector2(x, meio + 7), titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, TAM, TINTA)
 	x += _largura_texto(titulo, TAM)
 	if preco >= 0:

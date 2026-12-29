@@ -25,7 +25,6 @@ const DICAS := [
 var luz: LuzAssada
 var zonas: Array = []
 var _t := 0.0
-var _rotulo: Label
 var _barra: ProgressBar
 var _fundo: ColorRect
 var _dica: Label
@@ -42,28 +41,30 @@ func _init(l: LuzAssada, nomes: Array) -> void:
 
 
 func _ready() -> void:
-	_fundo = ColorRect.new()
-	_fundo.color = Color("#211C2B")
-	_fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fundo = EstiloHq.raios(Color("#2E2547"), Color("#382D57"))
 	add_child(_fundo)
-	_rotulo = _linha("Acendendo as luzes...", 26, -50, EstiloHq.CREME)
-	_dica = _linha("", 18, 56, EstiloHq.CINZA)
+	var lugar := CenterContainer.new()
+	lugar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lugar.offset_bottom = -150
+	add_child(lugar)
+	var faixa := EstiloHq.faixa("ACENDENDO AS LUZES", 48, EstiloHq.ROSA, 0.0)
+	var p: Control = faixa.get_child(0)
+	p.position.x = 0
+	p.resized.connect(func() -> void: faixa.custom_minimum_size.x = p.size.x)
+	lugar.add_child(faixa)
+	_dica = _linha("", 20, 66, EstiloHq.CREME)
 	_mostrar_dica()
 	_barra = ProgressBar.new()
 	_barra.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_barra.offset_left = -220
-	_barra.offset_right = 220
-	_barra.offset_top = 10
-	_barra.offset_bottom = 28
+	_barra.offset_left = -270
+	_barra.offset_right = 270
+	_barra.offset_top = 8
+	_barra.offset_bottom = 40
 	_barra.max_value = 1.0
 	_barra.show_percentage = false
-	var cheio := StyleBoxFlat.new()
-	cheio.bg_color = EstiloHq.AMARELO
-	cheio.set_corner_radius_all(6)
-	var vazio := StyleBoxFlat.new()
-	vazio.bg_color = Color("#4A3F5C")
-	vazio.set_corner_radius_all(6)
+	var cheio := EstiloHq.recorte(EstiloHq.AMARELO, 0.3, 4, 0)
+	cheio.shadow_size = 0
+	var vazio := EstiloHq.recorte(Color("#4A3F5C"), 0.3, 4, 0)
 	_barra.add_theme_stylebox_override("fill", cheio)
 	_barra.add_theme_stylebox_override("background", vazio)
 	add_child(_barra)

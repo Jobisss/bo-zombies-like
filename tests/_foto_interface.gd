@@ -28,13 +28,14 @@ func _foto(nome: String) -> void:
 func _menu() -> void:
 	var menu: Menu = load(ModoJogo.MENU).instantiate()
 	root.add_child(menu)
-	await create_timer(0.5).timeout
+	await create_timer(1.0).timeout
 	await _foto("menu")
 	var b := Button.new()
 	menu._ui.add_child(b)
 	b.position.y = -200
 	for t: Array in [["opcoes", TelaOpcoes], ["controles", TelaControles]]:
 		menu._abrir_por_cima(t[1], b)
+		await create_timer(0.4).timeout
 		await _foto(t[0])
 		menu._ui.get_child(-1)._fechar()
 		await process_frame
@@ -93,8 +94,15 @@ func _jogo() -> void:
 	await create_timer(1.2).timeout
 	print("porta: ", pr._aviso.text)
 	await _foto("porta")
+	main.horda._anunciar("Onda 7")
+	await create_timer(0.8).timeout
+	await _foto("onda")
+	main.horda._anunciar("Fusível no lugar! Falta a energia do NOC")
+	await create_timer(0.8).timeout
+	await _foto("anuncio_longo")
 	ModoJogo.atual = ModoJogo.HISTORIA
 	main._abrir_pausa()
+	await create_timer(0.6).timeout
 	await _foto("pausa")
 	main._pausa._confirmar()
 	await _foto("pausa_sair")

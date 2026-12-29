@@ -34,7 +34,7 @@ func _ready() -> void:
 	color = Color(EstiloHq.NANQUIM, 0.6)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var v := EstiloHq.painel(self, 900)
-	v.add_child(EstiloHq.titulo("CONTROLES", 40))
+	v.add_child(EstiloHq.faixa("CONTROLES"))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 40)
 	v.add_child(h)
@@ -44,7 +44,7 @@ func _ready() -> void:
 		col.add_theme_constant_override("separation", 9)
 		h.add_child(col)
 		for k in range(0, c.size(), 2):
-			col.add_child(EstiloHq.secao(c[k]))
+			col.add_child(EstiloHq.secao(c[k], [EstiloHq.LILAS, EstiloHq.MENTA, EstiloHq.ROSA, EstiloHq.AMARELO][h.get_child_count() * 2 - 2 + k / 2]))
 			for l: Array in c[k + 1]:
 				col.add_child(_linha(l[0], l[1]))
 	var ok := EstiloHq.botao("Pronto", _fechar, EstiloHq.AMARELO, 20)

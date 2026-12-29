@@ -31,6 +31,12 @@ func mostrar() -> void:
 		queue_redraw()
 
 
+## O desenho da arma (o do 2º turbo, se ela chegou nele), ou null se ainda não tem.
+static func icone(arma: Dictionary) -> Texture2D:
+	var id: String = arma["id"]
+	return HudTiro.ICONES_TURBO[id] if HudTiro.ICONES_TURBO.has(id) and Turbo.no_maximo(arma) else HudTiro.ICONES.get(id)
+
+
 func mostrando() -> bool:
 	return _t > 0.0
 
@@ -66,11 +72,10 @@ func _draw() -> void:
 		var c := Vector2(x, size.y - 44.0 - (6.0 if atual else 0.0)).round()
 		var tam := CAIXA * (1.12 if atual else 1.0)
 		_caixa_adesivo(c, tam, 0.0, ATUAL if atual else OUTRA)
-		var id: String = arma["id"]
-		var icone: Texture2D = HudTiro.ICONES_TURBO[id] if HudTiro.ICONES_TURBO.has(id) and Turbo.no_maximo(arma) else HudTiro.ICONES.get(id)
-		if icone:
+		var desenho := icone(arma)
+		if desenho:
 			var t := HudTiro.TAMANHO_ICONE * (0.95 if atual else 0.85)
-			draw_texture_rect(icone, Rect2(c - t * 0.5 + Vector2(5, 3), t), false)
+			draw_texture_rect(desenho, Rect2(c - t * 0.5 + Vector2(5, 3), t), false)
 		else:
 			var nome := _cabe(String(arma["nome"]), 11, tam.x - 24.0)
 			draw_string(_fonte, c + Vector2(-_largura_texto(nome, 11) * 0.5 + 6, 8), nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, TINTA)

@@ -74,9 +74,10 @@ func _adesivo(centro: Vector2, tam: Vector2, giro: float, fundo: Color, titulo: 
 	caixa.bg_color = fundo
 	caixa.border_color = CONTORNO
 	caixa.set_border_width_all(3)
-	caixa.set_corner_radius_all(9)
-	caixa.shadow_color = Color(0, 0, 0, 0.35)
-	caixa.shadow_offset = Vector2(2, 3)
+	caixa.set_corner_radius_all(4)
+	caixa.skew = Vector2(minf(0.16, 6.0 / tam.y), 0)
+	caixa.shadow_color = Color(CONTORNO, 0.85 * fundo.a)
+	caixa.shadow_offset = Vector2(3, 4)
 	caixa.shadow_size = 1
 	draw_style_box(caixa, Rect2(-tam * 0.5, tam))
 	# brilhinho de adesivo no canto
@@ -94,9 +95,10 @@ func _caixa_adesivo(centro: Vector2, tam: Vector2, giro: float, fundo: Color, bo
 	caixa.bg_color = fundo
 	caixa.border_color = CONTORNO
 	caixa.set_border_width_all(borda)
-	caixa.set_corner_radius_all(9)
-	caixa.shadow_color = Color(0, 0, 0, 0.35)
-	caixa.shadow_offset = Vector2(2, 3)
+	caixa.set_corner_radius_all(4)
+	caixa.skew = Vector2(minf(0.16, 6.0 / tam.y), 0)
+	caixa.shadow_color = Color(CONTORNO, 0.85 * fundo.a)
+	caixa.shadow_offset = Vector2(3, 4)
 	caixa.shadow_size = 1
 	draw_style_box(caixa, Rect2(-tam * 0.5, tam))
 	draw_line(Vector2(-tam.x * 0.5 + 8, -tam.y * 0.5 + 5), Vector2(-tam.x * 0.5 + 18, -tam.y * 0.5 + 5), Color(1, 1, 1, 0.55), 2.0)

@@ -584,6 +584,12 @@ func _atualizar_painel() -> void:
 	painel.atualizar_andar(construtor.andar(), construtor.vista_3d)
 
 
+## Jogo aberto pelo menu: as teclas de teste (voar, pontos, ondas, criaturas, ajustes) só valem no Montador.
+func _input(event: InputEvent) -> void:
+	if ModoJogo.atual != "" and event is InputEventKey and event.keycode in Partida.TECLAS_DE_TESTE:
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F1:
@@ -849,9 +855,15 @@ func _abrir_pausa() -> void:
 		_pausa.sair.connect(partida.rede.sair)
 	else:
 		if is_instance_valid(missao) and missao.ativa and missao.objetivo != "":
-			_pausa.aviso = "Objetivo: %s" % missao.objetivo
+			_pausa.objetivo = missao.objetivo
 		get_tree().paused = true
 		_pausa.sair.connect(func() -> void: ModoJogo.voltar_ao_menu(get_tree()))
+	if is_instance_valid(horda) and is_instance_valid(progressao):
+		_pausa.resumo = [["Onda", str(horda.onda) if horda.onda > 0 else "—"], ["Pontos", HudOnda._milhar(progressao.pontos)]]
+	if atirador:
+		for i in atirador.donas():
+			_pausa.armas.append(atirador.armas[i])
+		_pausa.arma_atual = atirador.donas().find(atirador.indice)
 	_pausa.opcao_mudou.connect(_ao_mudar_opcao)
 	_pausa.continuar.connect(fechar_pausa)
 	add_child(_pausa)
