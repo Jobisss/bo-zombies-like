@@ -29,7 +29,7 @@ func _initialize() -> void:
 		ce.dialogo.avancar()
 	var espaco := j.get_world_3d().direct_space_state
 	# ---- ninguém voando: os pés de cada personagem no piso
-	for a in ce.alvos:
+	for a in ce.alvos + ce.figurantes:
 		if String(a["tipo"]) not in ["npc", "npc_cabelo_longo", "npc_sentado", "npc_gato"]:
 			continue
 		var no: Node3D = a["no"]
@@ -41,11 +41,11 @@ func _initialize() -> void:
 		_confere(absf(vao) < 0.08, "%s com os pés no chão (%.2f m)" % [a["id"], vao])
 	# ---- os funcionários
 	_confere(tr.pessoas.size() == Transeuntes.GENTE.size(), "%d funcionários no mapa" % tr.pessoas.size())
-	var andares := {}
+	_confere(ce.figurantes.size() == 4 and ce.lugares.sentados.size() == 10, "4 pessoas trabalhando na recepção")
 	for p in tr.pessoas:
-		andares[Construtor.faixa_andar(p.chao)] = true
 		print("     %-6s em %s perto de %s" % [p.nome, p.global_position.snapped(Vector3.ONE * 0.1), tr.lugares[p.lugar]["id"]])
-	_confere(andares.size() >= 3, "espalhados em %d andares" % andares.size())
+	var altos := tr.lugares.filter(func(l: Dictionary) -> bool: return (l["pos"] as Vector3).y > 0.75)
+	_confere(altos.is_empty(), "ninguém para em cima de bancada (%s)" % str(altos))
 	var corpos := 0
 	for p in tr.pessoas:
 		corpos += p.find_children("*", "CollisionObject3D", true, false).size()
@@ -55,7 +55,7 @@ func _initialize() -> void:
 	var parede := {}
 	var fora_piso := {}
 	var seguidos := {}
-	var maior_ms := 0.0
+	var subiu := {}
 	for q in 60 * 60:  # 1 minuto de jogo, o jogador indo de um em um
 		if q % 300 == 0:
 			j.global_position = tr.pessoas[(q / 300) % tr.pessoas.size()].global_position + Vector3(0.6, 0.1, 0)
@@ -65,6 +65,8 @@ func _initialize() -> void:
 			continue
 		for p in tr.pessoas:
 			var pos := p.global_position + Vector3.UP * 1.0
+			if p.global_position.y > 2.0:
+				subiu[p.nome] = pos
 			if antes.has(p):
 				var de: Vector3 = antes[p]
 				andou[p] = float(andou.get(p, 0.0)) + de.distance_to(pos)
@@ -86,6 +88,7 @@ func _initialize() -> void:
 		if float(andou.get(p, 0.0)) < 5.0:
 			parados.append("%s %.1f" % [p.nome, float(andou.get(p, 0.0))])
 	_confere(parados.is_empty(), "todos andaram em 1 minuto (%s)" % str(parados))
+	_confere(subiu.is_empty(), "ninguém sobe: só no térreo (%s)" % str(subiu))
 	_confere(parede.is_empty(), "ninguém atravessou parede (%s)" % str(parede))
 	_confere(fora_piso.is_empty(), "ninguém voando nem afundado (%s)" % str(fora_piso))
 	var t := Time.get_ticks_usec()

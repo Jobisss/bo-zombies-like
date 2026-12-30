@@ -1,6 +1,6 @@
 class_name Transeuntes
 extends Node3D
-## Funcionários andando pelo cenário de conversa (mapa da história), só para dar vida ao prédio.
+## Funcionários andando pelo térreo do cenário de conversa (mapa da história), só para dar vida ao prédio.
 ##   - Vão de um lugar a outro (copa, impressora, mesas, racks, janelas...), param um pouco e seguem.
 ##   - NÃO têm colisão: o jogador passa por dentro. Quando ele chega perto, dão um passinho para o lado.
 ##   - Abrem as portas de vidro como o jogador. Portas trancadas eles não atravessam.
@@ -8,8 +8,12 @@ extends Node3D
 ## ferramentas/gerar_transeuntes.py). Longe ou em outro andar só a posição anda: sem animação,
 ## sem luz, sem raio e sem desenho. As animações são as do Coronel e da Gabi (PessoaNpc.emprestar).
 
-const GENTE := ["caio", "dora", "elias", "iara", "nilo", "otto", "nina", "zilda", "beto", "raul", "tito", "vitor"]
-const MULHERES := ["dora", "iara", "nina", "zilda"]
+## (zilda, nina, raul e vitor trabalham sentados na recepção: são peças do mapa, ver PessoaNpc.)
+const GENTE := ["caio", "dora", "elias", "iara", "nilo", "otto", "beto", "tito"]
+const MULHERES := ["dora", "iara"]
+## Só andam no térreo (pedido do Jobiss): nada acima desta altura (m) conta. Os andares de cima
+## começam em 3 m; para liberar o prédio todo, ponha 100.
+const ALTURA_MAX := 2.0
 const ANIMACOES := ["parado", "andando", "bracos_cruzados", "falando", "acenando"]
 ## Peças em que alguém para na frente, e até quantos lugares de cada uma.
 const PARADAS := {
@@ -107,13 +111,15 @@ func _assar() -> void:
 	var caixa := AABB()
 	var primeira := true
 	for d in construtor.pecas:
-		if String(d["id"]) == "chao" or String(d["id"]) in PARADAS:
+		if float(d["y"]) < ALTURA_MAX and (String(d["id"]) == "chao" or String(d["id"]) in PARADAS):
 			var p := Vector3(d["x"], d["y"], d["z"])
 			caixa = AABB(p, Vector3.ZERO) if primeira else caixa.expand(p)
 			primeira = false
 	if primeira:
 		return
-	_malha_nav.filter_baking_aabb = caixa.grow(6.0)
+	caixa = caixa.grow(6.0)
+	caixa.end.y = minf(caixa.end.y, ALTURA_MAX + 0.8)  # sem o piso do andar de cima
+	_malha_nav.filter_baking_aabb = caixa
 	var fonte := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(_malha_nav, fonte, construtor.raiz_mapa)
 	for d in construtor.pecas:
@@ -157,7 +163,7 @@ func _achar_lugares() -> void:
 	for i in construtor.pecas.size():
 		var d: Dictionary = construtor.pecas[i]
 		var id := String(d["id"])
-		if not PARADAS.has(id) or int(usados.get(id, 0)) >= int(PARADAS[id]):
+		if float(d["y"]) >= ALTURA_MAX or not PARADAS.has(id) or int(usados.get(id, 0)) >= int(PARADAS[id]):
 			continue
 		var r := construtor._pegada(d, Catalogo.aabb(id, construtor._esc(d)))
 		var meio := Vector3(r.get_center().x, float(d["y"]), r.get_center().y)
@@ -171,8 +177,8 @@ func _achar_lugares() -> void:
 				opcoes.append([meio + ao_longo * larg * t + dir * ate, -dir])
 		for o in opcoes:
 			var quer: Vector3 = o[0]
-			# do nível da peça para baixo: as de parede e as de cima da mesa ficam altas
-			var p := NavigationServer3D.map_get_closest_point_to_segment(_mapa, quer + Vector3.UP * 0.4, quer + Vector3.DOWN * 1.7)
+			# procura de baixo para cima: acha o piso, e não o tampo da bancada ao lado
+			var p := NavigationServer3D.map_get_closest_point(_mapa, quer + Vector3.DOWN * 1.2)
 			if Vector2(p.x - quer.x, p.z - quer.z).length() > 0.3 or _ocupado(p):
 				continue
 			# do outro lado de uma parede não vale
@@ -190,7 +196,7 @@ func _ocupado(p: Vector3) -> bool:
 	for l in lugares:
 		if (l["pos"] as Vector3).distance_to(p) < 1.2:
 			return true
-	for a in cenas.alvos:
+	for a in cenas.alvos + cenas.figurantes:
 		if String(a["tipo"]) in Cenas.IDS_PESSOA and (a["no"] as Node3D).global_position.distance_to(p) < 1.3:
 			return true
 	return false

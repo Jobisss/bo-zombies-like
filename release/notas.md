@@ -29,7 +29,8 @@ Para **Windows 64 bits**. Em desenvolvimento.
 - Agora ele aparece no **Multiplayer Endless**: muda de lugar a cada onda e fala com você de vez em quando.
 
 **Modo História**
-- **Gente andando pelo prédio**: 12 funcionários circulam pelos andares, param nas mesas e na copa e dão um tchauzinho. Você passa por eles sem travar.
+- **Gente andando pelo prédio**: 8 funcionários circulam pelo térreo, param nas mesas e na copa e dão um tchauzinho. Você passa por eles sem travar.
+- **Recepção do térreo** com 4 pessoas trabalhando nos balcões.
 - O Renatinho agora trabalha **sentado** na mesa do NOC, e ele e o Fabiano não flutuam mais.
 - Letreiros sem o fundo de vidro, torneiras das pias viradas para o lado certo e a porta que dava para fora do prédio fechada.
 
