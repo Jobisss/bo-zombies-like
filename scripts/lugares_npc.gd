@@ -111,7 +111,7 @@ func ligar(c: Construtor, j: Jogador, ce: Cenas) -> void:
 	var por_rotulo := {}
 	ce.dialogo.fala_comecou.connect(_fala_comecou)
 	ce.dialogo.fala_completa.connect(_fala_completa)
-	for a in ce.alvos:
+	for a in ce.alvos + ce.figurantes:
 		var pessoa := PessoaNpc.de(a["no"])
 		if pessoa:
 			_pessoas.append(_nova_pessoa(a, pessoa))

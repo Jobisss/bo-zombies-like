@@ -18,6 +18,11 @@ const PESSOAS := {
 	"gabi": {"arquivo": "gabi", "em_pe": true},
 	"renatinho": {"arquivo": "renatinho", "senta": true, "em_pe": true, "senta_como": "gustavo"},
 	"fabiano": {"arquivo": "fabiano", "em_pe": true},
+	# recepção do térreo: só trabalham, não conversam (modelos dos transeuntes)
+	"zilda": {"arquivo": "transeuntes/zilda", "senta": true, "senta_como": "bea", "figurante": true},
+	"nina": {"arquivo": "transeuntes/nina", "senta": true, "senta_como": "bea", "figurante": true},
+	"raul": {"arquivo": "transeuntes/raul", "senta": true, "senta_como": "gustavo", "figurante": true},
+	"vitor": {"arquivo": "transeuntes/vitor", "senta": true, "senta_como": "gustavo", "figurante": true},
 }
 ## Animações que se repetem (as outras tocam uma vez).
 const REPETEM := ["parado", "falando", "bracos_cruzados", "andando", "sentado_digitando", "sentado_lendo",
@@ -42,6 +47,11 @@ static func tem(id: String, rotulo: String) -> bool:
 	if id == "npc_sentado":
 		return PESSOAS[rotulo].get("senta", false)
 	return id in ["npc", "npc_cabelo_longo"] and PESSOAS[rotulo].get("em_pe", false)
+
+
+## Só enfeite: trabalha no lugar dela, sem conversa.
+static func figurante(rotulo: String) -> bool:
+	return PESSOAS.get(rotulo, {}).get("figurante", false)
 
 
 ## Troca as caixinhas da peça pelo modelo da pessoa (a colisão da peça continua a mesma).
@@ -70,7 +80,13 @@ static func vestir(no: Node3D, id: String, rotulo: String, variante := 0) -> voi
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = ALCANCE
 	mi.set_meta("pessoa", true)  # Construtor.agrupar_malhas deixa fora dos lotes
-	var ap: AnimationPlayer = corpo.find_children("*", "AnimationPlayer", true, false)[0]
+	var aps := corpo.find_children("*", "AnimationPlayer", true, false)
+	var ap: AnimationPlayer
+	if aps.is_empty():  # os transeuntes vêm sem animação no arquivo
+		ap = AnimationPlayer.new()
+		corpo.add_child(ap)
+	else:
+		ap = aps[0]
 	if sentado and PESSOAS[rotulo].has("senta_como"):
 		_emprestar_sentado(ap, arquivo, String(PESSOAS[rotulo]["senta_como"]))
 	for nome in REPETEM:
@@ -119,7 +135,7 @@ static func _emprestar_sentado(ap: AnimationPlayer, arquivo: String, de: String)
 			if String(n).begins_with("senta"):
 				nomes.append(String(n))
 		var lib := emprestar(arquivo, de, nomes)
-		var minha := ap.get_animation_library("")
+		var minha := ap.get_animation_library("") if ap.has_animation_library("") else AnimationLibrary.new()
 		for n in minha.get_animation_list():
 			lib.add_animation(n, minha.get_animation(n))
 		if minha.has_animation("entregando") and lib.has_animation("sentado_ouvindo"):
@@ -135,7 +151,8 @@ static func _emprestar_sentado(ap: AnimationPlayer, arquivo: String, de: String)
 					braco.copy_track(t, a)
 			lib.add_animation("sentado_entregando", a)
 		_sentados[arquivo] = lib
-	ap.remove_animation_library("")
+	if ap.has_animation_library(""):
+		ap.remove_animation_library("")
 	ap.add_animation_library("", _sentados[arquivo])
 
 

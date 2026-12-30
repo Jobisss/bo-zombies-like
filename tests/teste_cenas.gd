@@ -144,8 +144,8 @@ func _initialize() -> void:
 	var no_de := {}
 	for s in lug.sentados:
 		no_de[s["rotulo"]] = s["no"]
-	_confere(no_de.size() == 6 and lug.em_pe.size() == 1, "5 colegas e o Renatinho sentados e 1 em pé que vai sentar (%s)" % str(no_de.keys()))
-	if no_de.size() == 6:
+	_confere(no_de.size() == 10 and lug.em_pe.size() == 1, "5 colegas, o Renatinho e 4 na recepção sentados e 1 em pé que vai sentar (%s)" % str(no_de.keys()))
+	if no_de.size() == 10:
 		var p_b: Vector3 = no_de["bia"].global_position
 		var p_j: Vector3 = no_de["joao"].global_position
 		var p_c: Vector3 = no_de["coronel"].global_position
@@ -181,7 +181,7 @@ func _initialize() -> void:
 				else ["parado", "falando", "bracos_cruzados", "entregando", "acenando", "apontando", "negando", "concordando", "susto"]:
 			if not (p["ap"] as AnimationPlayer).has_animation(n):
 				falta_anim.append("%s: %s" % [p["rotulo"], n])
-	_confere(falta_anim.is_empty() and lug._pessoas.size() == 9, "todos têm as animações (%s)" % str(falta_anim))
+	_confere(falta_anim.is_empty() and lug._pessoas.size() == 13, "todos têm as animações (%s)" % str(falta_anim))
 	var falta_som := []
 	for n in SonsCenas.VOLUME:
 		if n not in ["voz", "passo", "passo_npc"] and ce.sons._som(n) == null:

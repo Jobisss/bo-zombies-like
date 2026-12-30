@@ -81,6 +81,8 @@ var atirador: Atirador
 var dialogo: Dialogo
 ## [{i, no, tipo, pos: Vector3, id, aviso}]
 var alvos: Array = []
+## Pessoas que só trabalham no lugar delas, sem conversa (mesmo formato; a LugaresNpc anima).
+var figurantes: Array = []
 ## [{i, r: Rect2, y0, y1, id, dentro}]
 var areas: Array = []
 ## Cenas que já tocaram (as de "uma vez" não repetem).
@@ -149,6 +151,10 @@ func ligar(c: Construtor, j: Jogador, at: Atirador, hud: CanvasLayer) -> void:
 				"y1": float(d["y"]) + 2.0 * esc.y, "id": rotulo, "dentro": false})
 			continue
 		var no := c._nos[i]
+		if PessoaNpc.figurante(rotulo):
+			figurantes.append({"i": i, "no": no, "tipo": id, "giro": no.rotation.y, "pos": no.global_position,
+				"id": rotulo, "aviso": "", "aberta": false})
+			continue
 		var aviso := "E: examinar"
 		if id == "porta_trancada":
 			aviso = "E: abrir a porta"
