@@ -44,8 +44,14 @@ func _initialize() -> void:
 	_confere(ce.figurantes.size() == 4 and ce.lugares.sentados.size() == 10, "4 pessoas trabalhando na recepção")
 	for p in tr.pessoas:
 		print("     %-6s em %s perto de %s" % [p.nome, p.global_position.snapped(Vector3.ONE * 0.1), tr.lugares[p.lugar]["id"]])
-	var altos := tr.lugares.filter(func(l: Dictionary) -> bool: return (l["pos"] as Vector3).y > 0.75)
+	var altos := tr.lugares.filter(func(l: Dictionary) -> bool: 
+		var y: float = (l["pos"] as Vector3).y
+		return y > float(l["y"]) + 0.4 or (y > 0.75 and y < 2.7))
 	_confere(altos.is_empty(), "ninguém para em cima de bancada (%s)" % str(altos))
+	var por_andar := {"térreo": 0, "1º andar": 0}
+	for p in tr.pessoas:
+		por_andar["térreo" if p.global_position.y < 2.0 else "1º andar"] += 1
+	_confere(por_andar.values().min() >= 2, "tem gente no térreo e no 1º andar (%s)" % str(por_andar))
 	var corpos := 0
 	for p in tr.pessoas:
 		corpos += p.find_children("*", "CollisionObject3D", true, false).size()
@@ -65,7 +71,7 @@ func _initialize() -> void:
 			continue
 		for p in tr.pessoas:
 			var pos := p.global_position + Vector3.UP * 1.0
-			if p.global_position.y > 2.0:
+			if p.global_position.y > 5.0:
 				subiu[p.nome] = pos
 			if antes.has(p):
 				var de: Vector3 = antes[p]
@@ -88,7 +94,7 @@ func _initialize() -> void:
 		if float(andou.get(p, 0.0)) < 5.0:
 			parados.append("%s %.1f" % [p.nome, float(andou.get(p, 0.0))])
 	_confere(parados.is_empty(), "todos andaram em 1 minuto (%s)" % str(parados))
-	_confere(subiu.is_empty(), "ninguém sobe: só no térreo (%s)" % str(subiu))
+	_confere(subiu.is_empty(), "ninguém no andar da Referência (%s)" % str(subiu))
 	_confere(parede.is_empty(), "ninguém atravessou parede (%s)" % str(parede))
 	_confere(fora_piso.is_empty(), "ninguém voando nem afundado (%s)" % str(fora_piso))
 	var t := Time.get_ticks_usec()

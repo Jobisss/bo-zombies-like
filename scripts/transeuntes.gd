@@ -1,6 +1,6 @@
 class_name Transeuntes
 extends Node3D
-## Funcionários andando pelo térreo do cenário de conversa (mapa da história), só para dar vida ao prédio.
+## Funcionários andando pelos andares de baixo do cenário de conversa (mapa da história), só para dar vida ao prédio.
 ##   - Vão de um lugar a outro (copa, impressora, mesas, racks, janelas...), param um pouco e seguem.
 ##   - NÃO têm colisão: o jogador passa por dentro. Quando ele chega perto, dão um passinho para o lado.
 ##   - Abrem as portas de vidro como o jogador. Portas trancadas eles não atravessam.
@@ -11,9 +11,9 @@ extends Node3D
 ## (zilda, nina, raul e vitor trabalham sentados na recepção: são peças do mapa, ver PessoaNpc.)
 const GENTE := ["caio", "dora", "elias", "iara", "nilo", "otto", "beto", "tito"]
 const MULHERES := ["dora", "iara"]
-## Só andam no térreo (pedido do Jobiss): nada acima desta altura (m) conta. Os andares de cima
-## começam em 3 m; para liberar o prédio todo, ponha 100.
-const ALTURA_MAX := 2.0
+## No andar da Referência Digital (o de cima, piso de 8 a 9 m, onde a história começa) não anda ninguém
+## (pedido do Jobiss). Nada acima desta altura (m) conta; no térreo e no 1º andar pode.
+const ALTURA_MAX := 6.0
 const ANIMACOES := ["parado", "andando", "bracos_cruzados", "falando", "acenando"]
 ## Peças em que alguém para na frente, e até quantos lugares de cada uma.
 const PARADAS := {
@@ -181,12 +181,15 @@ func _achar_lugares() -> void:
 			var p := NavigationServer3D.map_get_closest_point(_mapa, quer + Vector3.DOWN * 1.2)
 			if Vector2(p.x - quer.x, p.z - quer.z).length() > 0.3 or _ocupado(p):
 				continue
+			# no piso da própria peça (as de parede ficam altas), e não no andar de cima ou de baixo
+			if p.y > quer.y + 0.4 or p.y < quer.y - 1.7:
+				continue
 			# do outro lado de uma parede não vale
 			var olho := p + Vector3.UP * 1.4
 			var q := PhysicsRayQueryParameters3D.create(olho, olho + (o[1] as Vector3) * 0.35, 1)
 			if not espaco.intersect_ray(q).is_empty():
 				continue
-			lugares.append({"pos": p, "olhar": o[1], "dono": null, "id": id})
+			lugares.append({"pos": p, "olhar": o[1], "dono": null, "id": id, "y": float(d["y"])})
 			usados[id] = int(usados.get(id, 0)) + 1
 			break
 
@@ -202,7 +205,7 @@ func _ocupado(p: Vector3) -> bool:
 	return false
 
 
-## Um por lugar, o mais espalhado possível. Só vale lugar de onde dá para ir a algum outro.
+## Um por lugar, dividindo por igual entre os andares e o mais espalhado possível. Só vale lugar de onde dá para ir a algum outro.
 func _espalhar() -> void:
 	var bons := []
 	for i in lugares.size():
@@ -213,14 +216,19 @@ func _espalhar() -> void:
 	var escolhidos := []
 	while escolhidos.size() < GENTE.size() and escolhidos.size() < bons.size():
 		var melhor := -1
-		var nota := -1.0
+		var nota := -INF
 		for i in bons:
 			if i in escolhidos:
 				continue
 			var d := INF
+			var no_andar := 0
 			for e in escolhidos:
 				var v: Vector3 = (lugares[e]["pos"] as Vector3) - (lugares[i]["pos"] as Vector3)
-				d = minf(d, Vector3(v.x, v.y * 4.0, v.z).length())  # andar diferente conta como longe
+				if absf(v.y) > 1.5:
+					continue  # outro andar
+				d = minf(d, v.length())
+				no_andar += 1
+			d = minf(d, 500.0) - 1000.0 * no_andar  # primeiro o andar com menos gente
 			if d > nota:
 				nota = d
 				melhor = i
