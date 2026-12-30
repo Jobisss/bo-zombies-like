@@ -117,7 +117,8 @@ func preparar(c: Construtor) -> void:
 		if id == "porta_vidro" and float(c.pecas[i].get("sx", 1.0)) > LARGURA_MAX_PORTA:
 			# "porta" esticada (5 m) = divisória de vidro: não abre e não deixa passar
 			_parede_de_vidro(i, no)
-			_rua_atras(no)
+			if _tem_parede_atras(no):
+				_rua_atras(no)
 			continue
 		if id == "porta_vidro":
 			piv = _separar_folha(no, _maior_vidro(no))
@@ -146,6 +147,20 @@ func _parede_de_vidro(i: int, no: Node3D) -> void:
 	corpo.add_child(forma)
 	no.add_child(corpo)
 	_refazer[i] = true  # ao sair do teste a peça é refeita sem o corpo
+
+
+## A divisória está encostada numa parede inteira (Recepção do térreo)? Sem parede atrás ela é uma
+## janela de verdade, como a da sala da história que dá para a sala do Fabiano: nada tapa a vista.
+func _tem_parede_atras(no: Node3D) -> bool:
+	var meio := no.global_transform * Vector3(0, 1.46, 0)
+	for k in construtor._nos.size():
+		var pc: Dictionary = construtor.pecas[k]
+		if pc["id"] != "parede" or String(pc.get("ab_tipo", "")) != "" or not is_instance_valid(construtor._nos[k]):
+			continue
+		var caixa := Catalogo.aabb("parede", construtor._esc(pc)).grow(0.1)
+		if caixa.has_point(construtor._nos[k].global_transform.affine_inverse() * meio):
+			return true
+	return false
 
 
 ## Porta de vidro que não abre: atrás dela aparece a rua de noite (vista_rua.png).
