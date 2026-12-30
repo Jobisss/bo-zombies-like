@@ -65,6 +65,10 @@ var _t_dano := 99.0
 var _t_spawn := 0.0
 var _t_pausa := PRIMEIRA_ESPERA
 var _caido := 0.0
+## Onde o jogador levanta depois de cair (INF = início do mapa) e para onde olha. A Missão põe a
+## sala do chefe aqui quando ele cai na luta; vale para uma queda só.
+var volta := Vector3.INF
+var giro_volta := 0.0
 var _flash_dano := 0.0
 var _regiao: NavigationRegion3D
 var _navmesh: NavigationMesh
@@ -382,12 +386,15 @@ func _levantar() -> void:
 	jogador.lento = 0.0
 	_hud_gosma.limpar()
 	jogador.velocity = Vector3.ZERO
-	jogador.global_position = construtor.posicao_inicio()
+	var na_sala := volta != Vector3.INF
+	jogador.global_position = volta if na_sala else construtor.posicao_inicio()
 	jogador.esquecer_seguro()
-	jogador.rotation.y = construtor.giro_inicio()
+	jogador.rotation.y = giro_volta if na_sala else construtor.giro_inicio()
+	volta = Vector3.INF
 	faltam = tamanho_onda(maxi(onda, 1))  # a onda recomeça
 	_t_pausa = 2.0
-	_anunciar("Onda %d de novo" % maxi(onda, 1))
+	if not na_sala:  # na sala do chefe quem aparece é o nome dele
+		_anunciar("Onda %d de novo" % maxi(onda, 1))
 
 
 func alternar() -> void:

@@ -55,9 +55,10 @@ const TRANCADAS_ATE := [
 	["Recepção", "Pátio", 5, "o Pátio está isolado: o portão do Galpão abre com o cartão do Encarregado"],
 ]
 ## Chefes provisórios (etapa 4 troca pelos de verdade): tipo, vida x, onde nasce, nome.
+## volta: onde o jogador levanta se cair na luta (dentro da sala, longe do chefe).
 const CHEFES := {
-	"encarregado": {"tipo": ModeloZumbi.Tipo.PESADO, "vida": 24.0, "pos": Vector3(52, 0, 24), "nome": "ENCARREGADO", "zona": "Galpão"},
-	"no_fantasma": {"tipo": ModeloZumbi.Tipo.GOTEJADOR, "vida": 42.0, "pos": Vector3(76, 0.5, 27), "nome": "NÓ FANTASMA", "zona": "Arena"},
+	"encarregado": {"tipo": ModeloZumbi.Tipo.PESADO, "vida": 24.0, "pos": Vector3(52, 0, 24), "nome": "ENCARREGADO", "zona": "Galpão", "volta": Vector3(43, 0.1, 22)},
+	"no_fantasma": {"tipo": ModeloZumbi.Tipo.GOTEJADOR, "vida": 42.0, "pos": Vector3(76, 0.5, 27), "nome": "NÓ FANTASMA", "zona": "Arena", "volta": Vector3(67, 0.1, 22)},
 }
 
 var cenas: Cenas
@@ -475,6 +476,8 @@ func _process(delta: float) -> void:
 				_chefe = null
 				fase = ""
 				_atualizar_alvo()
+			elif is_instance_valid(_chefe) and _chefe.is_queued_for_deletion():
+				pass  # o chefe da luta perdida some neste quadro: começar com ele deixava os portões fechados
 			elif not is_instance_valid(_chefe) and horda._caido <= 0.0:
 				_nascer_chefe(fase)  # o jogador caiu e as criaturas sumiram: o chefe volta
 			elif is_instance_valid(_chefe) and progressao.zona_em(_chefe.global_position) != CHEFES[fase]["zona"]:
@@ -1214,6 +1217,11 @@ func _ao_cair() -> void:
 			_qte.cancelar()
 		if em_luta:
 			_acabar_luta(false)
+			# levanta dentro da sala, olhando para o chefe: a luta recomeça ali mesmo
+			var c: Dictionary = CHEFES[fase]
+			var d: Vector3 = (c["pos"] as Vector3) - (c["volta"] as Vector3)
+			horda.volta = c["volta"]
+			horda.giro_volta = atan2(-d.x, -d.z)
 	if fase == "fuga":
 		# caiu esperando o elevador: ele volta a subir, tem que chamar de novo
 		fase = ""
