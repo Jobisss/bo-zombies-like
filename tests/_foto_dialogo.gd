@@ -28,11 +28,13 @@ func _initialize() -> void:
 	await _foto("hist_3_trabalhando.png")
 	_ir(j, Vector3(-9.0, 8.1, -25.3), 0.0)
 	await _foto("hist_4_porta.png")
+	_ir(j, Vector3(-13.2, 3.2, -10.2), 90.0)
+	ce.usar(ce.alvos.filter(func(a: Dictionary) -> bool: return a["id"] == "fabiano")[0])
+	await _foto("hist_4b_fabiano_antes.png")
+	ce.dialogo.pular()
 	ce.marcas["chave_fabiano"] = true
 	ce.marcas["falou_gabi"] = true
-	ce.usar(ce.alvos.filter(func(a: Dictionary) -> bool: return a["id"] == "chave_fabiano")[0])
-	await create_timer(1.2).timeout
-	_ir(j, Vector3(-9.6, 8.1, -27.4), 50.0)
+	_ir(j, Vector3(-13.2, 3.2, -10.2), 90.0)
 	ce._t_aviso = 0.0
 	await create_timer(0.3).timeout
 	ce.usar(ce.alvos.filter(func(a: Dictionary) -> bool: return a["id"] == "fabiano")[0])

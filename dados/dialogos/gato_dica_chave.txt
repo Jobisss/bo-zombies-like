@@ -1,4 +1,4 @@
-Gato [surpreso]: Essa é a chave do Fabiano?
-Gato: A sala dele é a de vidro, depois da recepção.
-Gato [preocupado]: Ele não abre aquela porta desde ontem. Nem para mim, e olha que eu miei bonito.
-Gato [determinado]: Entra com calma. E escuta até o fim.
+Gato [surpreso]: Essa é a chave que o Fabiano pediu?
+Gato: Ele tá no andar de baixo, na sala do lado da Gabi.
+Gato [preocupado]: Desde ontem ele só olha para a parede. Nem piscou para mim, e olha que eu miei bonito.
+Gato [determinado]: Leva com calma. E escuta até o fim.

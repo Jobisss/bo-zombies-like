@@ -1,0 +1,5 @@
+# Falou com o Fabiano antes da Gabi: ele manda falar com ela.
+Fabiano [surpreso]: Já trouxe o que eu pedi?
+Você [surpreso]: Pediu o quê?
+Fabiano [preocupado]: A Gabi ainda não te achou, então. Fala com ela, na sala aqui do lado. Ela te explica.
+Fabiano [determinado]: E volta rápido. Não dá para começar sem isso.

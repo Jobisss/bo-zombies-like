@@ -137,8 +137,8 @@ func _initialize() -> void:
 	_confere(main.atirador == null and main.progressao == null and main.horda == null and main.loja == null,
 		"cenário: sem armas, pontos, criaturas nem loja")
 	var n_pias := ce.alvos.filter(func(a: Dictionary) -> bool: return a["tipo"] == Cenas.ID_PIA).size()
-	_confere(ce.alvos.size() - n_pias == 12 and n_pias == 5 and ce.areas.size() == 1,
-		"9 personagens + Coronel sentado + monitor + porta + 5 pias, 1 área (%d, %d)" % [ce.alvos.size(), ce.areas.size()])
+	_confere(ce.alvos.size() - n_pias == 11 and n_pias == 5 and ce.areas.size() == 1,
+		"9 personagens + Coronel sentado + monitor + 5 pias, 1 área (%d, %d)" % [ce.alvos.size(), ce.areas.size()])
 	# ---- lugares: cada colega na sua estação da mesa comprida
 	var lug: LugaresNpc = ce.lugares
 	var no_de := {}
@@ -255,10 +255,14 @@ func _initialize() -> void:
 			break
 	_confere(mexeu, "o João está trabalhando (mãos, cabeça ou cadeira se mexem)")
 
-	# ---- porta trancada antes de tudo
-	var porta := _alvo(ce, "chave_fabiano")
-	ce.usar(porta)
-	_confere(ce.atual == "chave_fabiano_trancada" and not porta["aberta"], "porta do Fabiano trancada")
+	# ---- a sala do Fabiano não tem mais tranca; ir nele antes da Gabi só dá a dica
+	_confere(ce.alvos.all(func(a: Dictionary) -> bool: return a["tipo"] != "porta_trancada"), "nenhuma porta trancada na história")
+	var fab := _alvo(ce, "fabiano")
+	ce.usar(fab)
+	_confere(ce.atual == "fabiano_antes" and not ce._matrix.visible, "Fabiano antes da Gabi: já trouxe? (%s)" % ce.atual)
+	_ate_opcoes(ce.dialogo)
+	ce.usar(_alvo(ce, "renatinho"))
+	_confere(ce.atual == "renatinho_antes", "Renatinho não entrega antes da Gabi (%s)" % ce.atual)
 	_ate_opcoes(ce.dialogo)
 
 	# ---- Gabi
@@ -269,8 +273,8 @@ func _initialize() -> void:
 	ce.usar(col2)
 	_confere(ce.atual == "bia_depois", "depois da Gabi a Bia muda a fala (%s)" % ce.atual)
 	_ate_opcoes(ce.dialogo)
-	ce.usar(porta)
-	_confere(ce.atual == "chave_fabiano_trancada_gabi", "a porta lembra que a chave está com o Renatinho")
+	ce.usar(fab)
+	_confere(ce.atual == "fabiano_sem_chave" and not ce._matrix.visible, "Fabiano sem a chave: manda no Renatinho (%s)" % ce.atual)
 	_ate_opcoes(ce.dialogo)
 
 	# ---- Renatinho: olha para você e dá a chave
@@ -288,18 +292,7 @@ func _initialize() -> void:
 	_ate_opcoes(ce.dialogo)
 	_confere(ce.marcas.has("chave_fabiano"), "pegou a chave do Fabiano")
 
-	# ---- porta abre
-	ce.usar(porta)
-	await _espera(1.2)
-	var no_porta: Node3D = porta["no"]
-	var colisao_ligada := false
-	for cs in no_porta.find_children("*", "CollisionShape3D", true, false):
-		if not (cs as CollisionShape3D).disabled:
-			colisao_ligada = true
-	_confere(porta["aberta"] and not no_porta.visible and not colisao_ligada, "com a chave a porta abre e dá para passar")
-
 	# ---- Fabiano: Matrix, recusar
-	var fab := _alvo(ce, "fabiano")
 	ce.usar(fab)
 	_confere(ce.atual == "fabiano" and ce._matrix.visible, "Fabiano: cena Matrix (letras verdes)")
 	_escolher(ce.dialogo, 1)

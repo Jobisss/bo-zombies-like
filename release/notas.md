@@ -8,6 +8,8 @@ Para **Windows 64 bits**. Em desenvolvimento.
 
 ## Novidades desde a v0.7.0
 **Modo História**
+- **Morreu no chefe?** Você levanta dentro da sala dele e a luta recomeça ali. Antes os portões podiam fechar com você do lado de fora.
+- **Começo da história novo**: a sala do Fabiano não é mais trancada. Ele pediu uma coisa que está com o Renatinho, e quem leva é você.
 - **Gente andando pelo prédio**: 8 funcionários circulam pelo térreo e pelo 1º andar, param nas mesas e na copa e dão um tchauzinho. Você passa por eles sem travar.
 - **Recepção do térreo** com 4 pessoas trabalhando nos balcões.
 - O Renatinho agora trabalha **sentado** na mesa do NOC, e ele e o Fabiano não flutuam mais.

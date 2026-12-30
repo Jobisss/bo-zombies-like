@@ -178,7 +178,7 @@ func _initialize() -> void:
 	ce._comecar_agarrao(j)
 	await _esperar(Chefes.AGARRAO_TEMPO + Qte.CARENCIA + 0.3)
 	_checar(not j.travado and h.vida_jogador <= 100.0 - Chefes.AGARRAO_DANO + 0.1, "falhou o agarrão: leva %d (vida %.0f)" % [Chefes.AGARRAO_DANO, h.vida_jogador])
-	# cair na luta: volta esperando, na fase 2
+	# cair na luta: levanta dentro da sala e a luta recomeça na fase 2
 	h._cair()
 	for k in 2:
 		await process_frame
@@ -188,12 +188,12 @@ func _initialize() -> void:
 	for k in 4:
 		await process_frame
 	ce = _chefe(m)
-	_checar(ce != null and not ce.acordado and ce.fase_luta == 2 and absf(m._chefe.vida / m._chefe.vida_max - 0.66) < 0.01, "volta esperando, com a vida do começo da fase 2")
+	_checar(ce != null and ce.fase_luta == 2 and absf(m._chefe.vida / m._chefe.vida_max - 0.66) < 0.01, "o chefe volta com a vida do começo da fase 2")
 	m._chefe._nascendo = 0.0
 	j.global_position = Vector3(52, 0.1, 17)
 	for k in 4:
 		await process_frame
-	_checar(m.em_luta and ce.acordado, "entrar de novo recomeça a luta")
+	_checar(m.em_luta and ce.acordado, "a luta recomeça")
 	await _esperar(1.3)
 	# fase 3 e golpe final
 	m._chefe.vida = m._chefe.vida_max * 0.3
