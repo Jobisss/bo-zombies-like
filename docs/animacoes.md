@@ -48,6 +48,6 @@ O gato tem esqueleto próprio e as poses são feitas em código (`scripts/modelo
 | Falar no telefone | Gabi, Fabiano | esperando | UAL 2, `Idle_TalkingPhone` (já baixada), mais um celular |
 | Mexer no telão ou no rack | Renatinho | NOC, antes de você chegar | criar |
 | Mãos do jogador: acordar, pegar a chave, abrir a porta | Você | intro, NOC, porta | criar (hoje só a câmera se mexe) |
-| Porta girando na dobradiça | porta do Fabiano | porta destrancada | criar (hoje ela desce) |
+| Porta girando na dobradiça | peça "Porta trancada" | porta destrancada | criar (hoje ela desce) |
 | Ping | Ping | mapa 2 | precisa do modelo |
 | Criaturas: andar, arranhar, levar tiro, cair | criaturas | mapa 2 | hoje é animação por código; a UAL 2 tem andar, parar e arranhar |

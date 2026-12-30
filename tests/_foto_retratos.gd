@@ -46,12 +46,10 @@ func _initialize() -> void:
 	for k in 40:
 		ce.dialogo.avancar()
 	await create_timer(0.3).timeout
-	# Fabiano (porta aberta com a chave)
+	# Fabiano (com a chave)
 	ce.marcas["chave_fabiano"] = true
 	ce.marcas["falou_gabi"] = true
-	ce.usar(_alvo(ce, "chave_fabiano"))
-	await create_timer(1.2).timeout
-	_ir(j, Vector3(-9.6, 8.1, -27.4), 50.0)
+	_ir(j, Vector3(-13.2, 3.2, -10.2), 90.0)
 	ce._t_aviso = 0.0
 	await create_timer(0.4).timeout
 	ce.usar(_alvo(ce, "fabiano"))

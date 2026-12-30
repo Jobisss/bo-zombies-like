@@ -1,8 +1,14 @@
 # A cena "Matrix": a sala fica verde e o Fabiano conta tudo.
 @se voltou_estase -> fabiano_depois
 @se recusou -> fabiano_de_novo
+@se_nao falou_gabi -> fabiano_antes
+@se_nao chave_fabiano -> fabiano_sem_chave
 @efeito matrix
-Fabiano [determinado]: Você veio. Fecha a porta.
+Fabiano [determinado]: Trouxe o que eu pedi?
+Você [determinado]: Uma chave. O Renatinho mandou.
+@som chave
+: Você entrega a chave. Ele fecha a mão em volta dela, e a luz da sala muda.
+Fabiano [determinado]: Ela não abre nenhuma porta deste prédio. Abre a passagem para o outro lado.
 : As paredes ficam verdes. Letras escorrem por elas como chuva.
 Fabiano [preocupado]: Não se assusta. Isso que você tá vendo é o mundo do jeito que ele é de verdade.
 Fabiano [preocupado]: O Ping está em perigo. E se o Ping cair, todo o resto cai junto.

@@ -268,6 +268,9 @@ func _initialize() -> void:
 	j.global_position = Vector3(76, 0.1, 24.2)
 	await _esperar(0.05)
 	_checar(ce.usar() and j.travado, "perto do pedestal, E começa a puxar")
+	var t_qte := Time.get_ticks_msec()
+	while m._qte.carencia > 0.0 and Time.get_ticks_msec() - t_qte < 5000:
+		await process_frame  # no começo do QTE as teclas ainda não contam
 	for k in LutaNoFantasma.FINAL_VEZES:
 		m._qte.apertar(KEY_E)
 	await _esperar(0.2)

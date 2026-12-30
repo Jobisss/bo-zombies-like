@@ -33,9 +33,11 @@ Com a marca, a porta abre.
 A história de agora (mapa 1):
   intro            acorda na mesa, Coronel te olhando (depois ele volta para a mesa dele)
   bia              manda descer e falar com a Gabi              (marca procurar_gabi)
-  gabi             Fabiano te espera, chave com o Renatinho     (marca falou_gabi)
+  gabi             o Fabiano pediu algo que está com o Renatinho (marca falou_gabi)
   renatinho        conversa sobre o mundo mudando, dá a chave   (marca chave_fabiano)
-  fabiano          cena Matrix, o Ping, a Lipedemia e a escolha
+  fabiano          recebe a chave: cena Matrix, o Ping, a Estase e a escolha
+  fabiano_antes    foi nele antes da Gabi: "já trouxe o que eu pedi?", manda falar com ela
+  fabiano_sem_chave  já falou com a Gabi, mas falta pegar a chave com o Renatinho
   fabiano_aceita   tela branca e vai para o mapa 2 (referencia_terreo)
   fabiano_recusa   volta para a mesa (marca recusou); falar com ele de novo reabre a escolha
 

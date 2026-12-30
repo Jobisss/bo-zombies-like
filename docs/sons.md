@@ -15,7 +15,7 @@ Sons das cenas em `dados/sons/cenas` (320 KB no total). `ferramentas/gerar_sons_
 | `acordar` | intro | criado |
 | `glitch` e `matrix` | sala do Fabiano | criado |
 | `luz_branca` | ida para o mapa 2 | criado |
-| `porta_trancada` | porta do Fabiano sem a chave | criado |
+| `porta_trancada` | peça "Porta trancada" sem a chave (hoje nenhuma na história) | criado |
 | `porta_abre` | porta destrancada | baixado |
 | `chave` | Renatinho te dá a chave | baixado |
 | `miau` | o gato fala "Miau" | baixado |
