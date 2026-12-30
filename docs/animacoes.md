@@ -31,7 +31,7 @@ As pessoas têm um esqueleto leve de 22 ossos. `ferramentas/animar_npcs.py` (Ble
 
 O Renatinho trabalha sentado no NOC com as animações de sentado do Gustavo (`senta_como` em `scripts/pessoa_npc.gd`). `sentado_entregando` é montada no jogo: as pernas de `sentado_ouvindo` com o braço de `entregando`.
 
-Os 8 funcionários que só andam pelo térreo (`scripts/transeuntes.gd`) usam `parado`, `andando`, `bracos_cruzados` e `acenando` do Coronel e da Gabi. Mais 4 trabalham sentados na recepção (`figurante` em `scripts/pessoa_npc.gd`). Os modelos saem de `ferramentas/gerar_transeuntes.py`.
+Os 8 funcionários que só andam pelo térreo e pelo 1º andar (`scripts/transeuntes.gd`) usam `parado`, `andando`, `bracos_cruzados` e `acenando` do Coronel e da Gabi. Mais 4 trabalham sentados na recepção (`figurante` em `scripts/pessoa_npc.gd`). Os modelos saem de `ferramentas/gerar_transeuntes.py`.
 
 Para pedir uma animação num diálogo, ponha `@gesto renatinho entregando` na linha de cima da fala.
 
